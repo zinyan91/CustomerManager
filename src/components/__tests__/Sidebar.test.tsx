@@ -40,9 +40,11 @@ describe('Sidebar gom phân hệ và màn con vào một cây', () => {
     for (const nhan of ['Tổng quan', 'Tín dụng', 'Phân tích', 'Dự toán', 'Tra cứu']) {
       expect(phanHe(nhan).getAttribute('aria-expanded'), nhan).not.toBeNull();
     }
-    for (const [nhan, href] of [['Hồ sơ chứng từ', '/hub/documents'], ['Quản lý văn thư', '/dispatches'], ['Kho lưu trữ', '/storage'], ['Cài đặt', '/settings']]) {
+    for (const [nhan, href] of [['Hồ sơ chứng từ', '/hub/documents'], ['Quản lý văn thư', '/dispatches'], ['Kho lưu trữ', '/storage']]) {
       expect(screen.getByRole('link', { name: nhan }).getAttribute('href'), nhan).toBe(href);
     }
+    expect(screen.queryByRole('link', { name: 'Cài đặt' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Quản trị' })).toBeNull();
   });
 
   it('chỉ mở phân hệ chứa màn hiện tại', () => {
@@ -59,7 +61,7 @@ describe('Sidebar gom phân hệ và màn con vào một cây', () => {
     fireEvent.click(phanHe('Tra cứu'));
     expect(screen.queryByRole('group', { name: 'Tín dụng' })).toBeNull();
     expect(within(screen.getByRole('group', { name: 'Tra cứu' })).getAllByRole('link').map(a => a.getAttribute('href')))
-      .toEqual(['/hub/mdsdv', '/hub/card-fees', '/tools/rate-quote', '/hub/cof', '/hub/quiz']);
+      .toEqual(['/hub/mdsdv', '/hub/card-fees', '/reference/service-fees', '/reference/blog', '/tools/rate-quote', '/hub/cof', '/hub/quiz']);
     fireEvent.click(phanHe('Tra cứu'));
     expect(screen.queryByRole('group')).toBeNull();
     expect(phanHe('Tra cứu').getAttribute('aria-expanded')).toBe('false');
@@ -72,22 +74,19 @@ describe('Sidebar gom phân hệ và màn con vào một cây', () => {
     expect(phanHe('Tổng quan').className).not.toContain('font-semibold');
   });
 
-  it('chỉ hiện Quản trị cho quản trị viên', () => {
+  it('không còn hiện Quản trị trong Sidebar vì đã dời lên Header', () => {
     dungLen('/dashboard', false);
     expect(screen.queryByRole('button', { name: 'Quản trị' })).toBeNull();
     cleanup();
     dungLen('/dashboard', true);
-    fireEvent.click(phanHe('Quản trị'));
-    const admin = within(screen.getByRole('group', { name: 'Quản trị' })).getByRole('link', { name: 'Tổng quan' });
-    expect(admin.getAttribute('href')).toBe('/admin');
-    expect(admin.getAttribute('target')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Quản trị' })).toBeNull();
   });
 
   it('mục ứng với đường dẫn hiện tại được đánh dấu aria-current', () => {
-    const { container } = dungLen('/settings');
+    const { container } = dungLen('/storage');
     const dangMo = container.querySelectorAll('[aria-current="page"]');
     expect(dangMo).toHaveLength(1);
-    expect(dangMo[0].getAttribute('href')).toBe('/settings');
+    expect(dangMo[0].getAttribute('href')).toBe('/storage');
   });
 });
 
@@ -101,7 +100,7 @@ describe('Sidebar giữ ngữ cảnh khách hàng', () => {
     const { container } = dungLen('/customers/55/loans');
     fireEvent.click(phanHe('Phân tích'));
     expect(container.querySelector('a[href="/tools/calculators"]')).toBeTruthy();
-    expect(container.querySelector('a[href="/settings"]')).toBeTruthy();
+    expect(container.querySelector('a[href="/tools/business-plan"]')).toBeTruthy();
   });
 
   it('chưa có khách thì mọi mục trỏ đường phẳng', () => {
@@ -169,23 +168,23 @@ describe('Sidebar mobile drawer behavior', () => {
 });
 
 describe('Sidebar lọc theo module của tài khoản', () => {
-  it('tài khoản chỉ có Văn thư chỉ thấy Văn thư và Cài đặt', () => {
+  it('tài khoản chỉ có Văn thư chỉ thấy Văn thư trên Sidebar', () => {
     modulesState.allowed = ['dispatch'];
-    const { container } = dungLen('/settings');
-    expect(hrefs(container)).toEqual(['/dispatches', '/settings']);
+    const { container } = dungLen('/dispatches');
+    expect(hrefs(container)).toEqual(['/dispatches']);
     expect(container.querySelectorAll('nav button')).toHaveLength(0);
   });
 
   it('phân hệ không còn màn nào thì bỏ cả mục lớn', () => {
     modulesState.allowed = ['dispatch'];
-    dungLen('/settings');
+    dungLen('/dispatches');
     expect(screen.queryByRole('button', { name: 'Phân tích' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Tín dụng' })).toBeNull();
   });
 
-  it('tài khoản không có module nào chỉ còn Cài đặt', () => {
+  it('tài khoản không có module nào thì Sidebar không có đường dẫn nào', () => {
     modulesState.allowed = [];
     const { container } = dungLen('/settings');
-    expect(hrefs(container)).toEqual(['/settings']);
+    expect(hrefs(container)).toEqual([]);
   });
 });

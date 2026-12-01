@@ -1,11 +1,11 @@
-﻿import { memo, useCallback } from 'react';
+import { memo, useCallback } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useSelectedCustomerId } from '../hooks/useSelectedCustomerId';
 import { useModules } from '../context/ModulesContext';
 import { useLang } from '../context/LanguageContext';
 import { useRailFlyout } from '../hooks/useRailFlyout';
 import {
-  WORKSPACE_SECTION_ICONS, visibleWorkspaceSections, workspaceItemOfPath, workspaceItemPath, workspaceSectionOfPath,
+  WORKSPACE_SECTION_ICONS, sidebarWorkspaceSections, workspaceItemOfPath, workspaceItemPath, workspaceSectionOfPath,
   type WorkspaceItem, type WorkspaceSectionId,
 } from '../lib/workspaceNavigation';
 import { PrimaryRailFlyout } from './PrimaryRailFlyout';
@@ -22,7 +22,7 @@ export const PrimaryRail = memo(({ isMasterAdmin = false }: { isMasterAdmin?: bo
   const flyout = useRailFlyout<WorkspaceSectionId>();
   const current = workspaceSectionOfPath(pathname);
   const activeId = workspaceItemOfPath(pathname)?.id;
-  const sections = visibleWorkspaceSections(allowed, isMasterAdmin);
+  const sections = sidebarWorkspaceSections(allowed, isMasterAdmin);
   const itemLabel = useCallback((item: WorkspaceItem) => item.labelKey ? t(item.labelKey) : item.label ?? '', [t]);
   const openSection = sections.find(s => s.id === flyout.openId && s.items.length > 1);
 

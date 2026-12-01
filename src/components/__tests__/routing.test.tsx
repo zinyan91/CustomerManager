@@ -100,6 +100,7 @@ describe('AppLayout dựng được trong bộ định tuyến', () => {
             <Routes>
               <Route element={<AppLayoutDuoiTest />}>
                 <Route path={ROUTE_OF.dashboard} element={<div>NOI DUNG MAN</div>} />
+                <Route path={ROUTE_OF.customers} element={<div>NOI DUNG MAN</div>} />
                 <Route path={ROUTE_OF.settings} element={<div>NOI DUNG MAN</div>} />
               </Route>
             </Routes>
@@ -116,9 +117,10 @@ describe('AppLayout dựng được trong bộ định tuyến', () => {
   });
 
   it('đổi đường dẫn thì thanh bên đánh dấu đúng mục', () => {
-    const { container } = dungLen(ROUTE_OF.settings);
+    const { container } = dungLen(ROUTE_OF.customers);
     const dangMo = container.querySelector('[aria-current="page"]');
     expect(dangMo).toBeTruthy();
+    expect(dangMo?.getAttribute('href')).toBe(ROUTE_OF.customers);
   });
 });
 

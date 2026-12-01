@@ -39,25 +39,16 @@ beforeEach(() => { localStorage.setItem('cm_sidebar_collapsed', 'false'); });
 afterEach(() => { state.allowed = null; state.role = 'master_admin'; localStorage.clear(); cleanup(); });
 
 describe('workspace shell navigation', () => {
-  it('opens administration in the current tab and keeps both menus active at user details', () => {
-    mount('/settings');
+  it('excludes administration and settings from rail/sidebar while CommandPalette keeps admin search', () => {
+    mount('/customers', true);
     const rail = screen.getByRole('navigation', { name: 'Phân hệ' });
     expect(document.querySelector('#app-sidebar a[href="/admin"]')).toBeNull();
-    const admin = within(rail).getByRole('link', { name: 'Quản trị' });
-    expect(admin.getAttribute('target')).toBeNull();
-    fireEvent.click(admin);
-    expect(screen.getByTestId('destination').textContent).toBe('/admin');
-    expect(within(screen.getByRole('group', { name: 'Quản trị' })).getAllByRole('link').map(link => link.getAttribute('href')))
-      .toEqual(['/admin', '/admin/users', '/admin/teams', '/admin/kpi', '/admin/transfer', '/admin/storage']);
-    fireEvent.click(within(document.querySelector('#app-sidebar') as HTMLElement).getByRole('link', { name: 'Người dùng' }));
+    expect(document.querySelector('#app-sidebar a[href="/settings"]')).toBeNull();
+    expect(within(rail).queryByRole('link', { name: 'Quản trị' })).toBeNull();
+    expect(within(rail).queryByRole('link', { name: 'Cài đặt' })).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText('Tìm kiếm phân hệ, hợp đồng, khoản vay...'), { target: { value: 'Người dùng' } });
+    fireEvent.keyDown(screen.getByPlaceholderText('Tìm kiếm phân hệ, hợp đồng, khoản vay...'), { key: 'Enter' });
     expect(screen.getByTestId('destination').textContent).toBe('/admin/users');
-    expect(admin.getAttribute('aria-current')).toBe('page');
-  });
-
-  it('keeps Người dùng selected when editing module access', () => {
-    mount('/admin/users/u1');
-    expect(document.querySelector('#app-sidebar [aria-current="page"]')?.getAttribute('href')).toBe('/admin/users');
-    expect(within(screen.getByRole('navigation', { name: 'Phân hệ' })).getByRole('link', { name: 'Quản trị' }).getAttribute('aria-current')).toBe('page');
   });
 
   it.each(['user_admin', 'user'] as AppRole[])('hides administrative navigation and search entries for %s', role => {
@@ -70,19 +61,12 @@ describe('workspace shell navigation', () => {
     expect(screen.queryByRole('button', { name: /Người dùng/ })).toBeNull();
   });
 
-  it('preserves only existing permitted tools for User Admin opening a direct admin URL', () => {
-    state.role = 'user_admin';
-    mount('/admin/users/u1');
-    const links = within(screen.getByRole('group', { name: 'Quản trị' })).getAllByRole('link').map(link => link.getAttribute('href'));
-    expect(links).toEqual(['/admin', '/admin/users', '/admin/transfer']);
-    expect(document.querySelector('nav[aria-label="Phân hệ"] a[href="/admin"]')).toBeNull();
-  });
-  it('opens Reference directly and exposes its lookup tools, including rate quote and cost of funds',()=>{
+  it('opens Reference directly and exposes its lookup tools, including rate quote, cost of funds, service fees and blog',()=>{
     mount('/dashboard');
     fireEvent.click(screen.getByRole('navigation',{name:'Phân hệ'}).querySelector('a[href="/hub/mdsdv"]')!);
     expect(screen.getByTestId('destination').textContent).toBe('/hub/mdsdv');
     const sidebar=screen.getByRole('group',{name:'Tra cứu'});
-    expect([...sidebar.querySelectorAll('a')].map(link=>link.getAttribute('href'))).toEqual(['/hub/mdsdv','/hub/card-fees','/tools/rate-quote','/hub/cof','/hub/quiz']);
+    expect([...sidebar.querySelectorAll('a')].map(link=>link.getAttribute('href'))).toEqual(['/hub/mdsdv','/hub/card-fees','/reference/service-fees','/reference/blog','/tools/rate-quote','/hub/cof','/hub/quiz']);
     expect(sidebar.querySelector('a[href="/hub"]')).toBeNull();
   });
   it('opens Team and KPI inside Overview in the sidebar without adding a rail entry', () => {

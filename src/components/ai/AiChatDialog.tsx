@@ -307,7 +307,7 @@ export function AiChatDialog({
 }
 
 /**
- * Nút Floating Action Button mở trợ lý AI ở góc màn hình
+ * Nút neo sát mép phải màn hình mở trợ lý AI, gọn gàng không che nội dung bảng
  */
 export function FloatingAiAssistantButton({ onClick }: { onClick: () => void }) {
   return (
@@ -315,12 +315,13 @@ export function FloatingAiAssistantButton({ onClick }: { onClick: () => void }) 
       type="button"
       onClick={onClick}
       aria-label="Trợ lý AI"
-      className="fixed bottom-5 right-5 z-40 p-3 bg-slate-900 hover:bg-slate-800 text-white rounded-full shadow-lg border border-slate-700 transition-transform hover:scale-105 active:scale-95 flex items-center gap-2 group cursor-pointer"
+      className="fixed right-0 bottom-16 z-30 h-9 pl-2.5 pr-2 rounded-l-full bg-panel/95 hover:bg-accent-soft text-accent border border-r-0 border-line-strong shadow-md flex items-center gap-1.5 group cursor-pointer transition-all duration-150 focus-visible:outline-2 focus-visible:outline-accent"
       title="Mở Trợ lý AI Tín dụng & Quản lý văn thư"
     >
-      <FelixAiAvatar size="sm" status="idle" showGlow={false} />
-      <span className="text-xs font-semibold pr-1 hidden sm:inline">Trợ lý AI</span>
-      <Sparkles className="w-3.5 h-3.5 text-teal-400 group-hover:animate-spin" />
+      <Sparkles className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+      <span className="max-w-0 overflow-hidden whitespace-nowrap text-xs font-semibold text-ink group-hover:max-w-[72px] group-focus-visible:max-w-[72px] transition-all duration-150">
+        Trợ lý AI
+      </span>
     </button>
   );
 }

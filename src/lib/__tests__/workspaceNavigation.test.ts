@@ -3,7 +3,7 @@ import { NAV_ITEMS } from '../navigation';
 import { HUB_TASKS } from '../hubTasks';
 import { MODULE_IDS, canOpenPath } from '../modules';
 import {
-  visibleWorkspaceSections, workspaceItemOfPath, workspaceItemPath, workspaceSectionOfPath,
+  sidebarWorkspaceSections, visibleWorkspaceSections, workspaceItemOfPath, workspaceItemPath, workspaceSectionOfPath,
   legacyHubDestination,
 } from '../workspaceNavigation';
 
@@ -69,6 +69,7 @@ describe('workspace navigation', () => {
     expect(sections.find(section => section.id === 'admin')?.items.map(item => workspaceItemPath(item, 55)))
       .toEqual(['/admin', '/admin/users', '/admin/teams', '/admin/kpi', '/admin/transfer', '/admin/storage']);
     expect(visibleWorkspaceSections(MODULE_IDS, false).some(section => section.id === 'admin')).toBe(false);
+    expect(sidebarWorkspaceSections(MODULE_IDS, true).some(section => section.id === 'admin' || section.id === 'system')).toBe(false);
     expect(workspaceItemOfPath('/admin/users/u1')?.id).toBe('admin-users');
     expect(workspaceItemOfPath('/administrator')).toBeUndefined();
   });

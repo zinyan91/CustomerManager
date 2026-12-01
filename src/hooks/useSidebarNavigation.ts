@@ -3,11 +3,9 @@ import { useLocation } from 'react-router';
 import { useLang } from '../context/LanguageContext';
 import { useModules } from '../context/ModulesContext';
 import { useSelectedCustomerId } from './useSelectedCustomerId';
-import { useAuth } from '../context/AuthContext';
-import { ADMIN_NAV } from '../lib/adminNav';
 import {
-  visibleWorkspaceSections, withWorkspaceSection, workspaceItemOfPath, workspaceSectionOfPath,
-  type WorkspaceSection, type WorkspaceSectionId,
+  sidebarWorkspaceSections, workspaceItemOfPath, workspaceSectionOfPath,
+  type WorkspaceSectionId,
 } from '../lib/workspaceNavigation';
 
 interface SidebarNavigationOptions {
@@ -21,24 +19,10 @@ export function useSidebarNavigation({ isOpenMobile, onCloseMobile, isMasterAdmi
   const { pathname } = useLocation();
   const customerId = useSelectedCustomerId();
   const { allowed } = useModules();
-  const { can } = useAuth();
   const asideRef = useRef<HTMLElement>(null);
-  const sections = useMemo(() => visibleWorkspaceSections(allowed, isMasterAdmin), [allowed, isMasterAdmin]);
+  const groups = useMemo(() => sidebarWorkspaceSections(allowed, isMasterAdmin), [allowed, isMasterAdmin]);
   const currentSection = workspaceSectionOfPath(pathname);
   const activeId = workspaceItemOfPath(pathname)?.id;
-  const canManageUsers = can('user.manage');
-  const groups = useMemo(() => {
-    if (currentSection !== 'admin' || !canManageUsers) return sections;
-    const adminSection: WorkspaceSection = {
-      id: 'admin', label: 'Quản trị',
-      items: ADMIN_NAV.filter(item => !item.capability || can(item.capability)).map(item => ({
-        id: item.id === 'overview' ? 'admin' : `admin-${item.id}`,
-        screenId: 'admin' as const, path: item.path, icon: item.icon,
-        label: item.label, keywords: [item.label], task: true,
-      })),
-    };
-    return withWorkspaceSection(sections, adminSection);
-  }, [sections, currentSection, canManageUsers, can]);
 
   // Chuyển sang phân hệ khác thì mở phân hệ đó, bỏ lựa chọn đóng/mở cũ
   const [opened, setOpened] = useState<{ route?: WorkspaceSectionId; id?: WorkspaceSectionId }>({ route: currentSection, id: currentSection });

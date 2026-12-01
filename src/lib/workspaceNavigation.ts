@@ -130,6 +130,13 @@ export function visibleWorkspaceSections(allowed: readonly ModuleId[], isMasterA
   })).filter(section => section.items.length > 0);
 }
 
+/** Danh sách phân hệ hiển thị ở thanh bên trái (Quản trị và Cài đặt đã chuyển lên Header). */
+export function sidebarWorkspaceSections(allowed: readonly ModuleId[], isMasterAdmin: boolean): WorkspaceSection[] {
+  return visibleWorkspaceSections(allowed, isMasterAdmin).filter(
+    section => section.id !== 'admin' && section.id !== 'system',
+  );
+}
+
 export function withWorkspaceSection(sections: WorkspaceSection[], section: WorkspaceSection): WorkspaceSection[] {
   const order: readonly string[] = WORKSPACE_SECTIONS.map(entry => entry.id);
   return [...sections.filter(entry => entry.id !== section.id), section]

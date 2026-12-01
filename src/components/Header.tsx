@@ -1,16 +1,14 @@
-import { useEffect, useState, useCallback, memo } from 'react';
+import { useCallback, memo } from 'react';
 import { useNavigate } from 'react-router';
 import { useTheme } from '../context/ThemeContext';
-import {
-  Sun, Moon, Menu, X, LogOut, ShieldCheck, User, Search,
-} from 'lucide-react';
+import { Sun, Moon, Menu, X, Search } from 'lucide-react';
 import { Logo } from './Logo';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LanguageContext';
 import { LANGS, LANG_SWITCH_ENABLED } from '../lib/i18n';
-import { useApiHealth } from '../hooks/useApiHealth';
 import { useConfirm } from '../context/ConfirmContext';
-import { UserScopeSelector } from './common/UserScopeSelector';
+import { HeaderAdminMenu } from './header/HeaderAdminMenu';
+import { HeaderAccountMenu } from './header/HeaderAccountMenu';
 
 interface HeaderProps {
   onToggleMobileMenu?: () => void;
@@ -21,10 +19,8 @@ interface HeaderProps {
 
 export const Header = memo<HeaderProps>(({ onToggleMobileMenu, onOpenCommandPalette, isMobileMenuOpen = false, showUserScope = true }) => {
   const { theme, toggleTheme } = useTheme();
-  const { user, role, fullName, isAdmin, signOut } = useAuth();
+  const { signOut } = useAuth();
   const { lang, setLang, t } = useLang();
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
-  const { reachable } = useApiHealth();
   const confirm = useConfirm();
 
   let navigate: (path: string) => void = () => {};
@@ -32,19 +28,8 @@ export const Header = memo<HeaderProps>(({ onToggleMobileMenu, onOpenCommandPale
     const nav = useNavigate();
     navigate = nav;
   } catch {
-    // fallback if rendered outside Router in tests
+    // Cho phép render ngoài Router trong unit test đơn lẻ
   }
-
-  useEffect(() => {
-    const len = () => setIsOnline(true);
-    const xuong = () => setIsOnline(false);
-    window.addEventListener('online', len);
-    window.addEventListener('offline', xuong);
-    return () => {
-      window.removeEventListener('online', len);
-      window.removeEventListener('offline', xuong);
-    };
-  }, []);
 
   const handleSignOut = useCallback(async () => {
     const ok = await confirm({
@@ -58,24 +43,17 @@ export const Header = memo<HeaderProps>(({ onToggleMobileMenu, onOpenCommandPale
     }
   }, [confirm, t, signOut]);
 
-  const roleLabel = role === 'master_admin'
-    ? 'Master Admin'
-    : role === 'user_admin'
-    ? 'User Admin'
-    : role === 'user'
-    ? t('header.roleBanker')
-    : t('header.roleNone');
-
-  const ghostButton = 'p-1.5 rounded-xl text-ink-faint hover:text-ink hover:bg-panel-muted/80 transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer';
+  const iconButton =
+    'p-2 rounded-xl border border-line/70 bg-surface/70 hover:bg-surface hover:border-accent/50 text-ink-muted hover:text-ink transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer';
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-40 h-[56px] px-4 md:px-6 flex items-center justify-between bg-panel border-b border-line/70 shadow-xs">
-      {/* Trái: Menu Nút + Brand Logo Capsule */}
+    <header className="fixed top-0 left-0 right-0 z-40 h-[56px] px-4 md:px-6 flex items-center justify-between gap-3 bg-panel border-b border-line/70 shadow-xs">
+      {/* Trái: Nút menu mobile + Thương hiệu */}
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
           onClick={onToggleMobileMenu}
-          className={`md:hidden ${ghostButton}`}
+          className={`md:hidden ${iconButton}`}
           aria-label={isMobileMenuOpen ? t('header.closeMenu') : t('header.openMenu')}
         >
           {isMobileMenuOpen ? <X className="w-4 h-4 text-accent" /> : <Menu className="w-4 h-4" />}
@@ -96,7 +74,7 @@ export const Header = memo<HeaderProps>(({ onToggleMobileMenu, onOpenCommandPale
         </button>
       </div>
 
-      {/* Giữa: Ô tìm kiếm nhanh dạng thanh nổi gọn gàng */}
+      {/* Giữa: Ô tìm kiếm nhanh */}
       {onOpenCommandPalette && (
         <button
           type="button"
@@ -114,13 +92,13 @@ export const Header = memo<HeaderProps>(({ onToggleMobileMenu, onOpenCommandPale
         </button>
       )}
 
-      {/* Phải: Cụm Công Cụ Điều Hành Capsule */}
-      <div className="flex items-center gap-2 md:gap-3">
+      {/* Phải: Quản trị + Ngôn ngữ + Sáng/Tối + Dropdown Tài khoản */}
+      <div className="flex items-center gap-2 shrink-0">
         {onOpenCommandPalette && (
           <button
             type="button"
             onClick={onOpenCommandPalette}
-            className={`sm:hidden ${ghostButton}`}
+            className={`sm:hidden ${iconButton}`}
             title="Mở tìm kiếm nhanh (Ctrl + K)"
             aria-label="Tìm kiếm nhanh"
           >
@@ -128,29 +106,8 @@ export const Header = memo<HeaderProps>(({ onToggleMobileMenu, onOpenCommandPale
           </button>
         )}
 
-        {/* Bộ chọn tài khoản quản trị dữ liệu theo User (chỉ hiển thị cho Admin) */}
-        {showUserScope && <UserScopeSelector className="hidden sm:block" />}
+        <HeaderAdminMenu />
 
-        {/* Chấm Trực Tuyến Live Pulse */}
-        <div className="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-xl bg-surface/50 border border-line/50 text-xs">
-          <span className="relative flex h-2 w-2">
-            {!isOnline ? (
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-neg" />
-            ) : !reachable ? (
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-warn" />
-            ) : (
-              <>
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pos opacity-60" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-pos" />
-              </>
-            )}
-          </span>
-          <span className={`text-[11px] font-semibold ${!isOnline ? 'text-neg' : !reachable ? 'text-warn' : 'text-ink-muted'}`}>
-            {!isOnline ? t('header.offline') : !reachable ? t('header.serverUnreachable') : t('header.online')}
-          </span>
-        </div>
-
-        {/* Bộ chuyển Ngôn Ngữ */}
         {LANG_SWITCH_ENABLED && (
           <div
             className="hidden sm:inline-flex rounded-xl border border-line/60 bg-surface/60 p-0.5 overflow-hidden"
@@ -173,35 +130,17 @@ export const Header = memo<HeaderProps>(({ onToggleMobileMenu, onOpenCommandPale
           </div>
         )}
 
-        {/* Nút Đổi Theme */}
         <button
           type="button"
           onClick={toggleTheme}
-          className={ghostButton}
+          className={iconButton}
           aria-label={t('header.toggleTheme')}
           title={theme === 'dark' ? t('header.lightMode') : t('header.darkMode')}
         >
           {theme === 'dark' ? <Sun className="w-4 h-4 text-warn" /> : <Moon className="w-4 h-4 text-accent" />}
         </button>
 
-        {/* Thông Tin Người Dùng */}
-        <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-xl bg-surface/50 border border-line/50 text-xs text-ink-muted max-w-[260px]">
-          {isAdmin ? <ShieldCheck className="w-3.5 h-3.5 text-accent" /> : <User className="w-3.5 h-3.5 text-ink-faint" />}
-          <span className="truncate text-ink font-semibold" title={user?.email ?? undefined}>
-            {fullName || user?.email}
-          </span>
-          <span className="text-ink-faint text-[10px]">· {roleLabel}</span>
-        </div>
-
-        {/* Nút Đăng Xuất */}
-        <button
-          type="button"
-          onClick={handleSignOut}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs text-ink-muted hover:text-neg hover:bg-neg-soft/30 transition-all duration-150 cursor-pointer"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline text-xs font-semibold">{t('header.signOut')}</span>
-        </button>
+        <HeaderAccountMenu showUserScope={showUserScope} onSignOut={handleSignOut} />
       </div>
     </header>
   );

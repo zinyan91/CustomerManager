@@ -28,6 +28,8 @@ const AdminTeamsView = lazy(() => import('./components/views/AdminTeamsView').th
 const AdminKpiDataView = lazy(() => import('./components/views/AdminKpiDataView').then(m => ({ default: m.AdminKpiDataView })));
 const DispatchManagementView = lazy(() => import('./components/views/DispatchManagementView').then(m => ({ default: m.DispatchManagementView })));
 const CardPolicyLookupView = lazy(() => import('./components/views/CardPolicyLookupView').then(m => ({ default: m.CardPolicyLookupView })));
+const ServiceFeeLookupView = lazy(() => import('./components/views/ServiceFeeLookupView').then(m => ({ default: m.ServiceFeeLookupView })));
+const BlogView = lazy(() => import('./components/views/BlogView').then(m => ({ default: m.BlogView })));
 const CalculatorView = lazy(() => import('./components/views/CalculatorView').then(m => ({ default: m.CalculatorView })));
 const MdsdvLookupView = lazy(() => import('./components/views/MdsdvLookupView').then(m => ({ default: m.MdsdvLookupView })));
 const RateQuoteView = lazy(() => import('./components/views/RateQuoteView').then(m => ({ default: m.RateQuoteView })));
@@ -121,6 +123,8 @@ export function App() {
         <Route path={ROUTE_OF.settings} element={<Suspense fallback={<ViewSkeleton />}><SettingsView /></Suspense>} />
 
 
+        <Route path={ROUTE_OF['service-fees']} element={<Suspense fallback={<ViewSkeleton />}><ServiceFeeLookupView /></Suspense>} />
+        <Route path={ROUTE_OF.blog} element={<Suspense fallback={<ViewSkeleton />}><BlogView /></Suspense>} />
         <Route path={ROUTE_OF.templates} element={<Navigate to="/hub/documents" replace />} />
         <Route path={ROUTE_OF.mdsdv} element={<Navigate to="/hub/mdsdv" replace />} />
         <Route path={ROUTE_OF['card-policies']} element={<Navigate to="/hub/card-fees" replace />} />

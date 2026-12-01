@@ -1,0 +1,270 @@
+import type { BeautifulAccountRow, FeeSection } from './types';
+
+export const SERVICE_FEE_SOURCE = {
+  decision: '2932/2026/QĐ-BĐH',
+  issuedDate: '24/08/2026',
+  effectiveFrom: '01/09/2026',
+  replaces: '2760/2026/QĐ-BĐH ngày 10/08/2026',
+  signer: 'Phó Tổng Giám đốc phụ trách điều hành Phạm Linh',
+} as const;
+
+export const GENERAL_PRINCIPLES: readonly { title: string; bullets: readonly string[] }[] = [
+  {
+    title: 'Thuế Giá trị gia tăng (GTGT / VAT)',
+    bullets: [
+      'Biểu phí chưa bao gồm thuế GTGT, ngoại trừ:',
+      'Phụ lục 05 (Tín dụng KHCN) và Phụ lục 06 (Bảo lãnh cá nhân trong nước): KHÔNG thu thuế GTGT (thuộc đối tượng không chịu thuế theo TT 219/2013/TT-BTC và NĐ 209/2013/NĐ-CP).',
+      'Phụ lục 07 (Dịch vụ Thẻ): ĐÃ bao gồm thuế GTGT.',
+    ],
+  },
+  {
+    title: 'Phí cam kết rút vốn (Khoản 1.c)',
+    bullets: [
+      'Thu từ thời điểm thỏa thuận cho vay có hiệu lực đến ngày giải ngân/sử dụng HM tín dụng lần đầu.',
+      'Áp dụng: khi lần rút vốn/giải ngân/sử dụng HM lần đầu của HĐTD sau 15 ngày làm việc kể từ ngày ký HĐTD (thu 1 lần lúc giải ngân/sử dụng HM lần đầu, gồm rút vốn, phát hành BL, L/C, chiết khấu).',
+      'Miễn/loại trừ: vay cầm cố TTK/HĐTG/trái phiếu/GTCG do Vietbank phát hành; thẻ tín dụng; thấu chi TKTT; ứng trước tiền bán chứng khoán; tái cấp HMTD còn dư nợ cũ; vay phục vụ đời sống CBNV/người thân CBNV; rút vốn trong vòng 15 ngày làm việc kể từ ngày ký HĐTD.',
+    ],
+  },
+  {
+    title: 'Kiểm soát thu phí & Nguyên tắc chung',
+    bullets: [
+      'TT.VHTD kiểm soát Phiếu thu phí khi kiểm soát giải ngân; nếu chưa thu phí theo quy định có quyền từ chối nhận hồ sơ trên CDM.',
+      'Phát sinh điện phí, bưu phí: thu thêm theo chi phí thực tế; tỷ lệ phí nhỏ hơn mức tối thiểu thì áp mức tối thiểu.',
+      'Phí bằng ngoại tệ nếu thu bằng VND tính theo tỷ giá bán ngoại tệ của Vietbank tại thời điểm thu phí (tỷ giá khách hàng).',
+      'Phí định kỳ tháng/quý/năm tính tròn kỳ; phí bảo lãnh trong nước tính tròn tháng (≤15 ngày tròn ½ tháng; >15 ngày tròn 1 tháng [30 ngày]).',
+      'Không hoàn lại phí dịch vụ đã thu nếu khách hàng yêu cầu hủy bỏ lệnh. Liên hệ: Phòng Sản phẩm – Khối Bán lẻ.',
+    ],
+  },
+];
+
+export const SMS_CHANGE_HIGHLIGHT = {
+  title: 'Điểm thay đổi so với Biểu phí cũ (QĐ 2760/2026/QĐ-BĐH ngày 10/08/2026)',
+  appendix: 'Phụ lục 04 — Biểu phí dịch vụ Ngân hàng điện tử KHCN',
+  item: 'Phí dịch vụ SMS banking (Thông báo biến động số dư qua tin nhắn SMS)',
+  oldFee: '10.000 VND/tháng/TK/SĐT',
+  newRules: [
+    'Số lượng tin nhắn/tháng/TK/thuê bao ≤ 20 SMS: 15.000 VNĐ/tháng/TK/thuê bao.',
+    'Số lượng tin nhắn/tháng/TK/thuê bao > 20 SMS: 15.000 VNĐ/tháng/TK/thuê bao + 800 VNĐ cho mỗi tin nhắn vượt (từ tin thứ 21 trở lên).',
+    'Mức phí tối đa/tháng/TK/thuê bao: 200.000 VNĐ (chưa bao gồm VAT).',
+    'Áp dụng từ kỳ thu phí tháng 10/2026, căn cứ số tin nhắn phát sinh tháng T-1. (Riêng 02–05/09/2026 giữ mức 10.000 VND/tháng/TK/SĐT).',
+  ],
+  example: 'Ví dụ: Tháng 09/2026 phát sinh 258 SMS → 15.000 + 238 × 800 = 205.400 VNĐ → Mức thu từ KH bị chặn trần còn 200.000 VNĐ/tháng (chưa VAT).',
+} as const;
+
+export const PL01_BEAUTIFUL_ACCOUNTS: readonly BeautifulAccountRow[] = [
+  { length: '4 chữ số', freeDigits: '3 chữ số', thanTaiLocPhat: '-', same6789: '150', sameOthers: '100', sanh: '150', lap: '-', tienLuiDoi: '-', soiGuong: '-', tamHoaThanTaiLocPhat: '-', tamHoaKhac: '-', honHop: '-', ngaySinh: '-', khac: 'Thỏa thuận' },
+  { length: '4 chữ số', freeDigits: '4 chữ số', thanTaiLocPhat: '300 (*)', same6789: '300 (*)', sameOthers: '200', sanh: '300 (*)', lap: '200 (*)', tienLuiDoi: '200 (*)', soiGuong: '150 (*)', tamHoaThanTaiLocPhat: '-', tamHoaKhac: '-', honHop: '80', ngaySinh: '-', khac: 'Thỏa thuận' },
+  { length: '8 chữ số', freeDigits: '4 chữ số', thanTaiLocPhat: '5', same6789: '5', sameOthers: '3', sanh: '5', lap: '3', tienLuiDoi: '3', soiGuong: '2', tamHoaThanTaiLocPhat: '-', tamHoaKhac: '-', honHop: '-', ngaySinh: '-', khac: 'Thỏa thuận' },
+  { length: '8 chữ số', freeDigits: '5 chữ số', thanTaiLocPhat: '-', same6789: '10', sameOthers: '5', sanh: '10', lap: '-', tienLuiDoi: '-', soiGuong: '-', tamHoaThanTaiLocPhat: '-', tamHoaKhac: '-', honHop: '-', ngaySinh: '-', khac: 'Thỏa thuận' },
+  { length: '8 chữ số', freeDigits: '6 chữ số', thanTaiLocPhat: '30', same6789: '30', sameOthers: '20', sanh: '30', lap: '20', tienLuiDoi: '20', soiGuong: '15', tamHoaThanTaiLocPhat: '50', tamHoaKhac: '30', honHop: '-', ngaySinh: '-', khac: 'Thỏa thuận' },
+  { length: '8 chữ số', freeDigits: '7 chữ số', thanTaiLocPhat: '-', same6789: '100', sameOthers: '50', sanh: '100', lap: '-', tienLuiDoi: '-', soiGuong: '-', tamHoaThanTaiLocPhat: '-', tamHoaKhac: '-', honHop: '-', ngaySinh: '-', khac: 'Thỏa thuận' },
+  { length: '8 chữ số', freeDigits: '8 chữ số', thanTaiLocPhat: '200 (*)', same6789: '200 (*)', sameOthers: '150', sanh: '200 (*)', lap: '150', tienLuiDoi: '150', soiGuong: '100', tamHoaThanTaiLocPhat: '200 (*)', tamHoaKhac: '100', honHop: '50', ngaySinh: '0.5', khac: 'Thỏa thuận' },
+  { length: '10 chữ số', freeDigits: '4 chữ số', thanTaiLocPhat: '2', same6789: '2', sameOthers: '1', sanh: '2', lap: '1', tienLuiDoi: '1', soiGuong: '0.5', tamHoaThanTaiLocPhat: '-', tamHoaKhac: '-', honHop: '-', ngaySinh: '-', khac: 'Thỏa thuận' },
+  { length: '10 chữ số', freeDigits: '5 chữ số', thanTaiLocPhat: '-', same6789: '5', sameOthers: '3', sanh: '5', lap: '-', tienLuiDoi: '-', soiGuong: '-', tamHoaThanTaiLocPhat: '-', tamHoaKhac: '-', honHop: '-', ngaySinh: '-', khac: 'Thỏa thuận' },
+  { length: '10 chữ số', freeDigits: '6 chữ số', thanTaiLocPhat: '20', same6789: '15', sameOthers: '10', sanh: '15', lap: '10', tienLuiDoi: '10', soiGuong: '5', tamHoaThanTaiLocPhat: '15', tamHoaKhac: '10', honHop: '-', ngaySinh: '-', khac: 'Thỏa thuận' },
+  { length: '10 chữ số', freeDigits: '7 chữ số', thanTaiLocPhat: '-', same6789: '30', sameOthers: '20', sanh: '30', lap: '-', tienLuiDoi: '-', soiGuong: '-', tamHoaThanTaiLocPhat: '-', tamHoaKhac: '-', honHop: '-', ngaySinh: '-', khac: 'Thỏa thuận' },
+  { length: '10 chữ số', freeDigits: '8 chữ số', thanTaiLocPhat: '100', same6789: '100', sameOthers: '50', sanh: '100', lap: '50', tienLuiDoi: '50', soiGuong: '30', tamHoaThanTaiLocPhat: '100', tamHoaKhac: '50', honHop: '-', ngaySinh: '-', khac: 'Thỏa thuận' },
+  { length: '10 chữ số', freeDigits: '9 chữ số', thanTaiLocPhat: '-', same6789: '150', sameOthers: '100', sanh: '150', lap: '-', tienLuiDoi: '-', soiGuong: '-', tamHoaThanTaiLocPhat: '100', tamHoaKhac: '50', honHop: '-', ngaySinh: '-', khac: 'Thỏa thuận' },
+  { length: '10 chữ số', freeDigits: '10 chữ số', thanTaiLocPhat: '200 (*)', same6789: '200 (*)', sameOthers: '150', sanh: '200 (*)', lap: '150', tienLuiDoi: '150', soiGuong: '100', tamHoaThanTaiLocPhat: '150 (*)', tamHoaKhac: '100', honHop: '40', ngaySinh: '-', khac: 'Thỏa thuận' },
+  { length: '12 chữ số', freeDigits: '12 chữ số', thanTaiLocPhat: '-', same6789: '-', sameOthers: '-', sanh: '-', lap: '-', tienLuiDoi: '-', soiGuong: '-', tamHoaThanTaiLocPhat: '-', tamHoaKhac: '-', honHop: '-', ngaySinh: '-', khac: 'Thỏa thuận' },
+];
+
+export const PL01_NOTES: readonly string[] = [
+  'Đơn vị tính trong bảng: triệu đồng (mức phí niêm yết; mức phí thỏa thuận áp dụng cao hơn mức niêm yết).',
+  '(*) Các loại số đẹp thuộc kho VIP (liên hệ Phòng Sản phẩm – BP. Huy động & dịch vụ để xử lý).',
+  '(**) Số hỗn hợp: với TK 4 chữ số là trường hợp còn lại ngoài các yếu tố đã liệt kê; với TK ≥ 8 chữ số là dãy số ghép từ 2 yếu tố số đẹp kết hợp.',
+  '(***) Ngày sinh: cấu trúc DD.MM.YYYY.',
+  'Ví dụ: TK 10 chữ số có số sảnh 123456 (123456.xxxx hoặc xxxx.123456) → giá 15 triệu; nếu xxxx là 6868 (số lộc phát) → cấu thành từ số sảnh + số lộc phát → giá 40 triệu.',
+  'TK 4, 8, 10 chữ số mở trên Smart Teller (TB 126/2026/TB-TGĐ); TK 12 chữ số mở trên FBE tại màn hình Open Account KHCN.',
+];
+
+export const PL02_SECTIONS: readonly FeeSection[] = [
+  {
+    id: 'pl02-a',
+    appendix: 'pl02',
+    title: 'A. Dịch vụ Tài khoản thanh toán (TKTT)',
+    columns: { itemLabel: 'Giao dịch', customerLabel: 'Khách hàng cá nhân', staffLabel: 'CBNV (*)' },
+    rows: [
+      { stt: 'I.1', item: 'Phí mở Tài khoản (tính theo cùng loại tiền tệ, trạng thái khác Close; TK đồng sở hữu chỉ thu người đứng tên TK chính)', customerFee: 'TK đầu tiên: Miễn phí · TK thứ 2 trở đi: 20.000 VND / 2 USD / 2 EUR/TK (hoặc ngoại tệ tương đương)' },
+      { stt: 'I.2', item: 'Số dư tối thiểu trên TKTT VND', customerFee: 'TKTT thường / VB 4.0: 50.000 VND/TK · TKTT VB 4.0 Ultra: Không quy định', staffFee: 'Không quy định' },
+      { stt: 'I.2', item: 'Số dư tối thiểu trên TKTT ngoại tệ', customerFee: '2 USD / 2 EUR hoặc ngoại tệ khác tương đương', staffFee: 'Không quy định' },
+      { stt: 'I.3', item: 'Phí Quản lý TK Thấu chi', customerFee: '0,1% × Hạn mức thấu chi (TT: 100.000 VND/TK; TĐ: 1.000.000 VND/TK)', staffFee: 'Miễn phí CBNV (*) / người thân CBNV (**)' },
+      { stt: 'I.4', item: 'Phí Quản lý TKTT', customerFee: 'Miễn phí' },
+      { stt: 'I.5', item: 'Phí tham gia TK VB 4.0', customerFee: 'Miễn phí' },
+      { stt: 'I.6', item: 'Phí duy trì dịch vụ TKTT', customerFee: 'TKTT thường: Miễn phí · VB 4.0: SDBQ ≥ 2 triệu miễn phí, < 2 triệu thu 9.000 VND/TK/tháng · VB 4.0 Ultra: SDBQ ≥ 10 triệu miễn phí, < 10 triệu thu 50.000 VND/TK/tháng' },
+      { stt: 'I.7', item: 'Ủy quyền TKTT', customerFee: '50.000 VND / 2 USD / 2 EUR/TK' },
+      { stt: 'I.8', item: 'Đóng TKTT trong vòng 12 tháng kể từ ngày mở (trừ VB 4.0 Ultra, TKTT thấu chi); đóng/hủy VB 4.0 Ultra trong 3 tháng kể từ ngày mở/chuyển đổi', customerFee: '50.000 VND hoặc ngoại tệ khác tương đương', staffFee: 'Miễn phí' },
+      { stt: 'II.1.1', item: 'Nộp tiền mặt VND vào TKTT — Chính chủ', customerFee: 'Miễn phí', staffFee: 'Miễn phí' },
+      { stt: 'II.1.1', item: 'Nộp tiền mặt VND vào TKTT — Khác chủ TK', customerFee: 'Cùng tỉnh/TP: Miễn phí · Khác tỉnh/TP: 0,03%/số tiền GD (TT: 10.000 VND; TĐ: 1.000.000 VND)', staffFee: 'Miễn phí' },
+      { stt: 'II.1.2', item: 'Nộp tiền mặt ngoại tệ vào TKTT — USD', customerFee: 'Tờ ≥ 50 USD: 0,15%/số tiền (TT: 2 USD) · Tờ ≤ 50 USD: 0,3%/số tiền (TT: 3 USD)' },
+      { stt: 'II.1.2', item: 'Nộp tiền mặt ngoại tệ vào TKTT — EUR / Ngoại tệ khác', customerFee: 'EUR: 0,4%/số tiền (TT: 3 EUR) · Ngoại tệ khác: 1%/số tiền (TT: 4 USD hoặc tương đương)' },
+      { stt: 'II.2.1', item: 'Rút tiền VND từ TKTT (cùng tỉnh/TP vs khác tỉnh/TP nơi mở TK)', customerFee: 'Cùng tỉnh/TP: Miễn phí · Khác tỉnh/TP: 0,03%/số tiền GD (TT: 10.000 VND; TĐ: 1.000.000 VND). Miễn phí nếu rút để gửi TK có kỳ hạn, trả nợ VB, giải ngân, Payroll, chuyển trả đối tác tại VB', staffFee: 'Miễn phí' },
+      { stt: 'II.2.2', item: 'Rút tiền ngoại tệ từ TKTT', customerFee: 'USD: 0,3% (TT: 5 USD) · EUR: 0,3% (TT: 5 EUR) · Ngoại tệ khác: 1% (TT: 10 USD) · Rút/nhận bằng VND quy đổi: Miễn phí' },
+    ],
+  },
+  {
+    id: 'pl02-b',
+    appendix: 'pl02',
+    title: 'B. Dịch vụ Tiền gửi (VND và Ngoại tệ)',
+    columns: { itemLabel: 'Giao dịch', customerLabel: 'Khách hàng cá nhân', staffLabel: 'CBNV (*)' },
+    rows: [
+      { stt: '1', item: 'Nộp tiền mặt vào Thẻ tiết kiệm (TTK)', customerFee: 'Miễn phí' },
+      { stt: '2', item: 'Rút tiền mặt từ TTK/HĐTG (VND)', customerFee: 'Miễn phí (Lưu ý: nộp tiền mặt mở TTK rồi rút/tất toán trong 2 ngày làm việc phải nộp thêm phí kiểm đếm theo mục E)' },
+      { stt: '2', item: 'Rút tiền mặt từ TTK/HĐTG (Ngoại tệ)', customerFee: 'USD: 0,3% (TT: 5 USD) · Ngoại tệ khác: 1% (TT: 10 USD). Miễn phí sau 7 ngày kể từ ngày ghi Có vào TTK' },
+      { stt: '3', item: 'Phí chuyển giao trên Sàn chuyển giao — TTK/HĐTG', customerFee: 'Phí chuyển giao: 100.000 VND/TK/lần · Phí nhận chuyển giao: 100.000 VND/TK/lần' },
+      { stt: '3', item: 'Phí chuyển giao trên Sàn chuyển giao — CCTG', customerFee: 'Phí chuyển giao: Miễn phí · Phí nhận chuyển giao: Miễn phí' },
+      { stt: '4', item: 'Phí cấp lại TTK/HĐTG/CCTG', customerFee: '50.000 VND / 2 USD / 2 EUR/TK/lần (Miễn phí với TTK/CCTG cấp lại trên Sàn chuyển giao)', staffFee: 'Miễn phí' },
+      { stt: '5', item: 'Phí chuyển nhượng TTK/HĐTG', customerFee: '50.000 VND / 2 USD / 2 EUR/TK' },
+      { stt: '6', item: 'Phí thông báo mất TTK/HĐTG/CCTG', customerFee: '100.000 VND / 3 USD / 3 EUR/TK' },
+      { stt: '7', item: 'Phí ủy quyền TTK/HĐTG (tại hoặc ngoài hệ thống Vietbank)', customerFee: '50.000 VND / 2 USD / 2 EUR/TK/lần (Ủy quyền > 10 TK/lần: tối đa 500.000 VND/lần)' },
+      { stt: '8', item: 'Phí SMS biến động số dư TTK/HĐTG', customerFee: 'Kỳ hạn ≤ 1 năm: 20.000 VND/TTK · Kỳ hạn > 1 năm: 30.000 VND/TTK · TTK nộp tiền tích lũy: 30.000 VND/TTK/năm' },
+      { stt: '9', item: 'Phí SMS biến động số dư CCTG', customerFee: '20.000 VND/CCTG/năm' },
+      { stt: '10', item: 'Phí thực hiện giao dịch khác về tiền gửi', customerFee: 'Thỏa thuận (TT: 50.000 VND / 2 USD / 2 EUR/lần)', staffFee: 'Miễn phí' },
+    ],
+  },
+  {
+    id: 'pl02-c',
+    appendix: 'pl02',
+    title: 'C. Dịch vụ Nhận tiền, Chuyển tiền trong nước',
+    columns: { itemLabel: 'Giao dịch', customerLabel: 'Khách hàng cá nhân', staffLabel: 'CBNV (*)' },
+    rows: [
+      { stt: 'I.1', item: 'Nhận tiền VND bằng tài khoản', customerFee: 'Miễn phí' },
+      { stt: 'I.1', item: 'Nhận tiền VND bằng CMND/CCCD (miễn phí nếu gửi TK/HĐTG tại Vietbank)', customerFee: 'Trong hệ thống cùng tỉnh/TP: Miễn phí · Khác tỉnh/TP: 0,03% (TT: 15.000; TĐ: 500.000 VND) · Ngoài hệ thống: 0,03% (TT: 20.000; TĐ: 1.000.000 VND)' },
+      { stt: 'I.2', item: 'Nhận ngoại tệ mặt bằng CMND/CCCD/Passport (miễn phí nếu gửi TK ≥7 ngày hoặc qua Western Union/MoneyGram)', customerFee: '0,15%/số tiền GD (TT: 2 USD; TĐ: 200 USD)' },
+      { stt: 'II.1', item: 'Chuyển tiền VND bằng tiền mặt', customerFee: '0,03%/số tiền GD (TT: 15.000 VND/GD; TĐ: 1.000.000 VND/GD)', staffFee: '5.000 VND/GD' },
+      { stt: 'II.2.1', item: 'Chuyển tiền bằng TK trong hệ thống Vietbank', customerFee: 'Nhận bằng TK: Miễn phí · Nhận bằng CMND/CCCD: 0,03% (TT: 15.000; TĐ: 1.000.000 VND)', staffFee: '5.000 VND/GD (nếu nhận CMND)' },
+      { stt: 'II.2.2', item: 'Chuyển tiền ngoài hệ thống — Chuyển khoản thông thường', customerFee: '0,025%/số tiền GD (TT: 15.000 VND/GD; TĐ: 1.000.000 VND/GD)', staffFee: '5.000 VND/GD' },
+      { stt: 'II.2.2', item: 'Chuyển tiền ngoài hệ thống — Chuyển khoản nhanh NAPAS', customerFee: '0,02%/số tiền GD (TT: 10.000 VND/GD; TĐ: 100.000 VND/GD)', staffFee: '≤ 500.000 VND: Miễn phí · > 500.000 VND: 2.000 VND/GD' },
+      { stt: 'II.3', item: 'Phí tra soát / tu chỉnh / hủy lệnh chuyển tiền VND', customerFee: '20.000 VND/GD' },
+      { stt: 'III.1', item: 'Chuyển tiền trong nước bằng ngoại tệ — Trong hệ thống', customerFee: 'Miễn phí' },
+      { stt: 'III.2', item: 'Chuyển tiền trong nước bằng ngoại tệ — Ngoài hệ thống', customerFee: '0,05%/số tiền GD (TT: 3 USD/EUR/GD; TĐ: 50 USD/EUR/GD)' },
+      { stt: 'III.3', item: 'Tra soát / tu chỉnh / hủy lệnh chuyển tiền ngoại tệ', customerFee: '3 USD/EUR/GD hoặc ngoại tệ tương đương' },
+    ],
+  },
+  {
+    id: 'pl02-d',
+    appendix: 'pl02',
+    title: 'D. Giao dịch Séc',
+    columns: { itemLabel: 'Giao dịch', customerLabel: 'Khách hàng cá nhân' },
+    rows: [
+      { stt: '1', item: 'Phí cung ứng séc trắng', customerFee: '20.000 VND/cuốn' },
+      { stt: '2', item: 'Bảo chi séc', customerFee: '50.000 VND/tờ' },
+      { stt: '3', item: 'Thông báo séc không đủ khả năng thanh toán', customerFee: '50.000 VND/tờ' },
+      { stt: '4', item: 'Thu hộ séc do NH trong nước phát hành', customerFee: '50.000 VND/tờ' },
+      { stt: '5', item: 'Thu hộ séc do NH nước ngoài phát hành', customerFee: 'Gửi séc: 3 USD/tờ · Thanh toán kết quả nhờ thu: 0,2%/tổng giá trị báo có (TT: 5 USD) · Séc bị từ chối: thu theo thực tế phát sinh' },
+      { stt: '6', item: 'Đình chỉ thanh toán séc', customerFee: '50.000 VND/lần/tờ' },
+      { stt: '7', item: 'Thông báo mất séc', customerFee: '50.000 VND/tờ (Báo mất > 6 tờ/lần: tối đa 300.000 VND/lần)' },
+      { stt: '8', item: 'Thông báo hủy séc', customerFee: '20.000 VND/lần/tờ' },
+      { stt: '9', item: 'Thanh toán séc VND', customerFee: 'Cùng tỉnh/TP: Miễn phí · Khác tỉnh/TP: 0,03%/số tiền GD (TT: 10.000; TĐ: 1.000.000 VND/GD)' },
+      { stt: '10', item: 'Thanh toán séc ngoại tệ', customerFee: 'USD: 0,3% (TT: 5 USD) · Ngoại tệ khác: 1% (TT: 10 USD) · Nhận VND quy đổi: Miễn phí' },
+    ],
+  },
+  {
+    id: 'pl02-e',
+    appendix: 'pl02',
+    title: 'E. Dịch vụ Ngân quỹ',
+    columns: { itemLabel: 'Giao dịch', customerLabel: 'Khách hàng cá nhân', staffLabel: 'CBNV (*)' },
+    rows: [
+      { stt: '1.1', item: 'Kiểm đếm VND (khi nộp TM vào TKTT/TTK/HĐTG rồi rút/chuyển ngoài hệ thống trong vòng 2 ngày làm việc; trừ gửi tiết kiệm/trả nợ VB/giải ngân/mua ngoại tệ)', customerFee: '0,03%/tổng giá trị tiền kiểm đếm (TT: 15.000 VND; TĐ: 2.000.000 VND)', staffFee: 'Miễn phí' },
+      { stt: '1.2', item: 'Kiểm đếm ngoại tệ để xác nhận thật/giả', customerFee: '0,2 USD/tờ (TT: 2 USD/EUR)', staffFee: 'Miễn phí' },
+      { stt: '1.3', item: 'Phí kiểm đếm khác (nộp mệnh giá lẻ < 20.000đ mỗi mệnh giá > 5 bó; hoặc nộp sau 16h30 GD ≥ 1 tỷ, trừ gửi tiết kiệm)', customerFee: 'Thỏa thuận (TT: 50.000 VND/lần)', staffFee: 'Miễn phí' },
+      { stt: '2.1', item: 'Đổi tiền mặt VND', customerFee: 'Tiền không đủ tiêu chuẩn lưu thông: Miễn phí · Đổi mệnh giá nhỏ ↔ lớn: Thỏa thuận', staffFee: 'Miễn phí (đổi mệnh giá)' },
+      { stt: '2.2', item: 'Đổi ngoại tệ (USD)', customerFee: 'Lấy đồng VND hoặc đổi mệnh giá lớn → nhỏ: Miễn phí · Đổi mệnh giá nhỏ → lớn: 2%/Tổng số tiền đổi (TT: 2 USD)' },
+      { stt: '3', item: 'Phí thu đổi ngoại tệ không thể đưa ra lưu thông (đã gồm VAT; không thu nếu rách/lỗ kim/cháy/ẩm mốc/dính dầu)', customerFee: 'USD 100/50: 0,4% (TT: 4 USD) · USD mệnh giá khác: 2% (TT: 4 USD) · Ngoại tệ khác: 2% (TT: 4 USD)' },
+      { stt: '4', item: 'Dịch vụ gửi – giữ hộ vàng', customerFee: 'Giữ hộ vàng: 4.000 VND/chỉ/tháng (TT: 50.000 VND) · Làm TSBĐ: Miễn phí' },
+      { stt: '5', item: 'Dịch vụ bảo quản (giữ hộ) giấy tờ', customerFee: '<10 tờ: 80.000 · 10–<50 tờ: 200.000 · 50–<100 tờ: 300.000 · 100–<250 tờ: 400.000 · >250 tờ: 500.000 VND/tháng' },
+      { stt: '6', item: 'Kiểm tra bao/túi/hộp/phong bì niêm phong GTCG, vàng', customerFee: '50.000 VND/Hợp đồng/lần' },
+      { stt: '7', item: 'Cấp lại bản sao HĐ BQTS/GTCG/Biên bản giao nhận TS do mất/hư hỏng', customerFee: '50.000 VND/bản/lần' },
+      { stt: '8', item: 'Thu tiền mặt tại nơi KH yêu cầu (ngoại trừ gửi tiết kiệm tại Vietbank)', customerFee: 'Thỏa thuận (TT: 200.000 VND/lần)' },
+      { stt: '9', item: 'Phí nộp ngoại tệ mặt đi chuyển tiền quốc tế', customerFee: 'USD ≥ 50: 0,15% (TT: 2 USD) · USD ≤ 50: 0,3% (TT: 3 USD) · EUR: 0,4% (TT: 3 EUR) · Ngoại tệ khác: 1% (TT: 4 USD)' },
+    ],
+  },
+  {
+    id: 'pl02-f',
+    appendix: 'pl02',
+    title: 'F. Dịch vụ theo yêu cầu của Khách hàng',
+    columns: { itemLabel: 'Giao dịch', customerLabel: 'Khách hàng cá nhân', staffLabel: 'CBNV (*)' },
+    rows: [
+      { stt: '1', item: 'Sao kê tài khoản', customerFee: '1–5 tờ: 20.000 VND/lần · > 5 tờ: Thỏa thuận (TT: 50.000; TĐ: 500.000 VND/lần)', staffFee: 'Miễn phí' },
+      { stt: '2.1', item: 'Sao lục chứng từ — Tài khoản hiện hữu', customerFee: 'Tháng hiện tại hoặc liền kề trước: 10.000 VND/chứng từ · Khác: 50.000 VND/chứng từ', staffFee: 'Miễn phí' },
+      { stt: '2.2', item: 'Sao lục chứng từ — Tài khoản đã đóng', customerFee: 'Dưới 1 năm: 100.000 VND/chứng từ · Từ 1 năm trở lên: 150.000 VND/chứng từ' },
+      { stt: '3', item: 'Xác nhận bằng văn bản — Xác nhận số dư trong tương lai', customerFee: '500.000 VND/TK/2 bản đầu tiên/lần · Mỗi bản tiếp theo: 200.000 VND/bản/lần' },
+      { stt: '3', item: 'Xác nhận số dư hiện tại/quá khứ & Xác nhận khác hợp lệ', customerFee: '1–3 TK: 50.000 VND/2 bản đầu · > 3 TK: 100.000 VND/2 bản đầu · Bản tiếp theo: 10.000 VND/bản/lần' },
+      { stt: '4', item: 'Xác nhận thông tin tài khoản', customerFee: '500.000 VND/bản đầu tiên/lần · Mỗi bản tiếp theo: 500.000 VND/bản/lần' },
+      { stt: '5', item: 'Phí xử lý chi trả thừa kế', customerFee: 'Thỏa thuận (TT: 200.000; TĐ: 500.000 VND/hồ sơ hoặc ngoại tệ tương đương)' },
+      { stt: '6', item: 'Phí phong tỏa (TKTT/TTK/HĐTG/CCTG) — miễn phí nếu theo quy định sản phẩm/VB/CQNN', customerFee: 'Dùng DV NH khác: 100.000 VND/TK/lần · Làm TSBĐ tại NH khác: 350.000 VND/TK/lần · Yêu cầu khác: 50.000 VND/TK/lần' },
+      { stt: '7', item: 'Phí cấp lại xác nhận do bị mất/hư hỏng', customerFee: '50.000 VND/bản/lần' },
+      { stt: '8', item: 'Cấp giấy xác nhận mang ngoại tệ/đồng Việt Nam ra nước ngoài', customerFee: '200.000 VND/2 bản đầu tiên/lần · Mỗi bản tiếp theo: 50.000 VND/bản/lần' },
+      { stt: '9', item: 'Fax sổ phụ, chứng từ', customerFee: 'Cùng tỉnh/TP: 5.000 VND/tờ · Khác tỉnh/TP: 10.000 VND/tờ' },
+      { stt: '10', item: 'Thanh toán hóa đơn tại quầy (điện, nước, Internet...) / tự động', customerFee: 'Miễn phí' },
+      { stt: '11', item: 'Phí tư vấn chuyển nhượng trái phiếu', customerFee: 'Chuyển nhượng: 0,1% × Giá CN (TT: 100.000; TĐ: 10.000.000 VND) · Nhận CN: 0,1% × Giá nhận CN (TT: 100.000; TĐ: 10.000.000 VND)' },
+    ],
+  },
+];
+
+export const PL03_SECTIONS: readonly FeeSection[] = [
+  {
+    id: 'pl03-i',
+    appendix: 'pl03',
+    title: 'I. Nhận tiền từ nước ngoài (kênh ngân hàng)',
+    columns: { itemLabel: 'Nội dung', customerLabel: 'Mức phí' },
+    rows: [
+      { stt: '1', item: 'Phí báo có', customerFee: '0,05% (TT: 5 USD/GD; TĐ: 100 USD/GD). Lưu ý: nhận bằng điện Swift cover USD thu thêm 20 USD (nếu có).' },
+      { stt: '2', item: 'Phí hoàn trả lệnh chuyển tiền', customerFee: '10 USD + điện phí + phí trả nước ngoài (nếu có). Lưu ý: EUR, GBP, JPY thu trước phí trả nước ngoài 15 USD.' },
+      { stt: '3', item: 'Tra soát theo yêu cầu khách hàng', customerFee: '10 USD + điện phí + phí trả nước ngoài(*) (EUR, GBP, JPY tạm thu trước 10 USD).' },
+    ],
+  },
+  {
+    id: 'pl03-ii',
+    appendix: 'pl03',
+    title: 'II. Dịch vụ chuyển tiền đi nước ngoài',
+    columns: { itemLabel: 'Nội dung', customerLabel: 'Mức phí' },
+    rows: [
+      { stt: '1', item: 'Du học, chữa bệnh', customerFee: '0,18% (TT: 5 USD)' },
+      { stt: '1', item: 'Trợ cấp, công tác, du lịch, thăm viếng', customerFee: '0,18% (TT: 10 USD)' },
+      { stt: '1', item: 'Định cư, thừa kế, thu nhập hợp pháp, mục đích khác', customerFee: '0,2% (TT: 10 USD; TĐ: 1.000 USD)' },
+      { stt: '1', item: 'Giao dịch vốn', customerFee: '0,25% (TT: 10 USD)' },
+      { stt: '2.1', item: 'Phí NH nước ngoài — OUR guarantee (trọn gói)', customerFee: 'SGD: 30 USD · Ngoại tệ khác: Không áp dụng' },
+      { stt: '2.2', item: 'Phí NH nước ngoài — OUR không guarantee', customerFee: 'AUD: 30 AUD · EUR, JPY, GBP: 0,2% (TT: 10 USD; TĐ: 200 USD) + phí thực tế · Ngoại tệ khác: 30 USD' },
+      { stt: '2.3', item: 'Trường hợp LCT SHARE/BEN chuyển thêm bù đắp phí NH trung gian/thụ hưởng', customerFee: 'Chuyển thêm tối đa 100 USD/LCT (hoặc tương đương).' },
+      { stt: '3', item: 'Phí tra soát, tu chỉnh, hủy lệnh chuyển tiền (tạm thu phí trả nước ngoài)', customerFee: '10 USD + Điện phí + Phí trả nước ngoài: EUR/GBP/JPY 10 USD · AUD (tu chỉnh/hủy 35 AUD; tra soát ≥6T: 60 AUD) · SGD 20 SGD · CAD (3–12T: 50 CAD; >12T: 75 CAD)' },
+      { stt: '4', item: 'Phí tra soát từ phía NH nước ngoài', customerFee: 'Theo thực tế phát sinh của NH nước ngoài (HAB BANK đồng USD: 25 USD).' },
+      { stt: '4', item: 'Phí tư vấn hồ sơ (hồ sơ chưa thỏa quy định nghiệp vụ)', customerFee: '10 USD/hồ sơ' },
+      { stt: '5', item: 'Điện phí', customerFee: 'Điện chuyển tiền: 7 USD · Điện khác: 10 USD' },
+    ],
+  },
+  {
+    id: 'pl03-iii',
+    appendix: 'pl03',
+    title: 'III. Dành cho ngân hàng đại lý & người thụ hưởng/chuyển tiền nước ngoài',
+    columns: { itemLabel: 'Nội dung', customerLabel: 'Mức phí' },
+    rows: [
+      { stt: '1', item: 'Chuyển tiền đi nước ngoài (chọn phí "BEN" trên LCT)', customerFee: 'Phí dịch vụ: 0,25% trị giá chuyển (TT: 20 USD) · Điện phí: 20 USD' },
+      { stt: '2', item: 'Chuyển tiền đến từ nước ngoài bằng điện SWIFT (phí "OUR")', customerFee: 'Phí dịch vụ: 0,05% trị giá báo có (TT: 5 USD; TĐ: 100 USD) hoặc theo mức chi trả của NH nước ngoài · Hủy lệnh: 20 USD' },
+    ],
+    notes: ['Không áp dụng giảm/miễn phí của Ngân hàng nước ngoài thu, điện phí và phí cố định.'],
+  },
+];
+
+export const PL04_SECTIONS: readonly FeeSection[] = [
+  {
+    id: 'pl04-main',
+    appendix: 'pl04',
+    title: 'Phụ lục 04 — Biểu phí dịch vụ Ngân hàng điện tử KHCN',
+    columns: { itemLabel: 'Nội dung', customerLabel: 'Khách hàng', staffLabel: 'CBNV Vietbank' },
+    rows: [
+      { stt: '1', item: 'Phí duy trì dịch vụ (Internet Banking & Mobile Banking — Truy vấn / Giao dịch tài chính)', customerFee: 'Miễn phí', staffFee: 'Miễn phí' },
+      { stt: '2', item: 'Chuyển khoản thường — Trong hệ thống Vietbank', customerFee: 'Miễn phí', staffFee: 'Miễn phí' },
+      { stt: '2', item: 'Chuyển khoản thường — Ngoài hệ thống Vietbank', customerFee: '0,02%/món tiền chuyển (TT: 10.000 VND/món; TĐ: 500.000 VND/món)', staffFee: 'Miễn phí' },
+      { stt: '3', item: 'Chuyển khoản nhanh qua NAPAS — Số tiền ≤ 500.000 VND', customerFee: 'Miễn phí', staffFee: 'Miễn phí' },
+      { stt: '3', item: 'Chuyển khoản nhanh qua NAPAS — Số tiền > 500.000 VND', customerFee: '5.000 VND/món', staffFee: 'Miễn phí' },
+      { stt: '4', item: 'Phí tu chỉnh lệnh chuyển tiền, chuyển khoản', customerFee: 'Theo biểu phí dịch vụ tại quầy', staffFee: 'Miễn phí' },
+      {
+        stt: '5',
+        item: 'Phí dịch vụ SMS banking (Thông báo biến động số dư qua tin nhắn SMS)',
+        customerFee: '≤ 20 SMS/tháng: 15.000 VNĐ/tháng/TK/thuê bao · > 20 SMS/tháng: 15.000 VNĐ + 800 VNĐ/tin vượt (từ tin thứ 21) · Tối đa: 200.000 VNĐ/tháng (chưa VAT)',
+        note: 'Áp dụng từ kỳ thu phí tháng 10/2026 trên số tin nhắn tháng T-1. (02–05/09/2026 giữ 10.000 VND/tháng).',
+      },
+    ],
+  },
+];

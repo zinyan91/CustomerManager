@@ -5,7 +5,7 @@ import { parseCustomerPath, screenPathFor } from './customerRoutes';
 import { screenIdOfPath } from './routes';
 import {
   Boxes, Calculator, CalendarRange, ClipboardList, Database, FileSignature, FolderArchive, Landmark, LayoutDashboard,
-  Settings, ShieldCheck, TrendingUp, Users, UsersRound,
+  Newspaper, Receipt, Settings, ShieldCheck, TrendingUp, Users, UsersRound,
 } from 'lucide-react';
 import { ADMIN_NAV } from './adminNav';
 
@@ -17,7 +17,7 @@ export const WORKSPACE_SECTIONS = [
   { id: 'dispatch', label: 'Quản lý văn thư', items: ['dispatches'] },
   { id: 'storage', label: 'Kho lưu trữ', items: ['storage'] },
   { id: 'retail', label: 'Dự toán', items: ['inventory', 'estimate', 'shopping-checklist', 'retail-invoice', 'purchase-statement'] },
-  { id: 'reference', label: 'Tra cứu', items: ['mdsdv', 'card-policies', 'rate-quote', 'cof', 'quiz-bank'] },
+  { id: 'reference', label: 'Tra cứu', items: ['mdsdv', 'card-policies', 'service-fees', 'blog', 'rate-quote', 'cof', 'quiz-bank'] },
   { id: 'admin', label: 'Quản trị', items: ['admin', ...ADMIN_NAV.filter(item => item.id !== 'overview').map(item => `admin-${item.id}`)] },
   { id: 'system', label: 'Cài đặt', items: ['settings'] },
 ] as const;
@@ -61,6 +61,16 @@ const WORKSPACE_ITEMS: WorkspaceItem[] = [
   {
     id: 'kpi-campaign', screenId: 'dashboard' as const, path: '/kpi-dot',
     icon: CalendarRange, label: 'KPI theo đợt', keywords: ['kpi', 'đợt', 'bứt phá', 'điểm thưởng', 'RBO', 'PFC', '3175'],
+    task: true,
+  },
+  {
+    id: 'service-fees', screenId: 'service-fees' as const, path: '/reference/service-fees',
+    icon: Receipt, label: 'Biểu phí dịch vụ', keywords: ['biểu phí', 'dịch vụ', '2932', 'sms', 'charge code', 'số đẹp', 'bảo lãnh'],
+    task: true,
+  },
+  {
+    id: 'blog', screenId: 'blog' as const, path: '/reference/blog',
+    icon: Newspaper, label: 'Blog nghiệp vụ', keywords: ['blog', 'bài viết', 'báo cáo', 'so sánh', 'đối soát', '192', 'tsbđ'],
     task: true,
   },
   ...NAV_ITEMS.map(item => ({

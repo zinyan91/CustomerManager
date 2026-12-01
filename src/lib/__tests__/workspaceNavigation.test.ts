@@ -82,7 +82,7 @@ describe('workspace navigation', () => {
   });
   it('distributes catalog tools once and keeps Reference limited to lookups',()=>{
     const sections=visibleWorkspaceSections(MODULE_IDS,false);
-    expect(sections.find(section=>section.id==='reference')?.items.map(item=>item.id)).toEqual(['mdsdv','card-policies','rate-quote','cof','quiz-bank']);
+    expect(sections.find(section=>section.id==='reference')?.items.map(item=>item.id)).toEqual(['mdsdv','card-policies','service-fees','blog','rate-quote','cof','quiz-bank']);
     expect(sections.find(section=>section.id==='overview')?.items.some(item=>item.id==='reports')).toBe(true);
     expect(sections.find(section=>section.id==='finance')?.items.some(item=>item.id==='reports')).toBe(false);
     expect(workspaceSectionOfPath('/hub/reports')).toBe('overview');

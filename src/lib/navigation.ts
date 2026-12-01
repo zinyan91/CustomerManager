@@ -13,7 +13,7 @@ export type ScreenId =
   | 'customers' | 'disbursement' | 'credit-contracts' | 'loans' | 'collaterals' | 'mortgage-contracts' | 'savings-pledge' | 'credit-cards' | 'dispatches' | 'storage'
   | 'calculators' | 'business-plan' | 'corporate-financial' | 'inventory' | 'shopping-checklist' | 'purchase-statement'
   | 'retail-invoice' | 'rate-quote' | 'cof' | 'reports' | 'office'
-  | 'mdsdv' | 'card-policies' | 'templates' | 'quiz-bank'
+  | 'mdsdv' | 'card-policies' | 'service-fees' | 'blog' | 'templates' | 'quiz-bank'
   | 'post-loan' | 'admin' | 'settings';
 
 export interface NavItem {

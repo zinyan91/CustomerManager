@@ -64,6 +64,8 @@ export const SCREEN_MODULE: Record<ScreenId, ModuleId | null> = {
   office: 'tools',
   mdsdv: 'tools',
   'card-policies': 'tools',
+  'service-fees': 'tools',
+  blog: 'tools',
   admin: null,
   settings: null,
 };

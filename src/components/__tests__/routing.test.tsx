@@ -43,6 +43,8 @@ vi.mock('../views/SavingsPledgeView', () => ({ SavingsPledgeView: () => <div>MAN
 vi.mock('../views/DispatchManagementView', () => ({ DispatchManagementView: () => <div>MAN:dispatches</div> }));
 vi.mock('../views/StorageManagementView', () => ({ StorageManagementView: () => <div>MAN:storage</div> }));
 vi.mock('../views/CardPolicyLookupView', () => ({ CardPolicyLookupView: () => <div>MAN:card-policies</div> }));
+vi.mock('../views/ServiceFeeLookupView', () => ({ ServiceFeeLookupView: () => <div>MAN:service-fees</div> }));
+vi.mock('../views/BlogView', () => ({ BlogView: () => <div>MAN:blog</div> }));
 vi.mock('../views/CalculatorView', () => ({ CalculatorView: () => <div>MAN:calculators</div> }));
 vi.mock('../views/MdsdvLookupView', () => ({ MdsdvLookupView: () => <div>MAN:mdsdv</div> }));
 vi.mock('../views/RateQuoteView', () => ({ RateQuoteView: () => <div>MAN:rate-quote</div> }));

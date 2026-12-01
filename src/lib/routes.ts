@@ -29,6 +29,8 @@ export const ROUTE_OF: Record<ScreenId, string> = {
 
   mdsdv: '/reference/loan-purpose',
   'card-policies': '/reference/card-policies',
+  'service-fees': '/reference/service-fees',
+  blog: '/reference/blog',
   templates: '/reference/templates',
   'quiz-bank': '/reference/quiz',
 

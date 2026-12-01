@@ -46,7 +46,6 @@ describe('workspace navigation', () => {
     ['/tools/rate-quote', 'reference'], ['/tools/inventory', 'retail'],
     ['/hub/estimate', 'retail'], ['/hub/toi', 'finance'],
     ['/hub/corporate-financial', 'finance'], ['/hub/documents', 'documents'],
-    ['/office/calc/123', 'overview'], ['/office/writer/shared/abc', 'overview'],
     ['/dispatches', 'dispatch'], ['/storage', 'storage'],
     ['/customers/55/loans/12/schedule', 'credit'], ['/customers/55/profile', 'credit'],
     ['/reference/quiz/', 'reference'], ['/tools/cost-of-funds', 'reference'],
@@ -67,7 +66,7 @@ describe('workspace navigation', () => {
     const sections = visibleWorkspaceSections(MODULE_IDS, true);
     expect(sections.find(section => section.id === 'system')?.items.map(item => item.id)).toEqual(['settings']);
     expect(sections.find(section => section.id === 'admin')?.items.map(item => workspaceItemPath(item, 55)))
-      .toEqual(['/admin', '/admin/users', '/admin/teams', '/admin/kpi', '/admin/transfer', '/admin/storage']);
+      .toEqual(['/admin', '/admin/users', '/admin/teams', '/admin/kpi', '/admin/transfer', '/admin/storage', '/admin/ai']);
     expect(visibleWorkspaceSections(MODULE_IDS, false).some(section => section.id === 'admin')).toBe(false);
     expect(sidebarWorkspaceSections(MODULE_IDS, true).some(section => section.id === 'admin' || section.id === 'system')).toBe(false);
     expect(workspaceItemOfPath('/admin/users/u1')?.id).toBe('admin-users');
@@ -88,7 +87,7 @@ describe('workspace navigation', () => {
     expect(sections.find(section=>section.id==='finance')?.items.some(item=>item.id==='reports')).toBe(false);
     expect(workspaceSectionOfPath('/hub/reports')).toBe('overview');
     expect(workspaceSectionOfPath('/tools/reports')).toBe('overview');
-    expect(visibleWorkspaceSections(['tools'],false).find(section=>section.id==='overview')?.items.map(item=>item.id)).toEqual(['office','reports']);
+    expect(visibleWorkspaceSections(['tools'],false).find(section=>section.id==='overview')?.items.map(item=>item.id)).toEqual(['reports']);
     expect(sections.flatMap(section=>section.items).some(item=>item.id==='hub')).toBe(false);
     expect(legacyHubDestination(MODULE_IDS)).toBe('/hub/mdsdv');
     expect(legacyHubDestination(['quiz'])).toBe('/hub/quiz');
@@ -114,6 +113,5 @@ describe('workspace navigation', () => {
     expect(workspaceItemPath(items.find(item => item.id === 'loans')!, 55)).toBe('/customers/55/loans');
     expect(workspaceItemPath(items.find(item => item.id === 'collaterals')!, 55)).toBe('/customers/55/collaterals');
     expect(workspaceItemPath(items.find(item => item.id === 'toi')!, 55)).toBe('/hub/toi');
-    expect(workspaceItemPath(items.find(item => item.id === 'office')!, 55)).toBe('/office');
   });
 });

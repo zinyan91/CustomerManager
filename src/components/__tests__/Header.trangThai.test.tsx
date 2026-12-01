@@ -132,6 +132,7 @@ describe('Header mới — gọn tài khoản, Quản trị, bỏ Trực tuyến
       'Dữ liệu KPI',
       'Chuyển giao khách hàng',
       'Cấu hình kho lưu trữ',
+      'Trợ lý AI',
     ]);
 
     fireEvent.click(within(adminMenu).getByRole('menuitem', { name: 'Người dùng' }));

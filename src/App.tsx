@@ -22,6 +22,7 @@ const AdminLayout = lazy(() => import('./components/admin/AdminLayout').then(m =
 const AdminOverviewView = lazy(() => import('./components/views/AdminOverviewView').then(m => ({ default: m.AdminOverviewView })));
 const CustomerTransferView = lazy(() => import('./components/views/CustomerTransferView').then(m => ({ default: m.CustomerTransferView })));
 const StorageConfigView = lazy(() => import('./components/views/StorageConfigView').then(m => ({ default: m.StorageConfigView })));
+const AiConfigView = lazy(() => import('./components/views/AiConfigView').then(m => ({ default: m.AiConfigView })));
 const UserModulesView = lazy(() => import('./components/views/UserModulesView').then(m => ({ default: m.UserModulesView })));
 const UserManagementView = lazy(() => import('./components/views/UserManagementView').then(m => ({ default: m.UserManagementView })));
 const AdminTeamsView = lazy(() => import('./components/views/AdminTeamsView').then(m => ({ default: m.AdminTeamsView })));
@@ -47,26 +48,11 @@ const QuizBankView = lazy(() => import('./components/views/QuizBankView').then(m
 const ConstructionEstimateView = lazy(() => import('./components/views/ConstructionEstimateView').then(m => ({ default: m.ConstructionEstimateView })));
 const ReportCenterView = lazy(() => import('./components/views/ReportCenterView').then(m => ({ default: m.ReportCenterView })));
 const ToiProjectionView = lazy(() => import('./components/views/ToiProjectionView').then(m => ({ default: m.ToiProjectionView })));
-const OfficeLayout = lazy(() => import('./office/OfficeLayout').then(m => ({ default: m.OfficeLayout })));
-const OfficeIndex = lazy(() => import('./office/OfficeLayout').then(m => ({ default: m.OfficeIndex })));
-const OfficeCalcRoute = lazy(() => import('./office/OfficeCalcRoute').then(m => ({ default: m.OfficeCalcRoute })));
-const OfficeWriterRoute = lazy(() => import('./office/OfficeWriterRoute').then(m => ({ default: m.OfficeWriterRoute })));
 const StorageManagementView = lazy(() => import('./components/views/StorageManagementView').then(m => ({ default: m.StorageManagementView })));
 
 export function App() {
   return (
     <Routes>
-      {/* Báo cáo (bảng tính kiểu Excel): trang trống toàn màn hình, không sidebar */}
-      <Route path={ROUTE_OF.office} element={<Suspense fallback={<ViewSkeleton />}><OfficeLayout /></Suspense>}>
-        <Route index element={<Suspense fallback={<ViewSkeleton />}><OfficeIndex /></Suspense>} />
-        <Route path="calc" element={<Suspense fallback={<ViewSkeleton />}><OfficeCalcRoute /></Suspense>} />
-        <Route path="calc/shared/:sharedId" element={<Suspense fallback={<ViewSkeleton />}><OfficeCalcRoute /></Suspense>} />
-        <Route path="calc/:draftId" element={<Suspense fallback={<ViewSkeleton />}><OfficeCalcRoute /></Suspense>} />
-        <Route path="writer" element={<Suspense fallback={<ViewSkeleton />}><OfficeWriterRoute /></Suspense>} />
-        <Route path="writer/shared/:sharedId" element={<Suspense fallback={<ViewSkeleton />}><OfficeWriterRoute /></Suspense>} />
-        <Route path="writer/:draftId" element={<Suspense fallback={<ViewSkeleton />}><OfficeWriterRoute /></Suspense>} />
-      </Route>
-
       {/* Giao diện CRM chính có Sidebar hệ thống */}
       <Route element={<AppLayout />}>
         <Route path={ROUTE_OF.admin} element={<Suspense fallback={<ViewSkeleton />}><AdminLayout /></Suspense>}>
@@ -77,6 +63,7 @@ export function App() {
           <Route path="users/:userId" element={<Suspense fallback={<ViewSkeleton />}><UserModulesView /></Suspense>} />
           <Route path="transfer" element={<Suspense fallback={<ViewSkeleton />}><CustomerTransferView /></Suspense>} />
           <Route path="storage" element={<Suspense fallback={<ViewSkeleton />}><StorageConfigView /></Suspense>} />
+          <Route path="ai" element={<Suspense fallback={<ViewSkeleton />}><AiConfigView /></Suspense>} />
         </Route>
         <Route path={ROUTE_OF.hub} element={<Suspense fallback={<ViewSkeleton />}><LegacyHubRedirect /></Suspense>} />
         <Route path="/hub/documents" element={<Suspense fallback={<ViewSkeleton />}><DocumentTemplateView /></Suspense>} />

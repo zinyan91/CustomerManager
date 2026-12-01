@@ -2,8 +2,11 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import type { AiChatMessage } from '../../../types/ai';
 import type { ChuDe } from '../triThuc/phanTichTriThuc';
 
-const m = vi.hoisted(() => ({ kho: vi.fn() }));
+const m = vi.hoisted(() => ({ kho: vi.fn(), getSession: vi.fn() }));
 vi.mock('../triThuc/khoTriThuc', () => ({ taiKhoTriThuc: m.kho }));
+vi.mock('../../supabase', () => ({
+  supabase: { auth: { getSession: m.getSession } },
+}));
 
 import { AiUnavailableError, resetModelMemory, streamGeminiContent, HEADER_TIMEOUT_MS, HEADER_TIMEOUT_WITH_FILES_MS, type StreamExtras } from '../geminiClient';
 
@@ -30,8 +33,9 @@ const gom = async (extras: StreamExtras = {}) => {
 beforeEach(() => {
   resetModelMemory();
   m.kho.mockReset().mockResolvedValue([CHU_DE]);
-  vi.stubEnv('VITE_GEMINI_API_KEY', 'khoa-thu');
-  vi.stubEnv('GEMINI_API_KEY', '');
+  m.getSession.mockReset().mockResolvedValue({ data: { session: { access_token: 'jwt-tools' } }, error: null });
+  vi.stubEnv('VITE_SUPABASE_URL', 'https://proj.supabase.co');
+  vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
 });
 afterEach(() => {
   vi.unstubAllEnvs();

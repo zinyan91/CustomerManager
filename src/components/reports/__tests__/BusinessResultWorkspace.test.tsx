@@ -1,0 +1,172 @@
+// @vitest-environment jsdom
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { KqkdRecord, KqkdSheet } from '../../../types/businessResult';
+
+const h = vi.hoisted(() => ({
+  fetchSheet: vi.fn(),
+  saveSheet: vi.fn(),
+  fetchIsEditor: vi.fn(),
+}));
+
+vi.mock('../../../context/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'u-admin' }, isAdmin: true }),
+}));
+
+vi.mock('../../../lib/api/businessResultApi', () => ({
+  KqkdConflictError: class extends Error {},
+  fetchKqkdSheetAPI: h.fetchSheet,
+  saveKqkdSheetAPI: h.saveSheet,
+  fetchIsKqkdEditorAPI: h.fetchIsEditor,
+  fetchKqkdEditorIdsAPI: vi.fn().mockResolvedValue([]),
+  addKqkdEditorAPI: vi.fn(),
+  removeKqkdEditorAPI: vi.fn(),
+}));
+
+vi.mock('../../../lib/api/userAdminApi', () => ({
+  listAdminUsers: vi.fn().mockResolvedValue([]),
+}));
+
+import { useBusinessResultSheet } from '../../../hooks/useBusinessResultSheet';
+import { BusinessResultWorkspace } from '../BusinessResultWorkspace';
+
+function makeSheet(): KqkdSheet {
+  return {
+    title: 'BÁO CÁO NHANH KẾT QUẢ KINH DOANH',
+    subtitle: 'Kết quả kinh doanh lũy kế',
+    unitNote: 'ĐVT: Triệu đồng',
+    columns: [
+      { id: 'c20261031', kind: 'value', label: '31/10/2026' },
+      { id: 'c20261125', kind: 'value', label: '25/11/2026' },
+      { id: 'diffWeek', kind: 'diff', label: '+/- tuần', minuend: 'c20261125', subtrahend: 'c20261031' },
+    ],
+    rows: [
+      {
+        id: 'duNo',
+        label: 'Dư nợ',
+        unit: 'Triệu đồng',
+        sub: false,
+        cumulative: false,
+        values: { c20261031: 349_899, c20261125: 331_682 },
+      },
+    ],
+  };
+}
+
+function Harness() {
+  const ctrl = useBusinessResultSheet();
+  return <BusinessResultWorkspace ctrl={ctrl} />;
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  const initial: KqkdRecord = {
+    sheet: makeSheet(),
+    version: 3,
+    updatedAt: '2026-11-25T10:00:00Z',
+  };
+  h.fetchSheet.mockReset().mockResolvedValue(initial);
+  h.saveSheet.mockReset().mockImplementation(async (sheet: KqkdSheet, version: number | null) => ({
+    sheet,
+    version: (version ?? 0) + 1,
+    updatedAt: '2026-12-01T08:00:00Z',
+  }));
+  h.fetchIsEditor.mockReset().mockResolvedValue(true);
+});
+
+afterEach(cleanup);
+
+describe('BusinessResultWorkspace', () => {
+  it('hiển thị chiều chọn Từ mốc -> Đến mốc cho cột +/- tuần và tính số âm khi giảm dư nợ', async () => {
+    render(<Harness />);
+
+    expect(await screen.findByText('(18.217)')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa bảng' }));
+
+    const fromSelect = screen.getByLabelText('Từ mốc') as HTMLSelectElement;
+    const toSelect = screen.getByLabelText('Đến mốc') as HTMLSelectElement;
+    expect(fromSelect.value).toBe('c20261031');
+    expect(toSelect.value).toBe('c20261125');
+
+    const headerWrapper = fromSelect.parentElement!;
+    const children = Array.from(headerWrapper.children);
+    expect(children[0]).toBe(fromSelect);
+    expect(children[1].textContent).toBe('→');
+    expect(children[2]).toBe(toSelect);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm cột chênh lệch' }));
+    const form = screen.getByLabelText('Tên cột chênh lệch').closest('form')!;
+    const formFrom = within(form).getByLabelText('Từ mốc') as HTMLSelectElement;
+    const formTo = within(form).getByLabelText('Đến mốc') as HTMLSelectElement;
+    expect(formFrom.value).toBe('c20261031');
+    expect(formTo.value).toBe('c20261125');
+
+    fireEvent.change(within(form).getByLabelText('Tên cột chênh lệch'), { target: { value: 'Biến động mới' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Thêm' }));
+
+    expect(screen.getAllByText('(18.217)').length).toBe(2);
+  });
+
+  it('bỏ bước Xong sửa: gõ số mới chưa cần blur rồi bấm Lưu là lưu thẳng và thoát chế độ sửa', async () => {
+    render(<Harness />);
+    await screen.findByText('331.682');
+
+    expect(screen.queryByRole('button', { name: 'Xong sửa' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa bảng' }));
+    expect(screen.queryByRole('button', { name: 'Xong sửa' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Hủy' })).toBeTruthy();
+
+    const cellInput = screen.getByLabelText('Dư nợ – 25/11/2026') as HTMLInputElement;
+    fireEvent.focus(cellInput);
+    fireEvent.change(cellInput, { target: { value: '355000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() => expect(h.saveSheet).toHaveBeenCalledTimes(1));
+    const [savedSheet, prevVersion] = h.saveSheet.mock.calls[0] as [KqkdSheet, number];
+    expect(prevVersion).toBe(3);
+    expect(savedSheet.rows[0].values.c20261125).toBe(355_000);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sửa bảng' })).toBeTruthy());
+    expect(screen.queryByLabelText('Dư nợ – 25/11/2026')).toBeNull();
+    expect(screen.getByText('355.000')).toBeTruthy();
+    expect(screen.getByText('5.101')).toBeTruthy();
+  });
+
+  it('bấm Hủy khi đang sửa sẽ hoàn tác số cũ và thoát chế độ sửa ngay', async () => {
+    render(<Harness />);
+    await screen.findByText('331.682');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa bảng' }));
+    const cellInput = screen.getByLabelText('Dư nợ – 25/11/2026');
+    fireEvent.focus(cellInput);
+    fireEvent.change(cellInput, { target: { value: '400000' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+
+    expect(h.saveSheet).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Sửa bảng' })).toBeTruthy();
+    expect(screen.getByText('331.682')).toBeTruthy();
+    expect(screen.getByText('(18.217)')).toBeTruthy();
+  });
+
+  it('chặn lưu và báo lỗi nếu còn ô số liệu sai định dạng', async () => {
+    render(<Harness />);
+    await screen.findByText('331.682');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa bảng' }));
+    const cellInput = screen.getByLabelText('Dư nợ – 25/11/2026');
+    fireEvent.focus(cellInput);
+    fireEvent.change(cellInput, { target: { value: 'abc' } });
+
+    expect(cellInput.getAttribute('aria-invalid')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(h.saveSheet).not.toHaveBeenCalled();
+    expect((await screen.findByRole('alert')).textContent).toContain('chưa đúng định dạng');
+    expect(screen.getByLabelText('Dư nợ – 25/11/2026')).toBeTruthy();
+  });
+});

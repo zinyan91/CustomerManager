@@ -1,4 +1,13 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+
+const authMock = vi.hoisted(() => ({
+  getSession: vi.fn(),
+}));
+
+vi.mock('../../supabase', () => ({
+  supabase: { auth: { getSession: authMock.getSession } },
+}));
+
 import { buildCreditExtractionPrompt, extractCreditProfile, parseCreditExtraction, toVnd } from '../creditExtract';
 import { normalizeAssetTypeInput, COLLATERAL_ASSET_TYPES } from '../../collateralMath';
 
@@ -106,21 +115,44 @@ describe('buildCreditExtractionPrompt', () => {
 describe('extractCreditProfile', () => {
   const att = { id: 'a', name: 'to-trinh.pdf', mimeType: 'application/pdf', size: 1, base64Data: 'QQ==' };
 
+  beforeEach(() => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://proj.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
+    authMock.getSession.mockReset().mockResolvedValue({ data: { session: { access_token: 'jwt-credit' } }, error: null });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
   it('gửi tệp kèm câu lệnh trích hồ sơ tín dụng và trả kết quả đã chuẩn hóa', async () => {
-    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'cm_gemini_api_key' ? 'k' : null), setItem: () => {}, removeItem: () => {} });
     const fetchFn = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ customer: { fullName: 'An', cif: '9' }, collaterals: [] }) }] } }] }), { status: 200 }));
     const out = await extractCreditProfile(att, 'gemini-test', fetchFn as unknown as typeof fetch);
     expect(out.customer).toMatchObject({ fullName: 'An', cif: '9' });
-    const body = JSON.parse((fetchFn.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toContain('/functions/v1/gemini-proxy?model=gemini-test&method=generateContent');
+    expect(url).not.toContain('key=');
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer jwt-credit');
+    const body = JSON.parse(String(init.body));
     expect(body.contents[0].parts[0].text).toContain('tờ trình tín dụng');
     expect(body.contents[0].parts[1].inline_data).toEqual({ mime_type: 'application/pdf', data: 'QQ==' });
-    vi.unstubAllGlobals();
   });
 });
 
 describe('extractCreditProfile với tệp dạng chữ (Word)', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://proj.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
+    authMock.getSession.mockReset().mockResolvedValue({ data: { session: { access_token: 'jwt-credit' } }, error: null });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
   it('gửi nội dung chữ thay vì tệp nhị phân', async () => {
-    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'cm_gemini_api_key' ? 'k' : null), setItem: () => {}, removeItem: () => {} });
     const fetchFn = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ customer: { fullName: 'An' } }) }] } }] }), { status: 200 }));
     const att = { id: 'w', name: 'to-trinh.docx', mimeType: 'word', size: 1, base64Data: '', textData: 'Họ tên | Nguyễn Văn An' };
     await extractCreditProfile(att, 'gemini-test', fetchFn as unknown as typeof fetch);
@@ -128,6 +160,5 @@ describe('extractCreditProfile với tệp dạng chữ (Word)', () => {
     expect(body.contents[0].parts).toHaveLength(2);
     expect(body.contents[0].parts[1]).toEqual({ text: 'Nội dung tệp "to-trinh.docx":' + String.fromCharCode(10) + 'Họ tên | Nguyễn Văn An' });
     expect(body.contents[0].parts[1]).not.toHaveProperty('inline_data');
-    vi.unstubAllGlobals();
   });
 });

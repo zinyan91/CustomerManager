@@ -16,6 +16,7 @@ export const CAPABILITIES = [
   'dispatch.upload',
   'scope.switch',
   'team.manage',
+  'ai.configure',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -31,6 +32,7 @@ const GRANTS: Record<Capability, readonly AppRole[]> = {
   'dispatch.upload': ['master_admin', 'user_admin'],
   'scope.switch': ['master_admin', 'user_admin'],
   'team.manage': ['master_admin'],
+  'ai.configure': ['master_admin'],
 };
 
 const ROLE_LABELS: Record<AppRole, string> = {

@@ -6,6 +6,7 @@ import { runToolLoop, type Content, type ModelPart, type OpenTurn, type TurnChun
 import { KHAI_BAO_CONG_CU, dungChiDanTriThuc, hoiVeCachDungHeThong, taoCongCuTriThuc } from './tools/traCuuHeThong';
 import { taiKhoTriThuc } from './triThuc/khoTriThuc';
 import type { ChuDe } from './triThuc/phanTichTriThuc';
+import { parseProxyErrorPayload, resolveGeminiProxyEndpoint, type GeminiProxyEndpoint } from './geminiProxyClient';
 
 export const DEFAULT_AI_MODEL = 'gemini-3.6-flash';
 export const AVAILABLE_AI_MODELS: ReadonlyArray<{ id: string; label: string }> = [
@@ -26,7 +27,8 @@ export class AiUnavailableError extends Error {
 
 export const MSG_GEMINI_EMPTY = 'AI không đưa ra câu trả lời. Hãy thử hỏi lại.';
 
-export const MSG_GEMINI_NOT_CONFIGURED = 'Chưa cấu hình khóa Gemini nên AI chưa trả lời được. Liên hệ quản trị để cấu hình VITE_GEMINI_API_KEY rồi triển khai lại.';
+export const MSG_GEMINI_NOT_CONFIGURED =
+  'Chưa kích hoạt khóa Gemini nên AI chưa trả lời được. Master Admin vào Quản trị → Trợ lý AI để nhập khóa.';
 
 /** Lý do một lần gọi Gemini bị từ chối, từ mã HTTP và nội dung lỗi (nếu có). */
 export function describeGeminiFailure(status: number, detail = ''): string {
@@ -37,39 +39,6 @@ export function describeGeminiFailure(status: number, detail = ''): string {
   if (status === 400) return `Gemini từ chối yêu cầu (HTTP 400), có thể do tệp đính kèm quá lớn hoặc không hợp lệ.${extra}`;
   if (status >= 500) return `Máy chủ Gemini đang quá tải hoặc gặp sự cố (HTTP ${status}). Thử lại sau ít phút.`;
   return `Gemini trả về lỗi HTTP ${status}.${extra}`;
-}
-
-export function getGeminiApiKey(): string {
-  // 1. Kiểm tra cấu hình do người dùng lưu trong localStorage (nếu có)
-  try {
-    const customKey = localStorage.getItem('cm_gemini_api_key');
-    if (customKey && customKey.trim()) {
-      return customKey.trim();
-    }
-  } catch {}
-
-  // 2. Biến môi trường VITE_GEMINI_API_KEY hoặc GEMINI_API_KEY
-  let envKey = (
-    import.meta.env.VITE_GEMINI_API_KEY ||
-    (import.meta.env as any).GEMINI_API_KEY ||
-    (typeof process !== 'undefined' && process.env ? (process.env.GEMINI_API_KEY as string) : '') ||
-    ''
-  ).trim();
-
-  if ((envKey.startsWith('"') && envKey.endsWith('"')) || (envKey.startsWith("'") && envKey.endsWith("'"))) {
-    envKey = envKey.slice(1, -1).trim();
-  }
-  return envKey;
-}
-
-export function saveCustomGeminiApiKey(key: string): void {
-  try {
-    if (key.trim()) {
-      localStorage.setItem('cm_gemini_api_key', key.trim());
-    } else {
-      localStorage.removeItem('cm_gemini_api_key');
-    }
-  } catch {}
 }
 
 export const SYSTEM_INSTRUCTION = `Bạn là trợ lý chuyên môn của cán bộ tín dụng, chuyên viên thẩm định và văn thư ngân hàng, làm việc trong hệ thống CustomerManager.
@@ -249,15 +218,30 @@ export const HEADER_TIMEOUT_WITH_FILES_MS = 90_000;
  * Mở luồng SSE. Hạn chờ chỉ áp cho tới khi có phản hồi đầu: dùng AbortSignal.timeout sẽ cắt ngang
  * cả luồng trả lời dài. Trả null nếu model không dùng được (đã ghi nhớ nếu là 404).
  */
-type OpenResult = ({ response: Response } | { failure: string; modelGone: boolean }) & { retriedWithoutThinking?: boolean };
+type OpenResult = ({ response: Response } | { failure: string; modelGone: boolean; fatal?: boolean }) & { retriedWithoutThinking?: boolean };
 
-async function openStream(model: string, apiKey: string, payload: any, timeoutMs: number, depth: ReasoningDepth): Promise<OpenResult> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+async function openStream(model: string, payload: any, timeoutMs: number, depth: ReasoningDepth): Promise<OpenResult> {
+  let endpoint: GeminiProxyEndpoint;
+  try {
+    endpoint = await resolveGeminiProxyEndpoint(model, 'streamGenerateContent');
+  } catch (err) {
+    return {
+      failure: err instanceof Error ? err.message : 'Không xác thực được phiên đăng nhập.',
+      modelGone: false,
+      fatal: true,
+    };
+  }
+
   const post = async (body: any) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      return await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal });
+      return await fetch(endpoint.url, {
+        method: 'POST',
+        headers: endpoint.headers,
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
     } finally {
       clearTimeout(timer);
     }
@@ -271,16 +255,33 @@ async function openStream(model: string, apiKey: string, payload: any, timeoutMs
     retriedWithoutThinking = true;
     res = await post(payload);
   }
-  if (res.status === 404) unavailableModels.add(model);
   if (res.ok && res.body) return { response: res, retriedWithoutThinking };
-  const detail = await res.text().then((text) => {
-    try {
-      return String((JSON.parse(text) as { error?: { message?: string } }).error?.message ?? '');
-    } catch {
-      return '';
-    }
-  }, () => '');
-  return { failure: describeGeminiFailure(res.status, detail), modelGone: res.status === 404, retriedWithoutThinking };
+
+  const rawText = await res.text().catch(() => '');
+  const { code: errorCode, message: detail } = parseProxyErrorPayload(rawText);
+
+  if (res.status === 428 || errorCode === 'GEMINI_NOT_CONFIGURED') {
+    return { failure: MSG_GEMINI_NOT_CONFIGURED, modelGone: false, fatal: true, retriedWithoutThinking };
+  }
+  if (res.status === 401 && errorCode === 'AUTH_REQUIRED') {
+    return {
+      failure: detail || 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Hãy đăng nhập lại.',
+      modelGone: false,
+      fatal: true,
+      retriedWithoutThinking,
+    };
+  }
+  if (res.status === 404 && res.headers.get('X-Gemini-Upstream') !== '1' && errorCode === 'NOT_FOUND') {
+    return {
+      failure: 'Chưa triển khai Edge Function "gemini-proxy" trên Supabase.',
+      modelGone: false,
+      fatal: true,
+      retriedWithoutThinking,
+    };
+  }
+
+  if (res.status === 404) unavailableModels.add(model);
+  return { failure: describeGeminiFailure(res.status, detail ?? ''), modelGone: res.status === 404, retriedWithoutThinking };
 }
 
 async function* readTurn(response: Response): AsyncGenerator<TurnChunk> {
@@ -333,8 +334,6 @@ export async function* streamGeminiContent(
   systemContext?: SystemContextData,
   extras: StreamExtras = {}
 ): AsyncGenerator<string, void, unknown> {
-  const apiKey = getGeminiApiKey();
-
   const candidateModels = orderCandidateModels([model, ...FALLBACK_AI_MODELS]);
   const contents = buildContents(messages, extras.attachments);
 
@@ -395,35 +394,36 @@ ${docContext}`;
   let response: Response | null = null;
   let chosenModel = '';
   // Lý do đáng báo nhất: lỗi không phải "model không còn", vì lỗi đó chỉ nói model này hỏng chứ không nói vì sao cả chuỗi hỏng
-  let failure = apiKey ? '' : MSG_GEMINI_NOT_CONFIGURED;
-
-  if (apiKey) {
-    let modelGone = '';
-    for (const cand of candidateModels) {
-      const t0 = Date.now();
-      try {
-        const opened = await openStream(cand, apiKey, payload, timeoutMs, depth);
-        const note = opened.retriedWithoutThinking ? 'gửi lại vì bị từ chối cấu hình suy nghĩ' : undefined;
-        if ('response' in opened) {
-          extras.onAttempt?.({ model: cand, ms: Date.now() - t0, outcome: 'ok', note });
-          response = opened.response;
-          chosenModel = cand;
-          break;
-        }
-        extras.onAttempt?.({ model: cand, ms: Date.now() - t0, outcome: 'error', note: [note, opened.failure].filter(Boolean).join('; ') });
-        if (opened.modelGone) modelGone ||= opened.failure;
-        else failure ||= opened.failure;
-      } catch (err) {
-        const timedOut = err instanceof Error && err.name === 'AbortError';
-        if (timedOut) slowModelsUntil.set(cand, Date.now() + SLOW_MODEL_PENALTY_MS);
-        extras.onAttempt?.({ model: cand, ms: Date.now() - t0, outcome: timedOut ? 'timeout' : 'error', note: timedOut ? undefined : 'mất kết nối' });
-        failure ||= timedOut
-          ? `Gemini không phản hồi sau ${Math.round(timeoutMs / 1000)} giây. Thử lại, hoặc gửi ít tệp hơn.`
-          : 'Không kết nối được tới Gemini. Kiểm tra mạng rồi thử lại.';
+  let failure = '';
+  let modelGone = '';
+  for (const cand of candidateModels) {
+    const t0 = Date.now();
+    try {
+      const opened = await openStream(cand, payload, timeoutMs, depth);
+      const note = opened.retriedWithoutThinking ? 'gửi lại vì bị từ chối cấu hình suy nghĩ' : undefined;
+      if ('response' in opened) {
+        extras.onAttempt?.({ model: cand, ms: Date.now() - t0, outcome: 'ok', note });
+        response = opened.response;
+        chosenModel = cand;
+        break;
       }
+      extras.onAttempt?.({ model: cand, ms: Date.now() - t0, outcome: 'error', note: [note, opened.failure].filter(Boolean).join('; ') });
+      if (opened.fatal) {
+        failure = opened.failure;
+        break;
+      }
+      if (opened.modelGone) modelGone ||= opened.failure;
+      else failure ||= opened.failure;
+    } catch (err) {
+      const timedOut = err instanceof Error && err.name === 'AbortError';
+      if (timedOut) slowModelsUntil.set(cand, Date.now() + SLOW_MODEL_PENALTY_MS);
+      extras.onAttempt?.({ model: cand, ms: Date.now() - t0, outcome: timedOut ? 'timeout' : 'error', note: timedOut ? undefined : 'mất kết nối' });
+      failure ||= timedOut
+        ? `Gemini không phản hồi sau ${Math.round(timeoutMs / 1000)} giây. Thử lại, hoặc gửi ít tệp hơn.`
+        : 'Không kết nối được tới Gemini. Kiểm tra mạng rồi thử lại.';
     }
-    failure ||= modelGone || 'Không có mô hình AI nào dùng được.';
   }
+  failure ||= modelGone || 'Không có mô hình AI nào dùng được.';
 
   // Không gọi được Gemini: chỉ còn câu trả lời lấy trực tiếp từ dữ liệu hệ thống thật (số lượng, danh sách...); không có thì báo lý do.
   if (!response || !response.body) {
@@ -447,7 +447,7 @@ ${docContext}`;
     }
     let opened: OpenResult;
     try {
-      opened = await openStream(chosenModel, apiKey, payloadFor(noiDung, coCongCu), timeoutMs, depth);
+      opened = await openStream(chosenModel, payloadFor(noiDung, coCongCu), timeoutMs, depth);
     } catch (err) {
       const timedOut = err instanceof Error && err.name === 'AbortError';
       throw new AiUnavailableError(

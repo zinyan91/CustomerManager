@@ -1,5 +1,5 @@
 import type { ElementType } from 'react';
-import { ArrowRightLeft, HardDrive, LayoutDashboard, Users, UsersRound, TableProperties } from 'lucide-react';
+import { ArrowRightLeft, HardDrive, LayoutDashboard, Sparkles, Users, UsersRound, TableProperties } from 'lucide-react';
 import type { Capability } from './permissions';
 
 export interface AdminNavItem {
@@ -20,4 +20,5 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { id: 'kpi', label: 'Dữ liệu KPI', path: '/admin/kpi', icon: TableProperties, capability: 'team.manage' },
   { id: 'transfer', label: 'Chuyển giao khách hàng', path: '/admin/transfer', icon: ArrowRightLeft },
   { id: 'storage', label: 'Cấu hình kho lưu trữ', path: '/admin/storage', icon: HardDrive, capability: 'storage.configure' },
+  { id: 'ai', label: 'Trợ lý AI', path: '/admin/ai', icon: Sparkles, capability: 'ai.configure' },
 ];

@@ -32,6 +32,7 @@ export function useBusinessResultSheet() {
   const [saving, setSaving] = useState(false);
   const [isEditor, setIsEditor] = useState(false);
   const seq = useRef(0);
+  const draftRef = useRef<KqkdSheet | null>(null);
 
   const reload = useCallback(async () => {
     const current = ++seq.current;
@@ -46,6 +47,7 @@ export function useBusinessResultSheet() {
       ]);
       if (current !== seq.current) return;
       setSaved(record);
+      draftRef.current = record.sheet;
       setDraft(record.sheet);
       setIsEditor(editor);
     } catch (err) {
@@ -68,34 +70,53 @@ export function useBusinessResultSheet() {
 
   /** Áp một thao tác sửa; thao tác báo lỗi (ví dụ xóa cột đang được tính) thì giữ nguyên bảng và hiện lỗi. */
   const edit = useCallback((fn: (s: KqkdSheet) => KqkdSheet) => {
-    if (!canEdit || !draft) return;
+    if (!canEdit || !draftRef.current) return;
     try {
-      setDraft(fn(draft));
+      const next = fn(draftRef.current);
+      draftRef.current = next;
+      setDraft(next);
       setActionError(null);
     } catch (err) {
       setActionError(reportErrorMessage(err));
     }
-  }, [canEdit, draft]);
+  }, [canEdit]);
 
-  const save = useCallback(async () => {
-    if (!canEdit || !draft || !saved || saving) return;
+  const save = useCallback(async (): Promise<boolean> => {
+    const currentDraft = draftRef.current;
+    if (!canEdit || !currentDraft || !saved || saving) return false;
+    const hasChanges = JSON.stringify(saved.sheet) !== JSON.stringify(currentDraft);
+    if (!hasChanges && saved.version !== null) {
+      setActionError(null);
+      return true;
+    }
     setSaving(true);
     setActionError(null);
     try {
-      const next = await saveKqkdSheetAPI(draft, saved.version);
+      const next = await saveKqkdSheetAPI(currentDraft, saved.version);
       setSaved(next);
+      draftRef.current = next.sheet;
+      setDraft(next.sheet);
+      return true;
     } catch (err) {
       if (err instanceof KqkdConflictError) setConflict(true);
       setActionError(reportErrorMessage(err));
+      return false;
     } finally {
       setSaving(false);
     }
-  }, [canEdit, draft, saved, saving]);
+  }, [canEdit, saved, saving]);
 
   const discard = useCallback(() => {
-    if (saved) setDraft(saved.sheet);
+    if (saved) {
+      draftRef.current = saved.sheet;
+      setDraft(saved.sheet);
+    }
     setActionError(null);
   }, [saved]);
+
+  const reportValidationError = useCallback((message: string) => {
+    setActionError(message);
+  }, []);
 
   const exportExcel = useCallback(() => {
     if (!draft) return;
@@ -155,7 +176,7 @@ export function useBusinessResultSheet() {
     savedAt: saved?.updatedAt ?? null,
     neverSaved: saved?.version === null,
     loading, error, actionError, conflict, saving, dirty, canEdit, isAdmin,
-    reload, edit, save, discard, exportExcel,
+    reload, edit, save, discard, exportExcel, reportValidationError,
     editors: { ids: editorIds, users, loading: editorsLoading, error: editorsError, load: loadEditors, add: addEditor, remove: removeEditor },
   };
 }

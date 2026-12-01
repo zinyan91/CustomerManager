@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Columns3, Eye, FileSpreadsheet, Pencil, Plus, RefreshCw, Save, Undo2, Users } from 'lucide-react';
 import type { BusinessResultController } from '../../hooks/useBusinessResultSheet';
 import { addDiffColumn, addRow, addValueColumn, periodColumns } from '../../lib/businessResult/sheet';
@@ -19,6 +19,7 @@ const savedAtText = (iso: string) =>
   });
 
 export function BusinessResultWorkspace({ ctrl }: Props) {
+  const sectionRef = useRef<HTMLElement>(null);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState<Adding>(null);
   const [showEditors, setShowEditors] = useState(false);
@@ -54,9 +55,22 @@ export function BusinessResultWorkspace({ ctrl }: Props) {
     if (adding === 'diff' && minuend && subtrahend) ctrl.edit(s => addDiffColumn(s, name, minuend, subtrahend));
     setAdding(null);
   };
+  const handleSave = async () => {
+    const invalid = sectionRef.current?.querySelector<HTMLElement>('[data-kqkd-table] [aria-invalid="true"]');
+    if (invalid) {
+      ctrl.reportValidationError?.('Có ô số liệu chưa đúng định dạng. Vui lòng kiểm tra ô viền đỏ trước khi lưu.');
+      invalid.focus();
+      return;
+    }
+    const ok = await ctrl.save();
+    if (ok) {
+      setEditing(false);
+      setAdding(null);
+    }
+  };
 
   return (
-    <section aria-label="Báo cáo nhanh kết quả kinh doanh" className="divide-y divide-line">
+    <section ref={sectionRef} aria-label="Báo cáo nhanh kết quả kinh doanh" className="divide-y divide-line">
       <div data-workspace-panel className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-panel">
         <div className="min-w-0 space-y-0.5">
           {isEditing ? (
@@ -85,18 +99,25 @@ export function BusinessResultWorkspace({ ctrl }: Props) {
               Quyền sửa
             </Button>
           )}
-          {ctrl.canEdit && (
-            <Button variant={isEditing ? 'outline' : 'secondary'} onClick={() => { setEditing(v => !v); setAdding(null); }} leftIcon={<Pencil className="w-4 h-4" />}>
-              {isEditing ? 'Xong sửa' : 'Sửa bảng'}
+          {ctrl.canEdit && !isEditing && (
+            <Button variant="secondary" onClick={() => { setEditing(true); setAdding(null); }} leftIcon={<Pencil className="w-4 h-4" />}>
+              Sửa bảng
             </Button>
           )}
-          {ctrl.canEdit && ctrl.dirty && (
-            <Button variant="ghost" onClick={ctrl.discard} leftIcon={<Undo2 className="w-4 h-4" />}>Hủy thay đổi</Button>
-          )}
-          {ctrl.canEdit && (
-            <Button loading={ctrl.saving} disabled={!ctrl.dirty && !ctrl.neverSaved} onClick={() => void ctrl.save()} leftIcon={<Save className="w-4 h-4" />}>
+          {ctrl.canEdit && !isEditing && ctrl.neverSaved && (
+            <Button loading={ctrl.saving} onClick={() => void handleSave()} leftIcon={<Save className="w-4 h-4" />}>
               Lưu
             </Button>
+          )}
+          {isEditing && (
+            <>
+              <Button variant="ghost" disabled={ctrl.saving} onClick={() => { ctrl.discard(); setEditing(false); setAdding(null); }} leftIcon={<Undo2 className="w-4 h-4" />}>
+                Hủy
+              </Button>
+              <Button loading={ctrl.saving} onClick={() => void handleSave()} leftIcon={<Save className="w-4 h-4" />}>
+                Lưu
+              </Button>
+            </>
           )}
           <Button variant="secondary" onClick={ctrl.exportExcel} leftIcon={<FileSpreadsheet className="w-4 h-4" />}>Xuất Excel</Button>
         </div>
@@ -130,14 +151,14 @@ export function BusinessResultWorkspace({ ctrl }: Props) {
               {adding === 'diff' && (
                 <>
                   <label className="space-y-1 w-36">
-                    <span className="block text-[11px] text-ink-muted">Lấy cột</span>
-                    <Select value={minuend} onChange={e => setMinuend(e.target.value)}>
+                    <span className="block text-[11px] text-ink-muted">Từ mốc</span>
+                    <Select value={subtrahend} onChange={e => setSubtrahend(e.target.value)}>
                       {periods.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
                     </Select>
                   </label>
                   <label className="space-y-1 w-36">
-                    <span className="block text-[11px] text-ink-muted">Trừ cột</span>
-                    <Select value={subtrahend} onChange={e => setSubtrahend(e.target.value)}>
+                    <span className="block text-[11px] text-ink-muted">Đến mốc</span>
+                    <Select value={minuend} onChange={e => setMinuend(e.target.value)}>
                       {periods.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
                     </Select>
                   </label>

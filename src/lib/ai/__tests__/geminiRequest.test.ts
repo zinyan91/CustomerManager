@@ -1,5 +1,18 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import type { AiAttachment, AiChatMessage } from '../../../types/ai';
+
+const authMock = vi.hoisted(() => ({
+  getSession: vi.fn(),
+}));
+
+vi.mock('../../supabase', () => ({
+  supabase: {
+    auth: {
+      getSession: authMock.getSession,
+    },
+  },
+}));
+
 import { AiUnavailableError, MSG_GEMINI_NOT_CONFIGURED, buildContents, describeGeminiFailure, resetModelMemory, streamGeminiContent, thinkingConfigFor, reasoningDepthFor, SYSTEM_INSTRUCTION, orderCandidateModels, SLOW_MODEL_PENALTY_MS, DEFAULT_AI_MODEL, FALLBACK_AI_MODELS, AVAILABLE_AI_MODELS, type ModelAttempt } from '../geminiClient';
 import { mentionsCustomers } from '../systemContext';
 
@@ -57,18 +70,35 @@ describe('streamGeminiContent khi Gemini không dùng được', () => {
 
   beforeEach(() => {
     resetModelMemory();
-    vi.stubEnv('VITE_GEMINI_API_KEY', 'khoa-thu');
-    vi.stubEnv('GEMINI_API_KEY', '');
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://proj.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
+    authMock.getSession.mockReset().mockResolvedValue({
+      data: { session: { access_token: 'jwt-test' } },
+      error: null,
+    });
   });
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
 
-  it('thiếu khóa: báo thiếu khóa, không trả câu soạn sẵn nào', async () => {
-    vi.stubEnv('VITE_GEMINI_API_KEY', '');
-    vi.stubGlobal('fetch', vi.fn());
+  it('chưa kích hoạt khóa phía máy chủ (428): báo rõ và dừng ngay không thử model dự phòng', async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ error: { code: 'GEMINI_NOT_CONFIGURED', message: MSG_GEMINI_NOT_CONFIGURED } }), { status: 428 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
     await expect(drain()).rejects.toThrow(MSG_GEMINI_NOT_CONFIGURED);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [calledUrl, calledInit] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(calledUrl).toContain('/functions/v1/gemini-proxy?model=gemini-3.8-flash&method=streamGenerateContent');
+    expect(calledUrl).not.toContain('key=');
+    expect((calledInit.headers as Record<string, string>).Authorization).toBe('Bearer jwt-test');
+  });
+
+  it('chưa có phiên đăng nhập: báo hết hạn phiên và không gọi mạng', async () => {
+    authMock.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    vi.stubGlobal('fetch', vi.fn());
+    await expect(drain()).rejects.toThrow(/Phiên đăng nhập đã hết hạn/);
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -126,7 +156,7 @@ describe('streamGeminiContent khi Gemini không dùng được', () => {
     try {
       const calls: string[] = [];
       vi.stubGlobal('fetch', vi.fn((url: string, init: RequestInit) => {
-        const model = decodeURIComponent(url.split('/models/')[1].split(':')[0]);
+        const model = new URL(url).searchParams.get('model') ?? '';
         calls.push(model);
         if (model === 'gemini-3.8-flash') {
           return new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))));

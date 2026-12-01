@@ -22,45 +22,97 @@ const cellInput =
 const iconBtn =
   'inline-flex h-5 w-5 items-center justify-center rounded text-ink-muted hover:bg-panel-muted hover:text-ink cursor-pointer disabled:opacity-30 disabled:cursor-default';
 
-/** Ô chữ: sửa tại chỗ, ghi khi rời ô hoặc nhấn Enter. */
+/** Ô chữ: cập nhật ngay khi gõ để bấm Lưu không bị trễ; Escape hoàn tác về giá trị trước đó. */
 function TextCell({ value, onCommit, label, className = '' }: { value: string; onCommit: (v: string) => void; label: string; className?: string }) {
   const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
-  const commit = () => { if (text !== value) onCommit(text); };
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setText(value);
+  }, [value, focused]);
   return (
     <input
       aria-label={label}
       value={text}
-      onChange={e => setText(e.target.value)}
-      onBlur={commit}
-      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setText(value); }}
+      onFocus={() => setFocused(true)}
+      onChange={e => {
+        const next = e.target.value;
+        setText(next);
+        onCommit(next);
+      }}
+      onBlur={() => {
+        setFocused(false);
+        if (text !== value) onCommit(text);
+      }}
+      onKeyDown={e => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+        if (e.key === 'Escape') {
+          setText(value);
+          onCommit(value);
+        }
+      }}
       className={`${cellInput} border-line/60 ${className}`}
     />
   );
 }
 
-/** Ô số: nhận "1.234", "(212)", "-" hoặc để trống; gõ sai thì viền đỏ và không ghi. */
+const isIncompleteNumberInput = (raw: string) => {
+  const s = raw.trim();
+  return s === '-' || s === '+' || s === '(';
+};
+
+/** Ô số: nhận "1.234", "(212)", "-" hoặc để trống; ghi ngay khi hợp lệ để bấm Lưu luôn được. */
 function NumberCell({ value, onCommit, label }: { value: number | null; onCommit: (v: number | null) => void; label: string }) {
   const shown = value === null ? '' : fmt(value);
   const [text, setText] = useState(shown);
+  const [focused, setFocused] = useState(false);
   const [bad, setBad] = useState(false);
-  useEffect(() => { setText(shown); setBad(false); }, [shown]);
-  const commit = () => {
-    if (text === shown) return;
-    const v = parse(text);
-    if (v === undefined) { setBad(true); return; }
-    setBad(false);
-    onCommit(v);
-  };
+  useEffect(() => {
+    if (!focused) {
+      setText(shown);
+      setBad(false);
+    }
+  }, [shown, focused]);
   return (
     <input
       aria-label={label}
       aria-invalid={bad || undefined}
       inputMode="decimal"
       value={text}
-      onChange={e => setText(e.target.value)}
-      onBlur={commit}
-      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setText(shown); setBad(false); } }}
+      onFocus={() => setFocused(true)}
+      onChange={e => {
+        const raw = e.target.value;
+        setText(raw);
+        if (isIncompleteNumberInput(raw)) {
+          setBad(false);
+          return;
+        }
+        const v = parse(raw);
+        if (v === undefined) {
+          setBad(true);
+          return;
+        }
+        setBad(false);
+        onCommit(v);
+      }}
+      onBlur={() => {
+        setFocused(false);
+        const v = parse(text);
+        if (v === undefined) {
+          setBad(true);
+          return;
+        }
+        setBad(false);
+        if (v !== value) onCommit(v);
+        setText(v === null ? '' : fmt(v));
+      }}
+      onKeyDown={e => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+        if (e.key === 'Escape') {
+          setText(shown);
+          setBad(false);
+          onCommit(value);
+        }
+      }}
       className={`${cellInput} text-right font-mono ${bad ? 'border-neg' : 'border-line/60'}`}
     />
   );
@@ -79,11 +131,11 @@ function ColumnHeader({ sheet, col, index, editing, onEdit }: { sheet: KqkdSheet
         <TextCell value={col.label} label={`Tên cột ${col.label}`} onCommit={v => onEdit(s => updateColumn(s, col.id, { label: v }))} className="text-center font-semibold" />
         {col.kind === 'diff' && (
           <div className="flex items-center gap-0.5 font-normal">
-            <select aria-label="Cột bị trừ" value={col.minuend} onChange={e => onEdit(s => updateColumn(s, col.id, { minuend: e.target.value }))} className="w-full text-[10px] bg-surface border border-line/60 rounded">
+            <select aria-label="Từ mốc" value={col.subtrahend} onChange={e => onEdit(s => updateColumn(s, col.id, { subtrahend: e.target.value }))} className="w-full text-[10px] bg-surface border border-line/60 rounded">
               {periods.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
-            <span aria-hidden="true">−</span>
-            <select aria-label="Cột trừ" value={col.subtrahend} onChange={e => onEdit(s => updateColumn(s, col.id, { subtrahend: e.target.value }))} className="w-full text-[10px] bg-surface border border-line/60 rounded">
+            <span aria-hidden="true">→</span>
+            <select aria-label="Đến mốc" value={col.minuend} onChange={e => onEdit(s => updateColumn(s, col.id, { minuend: e.target.value }))} className="w-full text-[10px] bg-surface border border-line/60 rounded">
               {periods.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
           </div>
@@ -131,7 +183,7 @@ export function BusinessResultTable({ sheet, editing, onEdit }: Props) {
   const nums = rowNumbers(sheet);
   return (
     <div className="overflow-x-auto bg-panel">
-      <table className="table-fintech w-full text-xs">
+      <table data-kqkd-table className="table-fintech w-full text-xs">
         <thead>
           <tr>
             <th className="w-10 text-center sticky left-0 z-10 bg-panel-muted">STT</th>

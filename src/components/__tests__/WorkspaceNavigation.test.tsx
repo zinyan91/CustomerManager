@@ -74,8 +74,7 @@ describe('workspace shell navigation', () => {
     const rail = screen.getByRole('navigation', { name: 'Phân hệ' });
     expect(within(rail).queryByRole('link', { name: 'Team & KPI' })).toBeNull();
     const sidebar = screen.getByRole('group', { name: 'Tổng quan' });
-    expect(within(sidebar).getAllByRole('link').map(link => link.textContent)).toEqual(['Tổng quan', 'Team & KPI', 'Dự báo KPI', 'KPI theo đợt', 'Báo cáo tiến độ', 'Báo cáo', 'Báo cáo Excel']);
-    expect(within(sidebar).getByRole('link',{name:'Báo cáo'}).getAttribute('href')).toBe('/office');
+    expect(within(sidebar).getAllByRole('link').map(link => link.textContent)).toEqual(['Tổng quan', 'Team & KPI', 'Dự báo KPI', 'KPI theo đợt', 'Báo cáo tiến độ', 'Báo cáo Excel']);
     fireEvent.click(within(sidebar).getByRole('link',{name:'Báo cáo Excel'}));
     expect(screen.getByTestId('destination').textContent).toBe('/hub/reports');
     expect(within(rail).getByRole('link',{name:'Tổng quan'}).getAttribute('aria-current')).toBe('page');
@@ -99,7 +98,6 @@ describe('workspace shell navigation', () => {
     ['/hub/documents', 'Hồ sơ chứng từ'],
     ['/tools/business-plan', 'Phân tích'], ['/tools/calculators', 'Phân tích'],
     ['/tools/inventory', 'Dự toán'], ['/customers/55/loans', 'Tín dụng'],
-    ['/office/calc/123', 'Tổng quan'],
     ['/dispatches', 'Quản lý văn thư'], ['/storage', 'Kho lưu trữ'],
   ])('marks the correct rail section at %s', (path, label) => {
     mount(path);

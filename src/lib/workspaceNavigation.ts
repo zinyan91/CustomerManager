@@ -10,7 +10,7 @@ import {
 import { ADMIN_NAV } from './adminNav';
 
 export const WORKSPACE_SECTIONS = [
-  { id: 'overview', label: 'Tổng quan', items: ['dashboard', 'team-kpi', 'kpi-forecast', 'kpi-campaign', 'loan-progress', 'office', 'reports'] },
+  { id: 'overview', label: 'Tổng quan', items: ['dashboard', 'team-kpi', 'kpi-forecast', 'kpi-campaign', 'loan-progress', 'reports'] },
   { id: 'credit', label: 'Tín dụng', items: ['customers', 'credit-contracts', 'collaterals', 'mortgage-contracts', 'savings-pledge', 'disbursement', 'loans', 'credit-cards', 'post-loan'] },
   { id: 'finance', label: 'Phân tích', items: ['business-plan', 'corporate-financial', 'toi', 'calculators'] },
   { id: 'documents', label: 'Hồ sơ chứng từ', items: ['templates'] },

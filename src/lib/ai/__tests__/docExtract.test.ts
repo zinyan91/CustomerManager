@@ -1,10 +1,16 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import type { AiAttachment } from '../../../types/ai';
 
-const key = vi.hoisted(() => ({ value: 'k' }));
+const authMock = vi.hoisted(() => ({
+  getSession: vi.fn(),
+}));
+
 vi.mock('../geminiClient', () => ({
   FALLBACK_AI_MODELS: ['m1', 'm2'],
-  getGeminiApiKey: () => key.value,
+}));
+
+vi.mock('../../supabase', () => ({
+  supabase: { auth: { getSession: authMock.getSession } },
 }));
 
 import { buildExtractionPrompt, extractOfficialDocFields, parseExtractedFields } from '../docExtract';
@@ -15,7 +21,13 @@ const reply = (text: string, status = 200) =>
   new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status });
 
 beforeEach(() => {
-  key.value = 'k';
+  vi.stubEnv('VITE_SUPABASE_URL', 'https://proj.supabase.co');
+  vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
+  authMock.getSession.mockReset().mockResolvedValue({ data: { session: { access_token: 'jwt-doc' } }, error: null });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('parseExtractedFields', () => {
@@ -79,13 +91,15 @@ describe('buildExtractionPrompt', () => {
 });
 
 describe('extractOfficialDocFields', () => {
-  it('gửi tệp cho Gemini dạng inline_data, yêu cầu JSON, trả về trường đã chuẩn hóa', async () => {
+  it('gửi tệp cho Gemini qua proxy dạng inline_data, yêu cầu JSON, trả về trường đã chuẩn hóa', async () => {
     const fetchFn = vi.fn(async () => reply(JSON.stringify({ docNumber: 'S1', title: 'T', issuedDate: '2026-01-02' }))) as unknown as typeof fetch;
     const out = await extractOfficialDocFields(att, 'm1', fetchFn);
 
     expect(out).toMatchObject({ docNumber: 'S1', title: 'T', issuedDate: '2026-01-02', effectiveFrom: '2026-01-02' });
     const [url, init] = (fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
-    expect(url).toContain('/models/m1:generateContent');
+    expect(url).toContain('/functions/v1/gemini-proxy?model=m1&method=generateContent');
+    expect(url).not.toContain('key=');
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer jwt-doc');
     const body = JSON.parse(String(init.body));
     expect(body.generationConfig.responseMimeType).toBe('application/json');
     expect(body.contents[0].parts[1]).toEqual({ inline_data: { mime_type: 'application/pdf', data: 'QUJD' } });
@@ -97,7 +111,7 @@ describe('extractOfficialDocFields', () => {
       .mockResolvedValueOnce(new Response('', { status: 503 }))
       .mockResolvedValueOnce(reply('{"docNumber":"S2"}')) as unknown as typeof fetch;
     expect((await extractOfficialDocFields(att, 'm1', fetchFn)).docNumber).toBe('S2');
-    expect((fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls[1][0]).toContain('/models/m2:');
+    expect((fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls[1][0]).toContain('model=m2');
   });
 
   it('mọi model đều lỗi thì ném lỗi, không trả form giả', async () => {
@@ -105,10 +119,11 @@ describe('extractOfficialDocFields', () => {
     await expect(extractOfficialDocFields(att, 'm1', fetchFn)).rejects.toThrow(/Không đọc được văn bản bằng AI: AI từ chối yêu cầu \(429\)/);
   });
 
-  it('chưa có khóa Gemini thì báo rõ và không gọi mạng', async () => {
-    key.value = '';
-    const fetchFn = vi.fn() as unknown as typeof fetch;
-    await expect(extractOfficialDocFields(att, 'm1', fetchFn)).rejects.toThrow(/Chưa cấu hình khóa Gemini/);
-    expect(fetchFn).not.toHaveBeenCalled();
+  it('chưa có khóa Gemini phía máy chủ (428) thì báo rõ và không thử model dự phòng', async () => {
+    const fetchFn = vi.fn(async () =>
+      new Response(JSON.stringify({ error: { code: 'GEMINI_NOT_CONFIGURED', message: 'Chưa kích hoạt' } }), { status: 428 }),
+    ) as unknown as typeof fetch;
+    await expect(extractOfficialDocFields(att, 'm1', fetchFn)).rejects.toThrow(/Chưa kích hoạt khóa Gemini/);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 });

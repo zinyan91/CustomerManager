@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type {
-  DepositRateAuthority, RateProgram, RateProgramCondition, RateProgramFbeCode,
+  DepositRateAuthority, RateProgram, RateProgramCondition,
   RateProgramFeeOption, RateProgramKind, RateProgramPrepaymentFee, RateProgramTier,
 } from '../lib/rateQuote';
 import {
-  fetchDepositRateAuthoritiesAPI, fetchRateProgramConditionsAPI, fetchRateProgramFbeCodesAPI,
+  fetchDepositRateAuthoritiesAPI, fetchRateProgramConditionsAPI,
   fetchRateProgramFeeOptionsAPI, fetchRateProgramPrepaymentFeesAPI, fetchRateProgramTiersAPI,
   fetchRateProgramsAPI,
 } from '../lib/api';
@@ -17,7 +17,6 @@ export function useRatePrograms(kind: RateProgramKind, onDate: string) {
   const [programs, setPrograms] = useState<RateProgram[]>([]);
   const [tiers, setTiers] = useState<RateProgramTier[]>([]);
   const [prepayFees, setPrepayFees] = useState<RateProgramPrepaymentFee[]>([]);
-  const [fbeCodes, setFbeCodes] = useState<RateProgramFbeCode[]>([]);
   const [authorities, setAuthorities] = useState<DepositRateAuthority[]>([]);
   const [feeOptions, setFeeOptions] = useState<RateProgramFeeOption[]>([]);
   const [conditions, setConditions] = useState<RateProgramCondition[]>([]);
@@ -29,17 +28,15 @@ export function useRatePrograms(kind: RateProgramKind, onDate: string) {
       const progs = await fetchRateProgramsAPI();
       setPrograms(progs);
       const ids = progs.map(p => p.Id);
-      const [t, f, c, a, o, k] = await Promise.all([
+      const [t, f, a, o, k] = await Promise.all([
         fetchRateProgramTiersAPI(ids),
         fetchRateProgramPrepaymentFeesAPI(ids),
-        fetchRateProgramFbeCodesAPI(ids),
         fetchDepositRateAuthoritiesAPI(ids),
         fetchRateProgramFeeOptionsAPI(ids),
         fetchRateProgramConditionsAPI(ids),
       ]);
       setTiers(t);
       setPrepayFees(f);
-      setFbeCodes(c);
       setAuthorities(a);
       setFeeOptions(o);
       setConditions(k);
@@ -60,7 +57,6 @@ export function useRatePrograms(kind: RateProgramKind, onDate: string) {
 
   const programTiers = useMemo(() => scoped(tiers), [tiers, program]);
   const programPrepayFees = useMemo(() => scoped(prepayFees), [prepayFees, program]);
-  const programFbeCodes = useMemo(() => scoped(fbeCodes), [fbeCodes, program]);
   const programAuthorities = useMemo(() => scoped(authorities), [authorities, program]);
   const programFeeOptions = useMemo(() => scoped(feeOptions), [feeOptions, program]);
   const programConditions = useMemo(() => scoped(conditions), [conditions, program]);
@@ -80,7 +76,6 @@ export function useRatePrograms(kind: RateProgramKind, onDate: string) {
     program,
     programTiers,
     programPrepayFees,
-    programFbeCodes,
     programAuthorities,
     programFeeOptions,
     programConditions,

@@ -45,7 +45,7 @@ export function useRateQuoteController() {
   const {
     loading, loadError, reload: loadAll,
     setTiers, programs,
-    program, programTiers, programPrepayFees, programFbeCodes,
+    program, programTiers, programPrepayFees,
     programAuthorities, programFeeOptions, programConditions,
     depositChannels, depositRows, hasFeeContent,
   } = useRatePrograms(kind, onDate);
@@ -221,7 +221,6 @@ export function useRateQuoteController() {
     program,
     programTiers,
     programPrepayFees,
-    programFbeCodes,
     programAuthorities,
     programFeeOptions,
     programConditions,

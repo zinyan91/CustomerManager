@@ -16,9 +16,9 @@ describe('khổ giấy A4', () => {
     expect(mmToPx(12)).toBe(45);
   });
 
-  it('vùng nội dung là khổ giấy trừ lề hai bên', () => {
-    expect(contentBox(A4_PORTRAIT_PX)).toEqual({ width: 794 - 45 * 2, height: 1123 - 42 * 2 });
-    expect(contentBox(A4_LANDSCAPE_PX)).toEqual({ width: 1123 - 45 * 2, height: 794 - 42 * 2 });
+  it('vùng nội dung trừ lề 12mm trên dưới, 15mm hai bên, khớp bản in', () => {
+    expect(contentBox(A4_PORTRAIT_PX)).toEqual({ width: 794 - 57 * 2, height: 1123 - 45 * 2 });
+    expect(contentBox(A4_LANDSCAPE_PX)).toEqual({ width: 1123 - 57 * 2, height: 794 - 45 * 2 });
   });
 });
 
@@ -57,7 +57,7 @@ describe('buildForeignObjectSvg', () => {
   });
 
   it('chèn lề đúng bằng lề trang in', () => {
-    expect(svg).toContain('padding:42px 45px');
+    expect(svg).toContain('padding:45px 57px');
   });
 
   it('cắt phần tràn ra ngoài trang thay vì đẩy khung SVG dài ra', () => {

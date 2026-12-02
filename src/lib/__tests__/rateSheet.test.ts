@@ -3,6 +3,7 @@ import {
   formatRateForCustomer, formatMoneyForCustomer, formatDateForCustomer,
   prepaymentYearLabel, prepaymentFeeLabel, findRateSheetBlockers, buildRateSheetHtml,
   pivotFeeOptions, buildDepositMatrix, rateSheetFileBase, customerSegmentOf,
+  sheetTitleHtml, SHEET_PAGE_MARGIN,
 } from '../rateSheet';
 import type { RateProgram, RateProgramTier, RateProgramPrepaymentFee } from '../rateQuote';
 
@@ -287,7 +288,7 @@ describe('buildRateSheetHtml', () => {
     expect(html).toContain('khách hàng chọn 1 trong 2 phương án');
   });
 
-  it('prints backgrounds, otherwise the blue banner turns white on white', () => {
+  it('in cả nền, nếu không nền tiêu đề bảng và vạch nhấn mất khi lưu PDF', () => {
     expect(html).toContain('print-color-adjust: exact');
   });
 
@@ -301,7 +302,7 @@ describe('buildRateSheetHtml', () => {
       program: tdh, tiers: tdhTiers,
       logoDataUri: 'data:image/png;base64,AAAA',
     });
-    expect(withLogo).toContain('<img src="data:image/png;base64,AAAA"');
+    expect(withLogo).toContain('<img class="logo" src="data:image/png;base64,AAAA"');
     expect(withLogo).not.toContain('class="bank"');
   });
 
@@ -610,5 +611,41 @@ describe('bảng FTP mua (VOF) — chỉ in khi được tick', () => {
       feeOptions: [], conditions: [], channel: null, includeFtp: true,
     } as any);
     expect(html.toLowerCase()).not.toContain('ftp');
+  });
+});
+
+describe('trình bày tờ chào', () => {
+  const html = buildRateSheetHtml({ program: tdh, tiers: tdhTiers, prepaymentFees: tdhFees });
+
+  it('lề và phông theo quy chuẩn in của repo', () => {
+    expect(SHEET_PAGE_MARGIN).toBe('12mm 15mm');
+    expect(html).toContain('margin: 12mm 15mm;');
+    expect(html).toContain('font-family: Arial, Helvetica, sans-serif;');
+  });
+
+  it('ô lãi suất cho vay được làm nổi bằng lớp rate', () => {
+    expect(html).toContain('<td class="num rate">8,5%</td>');
+    expect(html).toContain('<td class="num rate">0%</td>');
+  });
+
+  it('số văn bản cuối tên không bị ngắt dòng ở dấu gạch', () => {
+    expect(sheetTitleHtml('Lãi suất quý IV/2026 (3177/2026/TB-TGĐ)'))
+      .toBe('Lãi suất quý IV/2026 <span class="nowrap">(3177/2026/TB-TGĐ)</span>');
+    expect(sheetTitleHtml('Không có số văn bản')).toBe('Không có số văn bản');
+    expect(sheetTitleHtml('Gói <b> (1/TB)')).toBe('Gói &lt;b&gt; <span class="nowrap">(1/TB)</span>');
+  });
+
+  it('chỉ có chân trang khi có tên nhân viên tư vấn', () => {
+    expect(html).not.toContain('<footer>');
+    const co = buildRateSheetHtml({ program: tdh, tiers: tdhTiers, preparedBy: 'Nguyễn Văn A' });
+    expect(co).toContain('<footer><strong>Nhân viên tư vấn:</strong> Nguyễn Văn A</footer>');
+  });
+
+  it('khung tờ cao gần đủ trang để chân trang nằm cuối trang', () => {
+    expect(html).toContain('min-height: 270mm');
+    const ngang = buildRateSheetHtml({
+      program: { ...tdh, Kind: 'huy_dong' }, tiers: [], channel: null,
+    } as any);
+    expect(ngang).toContain('min-height: 183mm');
   });
 });

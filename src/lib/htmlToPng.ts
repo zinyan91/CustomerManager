@@ -3,7 +3,7 @@ export const MM_TO_PX = 96 / 25.4;
 export const A4_PORTRAIT_PX = { width: 794, height: 1123 };
 export const A4_LANDSCAPE_PX = { width: 1123, height: 794 };
 
-export const SHEET_MARGIN_MM = { vertical: 11, horizontal: 12 };
+export const SHEET_MARGIN_MM = { vertical: 12, horizontal: 15 };
 
 export const SHEET_ROOT_CLASS = 'rate-sheet-root';
 

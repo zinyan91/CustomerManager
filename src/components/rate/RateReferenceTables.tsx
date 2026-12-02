@@ -1,9 +1,8 @@
 import React from 'react';
 import { ChevronDown, ChevronUp, Landmark } from 'lucide-react';
 import { fmtPercent } from '../../lib/utils';
-import { FBE_SCOPE_LABELS } from '../../lib/rateQuote';
 import type {
-  DepositRateAuthority, RateProgramCondition, RateProgramFbeCode,
+  DepositRateAuthority, RateProgramCondition,
   RateProgramFeeOption, RateProgramPrepaymentFee,
 } from '../../lib/rateQuote';
 
@@ -13,14 +12,13 @@ interface RateReferenceTablesProps {
   programConditions: RateProgramCondition[];
   programPrepayFees: RateProgramPrepaymentFee[];
   programAuthorities: DepositRateAuthority[];
-  programFbeCodes: RateProgramFbeCode[];
   showFeeTable: boolean;
   setShowFeeTable: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 export const RateReferenceTables: React.FC<RateReferenceTablesProps> = ({
   cardBg, programFeeOptions, programConditions, programPrepayFees,
-  programAuthorities, programFbeCodes, showFeeTable, setShowFeeTable,
+  programAuthorities, showFeeTable, setShowFeeTable,
 }) => (
   <div className="space-y-4 font-app">
   {programFeeOptions.length > 0 && (
@@ -164,53 +162,5 @@ export const RateReferenceTables: React.FC<RateReferenceTablesProps> = ({
     </div>
   )}
 
-  {programFbeCodes.length > 0 && (
-    <div data-workspace-panel className={`${cardBg} rounded-2xl border border-line/65 bg-panel/85 backdrop-blur-xl shadow-xs specular-card overflow-hidden animate-in fade-in duration-150`}>
-      <div className="p-3.5 sm:p-4 border-b border-line/60 font-bold text-xs tracking-tight text-accent uppercase tracking-wider bg-surface/75 backdrop-blur-md">
-        HƯỚNG DẪN NHẬP LIỆU TRÊN FBE
-      </div>
-      <div className="overflow-x-auto max-h-[360px]">
-        <table className="w-full text-left text-xs border-collapse font-app">
-          <thead className="sticky top-0 z-10 bg-surface/95 backdrop-blur-md text-[10px] uppercase font-bold tracking-[0.09em] text-ink-faint border-b border-line/80">
-            <tr>
-              <th className="px-3.5 py-2.5">ĐỐI TƯỢNG ÁP DỤNG</th>
-              <th className="px-3.5 py-2.5 text-center">MÃ RATE ID</th>
-              <th className="px-3.5 py-2.5">DIỄN GIẢI</th>
-              <th className="px-3.5 py-2.5">RATE ID</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line/40">
-            {(['co_dinh_suot_thoi_gian_vay', 'co_dinh_ky_dau', 'data_udf'] as const).map(scope => {
-              const rows = programFbeCodes.filter(c => c.Scope === scope);
-              if (rows.length === 0) return null;
-              return (
-                <React.Fragment key={scope}>
-                  <tr className="bg-surface/80">
-                    <td colSpan={4} className="px-3.5 py-2 font-bold text-accent text-[11px] uppercase tracking-wider">
-                      {FBE_SCOPE_LABELS[scope]}
-                    </td>
-                  </tr>
-                  {rows.map(c => (
-                    <tr key={c.Id} className="hover:bg-accent/[0.04] transition-colors">
-                      <td className="px-3.5 py-2.5 text-ink">{c.Applies}</td>
-                      <td className="px-3.5 py-2.5 text-center font-mono font-bold text-accent">
-                        {c.RateIdCode || '—'}
-                      </td>
-                      <td className="px-3.5 py-2.5 font-mono text-ink-muted">{c.Description || '—'}</td>
-                      <td className="px-3.5 py-2.5 text-ink-muted">{c.RateIdValue || '—'}</td>
-                    </tr>
-                  ))}
-                </React.Fragment>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <div className="p-3.5 border-t border-line/60 text-[11px] text-ink-muted bg-surface/40 leading-relaxed">
-        Nhập Reset frequency: <strong>Quarterly</strong>. Reset date: gói cố định suốt thời gian vay không nhập;
-        gói cố định kỳ đầu nhập ngày hết hạn áp dụng gói cố định.
-      </div>
-    </div>
-  )}
   </div>
 );

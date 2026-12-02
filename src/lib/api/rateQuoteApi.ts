@@ -1,7 +1,7 @@
 import { supabase } from '../supabase';
 import type {
   RateProgram, RateProgramTier, RateProgramPrepaymentFee,
-  RateProgramFbeCode, DepositRateAuthority,
+  DepositRateAuthority,
   RateProgramFeeOption, RateProgramCondition,
 } from '../rateQuote';
 
@@ -32,17 +32,6 @@ export async function fetchRateProgramPrepaymentFeesAPI(programIds: number[]): P
     .select('*')
     .in('ProgramId', programIds)
     .order('YearFrom', { ascending: true });
-  if (error) throw error;
-  return data || [];
-}
-
-export async function fetchRateProgramFbeCodesAPI(programIds: number[]): Promise<RateProgramFbeCode[]> {
-  if (!programIds || programIds.length === 0) return [];
-  const { data, error } = await supabase
-    .from('RateProgramFbeCodes')
-    .select('*')
-    .in('ProgramId', programIds)
-    .order('SortOrder', { ascending: true });
   if (error) throw error;
   return data || [];
 }

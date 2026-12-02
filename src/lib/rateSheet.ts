@@ -3,6 +3,15 @@ import type {
   RateProgramFeeOption, RateProgramCondition, DepositChannel, DepositPayoutMode,
 } from './rateQuote';
 import { PAYOUT_MODE_LABELS, CHANNEL_LABELS } from './rateQuote';
+import { SHEET_MARGIN_MM } from './htmlToPng';
+
+export const SHEET_PAGE_MARGIN = `${SHEET_MARGIN_MM.vertical}mm ${SHEET_MARGIN_MM.horizontal}mm`;
+
+// Chừa 3mm so với vùng in để làm tròn của trình duyệt không đẩy chân trang sang trang 2.
+export const SHEET_MIN_HEIGHT_MM = {
+  portrait: 297 - SHEET_MARGIN_MM.vertical * 2 - 3,
+  landscape: 210 - SHEET_MARGIN_MM.vertical * 2 - 3,
+};
 
 function isNum(v?: number | null): v is number {
   return v !== null && v !== undefined && !isNaN(v);
@@ -131,6 +140,14 @@ function esc(v?: string | null): string {
     .replace(/"/g, '&quot;');
 }
 
+// Số văn bản cuối tên (vd "(3177/2026/TB-TGĐ)") không được ngắt dòng ở dấu gạch.
+export function sheetTitleHtml(name?: string | null): string {
+  const safe = esc(name);
+  const m = safe.match(/^(.*?)\s*(\([^()]*\))$/);
+  if (!m) return safe;
+  return `${m[1]} <span class="nowrap">${m[2]}</span>`;
+}
+
 function lendingRateTable(input: RateSheetInput): string {
   const hasChoice = input.tiers.some(t => t.PackageCode);
   const spread = input.program.FloatingSpreadAnnual;
@@ -144,7 +161,7 @@ function lendingRateTable(input: RateSheetInput): string {
     <tr>
       ${hasChoice ? `<td class="mid strong">${esc(t.PackageCode || '—')}</td>` : ''}
       <td class="c1">${esc(t.Label)}</td>
-      <td class="num strong">${formatRateForCustomer(t.RateAnnual)}</td>
+      <td class="num rate">${formatRateForCustomer(t.RateAnnual)}</td>
       <td class="num">${t.MinTenorMonths ? `${t.MinTenorMonths} tháng` : '—'}</td>
       ${hasSpread && i === 0
         ? `<td class="mid spread" rowspan="${input.tiers.length}">${spreadCellText}</td>`
@@ -286,7 +303,7 @@ function depositRateTable(input: RateSheetInput): string {
       .join('');
     const body = m.rows.map(r => `
       <tr>
-        <td class="c1">${esc(r.balanceTier) || '—'}</td>
+        <td class="c1 nowrap">${esc(r.balanceTier) || '—'}</td>
         ${r.cells.map(c => `<td class="num strong">${c === null ? '—' : formatRateForCustomer(c)}</td>`).join('')}
       </tr>`).join('');
 
@@ -465,62 +482,72 @@ export function buildRateSheetParts(input: RateSheetInput): RateSheetParts {
     ? depositRateTable(input) + ftpRateTable(input)
     : lendingRateTable(input);
 
+  const pageMinHeight = isDeposit ? SHEET_MIN_HEIGHT_MM.landscape : SHEET_MIN_HEIGHT_MM.portrait;
+
   const styles = `
-  @page { size: A4 ${isDeposit ? 'landscape' : 'portrait'}; margin: 10mm 10mm 10mm 10mm; }
-  * { box-sizing: border-box; }
-  html, body, header, th, .meta, tbody tr:nth-child(even) {
-    -webkit-print-color-adjust: exact; print-color-adjust: exact;
-  }
+  @page { size: A4 ${isDeposit ? 'landscape' : 'portrait'}; margin: ${SHEET_PAGE_MARGIN}; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body, .rate-sheet-root {
-    font-family: "Segoe UI", Roboto, Arial, sans-serif;
-    color: #0f172a; margin: 0; padding: 0; font-size: 9.5pt; line-height: 1.32;
+    font-family: Arial, Helvetica, sans-serif;
+    color: #111827; margin: 0; padding: 0; font-size: 10.5pt; line-height: 1.4;
   }
-  .logobar { margin-bottom: 6px; }
-  .logobar img { height: 34px; width: auto; display: block; }
-  header {
-    background: #0b5cab; color: #fff; padding: 9px 14px; border-radius: 8px;
-    margin-bottom: 9px;
+  .sheet { display: flex; flex-direction: column; min-height: ${pageMinHeight}mm; }
+  .sheet main { flex: 1 0 auto; }
+  header { padding-bottom: 10px; border-bottom: 2px solid #0d3f8a; }
+  .accent { width: 72px; height: 4px; margin-top: -3px; background: #f2a900; }
+  .logo { height: 36px; width: auto; display: block; margin-bottom: 10px; }
+  .bank { font-size: 11pt; font-weight: 700; color: #0d3f8a; margin-bottom: 6px; }
+  h1 {
+    font-size: 15pt; line-height: 1.3; margin: 0; font-weight: 700;
+    color: #0d3f8a; text-transform: uppercase;
   }
-  .bank { font-size: 11pt; font-weight: 800; letter-spacing: .12em; }
-  h1 { font-size: 14pt; margin: 3px 0 1px; font-weight: 800; text-transform: uppercase; }
-  .sub { font-size: 9.5pt; opacity: .92; }
-  .scope p { font-size: 8.5pt; color: #333; margin: 2px 0 0; line-height: 1.35; }
   h2 {
-    font-size: 10pt; color: #0b5cab; margin: 10px 0 3px; text-transform: uppercase;
-    border-bottom: 2px solid #d7e6f5; padding-bottom: 2px;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11pt; color: #0d3f8a; font-weight: 700; margin: 16px 0 6px;
   }
-  p { margin: 2px 0; }
-  table { width: 100%; border-collapse: collapse; margin-top: 3px; page-break-inside: avoid; }
-  th, td { border: 1px solid #c9d8e8; padding: 3.5px 6px; vertical-align: top; }
-  th { background: #0b5cab; color: #fff; font-size: 8.5pt; text-align: left; font-weight: 700; }
-  tbody tr:nth-child(even) { background: #f2f7fc; }
-  .num { text-align: right; white-space: nowrap; }
-  th.num { text-align: right; }
-  .strong { font-weight: 800; color: #0b5cab; }
+  h2::after { content: ""; flex: 1; height: 1px; background: #d5deea; }
+  p { margin: 3px 0; }
+  .scope p { color: #374151; }
+  table {
+    width: 100%; border-collapse: collapse; page-break-inside: avoid;
+    border-top: 2px solid #0d3f8a;
+  }
+  th, td { border: 1px solid #d5deea; padding: 6px 9px; vertical-align: middle; }
+  th {
+    background: #eaf1fa; color: #0d3f8a; font-size: 9pt; font-weight: 700;
+    text-align: left; line-height: 1.3;
+  }
+  .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .mid { text-align: center; }
+  .nowrap { white-space: nowrap; }
   .c1 { font-weight: 600; }
-  .mid { text-align: center; vertical-align: middle; }
-  .spread { font-weight: 700; color: #0b5cab; }
-  .feebig { font-weight: 800; color: #0b5cab; font-size: 11pt; }
-  .small { font-size: 8pt; color: #40556e; }
-  .note { font-size: 9pt; color: #40556e; margin: 3px 0 0; }
-  ul { margin: 3px 0 0 16px; padding: 0; }
-  li { margin-bottom: 2px; }
-  .meta { background: #f2f7fc; border: 1px solid #d7e6f5; border-radius: 6px; padding: 6px 10px; }
+  .strong { font-weight: 700; color: #0d3f8a; }
+  td.rate { font-size: 14pt; font-weight: 700; color: #0d3f8a; padding-top: 4px; padding-bottom: 4px; }
+  .spread { font-weight: 700; color: #0d3f8a; background: #f6f9fd; }
+  .feebig { font-size: 12pt; font-weight: 700; color: #0d3f8a; }
+  .small { font-size: 8.5pt; color: #4b5563; }
+  .note { font-size: 9pt; color: #4b5563; margin-top: 5px; }
+  ul { margin: 2px 0 0; padding-left: 18px; }
+  li { margin-bottom: 4px; }
+  li::marker { color: #0d3f8a; }
   footer {
-    margin-top: 10px; border-top: 1px solid #c9d8e8; padding-top: 5px;
-    font-size: 8pt; color: #5a6d84;
+    margin-top: 18px; padding-top: 6px; border-top: 1px solid #d5deea;
+    font-size: 9pt; color: #374151; page-break-inside: avoid;
   }
+  footer strong { color: #111827; }
 `;
 
   const bodyHtml = `
-  ${input.logoDataUri
-    ? `<div class="logobar"><img src="${esc(input.logoDataUri)}" alt="${esc(bankName)}" /></div>`
-    : ''}
+  <div class="sheet">
   <header>
-    ${input.logoDataUri ? '' : `<div class="bank">${esc(bankName)}</div>`}
-    <h1>${esc(program.Name)}</h1>
+    ${input.logoDataUri
+      ? `<img class="logo" src="${esc(input.logoDataUri)}" alt="${esc(bankName)}" />`
+      : `<div class="bank">${esc(bankName)}</div>`}
+    <h1>${sheetTitleHtml(program.Name)}</h1>
   </header>
+  <div class="accent"></div>
 
+  <main>
   ${isDeposit && program.ScopeText
     ? `<section class="scope"><h2>Phạm vi áp dụng</h2><p>${esc(program.ScopeText)}</p></section>`
     : ''}
@@ -530,10 +557,12 @@ export function buildRateSheetParts(input: RateSheetInput): RateSheetParts {
   ${feeOptionsBlock(input)}
   ${prepaymentBlock(input)}
   ${conditionsBlock(input)}
+  </main>
 
-  <footer>
-    ${input.preparedBy ? `<p><strong>Nhân viên tư vấn:</strong> ${esc(input.preparedBy)}</p>` : ''}
-  </footer>
+  ${input.preparedBy
+    ? `<footer><strong>Nhân viên tư vấn:</strong> ${esc(input.preparedBy)}</footer>`
+    : ''}
+  </div>
 `;
 
   return { fileBase: rateSheetFileBase(program), styles, bodyHtml, landscape: isDeposit };

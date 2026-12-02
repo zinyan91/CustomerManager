@@ -59,7 +59,6 @@ export const RateQuoteView: React.FC = () => {
     programs,
     program,
     programPrepayFees,
-    programFbeCodes,
     programAuthorities,
     programFeeOptions,
     programConditions,
@@ -531,7 +530,6 @@ export const RateQuoteView: React.FC = () => {
             programConditions={programConditions}
             programPrepayFees={programPrepayFees}
             programAuthorities={programAuthorities}
-            programFbeCodes={programFbeCodes}
             showFeeTable={showFeeTable}
             setShowFeeTable={setShowFeeTable}
           />

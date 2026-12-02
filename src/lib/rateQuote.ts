@@ -53,19 +53,6 @@ export interface RateProgramPrepaymentFee {
   Note?: string | null;
 }
 
-export type FbeCodeScope = 'co_dinh_suot_thoi_gian_vay' | 'co_dinh_ky_dau' | 'data_udf';
-
-export interface RateProgramFbeCode {
-  Id: number;
-  ProgramId: number;
-  Scope: FbeCodeScope;
-  Applies: string;
-  RateIdCode?: string | null;
-  Description?: string | null;
-  RateIdValue?: string | null;
-  SortOrder: number;
-}
-
 export interface DepositRateAuthority {
   Id: number;
   ProgramId: number;
@@ -94,12 +81,6 @@ export interface RateProgramCondition {
   Content: string;
   SortOrder: number;
 }
-
-export const FBE_SCOPE_LABELS: Record<FbeCodeScope, string> = {
-  co_dinh_suot_thoi_gian_vay: 'Cố định lãi suất suốt thời gian vay',
-  co_dinh_ky_dau: 'Cố định lãi suất kỳ đầu',
-  data_udf: 'Data UDF (Vietbank UDF Lending Account)',
-};
 
 function isNum(v?: number | null): v is number {
   return v !== null && v !== undefined && !isNaN(v);

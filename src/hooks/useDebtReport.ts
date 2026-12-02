@@ -16,7 +16,8 @@ import { printHtmlDoc } from '../lib/printHtmlDoc';
 import { fmtNumber } from '../lib/utils';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
 
-export type TransitionFilter = 'changed' | DebtTransitionKind;
+/** 'cic': KH kỳ đang xem có nhóm CIC cao hơn nhóm tự phân loại (không cần đổi nhóm giữa hai kỳ). */
+export type TransitionFilter = 'changed' | DebtTransitionKind | 'cic';
 
 const formatNumber = (n: number) => fmtNumber(n, '');
 
@@ -132,25 +133,23 @@ export function useDebtReport() {
 
   const transitions = useMemo(() => (current && previous ? compareDebtReports(previous, current) : null), [current, previous]);
   const summary = useMemo(() => (transitions ? summarizeTransitions(transitions) : null), [transitions]);
-  const shownTransitions = useMemo(() => {
-    if (!transitions) return null;
-    if (transitionFilter === 'changed') return transitions.filter(t => t.kind === 'worse' || t.kind === 'better');
-    return transitions.filter(t => t.kind === transitionFilter);
-  }, [transitions, transitionFilter]);
-  const transitionTable = useMemo(
-    () => (shownTransitions && current && previous
-      ? buildTransitionTable(shownTransitions, periodLabel(previous.period), periodLabel(current.period))
-      : null),
-    [shownTransitions, current, previous],
-  );
-
   const groupedList = useMemo(() => (current ? listGroupedDebt(current, previous) : []), [current, previous]);
+  const prevLabel = previous ? periodLabel(previous.period) : null;
+
+  const transitionTable = useMemo(() => {
+    if (!transitions || !current || !prevLabel) return null;
+    if (transitionFilter === 'cic') return buildGroupedDebtTable(filterGroupedDebt(groupedList, 'cic'), prevLabel);
+    const shown = transitionFilter === 'changed'
+      ? transitions.filter(t => t.kind === 'worse' || t.kind === 'better')
+      : transitions.filter(t => t.kind === transitionFilter);
+    return buildTransitionTable(shown, prevLabel, periodLabel(current.period));
+  }, [transitions, transitionFilter, groupedList, current, prevLabel]);
+
   const groupedSummary = useMemo(() => (current ? summarizeGroupedDebt(groupedList, current) : null), [groupedList, current]);
   const groupedSummaryTable = useMemo(
     () => (groupedSummary ? buildGroupedSummaryTable(groupedSummary, previous !== null) : null),
     [groupedSummary, previous],
   );
-  const prevLabel = previous ? periodLabel(previous.period) : null;
   const groupedTable = useMemo(
     () => buildGroupedDebtTable(filterGroupedDebt(groupedList, groupedFilter), prevLabel),
     [groupedList, groupedFilter, prevLabel],

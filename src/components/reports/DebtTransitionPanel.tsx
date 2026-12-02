@@ -17,10 +17,11 @@ const FILTERS: { id: TransitionFilter; label: string }[] = [
   { id: 'better', label: 'Tốt hơn' },
   { id: 'new', label: 'KH mới' },
   { id: 'closed', label: 'Hết dư nợ' },
+  { id: 'cic', label: 'Theo CIC' },
 ];
 
 export function DebtTransitionPanel({ ctrl }: Props) {
-  const { summary, transitionTable, previous, current } = ctrl;
+  const { summary, transitionTable, previous, current, groupedSummary } = ctrl;
   if (!current || !previous || !summary || !transitionTable) {
     return (
       <div className="p-4 text-ink-muted">
@@ -30,7 +31,7 @@ export function DebtTransitionPanel({ ctrl }: Props) {
   }
   return (
     <div className="divide-y divide-line">
-      <div className="grid gap-3 p-4 grid-cols-2 lg:grid-cols-4 bg-surface">
+      <div className="grid gap-3 p-4 grid-cols-2 lg:grid-cols-5 bg-surface">
         {summary.map(s => (
           <KpiCard
             key={s.kind}
@@ -40,6 +41,12 @@ export function DebtTransitionPanel({ ctrl }: Props) {
             onClick={() => ctrl.setTransitionFilter(s.kind)}
           />
         ))}
+        <KpiCard
+          hue="warn"
+          label="Theo CIC"
+          value={`${groupedSummary?.total.cic ?? 0} KH`}
+          onClick={() => ctrl.setTransitionFilter('cic')}
+        />
       </div>
       <div data-workspace-panel className="flex flex-wrap items-center gap-3 px-4 py-2 bg-panel">
         <span className="text-ink-muted">

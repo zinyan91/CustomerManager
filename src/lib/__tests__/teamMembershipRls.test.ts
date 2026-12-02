@@ -116,10 +116,11 @@ beforeAll(async () => {
   await db.exec(requestScopeMigration);
   await db.exec(`
     INSERT INTO public."Teams" ("Id","Name") VALUES ('${teamA}','Team A'),('${teamB}','Team B');
+    -- Ngày cố định: kỳ KPI trong test là tháng 9–10/2026, không dùng now() để test không hỏng theo thời gian.
     INSERT INTO public."TeamMemberships" ("TeamId","UserId","TeamRole","EffectiveFrom","ChangeReason") VALUES
-      ('${teamA}','${ids.leader}','leader',now()-interval '1 month','Initial'),
-      ('${teamA}','${ids.member}','member',now()-interval '1 month','Initial'),
-      ('${teamB}','${ids.outsider}','leader',now()-interval '1 month','Initial');
+      ('${teamA}','${ids.leader}','leader','2026-08-01 00:00:00+07','Initial'),
+      ('${teamA}','${ids.member}','member','2026-08-01 00:00:00+07','Initial'),
+      ('${teamB}','${ids.outsider}','leader','2026-08-01 00:00:00+07','Initial');
   `);
   for (const table of ['CreditContracts', 'MortgageContracts', 'PostLoanControlRecords', 'MortgageContractCollaterals',
     'MortgageContractCreditContracts', 'ContractCollaterals']) {

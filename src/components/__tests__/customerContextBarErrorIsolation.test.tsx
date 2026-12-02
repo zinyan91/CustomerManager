@@ -25,7 +25,7 @@ vi.mock('../../context/AuthContext', () => ({
 vi.mock('../../context/ModulesContext', async () => {
   const { MODULE_IDS } = await import('../../lib/modules');
   const value = { allowed: [...MODULE_IDS], ready: true, error: null, reload: () => {} };
-  return { useModules: () => value, ModulesProvider: ({ children }: { children: React.ReactNode }) => children };
+  return { useModules: () => value, useOptionalModules: () => value, ModulesProvider: ({ children }: { children: React.ReactNode }) => children };
 });
 
 vi.mock('../../hooks/useCustomerContext', () => ({

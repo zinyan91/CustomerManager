@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { can, type Capability } from '../../lib/permissions';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { LanguageProvider } from '../../context/LanguageContext';
 import type { AdminUser } from '../../lib/userAdmin';
@@ -23,9 +24,7 @@ vi.mock('../../context/AuthContext', () => ({
     loading: false,
     signIn: async () => {},
     role: h.role,
-    can: (c: string) =>
-      (c === 'user.manage' && (h.role === 'master_admin' || h.role === 'user_admin'))
-      || ((c === 'storage.configure' || c === 'team.manage') && h.role === 'master_admin'),
+    can: (c: Capability) => can(h.role, c),
   }),
 }));
 vi.mock('../../hooks/useAdminUsers', () => ({
@@ -182,11 +181,16 @@ describe('AdminLayout', () => {
     );
   }
 
-  it.each(['master_admin', 'user_admin'])('%s giữ quyền truy cập nội dung qua khung ứng dụng chung', role => {
+  it.each([
+    ['master_admin', ['Tổng quan', 'Người dùng', 'Team', 'Dữ liệu KPI', 'Cán bộ quản lý', 'Chuyển giao khách hàng', 'Cấu hình kho lưu trữ', 'Trợ lý AI']],
+    ['user_admin', ['Tổng quan', 'Người dùng', 'Cán bộ quản lý', 'Chuyển giao khách hàng']],
+  ])('%s thấy nội dung và thanh điều hướng quản trị theo quyền', (role, items) => {
     h.role = role;
     dungLayout();
     expect(screen.getByText('NOI-DUNG-TONG-QUAN')).toBeTruthy();
-    expect(screen.queryByRole('navigation')).toBeNull();
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng quản trị' });
+    expect(within(nav).getAllByRole('link').map(l => l.textContent?.trim())).toEqual(items);
+    expect(within(nav).getByRole('link', { name: 'Tổng quan' }).getAttribute('aria-current')).toBe('page');
   });
 
   it('không dựng thêm header hoặc sidebar riêng bên trong ứng dụng', () => {

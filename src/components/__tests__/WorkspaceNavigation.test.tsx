@@ -74,11 +74,11 @@ describe('workspace shell navigation', () => {
     const rail = screen.getByRole('navigation', { name: 'Phân hệ' });
     expect(within(rail).queryByRole('link', { name: 'Team & KPI' })).toBeNull();
     const sidebar = screen.getByRole('group', { name: 'Tổng quan' });
-    expect(within(sidebar).getAllByRole('link').map(link => link.textContent)).toEqual(['Tổng quan', 'Team & KPI', 'Dự báo KPI', 'KPI theo đợt', 'Báo cáo tiến độ', 'Báo cáo Excel']);
-    fireEvent.click(within(sidebar).getByRole('link',{name:'Báo cáo Excel'}));
+    expect(within(sidebar).getAllByRole('link').map(link => link.textContent)).toEqual(['Tổng quan', 'Team & KPI', 'Dự báo KPI', 'KPI theo đợt', 'Báo cáo tiến độ', 'Trung tâm báo cáo']);
+    fireEvent.click(within(sidebar).getByRole('link',{name:'Trung tâm báo cáo'}));
     expect(screen.getByTestId('destination').textContent).toBe('/hub/reports');
     expect(within(rail).getByRole('link',{name:'Tổng quan'}).getAttribute('aria-current')).toBe('page');
-    fireEvent.click(within(sidebar).getByRole('link',{name:'Báo cáo Excel'}));
+    fireEvent.click(within(sidebar).getByRole('link',{name:'Trung tâm báo cáo'}));
     expect(screen.getByTestId('destination').textContent).toBe('/hub/reports');
     expect(within(rail).getByRole('link',{name:'Tổng quan'}).getAttribute('aria-current')).toBe('page');
     fireEvent.click(within(sidebar).getByRole('link', { name: 'Team & KPI' }));

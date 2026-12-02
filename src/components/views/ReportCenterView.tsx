@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FileSpreadsheet } from 'lucide-react';
+import { BarChart3 } from 'lucide-react';
 import { useAlertReports } from '../../hooks/useAlertReports';
 import { useReportCenterController } from '../../hooks/useReportCenterController';
 import { WorkspacePageHeader } from '../ui/WorkspacePageHeader';
@@ -37,7 +37,7 @@ export function ReportCenterView() {
   const portfolio = useLoanPortfolio(alerts);
   return (
     <div data-workspace-page className="text-xs min-w-0 bg-panel font-app pb-8">
-      <WorkspacePageHeader title="Báo cáo Excel" icon={FileSpreadsheet} />
+      <WorkspacePageHeader title="Trung tâm báo cáo" icon={BarChart3} />
       <div
         role="tablist"
         aria-label="Nhóm báo cáo"

@@ -12,7 +12,7 @@ import {
   GraduationCap,
   Coins,
   Calculator,
-  FileSpreadsheet,
+  BarChart3,
 } from 'lucide-react';
 
 export type HubTaskGroupId = 'dossier' | 'analysis' | 'estimate' | 'lookup';
@@ -156,11 +156,11 @@ export const HUB_TASKS: HubTaskItem[] = [
   {
     id: 'reports',
     groupId: 'analysis',
-    name: 'Trung Tâm Báo Cáo Excel',
-    shortName: 'Báo cáo Excel',
+    name: 'Trung Tâm Báo Cáo',
+    shortName: 'Trung tâm báo cáo',
     path: '/hub/reports',
-    icon: FileSpreadsheet,
-    keywords: ['bao cao', 'excel', 'xuat', 'kunn', 'hdtd', 'tai san', 'no due', 'qua han', 'toi han', 'danh muc'],
+    icon: BarChart3,
+    keywords: ['bao cao', 'excel', 'xuat', 'kunn', 'hdtd', 'tai san', 'no due', 'qua han', 'toi han', 'danh muc', 'tong hop', 'kqkd', 'ket qua kinh doanh'],
     color: {
       borderLeft: 'border-l-slate-500',
       iconBg: 'bg-slate-500/10 dark:bg-slate-500/15',

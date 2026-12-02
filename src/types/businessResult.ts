@@ -1,5 +1,5 @@
 /**
- * Bảng "Báo cáo nhanh kết quả kinh doanh" nhập tay trong Trung tâm Báo cáo Excel.
+ * Bảng "Báo cáo nhanh kết quả kinh doanh" nhập tay trong Trung tâm báo cáo.
  * Một bảng dùng chung cho cả hệ thống, lưu nguyên khối JSON ở "BusinessResultSheets".
  */
 

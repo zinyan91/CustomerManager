@@ -1,4 +1,5 @@
 import type { KqkdColumn, KqkdRow, KqkdSheet } from '../../types/businessResult';
+import { applyDefaultHidden } from './sheet';
 
 /**
  * Bảng mẫu gộp hai bảng số liệu người dùng gửi ngày 10/11/2026:
@@ -76,11 +77,11 @@ const ROWS: KqkdRow[] = [
 ];
 
 export function defaultKqkdSheet(): KqkdSheet {
-  return {
+  return applyDefaultHidden({
     title: 'BÁO CÁO NHANH KẾT QUẢ KINH DOANH',
     subtitle: 'Kết quả kinh doanh lũy kế',
     unitNote: 'ĐVT: Triệu đồng, thẻ, khách hàng',
     columns: COLUMNS.map(c => ({ ...c })),
     rows: ROWS.map(r => ({ ...r, values: { ...r.values } })),
-  };
+  });
 }

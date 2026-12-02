@@ -1,6 +1,6 @@
 import { supabase } from '../supabase';
 import type { KqkdRecord, KqkdSheet } from '../../types/businessResult';
-import { assertKqkdSheet } from '../businessResult/sheet';
+import { applyDefaultHidden, assertKqkdSheet } from '../businessResult/sheet';
 import { defaultKqkdSheet } from '../businessResult/seed';
 
 const SHEET_ID = 'kqkd';
@@ -22,7 +22,7 @@ export async function fetchKqkdSheetAPI(): Promise<KqkdRecord> {
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return { sheet: defaultKqkdSheet(), version: null, updatedAt: null };
-  return { sheet: assertKqkdSheet(data.Data), version: Number(data.Version), updatedAt: data.UpdatedAt as string };
+  return { sheet: applyDefaultHidden(assertKqkdSheet(data.Data)), version: Number(data.Version), updatedAt: data.UpdatedAt as string };
 }
 
 /**

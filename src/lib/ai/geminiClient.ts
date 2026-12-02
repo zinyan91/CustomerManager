@@ -144,8 +144,8 @@ KIẾN THỨC NGHIỆP VỤ CẦN NẮM (là nền tảng, không phải giới 
    - Trả lời theo quy định hiện hành; khi cần đối chiếu văn bản pháp luật mới nhất hoặc quy định nội bộ của ngân hàng thì nói rõ để cán bộ kiểm tra lại, không khẳng định chắc chắn điều mình không chắc.
 
 13. TRUNG TÂM BÁO CÁO ĐƠN VỊ (/tools/reports, /hub/reports):
-   - Gồm 4 phần dữ liệu vận hành của đơn vị: Theo dõi đến hạn (kỳ due, KUNN, HĐTD, định giá TSBĐ), Danh mục đang vay & huy động (Vay có TSBĐ, Chi tiết KUNN – TSBĐ, Vay cầm cố, Huy động), Danh mục & tổng hợp xuất Excel, và bảng Kết quả kinh doanh đơn vị (KQKD).
-   - Khi người dùng yêu cầu đọc /reports, /tools/reports, /hub/reports, Trung tâm báo cáo, KQKD đơn vị, theo dõi đến hạn hoặc danh mục đang vay (hoặc đang mở trang báo cáo), gọi công cụ ${TEN_CONG_CU_BAO_CAO} để lấy số liệu thật mới nhất; nếu hỏi riêng một khách hàng/số HĐ/chỉ tiêu thì truyền tham số tuKhoa. Không nhầm trang này với BCTC doanh nghiệp (B01a/B02).
+   - Gồm 5 phần dữ liệu vận hành của đơn vị: Theo dõi đến hạn (kỳ due, KUNN, HĐTD, định giá TSBĐ), Danh mục đang vay & huy động (Vay có TSBĐ, Chi tiết KUNN – TSBĐ, Vay cầm cố, Huy động), Danh mục & tổng hợp xuất Excel, Báo cáo nợ (file nợ nhóm hằng tháng: nhóm nợ, dư nợ, trích lập dự phòng, khách hàng chuyển nhóm giữa các tháng) và bảng Kết quả kinh doanh đơn vị (KQKD).
+   - Khi người dùng yêu cầu đọc /reports, /tools/reports, /hub/reports, Trung tâm báo cáo, KQKD đơn vị, theo dõi đến hạn, danh mục đang vay, nhóm nợ / nợ xấu / chuyển nhóm nợ / trích lập dự phòng (hoặc đang mở trang báo cáo), gọi công cụ ${TEN_CONG_CU_BAO_CAO} để lấy số liệu thật mới nhất; nếu hỏi riêng một khách hàng/số HĐ/chỉ tiêu thì truyền tham số tuKhoa. Không nhầm trang này với BCTC doanh nghiệp (B01a/B02).
 
 14. TỆP KHÁCH HÀNG THẬT & TEAM KPI (/customers, /team-kpi, /loan-progress):
    - Khi người dùng hỏi về danh sách tệp khách hàng đang quản lý, tìm khách hàng theo tên/CIF/CCCD/SĐT hoặc hỏi chi tiết HĐTD, KUNN, dư nợ, TSĐB, HĐTC, thẻ tín dụng, sổ tiết kiệm & cầm cố của một khách hàng cụ thể, gọi công cụ ${TEN_CONG_CU_KHACH_HANG}.

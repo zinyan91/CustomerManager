@@ -3,7 +3,7 @@ import type { KqkdSheet } from '../../../types/businessResult';
 import { defaultKqkdSheet } from '../seed';
 import {
   addDiffColumn, addRow, addValueColumn, assertKqkdSheet, cellValue, formatKqkdNumber,
-  moveColumn, parseKqkdInput, removeColumn, rowNumbers, setCell,
+  applyDefaultHidden, hiddenRowIds, moveColumn, parseKqkdInput, removeColumn, rowNumbers, setCell, visibleRows,
 } from '../sheet';
 
 function valueAt(sheet: KqkdSheet, rowId: string, colId: string): number | null {
@@ -54,12 +54,44 @@ describe('bảng KQKD mẫu khớp số tự tính của báo cáo nhanh', () =>
     expect(valueAt(s, 'thuNhapLai', 'diffYear')).toBeNull();
   });
 
-  it('STT chỉ đánh cho dòng chính', () => {
+  it('STT chỉ đánh cho dòng chính đang hiện (mục 7, 8, 9 gốc đã ẩn)', () => {
     const nums = rowNumbers(s);
     expect(nums.get('duNo')).toBe(1);
+    expect(nums.get('casa')).toBe(6);
     expect(nums.get('thuPhiSoDep')).toBeNull();
-    expect(nums.get('thuNhapLai')).toBe(8);
-    expect(nums.get('loiNhuan')).toBe(13);
+    expect(nums.get('thuNhapLai')).toBeNull();
+    expect(nums.get('toi')).toBe(7);
+    expect(nums.get('loiNhuan')).toBe(10);
+  });
+});
+
+describe('ẩn dòng', () => {
+  it('bảng mẫu ẩn Thu phí, Thu nhập từ lãi, Thu nhập từ dịch vụ cùng dòng chi tiết', () => {
+    const s = defaultKqkdSheet();
+    expect([...hiddenRowIds(s)]).toEqual([
+      'thuPhi', 'thuPhiSoDep', 'thuPhiQuay', 'thuNhapLai', 'thuLaiChoVay', 'thuLaiHuyDong',
+      'thuNhapDv', 'thuDichVu', 'thuNgoaiHoi', 'thuBaoLanh',
+    ]);
+    expect(visibleRows(s).map(r => r.id)).not.toContain('thuBaoLanh');
+    expect(visibleRows(s)).toHaveLength(10);
+  });
+
+  it('bảng đã lưu chưa có khóa hidden: ẩn dòng mặc định; ai đã bật lại (false) thì giữ', () => {
+    const saved = defaultKqkdSheet();
+    saved.rows = saved.rows.map(r => {
+      const { hidden: _drop, ...rest } = r;
+      return r.id === 'thuNhapDv' ? { ...rest, hidden: false } : rest;
+    });
+    const out = applyDefaultHidden(saved);
+    expect(out.rows.find(r => r.id === 'thuPhi')?.hidden).toBe(true);
+    expect(out.rows.find(r => r.id === 'thuNhapDv')?.hidden).toBe(false);
+    expect(applyDefaultHidden(out)).toBe(out);
+  });
+
+  it('dữ liệu lưu có hidden sai kiểu thì báo lỗi', () => {
+    const bad = defaultKqkdSheet();
+    (bad.rows[0] as unknown as Record<string, unknown>).hidden = 'yes';
+    expect(() => assertKqkdSheet(bad)).toThrow();
   });
 });
 

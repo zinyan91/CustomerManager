@@ -1,7 +1,7 @@
 import type { KqkdSheet } from '../../types/businessResult';
 import { buildXlsx, columnLetter, type XlsxCell, type XlsxStyle } from '../xlsxWriter';
 import { NUM_FMT_ACCOUNTING, ST } from '../reports/sheetStyles';
-import { cellValue, rowNumbers } from './sheet';
+import { cellValue, rowNumbers, visibleRows } from './sheet';
 
 const NUM_FMT_1 = '#,##0.0;(#,##0.0);"-"';
 const NUM_FMT_2 = '#,##0.00;(#,##0.00);"-"';
@@ -40,7 +40,7 @@ export function buildKqkdWorkbook(sheet: KqkdSheet): Uint8Array {
     { value: 'ĐVT', style: ST.headerCenter },
     ...sheet.columns.map(c => ({ value: c.label, style: ST.headerCenter })),
   ];
-  const body = sheet.rows.map((r): XlsxCell[] => [
+  const body = visibleRows(sheet).map((r): XlsxCell[] => [
     { value: nums.get(r.id) ?? '', numeric: nums.get(r.id) !== null, style: { ...ST.center, bold: !r.sub } },
     { value: r.sub ? `+ ${r.label}` : r.label, style: { ...ST.left, bold: !r.sub, italic: r.sub } },
     { value: r.unit, style: { ...ST.center, italic: r.sub } },

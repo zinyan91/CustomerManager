@@ -62,9 +62,9 @@ export function LoanPortfolioTable({ table }: Props) {
   };
 
   return (
-    <div className="overflow-auto max-h-[70vh] bg-panel">
+    <div className="report-table-scroll bg-panel">
       <table className="table-fintech w-full text-xs">
-        <thead className="sticky top-0 z-20">
+        <thead>
           <tr>
             {table.columns.map((col, i) => (
               <th

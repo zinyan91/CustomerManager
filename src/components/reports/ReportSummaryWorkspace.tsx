@@ -44,7 +44,7 @@ export function ReportSummaryWorkspace({ ctrl }: Props) {
         </label>
       </div>
 
-      <div className="overflow-x-auto bg-panel">
+      <div className="report-table-scroll bg-panel">
         <table className="table-fintech w-full text-xs">
           <thead>
             <tr>

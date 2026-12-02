@@ -1,0 +1,165 @@
+import { useEffect, useRef, useState } from 'react';
+import { FileSpreadsheet, FileText, Upload, X } from 'lucide-react';
+import type { DebtReportController } from '../../hooks/useDebtReport';
+import { DEBT_ROW_FILTER_LABELS, periodLabel, type DebtRowFilter } from '../../lib/debtReport/transitions';
+import { Button } from '../ui/Button';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { useAuth } from '../../context/AuthContext';
+import type { StoredDebtReport } from '../../lib/api/debtReportApi';
+import { Input, Select } from '../ui/Field';
+import { DebtTableView } from './DebtTableView';
+import { DebtTransitionPanel } from './DebtTransitionPanel';
+import { segmentClass } from './segmentClass';
+
+interface Props {
+  ctrl: DebtReportController;
+}
+
+type View = 'list' | 'transitions';
+
+const ROW_FILTERS = Object.keys(DEBT_ROW_FILTER_LABELS) as DebtRowFilter[];
+
+export function DebtReportWorkspace({ ctrl }: Props) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [view, setView] = useState<View>('list');
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const { current, reports, loaded, load } = ctrl;
+  const { user, isAdmin } = useAuth();
+  // Người đã nạp kỳ đó hoặc admin mới thấy nút xóa; RLS kiểm lại ở máy chủ.
+  const canRemove = (r: StoredDebtReport) => isAdmin || (user?.id !== undefined && r.uploadedBy === user.id);
+
+  // Tải các kỳ đã lưu khi tab mở lần đầu; đổi tab rồi quay lại không tải lại.
+  useEffect(() => {
+    if (!loaded) void load();
+  }, [loaded, load]);
+
+  return (
+    <section aria-label="Báo cáo nợ" className="divide-y divide-line">
+      <div data-workspace-panel className="flex flex-wrap items-end justify-between gap-3 px-4 py-3 bg-panel">
+        <div className="flex flex-wrap items-end gap-2">
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".xlsx,.xls"
+            multiple
+            hidden
+            aria-label="Chọn file báo cáo nợ"
+            onChange={e => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = '';
+              void ctrl.importFiles(files);
+            }}
+          />
+          <Button variant="secondary" loading={ctrl.importing} onClick={() => fileRef.current?.click()} leftIcon={<Upload className="w-4 h-4" />}>
+            Nạp file Excel
+          </Button>
+          {reports.length > 0 && (
+            <>
+              <label className="space-y-1 w-32">
+                <span className="block text-[11px] text-ink-muted">Kỳ báo cáo</span>
+                <Select value={ctrl.period ?? ''} onChange={e => ctrl.setPeriod(e.target.value)}>
+                  {reports.map(r => <option key={r.period} value={r.period}>{periodLabel(r.period)}</option>)}
+                </Select>
+              </label>
+              <label className="space-y-1 w-36">
+                <span className="block text-[11px] text-ink-muted">So với kỳ</span>
+                <Select value={ctrl.comparePeriod ?? ''} onChange={e => ctrl.setComparePeriod(e.target.value || null)}>
+                  <option value="">Không so sánh</option>
+                  {reports.filter(r => r.period !== ctrl.period).map(r => (
+                    <option key={r.period} value={r.period}>{periodLabel(r.period)}</option>
+                  ))}
+                </Select>
+              </label>
+            </>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" disabled={!current} onClick={ctrl.exportPdf} leftIcon={<FileText className="w-4 h-4" />}>Xuất PDF</Button>
+          <Button disabled={!current} onClick={ctrl.exportExcel} leftIcon={<FileSpreadsheet className="w-4 h-4" />}>Xuất Excel</Button>
+        </div>
+      </div>
+
+      {reports.length > 0 && (
+        <ul aria-label="Các kỳ đã nạp" className="flex flex-wrap items-center gap-1.5 px-4 py-2 bg-surface">
+          {reports.map(r => (
+            <li key={r.period} className="inline-flex items-center gap-1 rounded-[var(--r-control)] border border-line bg-panel pl-2 pr-1 py-0.5 text-[11px]">
+              <span className="font-semibold">{periodLabel(r.period)}</span>
+              <span className="text-ink-muted truncate max-w-[12rem]" title={r.fileName}>{r.fileName} · {r.rows.length} dòng</span>
+              {canRemove(r) && (
+              <button type="button" disabled={ctrl.removing === r.period} onClick={() => setConfirmRemove(r.period)} aria-label={`Bỏ kỳ ${periodLabel(r.period)}`} className="p-0.5 rounded text-ink-muted hover:text-neg cursor-pointer">
+                <X className="w-3 h-3" />
+              </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {ctrl.loadError && (
+        <div role="alert" className="px-4 py-2 text-neg flex flex-wrap items-center gap-3">
+          <span>{ctrl.loadError}</span>
+          <Button size="sm" variant="secondary" onClick={() => void load()}>Tải lại</Button>
+        </div>
+      )}
+      {ctrl.importErrors.map((msg, i) => <div key={i} role="alert" className="px-4 py-2 text-neg">{msg}</div>)}
+      {ctrl.actionError && <div role="alert" className="px-4 py-2 text-neg">{ctrl.actionError}</div>}
+
+      {!current && ctrl.loading ? (
+        <div role="status" className="p-4 text-ink-muted">Đang tải báo cáo nợ đã lưu…</div>
+      ) : !current ? (
+        <div className="p-4 text-ink-muted">
+          Chưa có báo cáo nợ. Nạp file Excel của các tháng để xem.
+        </div>
+      ) : (
+        <>
+          <div role="tablist" aria-label="Phần báo cáo nợ" className="flex flex-wrap items-center gap-1 px-4 py-2 bg-surface">
+            <button type="button" role="tab" aria-selected={view === 'list'} onClick={() => setView('list')} className={segmentClass(view === 'list')}>
+              Danh sách nợ {periodLabel(current.period)} <span className="font-mono">({ctrl.rows.length})</span>
+            </button>
+            <button type="button" role="tab" aria-selected={view === 'transitions'} onClick={() => setView('transitions')} className={segmentClass(view === 'transitions')}>
+              Chuyển nhóm nợ
+            </button>
+          </div>
+          {view === 'list' ? (
+            <div role="tabpanel" aria-label="Danh sách nợ">
+              <div className="flex flex-wrap items-center gap-3 px-4 py-2 bg-panel border-b border-line">
+                <div role="group" aria-label="Nhóm nợ" className="flex items-center gap-1 rounded-[var(--r-control)] bg-surface p-1">
+                  {ROW_FILTERS.map(f => (
+                    <button key={f} type="button" aria-pressed={ctrl.filter === f} onClick={() => ctrl.setFilter(f)} className={segmentClass(ctrl.filter === f)}>
+                      {DEBT_ROW_FILTER_LABELS[f]}
+                    </button>
+                  ))}
+                </div>
+                <Input
+                  aria-label="Tìm khách hàng"
+                  placeholder="Tìm mã hoặc tên khách hàng"
+                  value={ctrl.query}
+                  onChange={e => ctrl.setQuery(e.target.value)}
+                  className="w-full sm:w-64"
+                />
+              </div>
+              <DebtTableView table={ctrl.table} label={`Báo cáo nợ ${periodLabel(current.period)}`} emptyText="Không có khách hàng nào phù hợp bộ lọc." />
+            </div>
+          ) : (
+            <div role="tabpanel" aria-label="Chuyển nhóm nợ">
+              <DebtTransitionPanel ctrl={ctrl} />
+            </div>
+          )}
+        </>
+      )}
+      <ConfirmDialog
+        open={confirmRemove !== null}
+        tone="danger"
+        title="Xóa kỳ báo cáo nợ"
+        message={confirmRemove ? `Xóa báo cáo nợ ${periodLabel(confirmRemove)} khỏi hệ thống? Mọi người sẽ không còn thấy kỳ này; muốn xem lại phải nạp lại file.` : ''}
+        confirmText="Xóa"
+        onCancel={() => setConfirmRemove(null)}
+        onConfirm={() => {
+          const target = confirmRemove;
+          setConfirmRemove(null);
+          if (target) void ctrl.removeReport(target);
+        }}
+      />
+    </section>
+  );
+}

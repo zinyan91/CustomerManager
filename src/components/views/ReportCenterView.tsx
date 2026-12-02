@@ -9,13 +9,16 @@ import { BusinessResultWorkspace } from '../reports/BusinessResultWorkspace';
 import { useBusinessResultSheet } from '../../hooks/useBusinessResultSheet';
 import { useLoanPortfolio } from '../../hooks/useLoanPortfolio';
 import { LoanPortfolioWorkspace } from '../reports/LoanPortfolioWorkspace';
+import { useDebtReport } from '../../hooks/useDebtReport';
+import { DebtReportWorkspace } from '../reports/DebtReportWorkspace';
 
-type ReportTab = 'alerts' | 'portfolio' | 'summary' | 'kqkd';
+type ReportTab = 'alerts' | 'portfolio' | 'summary' | 'debt' | 'kqkd';
 
 const TABS: { id: ReportTab; label: string }[] = [
   { id: 'alerts', label: 'Theo dõi đến hạn' },
   { id: 'portfolio', label: 'Danh mục đang vay' },
   { id: 'summary', label: 'Danh mục & tổng hợp' },
+  { id: 'debt', label: 'Báo cáo nợ' },
   { id: 'kqkd', label: 'Kết quả kinh doanh' },
 ];
 
@@ -35,6 +38,7 @@ export function ReportCenterView() {
   const alerts = useAlertReports();
   const summary = useReportCenterController();
   const portfolio = useLoanPortfolio(alerts);
+  const debt = useDebtReport();
   return (
     <div data-workspace-page className="text-xs min-w-0 bg-panel font-app pb-8">
       <WorkspacePageHeader title="Trung tâm báo cáo" icon={BarChart3} />
@@ -42,7 +46,7 @@ export function ReportCenterView() {
         role="tablist"
         aria-label="Nhóm báo cáo"
         data-workspace-panel
-        className="flex items-center gap-1.5 px-4 py-2 border-b border-line bg-surface"
+        className="flex items-center gap-1.5 px-4 py-2 border-b border-line bg-surface overflow-x-auto"
       >
         {TABS.map((item, index) => (
           <button
@@ -63,7 +67,7 @@ export function ReportCenterView() {
               }
             }}
             tabIndex={tab === item.id ? 0 : -1}
-            className={`px-3.5 py-2 rounded-[var(--r-control)] text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-accent ${
+            className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-[var(--r-control)] text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-accent ${
               tab === item.id
                 ? 'bg-accent text-accent-ink shadow-2xs'
                 : 'text-ink-muted hover:bg-panel hover:text-ink'
@@ -78,6 +82,7 @@ export function ReportCenterView() {
           {tab === 'alerts' && <AlertReportWorkspace ctrl={alerts} />}
           {tab === 'portfolio' && <LoanPortfolioWorkspace ctrl={portfolio} />}
           {tab === 'summary' && <ReportSummaryWorkspace ctrl={summary} />}
+          {tab === 'debt' && <DebtReportWorkspace ctrl={debt} />}
         </div>
       )}
       {kqkdOpened && (

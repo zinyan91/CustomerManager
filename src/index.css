@@ -346,6 +346,22 @@ h3, h4, h5, h6 {
   box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.06);
 }
 
+/*
+ * Khung bảng báo cáo rộng và dài: tự cuộn trong chiều cao màn hình để thanh cuộn ngang
+ * luôn nằm trong tầm nhìn, không phải kéo tới cuối trang mới thấy. Hàng tiêu đề dính trên cùng.
+ */
+.report-table-scroll {
+  overflow: auto;
+  max-height: calc(100dvh - 11rem);
+  overscroll-behavior-x: contain;
+}
+
+.report-table-scroll > table > thead {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
 /* FinTech Next-Gen Table System */
 .table-fintech {
   width: 100%;

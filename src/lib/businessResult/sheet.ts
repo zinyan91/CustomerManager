@@ -43,12 +43,43 @@ function roundTiny(v: number): number {
   return Math.round(v * 1e6) / 1e6;
 }
 
-/** STT của dòng chính (1, 2, 3…); dòng chi tiết trả null. */
+/** Id các dòng không hiển thị: dòng tự ẩn, và dòng chi tiết nằm dưới một dòng chính đang ẩn. */
+export function hiddenRowIds(sheet: KqkdSheet): Set<string> {
+  const hidden = new Set<string>();
+  let parentHidden = false;
+  for (const r of sheet.rows) {
+    if (!r.sub) parentHidden = r.hidden === true;
+    if (r.hidden === true || (r.sub && parentHidden)) hidden.add(r.id);
+  }
+  return hidden;
+}
+
+/** Các dòng hiển thị trên bảng xem và bản xuất. */
+export function visibleRows(sheet: KqkdSheet): KqkdRow[] {
+  const hidden = hiddenRowIds(sheet);
+  return sheet.rows.filter(r => !hidden.has(r.id));
+}
+
+/** STT của dòng chính đang hiện (1, 2, 3…); dòng chi tiết và dòng ẩn trả null. */
 export function rowNumbers(sheet: KqkdSheet): Map<string, number | null> {
+  const hidden = hiddenRowIds(sheet);
   const result = new Map<string, number | null>();
   let n = 0;
-  for (const r of sheet.rows) result.set(r.id, r.sub ? null : ++n);
+  for (const r of sheet.rows) result.set(r.id, r.sub || hidden.has(r.id) ? null : ++n);
   return result;
+}
+
+/** Thu phí, Thu nhập từ lãi, Thu nhập từ dịch vụ (mục 7, 8, 9 bảng gốc): ẩn mặc định theo yêu cầu 02/12/2026. */
+export const DEFAULT_HIDDEN_ROW_IDS: readonly string[] = ['thuPhi', 'thuNhapLai', 'thuNhapDv'];
+
+/** Bảng đã lưu trước khi có khóa hidden: dòng mặc định ẩn mà chưa ai bật/tắt thì ẩn. */
+export function applyDefaultHidden(sheet: KqkdSheet): KqkdSheet {
+  const ids = new Set(DEFAULT_HIDDEN_ROW_IDS);
+  if (!sheet.rows.some(r => ids.has(r.id) && r.hidden === undefined)) return sheet;
+  return {
+    ...sheet,
+    rows: sheet.rows.map(r => (ids.has(r.id) && r.hidden === undefined ? { ...r, hidden: true } : r)),
+  };
 }
 
 /** Số đẹp kiểu kế toán: âm trong ngoặc, trống là "-", số lẻ giữ tối đa 2 chữ số thập phân. */
@@ -214,6 +245,7 @@ function isRow(r: unknown): r is KqkdRow {
   const o = r as Record<string, unknown>;
   if (!isStr(o.id) || !isStr(o.label) || !isStr(o.unit)) return false;
   if (typeof o.sub !== 'boolean' || typeof o.cumulative !== 'boolean') return false;
+  if (o.hidden !== undefined && typeof o.hidden !== 'boolean') return false;
   if (!o.values || typeof o.values !== 'object') return false;
   return Object.values(o.values as Record<string, unknown>).every(v => v === null || isNum(v as number));
 }

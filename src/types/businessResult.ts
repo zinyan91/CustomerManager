@@ -40,6 +40,8 @@ export interface KqkdRow {
   sub: boolean;
   /** true: số phát sinh trong kỳ, GAP so với tổng các mốc. false: số dư, GAP so với mốc gần nhất. */
   cumulative: boolean;
+  /** Ẩn khỏi bảng xem và bản xuất; dòng chính ẩn thì các dòng chi tiết ngay dưới ẩn theo. Thiếu khóa = hiện. */
+  hidden?: boolean;
   values: Record<string, number | null>;
 }
 

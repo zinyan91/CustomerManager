@@ -1,0 +1,193 @@
+import { useCallback, useMemo, useState } from 'react';
+import type { DebtReport, DebtTransitionKind } from '../types/debtReport';
+import {
+  compareDebtReports, DEBT_ROW_FILTER_LABELS, filterDebtRows, periodLabel, summarizeTransitions, type DebtRowFilter,
+} from '../lib/debtReport/transitions';
+import { buildDebtReportTable, buildTransitionTable } from '../lib/debtReport/tables';
+import { buildDebtReportPrintHtml, buildDebtReportWorkbook, type DebtExportSection } from '../lib/debtReport/exportFiles';
+import { deleteDebtReportAPI, fetchDebtReportsAPI, saveDebtReportAPI, type StoredDebtReport } from '../lib/api/debtReportApi';
+import { MIME_XLSX } from '../lib/xlsxWriter';
+import { downloadBytes } from '../lib/xlsExport';
+import { printHtmlDoc } from '../lib/printHtmlDoc';
+import { fmtNumber } from '../lib/utils';
+import { reportErrorMessage } from '../lib/reports/errorMessage';
+
+export type TransitionFilter = 'changed' | DebtTransitionKind;
+
+const formatNumber = (n: number) => fmtNumber(n, '');
+
+/** Các kỳ đã lưu, cũ trước mới sau; nạp lại cùng kỳ thì thay bản cũ. */
+function mergeReports(current: StoredDebtReport[], incoming: StoredDebtReport[]): StoredDebtReport[] {
+  const map = new Map(current.map(r => [r.period, r]));
+  for (const r of incoming) map.set(r.period, r);
+  return [...map.values()].sort((a, b) => a.period.localeCompare(b.period));
+}
+
+/** Chọn kỳ mới nhất và kỳ ngay trước nó để so sánh. */
+function latestPair(list: DebtReport[]): [string | null, string | null] {
+  const n = list.length;
+  return [list[n - 1]?.period ?? null, n > 1 ? list[n - 2].period : null];
+}
+
+/**
+ * Báo cáo nợ nạp từ file Excel của ngân hàng, lưu trên CSDL ("DebtGroupReports", mỗi tháng một dòng).
+ * Chỉ tải khi tab Báo cáo nợ mở lần đầu (gọi load).
+ */
+export function useDebtReport() {
+  const [reports, setReports] = useState<StoredDebtReport[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [period, setPeriod] = useState<string | null>(null);
+  const [comparePeriod, setComparePeriod] = useState<string | null>(null);
+  const [filter, setFilter] = useState<DebtRowFilter>('all');
+  const [query, setQuery] = useState('');
+  const [transitionFilter, setTransitionFilter] = useState<TransitionFilter>('changed');
+  const [importing, setImporting] = useState(false);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const list = await fetchDebtReportsAPI();
+      setReports(list);
+      const [latest, before] = latestPair(list);
+      setPeriod(latest);
+      setComparePeriod(before);
+    } catch (err) {
+      setLoadError(`Không tải được báo cáo nợ đã lưu: ${reportErrorMessage(err)}`);
+    } finally {
+      setLoaded(true);
+      setLoading(false);
+    }
+  }, []);
+
+  const importFiles = async (files: File[]) => {
+    if (files.length === 0) return;
+    setImporting(true);
+    setImportErrors([]);
+    const saved: StoredDebtReport[] = [];
+    const errors: string[] = [];
+    try {
+      // Thư viện đọc Excel nặng: chỉ tải khi người dùng nạp file.
+      const { parseDebtReportWorkbook } = await import('../lib/debtReport/parseWorkbook');
+      for (const file of files) {
+        let parsed: DebtReport;
+        try {
+          parsed = parseDebtReportWorkbook(await file.arrayBuffer(), file.name);
+        } catch (err) {
+          errors.push(reportErrorMessage(err));
+          continue;
+        }
+        try {
+          saved.push(await saveDebtReportAPI(parsed));
+        } catch (err) {
+          errors.push(`Không lưu được kỳ ${periodLabel(parsed.period)} (${file.name}): ${reportErrorMessage(err)}`);
+        }
+      }
+    } catch (err) {
+      errors.push(`Không tải được bộ đọc Excel: ${reportErrorMessage(err)}`);
+    } finally {
+      setImporting(false);
+    }
+    setImportErrors(errors);
+    if (saved.length === 0) return;
+    const merged = mergeReports(reports, saved);
+    setReports(merged);
+    const [latest, before] = latestPair(merged);
+    setPeriod(latest);
+    setComparePeriod(before);
+  };
+
+  const removeReport = async (target: string) => {
+    setActionError(null);
+    setRemoving(target);
+    try {
+      await deleteDebtReportAPI(target);
+    } catch (err) {
+      setActionError(`Không xóa được kỳ ${periodLabel(target)}: ${reportErrorMessage(err)}`);
+      return;
+    } finally {
+      setRemoving(null);
+    }
+    const next = reports.filter(r => r.period !== target);
+    setReports(next);
+    if (period === target) setPeriod(next[next.length - 1]?.period ?? null);
+    if (comparePeriod === target) setComparePeriod(null);
+  };
+
+  const current = reports.find(r => r.period === period) ?? null;
+  const previous = comparePeriod && comparePeriod !== period ? reports.find(r => r.period === comparePeriod) ?? null : null;
+
+  const rows = useMemo(() => (current ? filterDebtRows(current.rows, filter, query) : []), [current, filter, query]);
+  const table = useMemo(() => buildDebtReportTable(rows), [rows]);
+
+  const transitions = useMemo(() => (current && previous ? compareDebtReports(previous, current) : null), [current, previous]);
+  const summary = useMemo(() => (transitions ? summarizeTransitions(transitions) : null), [transitions]);
+  const shownTransitions = useMemo(() => {
+    if (!transitions) return null;
+    if (transitionFilter === 'changed') return transitions.filter(t => t.kind === 'worse' || t.kind === 'better');
+    return transitions.filter(t => t.kind === transitionFilter);
+  }, [transitions, transitionFilter]);
+  const transitionTable = useMemo(
+    () => (shownTransitions && current && previous
+      ? buildTransitionTable(shownTransitions, periodLabel(previous.period), periodLabel(current.period))
+      : null),
+    [shownTransitions, current, previous],
+  );
+
+  const sections = (): DebtExportSection[] => {
+    if (!current) return [];
+    const label = periodLabel(current.period);
+    const filterNote = filter === 'all' ? '' : ` (${DEBT_ROW_FILTER_LABELS[filter]})`;
+    const list: DebtExportSection[] = [{
+      sheetName: `Bao cao no ${label.replace('/', '-')}`,
+      title: `Báo cáo nợ ${label}${filterNote}`,
+      table,
+    }];
+    if (previous && transitions) {
+      const all = buildTransitionTable(transitions, periodLabel(previous.period), label);
+      list.push({
+        sheetName: `Chuyen nhom ${periodLabel(previous.period).replace('/', '-')}`,
+        title: `Tổng hợp khách hàng chuyển nhóm nợ ${periodLabel(previous.period)} – ${label}`,
+        table: all,
+      });
+    }
+    return list;
+  };
+
+  const exportExcel = () => {
+    if (!current) return;
+    setActionError(null);
+    try {
+      const bytes = buildDebtReportWorkbook(sections());
+      downloadBytes(bytes, `Bao_cao_no_${current.period.slice(0, 7)}.xlsx`, MIME_XLSX);
+    } catch (err) {
+      setActionError(reportErrorMessage(err));
+    }
+  };
+
+  const exportPdf = () => {
+    if (!current) return;
+    setActionError(null);
+    try {
+      const ok = printHtmlDoc(buildDebtReportPrintHtml(sections(), formatNumber), `Bao_cao_no_${current.period.slice(0, 7)}`);
+      if (!ok) setActionError('Trình duyệt chặn cửa sổ in. Vui lòng thử lại.');
+    } catch (err) {
+      setActionError(reportErrorMessage(err));
+    }
+  };
+
+  return {
+    reports, period, setPeriod, comparePeriod, setComparePeriod, current, previous,
+    filter, setFilter, query, setQuery, rows, table,
+    transitions, summary, transitionFilter, setTransitionFilter, transitionTable,
+    loaded, loading, loadError, load, removing,
+    importing, importErrors, importFiles, removeReport, actionError, exportExcel, exportPdf,
+  };
+}
+
+export type DebtReportController = ReturnType<typeof useDebtReport>;

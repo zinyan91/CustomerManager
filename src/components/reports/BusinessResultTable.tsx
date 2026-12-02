@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Plus, X } from 'lucide-r
 import type { KqkdColumn, KqkdRow, KqkdSheet } from '../../types/businessResult';
 import {
   addRow, cellValue, formatKqkdNumber, moveColumn, moveRow, parseKqkdInput, periodColumns,
-  removeColumn, removeRow, rowNumbers, setCell, updateColumn, updateRow,
+  hiddenRowIds, removeColumn, removeRow, rowNumbers, setCell, updateColumn, updateRow,
 } from '../../lib/businessResult/sheet';
 import { fmtDecimals, parseDecimalNumber } from '../../lib/utils';
 
@@ -181,8 +181,11 @@ function RowCells({ sheet, row, editing, onEdit }: { sheet: KqkdSheet; row: Kqkd
 
 export function BusinessResultTable({ sheet, editing, onEdit }: Props) {
   const nums = rowNumbers(sheet);
+  const hidden = hiddenRowIds(sheet);
+  // Khi sửa vẫn thấy dòng ẩn (mờ) để bật lại; khi xem thì bỏ hẳn.
+  const rows = editing ? sheet.rows : sheet.rows.filter(r => !hidden.has(r.id));
   return (
-    <div className="overflow-x-auto bg-panel">
+    <div className="report-table-scroll bg-panel">
       <table data-kqkd-table className="table-fintech w-full text-xs">
         <thead>
           <tr>
@@ -196,8 +199,8 @@ export function BusinessResultTable({ sheet, editing, onEdit }: Props) {
           </tr>
         </thead>
         <tbody>
-          {sheet.rows.map((row, i) => (
-            <tr key={row.id}>
+          {rows.map((row, i) => (
+            <tr key={row.id} className={hidden.has(row.id) ? 'opacity-45' : undefined}>
               <td className="text-center sticky left-0 z-[1] bg-panel font-semibold">{nums.get(row.id) ?? ''}</td>
               <td className={`sticky left-10 z-[1] bg-panel ${row.sub ? 'italic pl-6' : 'font-semibold text-ink'}`}>
                 {editing
@@ -221,6 +224,12 @@ export function BusinessResultTable({ sheet, editing, onEdit }: Props) {
                       <input type="checkbox" checked={row.cumulative} onChange={e => onEdit(s => updateRow(s, row.id, { cumulative: e.target.checked }))} className="accent-accent" />
                       Cộng dồn
                     </label>
+                    {!row.sub && (
+                      <label className="flex items-center gap-1 text-[10px] text-ink-muted cursor-pointer" title="Ẩn dòng này và các dòng chi tiết bên dưới khỏi bảng xem và bản xuất">
+                        <input type="checkbox" checked={row.hidden === true} onChange={e => onEdit(s => updateRow(s, row.id, { hidden: e.target.checked }))} className="accent-accent" />
+                        Ẩn
+                      </label>
+                    )}
                     <button type="button" className={iconBtn} disabled={i === 0} onClick={() => onEdit(s => moveRow(s, row.id, -1))} aria-label={`Chuyển dòng ${row.label} lên`}><ArrowUp className="h-3.5 w-3.5" /></button>
                     <button type="button" className={iconBtn} disabled={i === sheet.rows.length - 1} onClick={() => onEdit(s => moveRow(s, row.id, 1))} aria-label={`Chuyển dòng ${row.label} xuống`}><ArrowDown className="h-3.5 w-3.5" /></button>
                     <button type="button" className={iconBtn} onClick={() => onEdit(s => addRow(s, row.id))} aria-label={`Thêm dòng dưới ${row.label}`}><Plus className="h-3.5 w-3.5" /></button>

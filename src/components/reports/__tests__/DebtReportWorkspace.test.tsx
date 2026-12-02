@@ -1,0 +1,117 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import * as XLSX from 'xlsx';
+import type { DebtReport } from '../../../types/debtReport';
+import { useDebtReport } from '../../../hooks/useDebtReport';
+import { DebtReportWorkspace } from '../DebtReportWorkspace';
+
+const ME = 'u-me';
+const api = vi.hoisted(() => ({
+  fetchDebtReportsAPI: vi.fn(),
+  saveDebtReportAPI: vi.fn(),
+  deleteDebtReportAPI: vi.fn(),
+}));
+vi.mock('../../../lib/api/debtReportApi', () => api);
+vi.mock('../../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u-me' }, isAdmin: false }) }));
+
+beforeEach(() => {
+  api.fetchDebtReportsAPI.mockReset().mockResolvedValue([]);
+  api.saveDebtReportAPI.mockReset().mockImplementation(async (r: DebtReport) => ({ ...r, uploadedAt: '2026-12-02T07:00:00Z', uploadedBy: ME }));
+  api.deleteDebtReportAPI.mockReset().mockResolvedValue(undefined);
+});
+
+const HEADER = [
+  'MA KH', 'TÊN KH', 'NHÓM NỢ TỰ PHÂN LOẠI', 'CIC ', 'NHÓM NỢ THAM CHIẾU CIC ', 'KH CC COVID', ' DU NO CHO VAY', 'DU NO THE',
+  'TONG DU NO NOI BANG', 'TỔNG TLDP CỤ THỂ PHẢI TRÍCH THÁNG NÀY', 'TỔNG TLDP ĐÃ TRÍCH THÁNG TRƯỚC', '(HOÀN)/ BỔ SUNG',
+  'TÊN TCTD CÓ NHÓM NỢ CAO HƠN', 'DP CHUNG PHẢI TRÍCH THÁNG NÀY', 'KỲ TỰ PHÂN LOẠI NỢ', 'KỲ CIC',
+];
+
+function file(name: string, serial: number, rows: [string, string, number, number][]): File {
+  const wb = XLSX.utils.book_new();
+  const body = rows.map(([code, kh, group, debt]) => [code, kh, String(group), '0', String(group), 'KO', debt, '', debt, 0, 0, 0, '', 0, serial, serial]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([HEADER, ...body]), 'S');
+  const bytes = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+  return new File([bytes], name);
+}
+
+function Harness() {
+  return <DebtReportWorkspace ctrl={useDebtReport()} />;
+}
+
+afterEach(cleanup);
+
+describe('DebtReportWorkspace', () => {
+  it('nạp hai kỳ: hiện danh sách kỳ mới, TỔNG CỘNG ở hàng cuối, và khách hàng chuyển nhóm', async () => {
+    render(<Harness />);
+    expect(await screen.findByText(/Chưa có báo cáo nợ/)).toBeTruthy();
+
+    const input = screen.getByLabelText('Chọn file báo cáo nợ');
+    fireEvent.change(input, {
+      target: {
+        files: [
+          file('T10.xlsx', 46326, [['001', 'AN', 1, 100], ['002', 'BINH', 2, 200]]),
+          file('T11.xlsx', 46356, [['001', 'AN', 2, 100], ['002', 'BINH', 2, 150]]),
+        ],
+      },
+    });
+
+    const table = await screen.findByRole('table', { name: 'Báo cáo nợ T11/2026' });
+    const rows = within(table).getAllByRole('row');
+    expect(rows).toHaveLength(4);
+    expect(rows[rows.length - 1].textContent).toContain('TỔNG CỘNG');
+    expect(rows[rows.length - 1].textContent).toContain('250');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Chuyển nhóm nợ' }));
+    const moved = await screen.findByRole('table', { name: 'Khách hàng chuyển nhóm nợ' });
+    await waitFor(() => expect(within(moved).getByText('AN')).toBeTruthy());
+    expect(within(moved).queryByText('BINH')).toBeNull();
+    expect(within(moved).queryByText('Diễn biến')).toBeNull();
+    expect(screen.getByText(/Có ở T10\/2026, không còn ở T11\/2026/)).toBeTruthy();
+    expect(api.saveDebtReportAPI).toHaveBeenCalledTimes(2);
+    expect(api.saveDebtReportAPI.mock.calls.map(c => (c[0] as DebtReport).period)).toEqual(['2026-10-31', '2026-11-30']);
+  });
+
+  const stored = (period: string, uploadedBy: string, debt: number) => ({
+    period, fileName: `${period}.xlsx`, uploadedAt: '2026-12-01T00:00:00Z', uploadedBy,
+    rows: [{ customerCode: '001', customerName: 'AN', selfGroup: 1, cicGroup: 1, totalDebt: debt,
+      provisionThisMonth: 0, provisionLastMonth: 0, provisionDelta: 0, higherGroupLender: '', period }],
+  });
+
+  it('mở tab thì tải các kỳ đã lưu, chọn kỳ mới nhất và so với kỳ trước', async () => {
+    api.fetchDebtReportsAPI.mockResolvedValue([stored('2026-10-31', 'u-khac', 100), stored('2026-11-30', ME, 90)]);
+    render(<Harness />);
+    expect(await screen.findByRole('table', { name: 'Báo cáo nợ T11/2026' })).toBeTruthy();
+    expect((screen.getByLabelText('So với kỳ') as HTMLSelectElement).value).toBe('2026-10-31');
+  });
+
+  it('chỉ hiện nút xóa kỳ do mình nạp; xóa phải xác nhận rồi mới gọi máy chủ', async () => {
+    api.fetchDebtReportsAPI.mockResolvedValue([stored('2026-10-31', 'u-khac', 100), stored('2026-11-30', ME, 90)]);
+    render(<Harness />);
+    await screen.findByRole('table', { name: 'Báo cáo nợ T11/2026' });
+    expect(screen.queryByRole('button', { name: 'Bỏ kỳ T10/2026' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ kỳ T11/2026' }));
+    expect(api.deleteDebtReportAPI).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Xóa' }));
+    await waitFor(() => expect(api.deleteDebtReportAPI).toHaveBeenCalledWith('2026-11-30'));
+    expect(await screen.findByRole('table', { name: 'Báo cáo nợ T10/2026' })).toBeTruthy();
+  });
+
+  it('lưu lên máy chủ lỗi thì báo, không hiện kỳ đó như đã lưu', async () => {
+    api.saveDebtReportAPI.mockRejectedValue(new Error('mất kết nối'));
+    render(<Harness />);
+    await screen.findByText(/Chưa có báo cáo nợ/);
+    fireEvent.change(screen.getByLabelText('Chọn file báo cáo nợ'), { target: { files: [file('T11.xlsx', 46356, [['001', 'AN', 1, 1]])] } });
+    expect((await screen.findByRole('alert')).textContent).toContain('mất kết nối');
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('báo lỗi khi file không đúng khuôn', async () => {
+    render(<Harness />);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['A'], [1]]), 'S');
+    const bad = new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer], 'sai.xlsx');
+    fireEvent.change(screen.getByLabelText('Chọn file báo cáo nợ'), { target: { files: [bad] } });
+    expect((await screen.findByRole('alert')).textContent).toContain('sai.xlsx');
+  });
+});

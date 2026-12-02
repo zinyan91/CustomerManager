@@ -83,6 +83,29 @@ describe('DisbursementReportWorkspace', () => {
     expect((screen.getByRole('combobox', { name: 'Cán bộ quản lý' }) as HTMLSelectElement).value).toBe('(Chưa gán)');
   });
 
+  it('Tổng hợp: chọn cán bộ thì 4 thẻ hiện số của cán bộ đó, dùng chung lựa chọn với danh sách', async () => {
+    render(<Harness />);
+    await screen.findByText(/Chưa có báo cáo/);
+    fireEvent.change(screen.getByLabelText('Chọn file thu nợ giải ngân'), { target: { files: [file('t11.xlsx')] } });
+    await screen.findByRole('table', { name: 'Thu nợ giải ngân T11/2026' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Tổng hợp' }));
+
+    const panel = screen.getByRole('tabpanel', { name: 'Tổng hợp thu nợ giải ngân' });
+    const cards = within(panel).getByRole('group', { name: 'Số liệu tổng hợp' });
+    const card = (label: string) => within(cards).getByText(label).parentElement?.parentElement?.textContent;
+    expect(card('Dư nợ đầu kỳ')).toContain('1.200');
+    expect(card('Dư nợ cuối kỳ')).toContain('1.050');
+
+    fireEvent.change(within(panel).getByRole('combobox', { name: 'Cán bộ quản lý' }), { target: { value: 'CB1' } });
+    expect(card('Dư nợ đầu kỳ')).toContain('200');
+    expect(card('Giải ngân')).toContain('150');
+    expect(card('Thu nợ')).toContain('200');
+    expect(card('Dư nợ cuối kỳ')).toContain('150');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Danh sách/ }));
+    expect((screen.getByRole('combobox', { name: 'Cán bộ quản lý' }) as HTMLSelectElement).value).toBe('CB1');
+  });
+
   it('file không có khoản giải ngân thì báo lỗi, không lưu', async () => {
     render(<Harness />);
     await screen.findByText(/Chưa có báo cáo/);

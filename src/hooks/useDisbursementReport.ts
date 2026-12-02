@@ -131,6 +131,11 @@ export function useDisbursementReport() {
     () => (totals ? buildOfficerTable(officerSummary, totals, officers) : null),
     [officerSummary, totals, officers],
   );
+  /** Số liệu 4 thẻ ở Tổng hợp: cả kỳ, hoặc của cán bộ đang chọn (kỳ này không có khoản nào của người đó thì bằng 0). */
+  const cardTotals = useMemo(() => {
+    if (officer === null) return totals;
+    return officerSummary.find(s => s.officerCode === officer) ?? disbursementTotals([]);
+  }, [officer, totals, officerSummary]);
   /** Lựa chọn của ô Cán bộ quản lý, theo thứ tự bảng tổng hợp. */
   const officerOptions = useMemo(() => officerSummary.map(s => ({
     value: s.officerCode,
@@ -176,7 +181,7 @@ export function useDisbursementReport() {
 
   return {
     reports, period, setPeriod, current, filter, setFilter, query, setQuery, officer, setOfficer, officerOptions, officerSummary,
-    rows, table, totals, officerTable,
+    rows, table, totals, cardTotals, officerTable,
     loaded, loading, loadError, load, removing, importing, importErrors, importFiles, removeReport, actionError,
     exportExcel, exportPdf,
   };

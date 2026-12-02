@@ -22,11 +22,27 @@ type View = 'list' | 'summary';
 const FILTERS = Object.keys(DISBURSEMENT_FILTER_LABELS) as DisbursementFilter[];
 const money = (n: number) => fmtNumber(n, '0');
 
+/** Ô chọn cán bộ quản lý; dùng chung lựa chọn cho bộ lọc danh sách và 4 thẻ ở Tổng hợp. */
+function OfficerSelect({ ctrl }: Props) {
+  return (
+    <Select
+      aria-label="Cán bộ quản lý"
+      value={ctrl.officer ?? ''}
+      onChange={e => ctrl.setOfficer(e.target.value || null)}
+      className="w-full sm:w-64"
+    >
+      <option value="">Tất cả cán bộ</option>
+      {ctrl.officerOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </Select>
+  );
+}
+
 export function DisbursementReportWorkspace({ ctrl }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [view, setView] = useState<View>('list');
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const { current, reports, loaded, load, totals } = ctrl;
+  const cards = ctrl.cardTotals ?? totals;
   const { user, isAdmin } = useAuth();
   // Người đã nạp kỳ đó hoặc admin mới thấy nút xóa; RLS kiểm lại ở máy chủ.
   const canRemove = (r: StoredDisbursementReport) => isAdmin || (user?.id !== undefined && r.uploadedBy === user.id);
@@ -97,7 +113,7 @@ export function DisbursementReportWorkspace({ ctrl }: Props) {
 
       {!current && ctrl.loading ? (
         <div role="status" className="p-4 text-ink-muted">Đang tải báo cáo thu nợ giải ngân đã lưu…</div>
-      ) : !current || !totals ? (
+      ) : !current || !cards ? (
         <div className="p-4 text-ink-muted">Chưa có báo cáo thu nợ giải ngân. Nạp file Excel của các tháng để xem.</div>
       ) : (
         <>
@@ -119,15 +135,7 @@ export function DisbursementReportWorkspace({ ctrl }: Props) {
                     </button>
                   ))}
                 </div>
-                <Select
-                  aria-label="Cán bộ quản lý"
-                  value={ctrl.officer ?? ''}
-                  onChange={e => ctrl.setOfficer(e.target.value || null)}
-                  className="w-full sm:w-64"
-                >
-                  <option value="">Tất cả cán bộ</option>
-                  {ctrl.officerOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </Select>
+                <OfficerSelect ctrl={ctrl} />
                 <Input
                   aria-label="Tìm khách hàng"
                   placeholder="Tìm mã hoặc tên khách hàng"
@@ -140,11 +148,14 @@ export function DisbursementReportWorkspace({ ctrl }: Props) {
             </div>
           ) : (
             <div role="tabpanel" aria-label="Tổng hợp thu nợ giải ngân" className="divide-y divide-line">
-              <div className="grid gap-3 p-4 grid-cols-2 lg:grid-cols-4 bg-surface">
-                <KpiCard hue="debt" label="Dư nợ đầu kỳ" value={money(totals.openingBalance)} />
-                <KpiCard hue="pos" label="Giải ngân" value={money(totals.disbursed)} onClick={() => { ctrl.setFilter('disbursed'); setView('list'); }} />
-                <KpiCard hue="warn" label="Thu nợ" value={money(totals.collected)} onClick={() => { ctrl.setFilter('collected'); setView('list'); }} />
-                <KpiCard hue="accent" label="Dư nợ cuối kỳ" value={money(totals.closingBalance)} />
+              <div className="space-y-3 p-4 bg-surface">
+                <OfficerSelect ctrl={ctrl} />
+                <div role="group" aria-label="Số liệu tổng hợp" className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+                  <KpiCard hue="debt" label="Dư nợ đầu kỳ" value={money(cards.openingBalance)} />
+                  <KpiCard hue="pos" label="Giải ngân" value={money(cards.disbursed)} onClick={() => { ctrl.setFilter('disbursed'); setView('list'); }} />
+                  <KpiCard hue="warn" label="Thu nợ" value={money(cards.collected)} onClick={() => { ctrl.setFilter('collected'); setView('list'); }} />
+                  <KpiCard hue="accent" label="Dư nợ cuối kỳ" value={money(cards.closingBalance)} />
+                </div>
               </div>
               {ctrl.officerTable && (
                 <DebtTableView

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileSpreadsheet, FileText, Upload, X } from 'lucide-react';
+import { FileSpreadsheet, FileText, Trash2, Upload } from 'lucide-react';
 import type { DebtReportController } from '../../hooks/useDebtReport';
 import { DEBT_ROW_FILTER_LABELS, periodLabel, type DebtRowFilter } from '../../lib/debtReport/transitions';
 import { Button } from '../ui/Button';
@@ -56,12 +56,27 @@ export function DebtReportWorkspace({ ctrl }: Props) {
           </Button>
           {reports.length > 0 && (
             <>
-              <label className="space-y-1 w-32">
-                <span className="block text-[11px] text-ink-muted">Kỳ báo cáo</span>
-                <Select value={ctrl.period ?? ''} onChange={e => ctrl.setPeriod(e.target.value)}>
-                  {reports.map(r => <option key={r.period} value={r.period}>{periodLabel(r.period)}</option>)}
-                </Select>
-              </label>
+              <div className="flex items-end gap-1.5">
+                <label className="space-y-1 w-32">
+                  <span className="block text-[11px] text-ink-muted">Kỳ báo cáo</span>
+                  <Select value={ctrl.period ?? ''} onChange={e => ctrl.setPeriod(e.target.value)}>
+                    {reports.map(r => <option key={r.period} value={r.period}>{periodLabel(r.period)}</option>)}
+                  </Select>
+                </label>
+                {current && canRemove(current) && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={ctrl.removing === current.period}
+                    onClick={() => setConfirmRemove(current.period)}
+                    aria-label={`Bỏ kỳ ${periodLabel(current.period)}`}
+                    title={`Xóa kỳ ${periodLabel(current.period)}`}
+                    className="h-[34px] text-ink-muted hover:text-neg"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                )}
+              </div>
               <label className="space-y-1 w-36">
                 <span className="block text-[11px] text-ink-muted">So với kỳ</span>
                 <Select value={ctrl.comparePeriod ?? ''} onChange={e => ctrl.setComparePeriod(e.target.value || null)}>
@@ -79,22 +94,6 @@ export function DebtReportWorkspace({ ctrl }: Props) {
           <Button disabled={!current} onClick={ctrl.exportExcel} leftIcon={<FileSpreadsheet className="w-4 h-4" />}>Xuất Excel</Button>
         </div>
       </div>
-
-      {reports.length > 0 && (
-        <ul aria-label="Các kỳ đã nạp" className="flex flex-wrap items-center gap-1.5 px-4 py-2 bg-surface">
-          {reports.map(r => (
-            <li key={r.period} className="inline-flex items-center gap-1 rounded-[var(--r-control)] border border-line bg-panel pl-2 pr-1 py-0.5 text-[11px]">
-              <span className="font-semibold">{periodLabel(r.period)}</span>
-              <span className="text-ink-muted truncate max-w-[12rem]" title={r.fileName}>{r.fileName}</span>
-              {canRemove(r) && (
-              <button type="button" disabled={ctrl.removing === r.period} onClick={() => setConfirmRemove(r.period)} aria-label={`Bỏ kỳ ${periodLabel(r.period)}`} className="p-0.5 rounded text-ink-muted hover:text-neg cursor-pointer">
-                <X className="w-3 h-3" />
-              </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
 
       {ctrl.loadError && (
         <div role="alert" className="px-4 py-2 text-neg flex flex-wrap items-center gap-3">

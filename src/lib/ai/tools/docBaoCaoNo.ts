@@ -40,7 +40,7 @@ function danhSachChuyenNhom(list: DebtTransition[], from: string, to: string): s
     lines.push(`- ${TRANSITION_LABELS[s.kind]}: **${s.count} KH**, dư nợ ${s.kind === 'closed' ? from : to} ${so(s.debt)}`);
   }
   const cic = list.filter(t => t.kind === 'cic').length;
-  if (cic > 0) lines.push(`- Nhóm không đổi nhưng ${to} nhóm CIC cao hơn nhóm tự phân loại (theo CIC): **${cic} KH**`);
+  if (cic > 0) lines.push(`- Trong đó theo CIC (nhóm giữ nguyên giữa hai kỳ nhưng ${to} nhóm CIC cao hơn nhóm tự phân loại): **${cic} KH**`);
   const changed = list.filter(t => CHANGED_KINDS.includes(t.kind));
   if (changed.length > 0) {
     lines.push('', `| Mã KH | Tên KH | Nhóm ${from} | Nhóm tự PL ${to} | Nhóm CIC ${to} | Dư nợ ${to} | TLDP phải trích ${to} | TCTD nhóm cao hơn |`, '| --- | --- | --- | --- | --- | --- | --- | --- |');

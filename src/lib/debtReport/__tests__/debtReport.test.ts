@@ -119,12 +119,29 @@ describe('compareDebtReports', () => {
     expect(compareDebtReports(a, b)).toMatchObject([{ kind: 'worse', toGroup: 3, toDebt: 15 }]);
   });
 
-  it('nhóm không đổi nhưng kỳ sau nhóm CIC cao hơn tự phân loại: loại "cic", không có thẻ riêng', () => {
-    const a = report('2026-10-31', [row('8', 'HC', 2, 50, { selfGroup: 1, cicGroup: 2 }), row('9', 'GIU', 2, 10)]);
-    const b = report('2026-11-30', [row('8', 'HC', 2, 50, { selfGroup: 1, cicGroup: 2 }), row('9', 'GIU', 2, 10)]);
+  it('nhóm không đổi nhưng kỳ sau nhóm CIC cao hơn tự phân loại: loại "cic", tính vào thẻ Chuyển nhóm xấu hơn', () => {
+    const a = report('2026-10-31', [
+      row('8', 'HC', 2, 50, { selfGroup: 1, cicGroup: 2 }),
+      row('9', 'GIU', 2, 10),
+      row('10', 'XAU', 1, 30),
+    ]);
+    const b = report('2026-11-30', [
+      row('8', 'HC', 2, 50, { selfGroup: 1, cicGroup: 2 }),
+      row('9', 'GIU', 2, 10),
+      row('10', 'XAU', 2, 30),
+    ]);
     const list = compareDebtReports(a, b);
-    expect(list).toMatchObject([{ kind: 'cic', customerCode: '8', fromGroup: 2, toSelfGroup: 1, toGroup: 2 }]);
-    expect(summarizeTransitions(list).map(s => s.kind)).toEqual(['worse', 'better', 'new', 'closed']);
+    expect(list.map(t => [t.kind, t.customerCode])).toEqual([
+      ['worse', '10'],
+      ['cic', '8'],
+    ]);
+    expect(list[1]).toMatchObject({ kind: 'cic', customerCode: '8', fromGroup: 2, toSelfGroup: 1, toGroup: 2 });
+    expect(summarizeTransitions(list)).toEqual([
+      { kind: 'worse', count: 2, debt: 80 },
+      { kind: 'better', count: 0, debt: 0 },
+      { kind: 'new', count: 0, debt: 0 },
+      { kind: 'closed', count: 0, debt: 0 },
+    ]);
   });
 
   it('tổng hợp số khách hàng và dư nợ theo loại', () => {

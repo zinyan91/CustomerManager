@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { DebtReport, DebtTransitionKind } from '../types/debtReport';
 import {
-  CHANGED_KINDS, compareDebtReports, DEBT_ROW_FILTER_LABELS, filterDebtRows, periodLabel, summarizeTransitions, type DebtRowFilter,
+  CHANGED_KINDS, compareDebtReports, DEBT_ROW_FILTER_LABELS, filterDebtRows, periodLabel, summarizeTransitions,
+  WORSE_KINDS, type DebtRowFilter,
 } from '../lib/debtReport/transitions';
 import { buildDebtReportTable, buildTransitionTable } from '../lib/debtReport/tables';
 import {
@@ -139,7 +140,9 @@ export function useDebtReport() {
     if (!transitions || !current || !prevLabel) return null;
     const shown = transitionFilter === 'changed'
       ? transitions.filter(t => CHANGED_KINDS.includes(t.kind))
-      : transitions.filter(t => t.kind === transitionFilter);
+      : transitionFilter === 'worse'
+        ? transitions.filter(t => WORSE_KINDS.includes(t.kind))
+        : transitions.filter(t => t.kind === transitionFilter);
     return buildTransitionTable(shown, prevLabel, periodLabel(current.period));
   }, [transitions, transitionFilter, current, prevLabel]);
 

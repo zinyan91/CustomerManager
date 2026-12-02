@@ -13,12 +13,15 @@ export const TRANSITION_LABELS: Record<DebtTransitionKind, string> = {
   closed: 'Không còn dư nợ',
 };
 
-const KIND_ORDER: DebtTransitionKind[] = ['worse', 'better', 'cic', 'new', 'closed'];
+const KIND_ORDER: DebtTransitionKind[] = ['worse', 'cic', 'better', 'new', 'closed'];
 
-/** Các loại có thẻ tổng hợp; "cic" gộp vào danh sách Đổi nhóm, không có thẻ riêng. */
+/** Các loại có thẻ tổng hợp; "cic" gộp vào thẻ Chuyển nhóm xấu hơn và Đổi nhóm, không có thẻ riêng. */
 const CARD_KINDS: DebtTransitionKind[] = ['worse', 'better', 'new', 'closed'];
 
-/** Đổi nhóm: xấu hơn, tốt hơn, và nhóm CIC cao hơn nhóm tự phân loại ở kỳ sau. */
+/** Chuyển nhóm xấu hơn: tăng nhóm tham chiếu CIC giữa hai kỳ, hoặc kỳ sau bị CIC kéo cao hơn tự phân loại. */
+export const WORSE_KINDS: DebtTransitionKind[] = ['worse', 'cic'];
+
+/** Đổi nhóm: xấu hơn (gồm theo CIC) và tốt hơn. */
 export const CHANGED_KINDS: DebtTransitionKind[] = ['worse', 'better', 'cic'];
 
 /**
@@ -62,7 +65,7 @@ export interface TransitionSummary {
 
 export function summarizeTransitions(list: DebtTransition[]): TransitionSummary[] {
   return CARD_KINDS.map(kind => {
-    const items = list.filter(t => t.kind === kind);
+    const items = list.filter(t => (kind === 'worse' ? WORSE_KINDS.includes(t.kind) : t.kind === kind));
     const debt = items.reduce((s, t) => s + (kind === 'closed' ? t.fromDebt : t.toDebt), 0);
     return { kind, count: items.length, debt };
   });

@@ -84,10 +84,12 @@ describe('DebtReportWorkspace', () => {
     expect((screen.getByLabelText('So với kỳ') as HTMLSelectElement).value).toBe('2026-10-31');
   });
 
-  it('chỉ hiện nút xóa kỳ do mình nạp; xóa phải xác nhận rồi mới gọi máy chủ', async () => {
+  it('chỉ hiện nút xóa kỳ do mình nạp và không hiện thanh danh sách file kỳ đã nạp; xóa phải xác nhận rồi mới gọi máy chủ', async () => {
     api.fetchDebtReportsAPI.mockResolvedValue([stored('2026-10-31', 'u-khac', 100), stored('2026-11-30', ME, 90)]);
     render(<Harness />);
     await screen.findByRole('table', { name: 'Báo cáo nợ T11/2026' });
+    expect(screen.queryByRole('list', { name: 'Các kỳ đã nạp' })).toBeNull();
+    expect(screen.queryByText('2026-11-30.xlsx')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Bỏ kỳ T10/2026' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Bỏ kỳ T11/2026' }));
     expect(api.deleteDebtReportAPI).not.toHaveBeenCalled();
@@ -124,14 +126,21 @@ describe('DebtReportWorkspace', () => {
     expect(lender.className).toContain('text-neg');
     expect(lender.closest('td')?.className).toContain('bg-neg-soft');
 
-    // Chuyển nhóm nợ: Đổi nhóm gồm cả KH đổi nhóm giữa hai kỳ và KH bị CIC kéo nhóm; có cột tự phân loại và CIC.
+    // Chuyển nhóm nợ: thẻ Chuyển nhóm xấu hơn tính luôn KH bị CIC kéo nhóm; bấm vào thẻ/nút Xấu hơn hiện đủ KH1 và KH2.
     fireEvent.click(screen.getByRole('tab', { name: 'Chuyển nhóm nợ' }));
+    const worseCard = screen.getByText('Chuyển nhóm xấu hơn').closest('[data-kpi-hue]') as HTMLElement;
+    expect(worseCard.textContent).toContain('2 KH');
     const moved = screen.getByRole('table', { name: 'Khách hàng chuyển nhóm nợ' });
     expect(within(moved).getByText('KH1')).toBeTruthy();
     expect(within(moved).getByText('KH2')).toBeTruthy();
     expect(within(moved).getByText('Nhóm tự phân loại T11/2026')).toBeTruthy();
     expect(within(moved).getByText('Nhóm CIC T11/2026')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Theo CIC/ })).toBeNull();
+
+    fireEvent.click(worseCard);
+    expect(screen.getByRole('button', { name: 'Xấu hơn' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(moved).getByText('KH1')).toBeTruthy();
+    expect(within(moved).getByText('KH2')).toBeTruthy();
   });
 
   it('lưu lên máy chủ lỗi thì báo, không hiện kỳ đó như đã lưu', async () => {

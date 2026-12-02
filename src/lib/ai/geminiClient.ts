@@ -381,7 +381,7 @@ export async function* streamGeminiContent(
   let systemPrompt = SYSTEM_INSTRUCTION;
   if (cleanPath) {
     systemPrompt += isReportsPage
-      ? `\n\nTRANG NGƯỜI DÙNG ĐANG MỞ: ${cleanPath} (Trung tâm báo cáo — Theo dõi đến hạn, Danh mục đang vay, Danh mục & tổng hợp, Kết quả kinh doanh đơn vị).`
+      ? `\n\nTRANG NGƯỜI DÙNG ĐANG MỞ: ${cleanPath} (Trung tâm báo cáo — Theo dõi đến hạn, Danh mục đang vay, Danh mục & tổng hợp, Báo cáo nợ, Thu nợ giải ngân, Kết quả kinh doanh đơn vị).`
       : `\n\nTRANG NGƯỜI DÙNG ĐANG MỞ: ${cleanPath}`;
   }
   if (coTriThuc) {

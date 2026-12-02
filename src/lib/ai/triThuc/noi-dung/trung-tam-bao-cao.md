@@ -1,7 +1,7 @@
 ---
 id: trung-tam-bao-cao
 tieuDe: Trung tâm báo cáo (/reports)
-moTa: Theo dõi đến hạn, danh mục đang vay, danh mục & tổng hợp và bảng kết quả kinh doanh (KQKD) đơn vị
+moTa: Theo dõi đến hạn, danh mục đang vay, danh mục & tổng hợp, báo cáo nợ, thu nợ giải ngân, KQKD
 nhom: Báo cáo và Theo dõi
 tuKhoa: [trung tâm báo cáo, báo cáo, reports, /reports, /tools/reports, /hub/reports, đến hạn, kỳ due, kunn đến hạn, hdtd đến hạn, danh mục đang vay, danh mục tổng hợp, kết quả kinh doanh, kqkd, dư nợ đơn vị, nợ nhóm, chuyển nhóm nợ, giải ngân, thu nợ]
 trang: [/tools/reports, /admin/officers]

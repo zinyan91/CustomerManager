@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { ATTACHMENT_INTENTS, intentsFor, type AttachmentMix } from '../attachmentIntents';
 
 describe('ATTACHMENT_INTENTS', () => {
-  it('năm lựa chọn theo thứ tự: tóm tắt, đọc, thêm văn bản mới, phân tích báo cáo tài chính, nhập hồ sơ tín dụng', () => {
-    expect(ATTACHMENT_INTENTS.map((i) => i.label)).toEqual(['Tóm tắt văn bản', 'Đọc văn bản', 'Thêm văn bản mới', 'Phân tích báo cáo tài chính', 'Nhập hồ sơ tín dụng']);
+  it('sáu lựa chọn theo thứ tự: tóm tắt, đọc, thêm văn bản mới, phân tích báo cáo tài chính, nhập hồ sơ tín dụng, nhập công văn lãi suất', () => {
+    expect(ATTACHMENT_INTENTS.map((i) => i.label)).toEqual(['Tóm tắt văn bản', 'Đọc văn bản', 'Thêm văn bản mới', 'Phân tích báo cáo tài chính', 'Nhập hồ sơ tín dụng', 'Nhập công văn lãi suất']);
     expect(ATTACHMENT_INTENTS[4].prompt).toBeNull();
     expect(ATTACHMENT_INTENTS[4].needsRecordPermission).toBe(false);
   });
@@ -87,5 +87,20 @@ describe('intentsFor với tệp Word', () => {
 
   it('không khai words thì như trước (tương thích)', () => {
     expect(ids(false, false, { documents: 1, sheets: 0, forms: 0 })).toEqual(['summarize', 'read', 'credit']);
+  });
+});
+
+describe('intentsFor với công văn lãi suất', () => {
+  const ids = (typed: boolean, mix: AttachmentMix, canEditRates: boolean) => intentsFor(true, typed, mix, canEditRates).map((i) => i.id);
+
+  it('chỉ admin thấy nhập công văn lãi suất, với PDF/ảnh hoặc Word', () => {
+    expect(ids(false, { documents: 1, sheets: 0, forms: 0 }, true)).toContain('rate');
+    expect(ids(false, { documents: 0, words: 1, sheets: 0, forms: 0 }, true)).toContain('rate');
+    expect(ids(false, { documents: 1, sheets: 0, forms: 0 }, false)).not.toContain('rate');
+  });
+
+  it('đã gõ câu hỏi hoặc chỉ có bảng tính thì không có', () => {
+    expect(ids(true, { documents: 1, sheets: 0, forms: 0 }, true)).not.toContain('rate');
+    expect(ids(false, { documents: 0, sheets: 1, forms: 0 }, true)).not.toContain('rate');
   });
 });

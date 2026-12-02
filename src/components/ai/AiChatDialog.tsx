@@ -8,6 +8,8 @@ import { FelixAiAvatar } from './FelixAiAvatar';
 import { AiConversation } from './AiConversation';
 import { AiComposer, type AiComposerHandle } from './AiComposer';
 import { AiDocProposalCard } from './AiDocProposalCard';
+import { AiRateProgramCard } from './AiRateProgramCard';
+import { useAiRateProposals } from '../../hooks/useAiRateProposals';
 import { AiCreditProposalCard } from './AiCreditProposalCard';
 import { useAiAssistant } from '../../hooks/useAiAssistant';
 import { AVAILABLE_AI_MODELS } from '../../lib/ai/geminiClient';
@@ -52,7 +54,7 @@ export function AiChatDialog({
   onDocRecorded,
   liveFinancialProfile,
 }: AiChatDialogProps) {
-  const { user, role, can } = useAuth();
+  const { user, role, can, isAdmin } = useAuth();
   const currentPath = useSafePathname();
   const modulesCtx = useOptionalModules();
   const allowedModules = modulesCtx ? (modulesCtx.ready ? modulesCtx.allowed : []) : undefined;
@@ -62,6 +64,7 @@ export function AiChatDialog({
   const recordAllowed = canRecordDocs ?? can('dispatch.upload');
   const docs = useAiDocProposals({ enabled: recordAllowed, model: assistant.model, onRecorded: onDocRecorded });
   const credit = useAiCreditProposals({ model: assistant.model });
+  const rate = useAiRateProposals({ model: assistant.model, enabled: isAdmin });
   const { isDragging, dropHandlers } = useFileDrop((items) => composerRef.current?.addItems(items));
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const resize = useResizableWidth({ storageKey: 'cm_ai_chat_width', defaultWidth: 480, minWidth: 380, wideWidth: 800 });
@@ -208,13 +211,16 @@ export function AiChatDialog({
             isStreaming={assistant.isStreaming}
             streamingText={assistant.streamingText}
             statusText={assistant.statusText}
-            scrollKey={[...docs.proposals, ...credit.proposals].map((p) => `${p.id}:${p.status}`).join('|')}
+            scrollKey={[...docs.proposals, ...credit.proposals, ...rate.proposals].map((p) => `${p.id}:${p.status}`).join('|')}
             onRefreshAnswer={(id) => void assistant.refreshAnswer(id)}
             onSelectPrompt={(p) => assistant.sendMessage(p)}
             onClearHistory={assistant.clearMessages}
             starterPrompts={liveFinancialProfile ? FINANCIAL_STARTER_PROMPTS : undefined}
             isFinancialContext={Boolean(liveFinancialProfile)}
             footer={[
+              ...rate.proposals.map((p) => (
+                <AiRateProgramCard key={p.id} proposal={p} onRecord={(id) => void rate.record(id)} onDismiss={rate.dismiss} />
+              )),
               ...credit.proposals.map((p) => (
                 <AiCreditProposalCard
                   key={p.id}
@@ -258,6 +264,7 @@ export function AiChatDialog({
           <AiComposer
             ref={composerRef}
             canRecord={recordAllowed}
+            canEditRates={isAdmin}
             onSend={(msg, atts, intent, formFiles, appendices) => {
               // "Thêm văn bản mới": AI chỉ trích các trường để người dùng xem rồi xác nhận, không trả lời trong chat
               if (intent === 'record') {
@@ -267,6 +274,11 @@ export function AiChatDialog({
               // "Nhập hồ sơ tín dụng": AI trích khách hàng và tài sản bảo đảm để người dùng xem rồi ghi, không trả lời trong chat
               if (intent === 'credit') {
                 if (atts) credit.propose(atts);
+                return;
+              }
+              // "Nhập công văn lãi suất": AI đọc và soát lại thành thẻ, admin bấm ghi bản nháp rồi xác nhận ở Chào lãi suất
+              if (intent === 'rate') {
+                if (atts) rate.propose(atts);
                 return;
               }
               void assistant.sendMessage(msg, undefined, atts);

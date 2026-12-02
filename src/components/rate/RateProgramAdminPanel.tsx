@@ -1,10 +1,11 @@
-import React from 'react';
-import { CalendarClock, Copy, Loader2, Save, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { CalendarClock, Copy, Loader2, PencilLine, Save, Trash2 } from 'lucide-react';
 import { DateInput } from '../DateInput';
 import { fmtDate } from '../../lib/utils';
 import type { RateProgram, RateProgramKind } from '../../lib/rateQuote';
 import { useRateProgramAdmin } from '../../hooks/useRateProgramAdmin';
 import { useConfirm } from '../../context/ConfirmContext';
+import { RateProgramDraftDialog } from './RateProgramDraftDialog';
 
 interface RateProgramAdminPanelProps {
   cardBg: string;
@@ -21,6 +22,7 @@ export const RateProgramAdminPanel: React.FC<RateProgramAdminPanelProps> = ({
 }) => {
   const a = useRateProgramAdmin({ programs, kind, activeProgram, reload });
   const confirm = useConfirm();
+  const [editing, setEditing] = useState(false);
 
   const handleDelete = async () => {
     if (!a.source || a.source.SourceVerified) return;
@@ -80,6 +82,26 @@ export const RateProgramAdminPanel: React.FC<RateProgramAdminPanelProps> = ({
               Chỉ xóa được chương trình <strong>chưa đối chiếu văn bản gốc</strong> (do nhân bản tạo ra). Bản gốc đã đối chiếu được bảo vệ.
             </div>
           </div>
+
+          {a.source && !a.source.SourceVerified && (
+            <div data-workspace-panel className="rounded-md border border-warn/50 bg-warn-soft p-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs text-ink">
+                <strong>{a.source.DocumentNumber}</strong> là bản nháp, chưa chào khách được. Sửa số liệu theo văn bản gốc rồi xác nhận đã đối chiếu.
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                disabled={a.busy}
+                className="bg-accent hover:opacity-90 disabled:opacity-50 text-accent-ink text-xs px-3.5 py-2 rounded-md font-bold flex items-center gap-1.5"
+              >
+                <PencilLine className="w-3.5 h-3.5" />
+                <span>Sửa số liệu và xác nhận</span>
+              </button>
+            </div>
+          )}
+          {editing && a.source && !a.source.SourceVerified && (
+            <RateProgramDraftDialog draft={a.source} programs={programs} reload={reload} onClose={() => setEditing(false)} />
+          )}
 
           <div data-workspace-panel className="rounded-md border border-line p-3 space-y-2">
             <div className="text-[11px] font-bold text-ink-muted flex items-center gap-1.5">

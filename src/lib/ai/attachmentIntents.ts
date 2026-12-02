@@ -1,4 +1,4 @@
-export type AttachmentIntentId = 'summarize' | 'read' | 'record' | 'finance' | 'credit';
+export type AttachmentIntentId = 'summarize' | 'read' | 'record' | 'finance' | 'credit' | 'rate';
 
 export interface AttachmentIntent {
   id: AttachmentIntentId;
@@ -7,6 +7,8 @@ export interface AttachmentIntent {
   prompt: string | null;
   /** Chỉ hiện cho tài khoản được thêm văn bản vào Văn thư. */
   needsRecordPermission: boolean;
+  /** Chỉ hiện cho admin (sửa được chương trình lãi suất). */
+  needsAdmin?: boolean;
 }
 
 export const ATTACHMENT_INTENTS: readonly AttachmentIntent[] = [
@@ -32,6 +34,8 @@ export const ATTACHMENT_INTENTS: readonly AttachmentIntent[] = [
   },
   // Không hỏi AI trong chat: AI trích khách hàng và tài sản bảo đảm thành thẻ để người dùng xem, sửa rồi ghi vào hệ thống
   { id: 'credit', label: 'Nhập hồ sơ tín dụng', prompt: null, needsRecordPermission: false },
+  // Không hỏi AI trong chat: AI đọc công văn lãi suất, tự soát lại, so với kỳ trước; admin bấm ghi thành bản nháp rồi xác nhận ở Chào lãi suất
+  { id: 'rate', label: 'Nhập công văn lãi suất', prompt: null, needsRecordPermission: false, needsAdmin: true },
 ];
 
 /** Các tệp đang đính kèm, để biết việc nào làm được. */
@@ -57,11 +61,13 @@ export interface AttachmentMix {
 export function intentsFor(
   canRecord: boolean,
   hasTypedText: boolean,
-  mix: AttachmentMix = { documents: 1, sheets: 0, forms: 0 }
+  mix: AttachmentMix = { documents: 1, sheets: 0, forms: 0 },
+  canEditRates = false
 ): AttachmentIntent[] {
   const words = mix.words ?? 0;
   return ATTACHMENT_INTENTS.filter((i) => {
     if (i.needsRecordPermission && !canRecord) return false;
+    if (i.needsAdmin && !canEditRates) return false;
     if ((mix.appendices ?? 0) > 0 && i.id !== 'record') return false;
     // Thêm vào Văn thư cần tệp gốc là PDF hoặc ảnh (Word chỉ đi kèm làm biểu mẫu)
     if (i.id === 'record') return mix.documents > 0 && !((mix.sheets > 0 || words > 0) && mix.forms === 0 && mix.documents > 1);

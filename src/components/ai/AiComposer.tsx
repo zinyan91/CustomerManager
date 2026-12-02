@@ -22,6 +22,8 @@ interface AiComposerProps {
   onSend: (message: string, attachments?: AiAttachment[], intent?: AttachmentIntentId, formFiles?: File[], appendices?: File[]) => void;
   /** Hiện lựa chọn "Thêm văn bản mới" (tài khoản được thêm văn bản vào Văn thư). */
   canRecord?: boolean;
+  /** Hiện lựa chọn "Nhập công văn lãi suất" (admin). */
+  canEditRates?: boolean;
   onStop: () => void;
   isStreaming: boolean;
   attachedDoc: DispatchDocument | null;
@@ -41,6 +43,7 @@ export interface AiComposerHandle {
 export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function AiComposer({
   onSend,
   canRecord = false,
+  canEditRates = false,
   onStop,
   isStreaming,
   attachedDoc,
@@ -294,7 +297,7 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
     // Thêm văn bản mới: bảng tính và Word là biểu mẫu của văn bản. Nhập hồ sơ tín dụng: chỉ Word là hồ sơ để đọc.
     // Các việc còn lại: bảng tính và Word là nội dung cho AI đọc
     const formFiles = id === 'record' ? [...forms, ...sheets, ...words] : [...forms];
-    const readSheetsToo = id !== 'record' && id !== 'credit';
+    const readSheetsToo = id !== 'record' && id !== 'credit' && id !== 'rate';
     const readWordsToo = id !== 'record';
     let sheetAtts: AiAttachment[] = [];
     if ((readSheetsToo && sheets.length > 0) || (readWordsToo && words.length > 0)) {
@@ -315,7 +318,7 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
   };
 
   // Có biểu mẫu thì chỉ còn việc thêm văn bản mới: tóm tắt hay đọc không dùng tới biểu mẫu
-  const intents = intentsFor(canRecord, Boolean(text.trim() || forms.length > 0), { documents: attachments.length, words: words.length, sheets: sheets.length, forms: forms.length, appendices: appendices.length });
+  const intents = intentsFor(canRecord, Boolean(text.trim() || forms.length > 0), { documents: attachments.length, words: words.length, sheets: sheets.length, forms: forms.length, appendices: appendices.length }, canEditRates);
 
   return (
     <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">

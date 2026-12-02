@@ -35,11 +35,18 @@ export function useRateProgramAdmin({
     [kindPrograms, sourceId]
   );
 
+  // Đổi loại chương trình thì về chương trình đang áp dụng; nạp lại danh sách thì giữ lựa chọn nếu nó còn.
+  useEffect(() => {
+    const fallback = activeProgram ?? kindPrograms[0] ?? null;
+    setSourceId(id => (id !== null && kindPrograms.some(p => p.Id === id) ? id : fallback ? fallback.Id : null));
+  }, [activeProgram, kindPrograms]);
+
   useEffect(() => {
     const fallback = activeProgram ?? kindPrograms[0] ?? null;
     setSourceId(fallback ? fallback.Id : null);
     setMessage('');
-  }, [kind, activeProgram, kindPrograms]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi đổi loại chương trình
+  }, [kind]);
 
   useEffect(() => {
     setPeriodFrom(source?.EffectiveFrom ?? '');
@@ -91,7 +98,7 @@ export function useRateProgramAdmin({
       });
       if (!check.ok) throw new Error(check.message);
 
-      await cloneRateProgramAPI({
+      const newId = await cloneRateProgramAPI({
         sourceId: source.Id,
         documentNumber: cloneDocNumber.trim(),
         name: cloneName.trim() || source.Name,
@@ -100,7 +107,8 @@ export function useRateProgramAdmin({
         effectiveTo: cloneTo.trim() || null,
       });
       await reload();
-      setMessage('Đã nhân bản. Bản mới chưa đối chiếu văn bản gốc nên chưa chào khách được — sửa từng ô lãi suất rồi báo tôi đánh dấu đã đối chiếu.');
+      setSourceId(newId);
+      setMessage('Đã nhân bản. Bản mới là bản nháp, chưa chào khách được: bấm "Sửa số liệu và xác nhận" để sửa theo văn bản gốc.');
     } catch (err: unknown) {
       setMessage(err instanceof Error ? err.message : 'Nhân bản thất bại.');
     } finally {

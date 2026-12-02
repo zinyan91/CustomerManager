@@ -41,7 +41,7 @@ Theo luật chung SRP/SoC (`D:/agent-kit/rules/20-kien-truc-va-ma.md`) — trả
 
 ### 4. Sau khi code xong
 
-- [ ] `npm test && npm run build` — **cả hai phải xanh**.
+- [ ] Test đúng phạm vi: `npx vitest related <tệp đã sửa> --run` (hoặc `npx vitest run --changed`) và `npm run build` — **cả hai phải xanh**. Chỉ chạy toàn bộ `npm test` khi sửa thứ dùng chung rộng (kiểu chung, cấu hình, tiện ích lõi, migration) hoặc người dùng yêu cầu.
 - [ ] Kiểm chứng thực tế thứ vừa sửa: tệp xuất mở được, giao diện đúng, CSDL phản hồi đúng.
 - [ ] Ghi mục mới vào [`docs/progress/YYYY-MM.md`](../../docs/progress/README.md).
 - [ ] Nếu quy tắc nghiệp vụ thay đổi: cập nhật `D:/agent-kit/skills/tin-dung/references/` rồi commit ở repo `agent-kit` — skill `tin-dung` chỉ còn **một** bản, ở đó.

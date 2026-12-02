@@ -522,6 +522,16 @@ describe('recalculateSchedules', () => {
     ]);
   });
 
+  it('trả trước gần hết khoản vay: phần gốc còn lại dồn kỳ cuối, tổng gốc vẫn bằng tiền vay', () => {
+    const l = lich(12);
+    l[1] = { ...l[1], PrepaidPrincipalAmount: 105_000_000 };
+    const r = recalculateSchedules(l, hopDong);
+    expect(r.map(k => k.PrincipalAmount)).toEqual([
+      10_000_000, 105_000_000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5_000_000,
+    ]);
+    expect(r.reduce((s, k) => s + (k.PrincipalAmount || 0), 0)).toBe(120_000_000);
+  });
+
   it('cộng lãi phạt quá hạn vào tổng phải trả của kỳ', () => {
     const l = lich(11);
     l[1] = { ...l[1], OverdueInterestAmount: 500_000 };

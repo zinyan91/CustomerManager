@@ -492,7 +492,8 @@ export function recalculateSchedules(
       scheduledPrincipal = Math.min(planBalance, baseMonthlyPrincipal);
     }
 
-    if (!isBullet) {
+    // Kỳ cuối thu hết dư nợ theo lịch: planBalance đã trừ tiền trả trước, bù thêm sẽ làm hụt tổng gốc.
+    if (!isBullet && periodNum < totalPeriods) {
       prepaidCredit += prepaid;
       const covered = Math.min(prepaidCredit, scheduledPrincipal);
       prepaidCredit -= covered;

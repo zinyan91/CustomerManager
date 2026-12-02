@@ -4,6 +4,7 @@ import {
   formatSystemContextPrompt,
   buildDirectSystemDataResponse,
   describeDocFiles,
+  mentionsReports,
 } from '../systemContext';
 import { searchOfficialDocs, countByCategory } from '../../api/officialDocApi';
 import { fetchCustomersAPI } from '../../api/customerApi';
@@ -216,6 +217,23 @@ describe('Chỉ dẫn hệ thống cho AI', () => {
     expect(SYSTEM_INSTRUCTION).toContain('BÁO CÁO TÀI CHÍNH & PHÂN TÍCH DOANH NGHIỆP');
     expect(SYSTEM_INSTRUCTION).toContain('133/2016/TT-BTC');
     expect(SYSTEM_INSTRUCTION).toContain('CÁC VẤN ĐỀ DOANH NGHIỆP KHÁC');
+    expect(SYSTEM_INSTRUCTION).toContain('TRUNG TÂM BÁO CÁO ĐƠN VỊ');
     expect(SYSTEM_INSTRUCTION).toContain('không bịa số');
   });
+});
+
+describe('mentionsReports', () => {
+  it.each([
+    'đọc /reports giúp tôi',
+    'xem /tools/reports',
+    'Trung tâm báo cáo có gì mới',
+    'tổng hợp kqkd đơn vị',
+    'theo dõi đến hạn hôm nay',
+    'danh mục đang vay hiện tại',
+  ])('nhận ra câu hỏi về Trung tâm báo cáo: %s', (q) => expect(mentionsReports(q)).toBe(true));
+
+  it.each(['xin chào', 'văn bản 123/TB nói gì', 'thẩm định hồ sơ công ty ABC'])(
+    'không nhầm câu hỏi khác: %s',
+    (q) => expect(mentionsReports(q)).toBe(false),
+  );
 });

@@ -70,6 +70,20 @@ export function mentionsCustomers(question: string): boolean {
   return /khách hàng|khach hang|(^|[^\p{L}])kh($|[^\p{L}])|cif|người vay|nguoi vay|cccd|khdn|khcn/iu.test(question);
 }
 
+/** Câu hỏi nhắc tới Trung tâm báo cáo (/reports), theo dõi đến hạn, danh mục đang vay hoặc KQKD đơn vị. */
+export function mentionsReports(question: string): boolean {
+  return /\/(tools\/|hub\/)?reports\b|trung tâm báo cáo|trung tam bao cao|(^|[^\p{L}])(reports|kqkd)($|[^\p{L}])|theo dõi đến hạn|theo doi den han|danh mục đang vay|danh muc dang vay|danh mục & tổng hợp|kỳ due|ky due|kunn đến hạn|hđtd đến hạn|hdtd den han|định giá tsbđ|dinh gia tsbd|dư nợ|du no|huy động|huy dong|kết quả kinh doanh|ket qua kinh doanh|(^|[^\p{L}])báo cáo($|[^\p{L}])/iu.test(
+    question
+  );
+}
+
+/** Câu hỏi nhắc tới dữ liệu vận hành theo tài khoản (tệp KH, khoản vay, HĐTD, TSĐB, thẻ, KPI, tiến độ) không nên dùng cache dùng chung. */
+export function mentionsAccountData(question: string): boolean {
+  return /tệp khách|tep khach|hồ sơ|ho so|khoản vay|khoan vay|(^|[^\p{L}])(kunn|hdtd|hđtd|tsbd|tsđb|hdtc|hđtc|kpi|team|stk)($|[^\p{L}])|tài sản bảo đảm|tai san bao dam|hợp đồng thế chấp|hop dong the chap|thẻ tín dụng|the tin dung|sổ tiết kiệm|so tiet kiem|cầm cố|cam co|tiến độ|tien do|giải ngân|giai ngan/iu.test(
+    question
+  );
+}
+
 /**
  * Thu thập dữ liệu nghiệp vụ thời gian thực của hệ thống CustomerManager cho AI.
  * Các nguồn tải song song; nguồn nào lỗi thì bỏ qua riêng nguồn đó.
@@ -146,7 +160,7 @@ export function formatSystemContextPrompt(data: SystemContextData): string {
   }
 
   if (data.customersLoaded !== false) {
-  lines.push(`## 2. PHÂN HỆ KHÁCH HÀNG (Tổng cộng: ${data.totalCustomers} khách hàng):`);
+  lines.push(`## 2. PHÂN HỆ KHÁCH HÀNG (Tổng cộng: ${data.totalCustomers} khách hàng thật trong phạm vi hiện tại):`);
   if (data.totalCustomers === 0) {
     lines.push('- Danh sách khách hàng hiện đang trống.');
   } else {
@@ -161,6 +175,7 @@ export function formatSystemContextPrompt(data: SystemContextData): string {
     if (data.totalCustomers > 50) {
       lines.push(`... và ${data.totalCustomers - 50} khách hàng khác.`);
     }
+    lines.push('- Lưu ý: Danh sách trên chỉ tóm tắt tên/CIF/CCCD/SĐT. Để tra cứu chi tiết khoản vay, HĐTD, dư nợ, TSĐB, thẻ hoặc tìm KH khác, dùng công cụ traCuuKhachHang.');
   }
   }
 

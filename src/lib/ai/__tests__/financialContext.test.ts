@@ -50,8 +50,9 @@ describe('formatFinancialProfile', () => {
   const profile = createSampleCorporateProfile();
   const text = formatFinancialProfile(profile);
 
-  it('nêu doanh nghiệp, kỳ và đủ ba mẫu báo cáo', () => {
+  it('nêu doanh nghiệp, kỳ, đủ ba mẫu và cảnh báo rõ nếu là bản mẫu minh họa', () => {
     expect(text).toContain(`Doanh nghiệp: ${profile.name}`);
+    expect(text).toContain('DỮ LIỆU MẪU MINH HỌA');
     expect(text).toContain(`năm ${profile.b01a.periodYear}`);
     expect(text).toContain('### Mẫu B01a');
     expect(text).toContain('### Mẫu B02');

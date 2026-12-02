@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useLocation } from 'react-router';
 import {
   X, Plus, Trash2, MessageSquare, Sparkles,
   Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen
@@ -15,6 +16,7 @@ import { useAiCreditProposals } from '../../hooks/useAiCreditProposals';
 import { useFileDrop } from '../../hooks/useFileDrop';
 import { useResizableWidth } from '../../hooks/useResizableWidth';
 import { useAuth } from '../../context/AuthContext';
+import { useOptionalModules } from '../../context/ModulesContext';
 import type { DispatchDocument } from '../../types/dispatch';
 import type { CorporateFinancialProfile } from '../../types/corporateFinancial';
 import { FINANCIAL_STARTER_PROMPTS } from '../../types/ai';
@@ -32,6 +34,14 @@ interface AiChatDialogProps {
   liveFinancialProfile?: CorporateFinancialProfile | null;
 }
 
+function useSafePathname(): string | undefined {
+  try {
+    return useLocation().pathname;
+  } catch {
+    return undefined;
+  }
+}
+
 export function AiChatDialog({
   isOpen,
   onClose,
@@ -42,9 +52,12 @@ export function AiChatDialog({
   onDocRecorded,
   liveFinancialProfile,
 }: AiChatDialogProps) {
-  const { user, can } = useAuth();
+  const { user, role, can } = useAuth();
+  const currentPath = useSafePathname();
+  const modulesCtx = useOptionalModules();
+  const allowedModules = modulesCtx ? (modulesCtx.ready ? modulesCtx.allowed : []) : undefined;
   // Chat riêng theo tài khoản: nhân viên khác đăng nhập trên cùng máy không thấy chat của nhau
-  const assistant = useAiAssistant(user?.id ?? null, { liveFinancialProfile });
+  const assistant = useAiAssistant(user?.id ?? null, { liveFinancialProfile, currentPath, allowedModules, userRole: role });
   const composerRef = useRef<AiComposerHandle>(null);
   const recordAllowed = canRecordDocs ?? can('dispatch.upload');
   const docs = useAiDocProposals({ enabled: recordAllowed, model: assistant.model, onRecorded: onDocRecorded });

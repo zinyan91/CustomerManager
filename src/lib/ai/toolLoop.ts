@@ -13,7 +13,7 @@ export type TurnChunk = { text: string } | { parts: ModelPart[] };
 export type OpenTurn = (contents: Content[], coCongCu: boolean) => AsyncIterable<TurnChunk>;
 export type ToolTable = Record<string, (args: Record<string, unknown>) => unknown | Promise<unknown>>;
 
-export const SO_LUOT_CONG_CU_TOI_DA = 2;
+export const SO_LUOT_CONG_CU_TOI_DA = 4;
 
 async function chayCongCu(tools: ToolTable, name: string, args: Record<string, unknown>): Promise<ModelPart> {
   const tool = tools[name];

@@ -61,6 +61,8 @@ export const ModulesProvider: React.FC<{ children: React.ReactNode }> = ({ child
   return <ModulesContext.Provider value={value}>{children}</ModulesContext.Provider>;
 };
 
+export const useOptionalModules = (): ModulesContextType | undefined => useContext(ModulesContext);
+
 export const useModules = () => {
   const context = useContext(ModulesContext);
   if (!context) {

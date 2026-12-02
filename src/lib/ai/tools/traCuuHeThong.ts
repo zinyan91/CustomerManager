@@ -35,7 +35,7 @@ export function taoCongCuTriThuc(taiKho: () => Promise<ChuDe[]>): ToolTable {
   };
 }
 
-const DAU_HIEU_HOI_HE_THONG = /hệ thống|phần mềm|ứng dụng|(^|[^\p{L}])(app|trang|màn|nút|tab|menu|ô)($|[^\p{L}])|chức năng|tính năng|cách dùng|sử dụng|thao tác|nhập|lưu|xuất|tải lên|in ra|làm sao|làm thế nào|ở đâu|chỗ nào|không thấy|không hiện|không được|bị lỗi|lệch|sai|tự tính|tính ra|tính[^?.!]*(thế nào|ra sao)/iu;
+const DAU_HIEU_HOI_HE_THONG = /hệ thống|phần mềm|ứng dụng|(^|[^\p{L}])(app|trang|màn|nút|tab|menu|ô|reports|kqkd|kpi|team)($|[^\p{L}])|\/(tools|hub|reports|customers|loans|credit-contracts|collaterals|dispatches|storage|reference|admin|team-kpi|loan-progress)\b|trung tâm báo cáo|báo cáo|tệp khách|khách hàng|danh mục đang vay|theo dõi đến hạn|dư nợ|đến hạn|tiến độ|chức năng|tính năng|cách dùng|sử dụng|thao tác|nhập|lưu|xuất|tải lên|in ra|làm sao|làm thế nào|ở đâu|chỗ nào|không thấy|không hiện|không được|bị lỗi|lệch|sai|tự tính|tính ra|tính[^?.!]*(thế nào|ra sao)/iu;
 
 /**
  * Mỗi lần AI gọi công cụ là thêm một lượt gửi lại cả lời dặn và tệp đính kèm, nên chỉ khai báo công cụ

@@ -62,6 +62,9 @@ export function formatFinancialProfile(profile: CorporateFinancialProfile): stri
 
   const lines: string[] = [];
   lines.push(`Doanh nghiệp: ${profile.name || b01a.companyName || 'chưa đặt tên'} | MST: ${profile.taxCode || 'chưa có'} | Kỳ báo cáo: ${periodLabel(profile.b01a)} | Cập nhật: ${profile.updatedAt || 'không rõ'}`);
+  if (profile.id === 'sample_corporate_01') {
+    lines.push('LƯU Ý: Đây là DỮ LIỆU MẪU MINH HỌA mặc định trên màn Báo cáo tài chính doanh nghiệp, KHÔNG phải khách hàng thật trong tệp CSDL.');
+  }
   lines.push('Đơn vị: VNĐ. Cột: mã số | chỉ tiêu | kỳ này (số cuối) | kỳ trước (số đầu). Dòng bằng 0 ở cả hai kỳ đã lược bỏ.');
   lines.push('');
   lines.push('### Mẫu B01a: Báo cáo tình hình tài chính');

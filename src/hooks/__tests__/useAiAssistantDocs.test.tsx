@@ -13,6 +13,8 @@ vi.mock('../../lib/ai/systemContext', () => ({
   fetchSystemContextData: m.system,
   mentionsCustomers: (q: string) => /khách hàng/i.test(q),
   mentionsDispatch: (q: string) => /lãi suất|văn bản|thông báo|\d{3,}/i.test(q),
+  mentionsReports: (q: string) => /\/reports|trung tâm báo cáo|kết quả kinh doanh|kqkd/i.test(q),
+  mentionsAccountData: (q: string) => /tệp khách|khoản vay|kpi|tsđb/i.test(q),
 }));
 vi.mock('../../lib/ai/docContext', () => ({
   EMPTY_DOC_CONTEXT: { attachments: [], contextText: '', focusIds: [], refs: [], complete: false },
@@ -335,5 +337,26 @@ describe('useAiAssistant - bộ nhớ trả lời dùng chung', () => {
     expect(hook.result.current.messages.at(-1)).toMatchObject({ content: 'Trả lời' });
     expect(hook.result.current.messages.at(-1)?.fromCache).toBeUndefined();
     expect(m.save).toHaveBeenCalledWith(expect.objectContaining({ question: Q, answer: 'Trả lời' }));
+  });
+});
+
+describe('useAiAssistant - Trung tâm báo cáo (/reports) và tệp khách hàng', () => {
+  it('câu hỏi /reports hoặc kết quả kinh doanh đơn vị không dùng cache chung, không tự nạp nhầm BCTC DN và truyền currentPath + allowedModules', async () => {
+    const hook = renderHook(() => useAiAssistant('user-a', { currentPath: '/tools/reports', allowedModules: ['credit'], userRole: 'user' }));
+    await ask(hook, 'đọc /reports và kết quả kinh doanh');
+
+    expect(m.lookup).not.toHaveBeenCalled();
+    expect(m.save).not.toHaveBeenCalled();
+    expect(m.system).toHaveBeenCalledWith(expect.objectContaining({ includeFinancials: false }));
+    const extras = m.stream.mock.calls[0][4];
+    expect(extras).toMatchObject({ currentPath: '/tools/reports', allowedModules: ['credit'], userId: 'user-a', userRole: 'user' });
+  });
+
+  it('câu hỏi về tệp khách hàng hoặc KPI không tra/lưu cache dùng chung', async () => {
+    const hook = renderHook(() => useAiAssistant('user-a', { currentPath: '/customers', allowedModules: ['credit'], userRole: 'user' }));
+    await ask(hook, 'xem tệp khách hàng hiện tại');
+
+    expect(m.lookup).not.toHaveBeenCalled();
+    expect(m.save).not.toHaveBeenCalled();
   });
 });

@@ -158,4 +158,38 @@ describe('streamGeminiContent với công cụ tri thức', () => {
     await expect(gom()).rejects.toThrow('hết hạn mức');
     expect(f).toHaveBeenCalledTimes(2);
   });
+
+  it('ở trang /tools/reports với quyền credit: cấp đủ công cụ traCuuHeThong, docTrungTamBaoCao, traCuuKhachHang và docTeamKpiVaTienDo', async () => {
+    m.kho.mockResolvedValue([CHU_DE]);
+    const f = vi.fn(async () => khoiSse(parts([{ text: 'ok' }])));
+    vi.stubGlobal('fetch', f);
+
+    const kq = await gom({ currentPath: '/tools/reports', allowedModules: ['credit'], userId: 'u-1', userRole: 'user' });
+    expect(kq).toBe('ok');
+
+    const body = bodyCuaLanGoi(f, 0);
+    const names = body.tools[0].functionDeclarations.map((d: { name: string }) => d.name);
+    expect(names).toEqual(['traCuuHeThong', 'docTrungTamBaoCao', 'traCuuKhachHang', 'docTeamKpiVaTienDo']);
+    expect(body.system_instruction.parts[0].text).toContain('TRANG NGƯỜI DÙNG ĐANG MỞ: /tools/reports');
+  });
+
+  it('hỏi /reports nhưng thiếu quyền module credit/tools: không cấp docTrungTamBaoCao', async () => {
+    m.kho.mockResolvedValue([CHU_DE]);
+    const f = vi.fn(async () => khoiSse(parts([{ text: 'ok' }])));
+    vi.stubGlobal('fetch', f);
+
+    let out = '';
+    for await (const c of streamGeminiContent(
+      [{ id: '1', role: 'user', content: 'đọc /reports giúp tôi', createdAt: '' }],
+      undefined,
+      'gemini-3.8-flash',
+      undefined,
+      { allowedModules: ['dispatch'] },
+    )) out += c;
+
+    expect(out).toBe('ok');
+    const body = bodyCuaLanGoi(f, 0);
+    const names = body.tools[0].functionDeclarations.map((d: { name: string }) => d.name);
+    expect(names).toEqual(['traCuuHeThong']);
+  });
 });

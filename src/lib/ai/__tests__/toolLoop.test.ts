@@ -75,7 +75,7 @@ describe('runToolLoop', () => {
     const ra = await gom(runToolLoop(open, hoi, { traCuuHeThong: tool }));
     expect(ra).toBe('');
     expect(nhatKy).toHaveLength(SO_LUOT_CONG_CU_TOI_DA + 1);
-    expect(nhatKy.map((l) => l.coCongCu)).toEqual([true, true, false]);
+    expect(nhatKy.map((l) => l.coCongCu)).toEqual([...Array(SO_LUOT_CONG_CU_TOI_DA).fill(true), false]);
     expect(tool).toHaveBeenCalledTimes(SO_LUOT_CONG_CU_TOI_DA);
   });
 });

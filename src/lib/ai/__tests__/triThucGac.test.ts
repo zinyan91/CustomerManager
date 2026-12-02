@@ -18,7 +18,7 @@ const CHUA_VIET: string[] = [
   '/dispatches',
   '/tools/business-plan', '/tools/inventory', '/tools/shopping-checklist',
   '/tools/purchase-statement', '/tools/retail-invoice', '/tools/rate-quote', '/tools/cost-of-funds',
-  '/tools/reports', '/reference/loan-purpose', '/reference/card-policies',
+  '/reference/loan-purpose', '/reference/card-policies',
   '/reference/templates', '/reference/quiz', '/admin', '/settings',
   '/admin/users', '/admin/transfer',
 ];

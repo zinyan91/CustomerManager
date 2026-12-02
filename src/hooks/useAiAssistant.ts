@@ -3,7 +3,9 @@ import type { AiChatMessage, AiThreadSummary, AiAttachment } from '../types/ai';
 import type { DispatchDocument } from '../types/dispatch';
 import type { CorporateFinancialProfile } from '../types/corporateFinancial';
 import { streamGeminiContent, DEFAULT_AI_MODEL, type ModelAttempt } from '../lib/ai/geminiClient';
-import { fetchSystemContextData, mentionsCustomers, mentionsDispatch, type SystemContextData } from '../lib/ai/systemContext';
+import { fetchSystemContextData, mentionsAccountData, mentionsCustomers, mentionsDispatch, mentionsReports, type SystemContextData } from '../lib/ai/systemContext';
+import type { ModuleId } from '../lib/modules';
+import type { AppRole } from '../lib/permissions';
 import { getActiveLiveFinancialProfile, mentionsFinancials } from '../lib/ai/financialContext';
 import { describeAiTiming } from '../lib/ai/aiTiming';
 import { prepareDocContext, lookupSharedAnswer, EMPTY_DOC_CONTEXT, type SharedLookup } from '../lib/ai/docContext';
@@ -22,7 +24,18 @@ export interface SendOptions {
 export interface UseAiAssistantOptions {
   /** Báo cáo tài chính doanh nghiệp đang nhập trực tiếp trên màn hình */
   liveFinancialProfile?: CorporateFinancialProfile | null;
+  /** Đường dẫn màn hình hiện tại (VD: /tools/reports) */
+  currentPath?: string;
+  /** Quyền module của tài khoản hiện tại */
+  allowedModules?: readonly ModuleId[];
+  /** Vai trò của tài khoản hiện tại (dùng khi đọc Team & KPI) */
+  userRole?: AppRole | null;
 }
+
+const isReportsPath = (path?: string) => {
+  const clean = path && path.length > 1 ? path.replace(/\/+$/, '') : path;
+  return clean === '/tools/reports' || clean === '/hub/reports';
+};
 
 /**
  * Trợ lý AI: chat riêng theo tài khoản (userId) và bộ nhớ trả lời dùng chung cho các câu hỏi về văn bản Văn thư.
@@ -43,6 +56,21 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
   useEffect(() => {
     liveProfileRef.current = assistantOptions.liveFinancialProfile ?? null;
   }, [assistantOptions.liveFinancialProfile]);
+
+  const currentPathRef = useRef<string | undefined>(assistantOptions.currentPath);
+  useEffect(() => {
+    currentPathRef.current = assistantOptions.currentPath;
+  }, [assistantOptions.currentPath]);
+
+  const allowedModulesRef = useRef<readonly ModuleId[] | undefined>(assistantOptions.allowedModules);
+  useEffect(() => {
+    allowedModulesRef.current = assistantOptions.allowedModules;
+  }, [assistantOptions.allowedModules]);
+
+  const userRoleRef = useRef<AppRole | null | undefined>(assistantOptions.userRole);
+  useEffect(() => {
+    userRoleRef.current = assistantOptions.userRole;
+  }, [assistantOptions.userRole]);
 
   const abortControllerRef = useRef<boolean>(false);
   // Văn bản đang bàn ở lượt trước: câu hỏi nối tiếp ("bảng lãi suất chi tiết?") không phải nêu lại số hiệu
@@ -191,10 +219,13 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
         });
       };
 
-      // Chỉ câu hỏi mở đầu một cuộc chat, không kèm tệp riêng, khách hàng hay báo cáo tài chính, mới dùng chung được:
-      // câu nối tiếp phụ thuộc ngữ cảnh, còn dữ liệu khách hàng và báo cáo tài chính không được chia sẻ giữa các tài khoản.
+      // Chỉ câu hỏi mở đầu một cuộc chat, không kèm tệp riêng, khách hàng, báo cáo tài chính hay số liệu đơn vị mới dùng chung được:
+      // câu nối tiếp phụ thuộc ngữ cảnh, còn dữ liệu khách hàng, báo cáo tài chính và báo cáo đơn vị phụ thuộc phạm vi/ngày.
       const currentLiveProfile = liveProfileRef.current ?? getActiveLiveFinancialProfile();
       const hasLiveFinancials = Boolean(currentLiveProfile);
+      const activePath = currentPathRef.current;
+      const isReportsContext = isReportsPath(activePath) || mentionsReports(cleanText);
+      const explicitEnterpriseFinancials = /bctc|b01a|b01b|b02|b03|tt ?133|tt ?200|doanh nghiệp|doanh nghiep/iu.test(cleanText);
 
       const key = questionKey(cleanText);
       const shareable =
@@ -203,6 +234,8 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
         !targetDoc &&
         !mentionsCustomers(cleanText) &&
         !mentionsFinancials(cleanText) &&
+        !mentionsAccountData(cleanText) &&
+        !isReportsContext &&
         !hasLiveFinancials &&
         key !== '';
 
@@ -233,7 +266,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
           fetchSystemContextData({
             includeDocs: Boolean(targetDoc) || focusDocIdsRef.current.length > 0 || mentionsDispatch(cleanText),
             includeCustomers: mentionsCustomers(cleanText),
-            includeFinancials: hasLiveFinancials || mentionsFinancials(cleanText),
+            includeFinancials: hasLiveFinancials || (mentionsFinancials(cleanText) && (!isReportsContext || explicitEnterpriseFinancials)),
             ...(currentLiveProfile ? { liveFinancialProfile: currentLiveProfile } : {}),
           }).catch((err) => {
             console.warn('Lỗi thu thập dữ liệu hệ thống cho AI:', err);
@@ -262,6 +295,10 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
       try {
         const stream = streamGeminiContent(updatedHistory, docContext, model, systemData, {
           attachments: docs.attachments,
+          currentPath: activePath,
+          allowedModules: allowedModulesRef.current,
+          userId,
+          userRole: userRoleRef.current,
           onFallback: () => {
             usedFallback = true;
           },

@@ -1,0 +1,223 @@
+import { fetchKqkdSheetAPI } from '../../api/businessResultApi';
+import { cellValue, formatKqkdNumber } from '../../businessResult/sheet';
+import { selectAlertRows, type AlertSnapshot } from '../../reports/alertData';
+import { loadAlertSnapshot } from '../../reports/alertLoader';
+import { buildLoanPortfolioTables, type PortfolioTable } from '../../reports/loanPortfolioTables';
+import { fmtDate, fmtMoney, todayIso } from '../../utils';
+import type { ToolTable } from '../toolLoop';
+
+function moTaSoNgayConLai(daysLeft: number | null | undefined): string {
+  if (daysLeft === null || daysLeft === undefined) return '—';
+  if (daysLeft < 0) return `Quá hạn ${Math.abs(daysLeft)} ngày`;
+  if (daysLeft === 0) return 'Đến hạn hôm nay';
+  return `Còn ${daysLeft} ngày`;
+}
+
+export const TEN_CONG_CU_BAO_CAO = 'docTrungTamBaoCao';
+
+export type PhanMucBaoCao = 'tat-ca' | 'kqkd' | 'den-han' | 'danh-muc';
+
+export const KHAI_BAO_CONG_CU_BAO_CAO = {
+  name: TEN_CONG_CU_BAO_CAO,
+  description:
+    'Đọc số liệu thật từ trang Trung tâm báo cáo (/tools/reports, /hub/reports), gồm 4 phần: Theo dõi đến hạn (kỳ due, KUNN, HĐTD, định giá TSBĐ), Danh mục đang vay & huy động, và bảng Kết quả kinh doanh (KQKD) đơn vị. Dùng công cụ này thay cho dữ liệu BCTC doanh nghiệp khi người dùng hỏi /reports, tình hình đơn vị, dư nợ đang vay, hồ sơ sắp đến hạn hoặc KQKD.',
+  parameters: {
+    type: 'OBJECT',
+    properties: {
+      phanMuc: {
+        type: 'STRING',
+        description:
+          'Phần báo cáo cần đọc: "tat-ca" (mặc định), "kqkd" (Kết quả kinh doanh đơn vị), "den-han" (Theo dõi đến hạn), hoặc "danh-muc" (Danh mục đang vay & huy động).',
+      },
+      tuKhoa: {
+        type: 'STRING',
+        description: 'Từ khóa tùy chọn để lọc theo tên khách hàng, mã CIF, số HĐ hoặc tên chỉ tiêu.',
+      },
+    },
+  },
+};
+
+const MAX_ALERT_ROWS = 15;
+const MAX_PORTFOLIO_ROWS = 15;
+const MAX_PORTFOLIO_FILTERED_ROWS = 30;
+
+const formatViNumber = (n: number, digits: number) =>
+  n.toLocaleString('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+const chuanHoa = (v: unknown) => String(v ?? '').toLocaleLowerCase('vi').trim();
+
+export function chonPhanMucBaoCao(raw: unknown): PhanMucBaoCao {
+  const s = chuanHoa(raw);
+  if (s === 'kqkd' || s === 'den-han' || s === 'danh-muc' || s === 'tat-ca') return s;
+  return 'tat-ca';
+}
+
+export function dinhDangKqkdChoAi(
+  record: Awaited<ReturnType<typeof fetchKqkdSheetAPI>>,
+  tuKhoa = ''
+): string {
+  const { sheet, updatedAt } = record;
+  const kw = chuanHoa(tuKhoa);
+  const rows = kw ? sheet.rows.filter(r => chuanHoa(r.label).includes(kw)) : sheet.rows;
+  const lines: string[] = [
+    `### Kết quả kinh doanh đơn vị — ${sheet.title}`,
+    `Đơn vị: ${sheet.unitNote || 'Theo dòng'} | Cập nhật CSDL: ${updatedAt ? updatedAt.slice(0, 10) : 'Bảng mẫu (chưa lưu)'}`,
+  ];
+  if (rows.length === 0) {
+    lines.push(`Không có chỉ tiêu nào khớp "${tuKhoa}".`);
+    return lines.join('\n');
+  }
+  const headers = ['Chỉ tiêu', 'ĐVT', ...sheet.columns.map(c => c.label)];
+  lines.push(`| ${headers.join(' | ')} |`);
+  lines.push(`| ${headers.map(() => '---').join(' | ')} |`);
+  for (const r of rows) {
+    const label = r.sub ? `↳ ${r.label}` : r.label;
+    const cells = sheet.columns.map(c => formatKqkdNumber(cellValue(sheet, r, c), formatViNumber));
+    lines.push(`| ${[label, r.unit || '—', ...cells].join(' | ')} |`);
+  }
+  return lines.join('\n');
+}
+
+export function dinhDangDenHanChoAi(snapshot: AlertSnapshot, tuKhoa = ''): string {
+  const alerts = selectAlertRows(snapshot, { onlyGroup1: false, due: 'all', search: tuKhoa });
+  const lines: string[] = [
+    `### Theo dõi đến hạn (ngày mốc ${snapshot.today}${tuKhoa ? `, lọc: "${tuKhoa}"` : ''})`,
+    `- Kỳ trả nợ đến/quá hạn: **${alerts.due.length}** | KUNN sắp đáo hạn: **${alerts.kunn.length}** | HĐTD sắp hết hạn: **${alerts.credit.length}** | Định giá TSBĐ sắp hết hạn: **${alerts.collateral.length}**`,
+  ];
+
+  const appendSection = <T>(title: string, items: T[], formatItem: (item: T) => string) => {
+    if (items.length === 0) return;
+    lines.push('', `**${title} (${items.length}):**`);
+    items.slice(0, MAX_ALERT_ROWS).forEach((item, i) => lines.push(`${i + 1}. ${formatItem(item)}`));
+    if (items.length > MAX_ALERT_ROWS) {
+      lines.push(`*(Còn ${items.length - MAX_ALERT_ROWS} dòng nữa; truyền thêm \`tuKhoa\` để lọc chi tiết.)*`);
+    }
+  };
+
+  appendSection('Kỳ due', alerts.due, r =>
+    `${r.customer?.FullName || 'N/A'} (${r.customer?.CifKh || '—'}) | KUNN ${r.contract.ContractNumber} | Ngày due ${fmtDate(r.state.dueDateIso)} | ${moTaSoNgayConLai(r.state.daysLeft)} | Số tiền kỳ: ${fmtMoney(r.state.period?.TotalAmount ?? 0)}`
+  );
+  appendSection('KUNN đến hạn', alerts.kunn, r =>
+    `${r.customer?.FullName || 'N/A'} (${r.customer?.CifKh || '—'}) | KUNN ${r.contract.ContractNumber} | Đáo hạn ${fmtDate(r.contract.KunnDueDate)} | ${moTaSoNgayConLai(r.daysLeft)}`
+  );
+  appendSection('HĐTD đến hạn', alerts.credit, r =>
+    `${r.customer?.FullName || 'N/A'} (${r.customer?.CifKh || '—'}) | HĐTD ${r.masterNo} | Hết hạn ${fmtDate(r.endDateStr)} | ${moTaSoNgayConLai(r.daysLeft)}`
+  );
+  appendSection('Định giá TSBĐ sắp hết hạn', alerts.collateral, r =>
+    `${r.customer?.FullName || 'N/A'} | ${r.collateral.AssetCode || 'TSBĐ'} (${r.collateral.Address || '—'}) | Hết hiệu lực ${fmtDate(r.expiryDateStr)} | ${moTaSoNgayConLai(r.daysLeft)}`
+  );
+
+  return lines.join('\n');
+}
+
+function dinhDangBangDanhMuc(table: PortfolioTable, tuKhoa: string): string {
+  const kw = chuanHoa(tuKhoa);
+  const matchingIndexes: number[] = [];
+  table.rows.forEach((row, idx) => {
+    if (!kw || row.some(cell => chuanHoa(cell.value).includes(kw))) matchingIndexes.push(idx);
+  });
+
+  const totals = table.columns
+    .map((col, idx) => {
+      const sum = table.totals[idx];
+      return col.sum && sum !== null ? `${col.header}: **${formatViNumber(sum, 0)}**` : null;
+    })
+    .filter(Boolean);
+
+  const lines: string[] = [
+    `#### ${table.title} (Tổng: ${table.rows.length} dòng${kw ? `, khớp "${tuKhoa}": ${matchingIndexes.length}` : ''})`,
+  ];
+  if (totals.length > 0) lines.push(`- Tổng cộng toàn bảng: ${totals.join(' | ')}`);
+
+  if (matchingIndexes.length === 0) return lines.join('\n');
+  if (!kw && table.id === 'matrix') {
+    lines.push('*(Bảng tách chi tiết từng TSBĐ theo KUNN; truyền `tuKhoa` nếu cần xem chi tiết một khách hàng/tài sản cụ thể.)*');
+    return lines.join('\n');
+  }
+
+  const limit = kw ? MAX_PORTFOLIO_FILTERED_ROWS : MAX_PORTFOLIO_ROWS;
+  const shown = matchingIndexes.slice(0, limit);
+  lines.push(`| ${table.columns.map(c => c.header).join(' | ')} |`);
+  lines.push(`| ${table.columns.map(() => '---').join(' | ')} |`);
+  for (const idx of shown) {
+    const row = table.rows[idx].map((cell, colIdx) => {
+      const col = table.columns[colIdx];
+      if (typeof cell.value === 'number' && (col.kind === 'money' || col.kind === 'amount')) {
+        return formatViNumber(cell.value, 0);
+      }
+      return String(cell.value ?? '—').replace(/\|/g, '/');
+    });
+    lines.push(`| ${row.join(' | ')} |`);
+  }
+  if (matchingIndexes.length > shown.length) {
+    lines.push(`*(Đang hiển thị ${shown.length}/${matchingIndexes.length} dòng; truyền \`tuKhoa\` để lọc sâu theo tên KH/CIF/số HĐ.)*`);
+  }
+  return lines.join('\n');
+}
+
+export function dinhDangDanhMucChoAi(snapshot: AlertSnapshot, tuKhoa = ''): string {
+  const tables = buildLoanPortfolioTables({ ...snapshot, todayStr: snapshot.today }, 'all');
+  const lines = [`### Danh mục đang vay & huy động (ngày ${snapshot.today}${tuKhoa ? `, lọc: "${tuKhoa}"` : ''})`];
+  for (const table of tables) {
+    lines.push('', dinhDangBangDanhMuc(table, tuKhoa));
+  }
+  return lines.join('\n');
+}
+
+export interface BaoCaoToolDeps {
+  canReadReports: boolean;
+  today?: () => string;
+  fetchKqkd?: () => ReturnType<typeof fetchKqkdSheetAPI>;
+  loadAlerts?: (today: string) => Promise<AlertSnapshot>;
+}
+
+export function taoCongCuDocBaoCao(deps: BaoCaoToolDeps): ToolTable {
+  const getToday = deps.today ?? todayIso;
+  const getKqkd = deps.fetchKqkd ?? fetchKqkdSheetAPI;
+  const getAlerts = deps.loadAlerts ?? loadAlertSnapshot;
+
+  return {
+    [TEN_CONG_CU_BAO_CAO]: async (args) => {
+      if (!deps.canReadReports) {
+        return {
+          khongCoQuyen: 'Tài khoản hiện tại chưa được cấp quyền module xem Trung tâm báo cáo (/tools/reports).',
+        };
+      }
+      const phanMuc = chonPhanMucBaoCao(args.phanMuc);
+      const tuKhoa = typeof args.tuKhoa === 'string' ? args.tuKhoa.trim() : '';
+
+      const canKqkd = phanMuc === 'tat-ca' || phanMuc === 'kqkd';
+      const canAlerts = phanMuc === 'tat-ca' || phanMuc === 'den-han';
+      const canPortfolio = phanMuc === 'tat-ca' || phanMuc === 'danh-muc';
+
+      const [kqkdRes, snapshotRes] = await Promise.all([
+        canKqkd
+          ? getKqkd().then(r => ({ ok: true as const, data: r })).catch(err => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
+          : Promise.resolve(null),
+        canAlerts || canPortfolio
+          ? getAlerts(getToday()).then(r => ({ ok: true as const, data: r })).catch(err => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
+          : Promise.resolve(null),
+      ]);
+
+      const parts: string[] = [];
+      if (canAlerts) {
+        if (snapshotRes?.ok) parts.push(dinhDangDenHanChoAi(snapshotRes.data, tuKhoa));
+        else if (snapshotRes) parts.push(`Lỗi nạp Theo dõi đến hạn: ${snapshotRes.error}`);
+      }
+      if (canPortfolio) {
+        if (snapshotRes?.ok) parts.push(dinhDangDanhMucChoAi(snapshotRes.data, tuKhoa));
+        else if (snapshotRes && !canAlerts) parts.push(`Lỗi nạp Danh mục đang vay: ${snapshotRes.error}`);
+      }
+      if (canKqkd) {
+        if (kqkdRes?.ok) parts.push(dinhDangKqkdChoAi(kqkdRes.data, tuKhoa));
+        else if (kqkdRes) parts.push(`Lỗi nạp Kết quả kinh doanh (KQKD): ${kqkdRes.error}`);
+      }
+
+      return {
+        trang: '/tools/reports',
+        phanMuc,
+        noiDung: parts.join('\n\n'),
+      };
+    },
+  };
+}

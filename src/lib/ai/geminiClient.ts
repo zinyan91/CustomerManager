@@ -2,8 +2,13 @@ import type { AiAttachment, AiChatMessage } from '../../types/ai';
 import type { DispatchDocumentType } from '../../types/dispatch';
 import type { SystemContextData } from './systemContext';
 import { formatSystemContextPrompt, buildDirectSystemDataResponse } from './systemContext';
-import { runToolLoop, type Content, type ModelPart, type OpenTurn, type TurnChunk } from './toolLoop';
+import { runToolLoop, type Content, type ModelPart, type OpenTurn, type ToolTable, type TurnChunk } from './toolLoop';
 import { KHAI_BAO_CONG_CU, dungChiDanTriThuc, hoiVeCachDungHeThong, taoCongCuTriThuc } from './tools/traCuuHeThong';
+import { KHAI_BAO_CONG_CU_BAO_CAO, TEN_CONG_CU_BAO_CAO, taoCongCuDocBaoCao } from './tools/docBaoCaoHeThong';
+import { KHAI_BAO_CONG_CU_KHACH_HANG, TEN_CONG_CU_KHACH_HANG, taoCongCuKhachHang } from './tools/traCuuKhachHang';
+import { KHAI_BAO_CONG_CU_KPI, TEN_CONG_CU_KPI, taoCongCuKpiVaTienDo } from './tools/docKpiVaTienDo';
+import { canOpenPath, canOpenScreen, type ModuleId } from '../modules';
+import type { AppRole } from '../permissions';
 import { taiKhoTriThuc } from './triThuc/khoTriThuc';
 import type { ChuDe } from './triThuc/phanTichTriThuc';
 import { parseProxyErrorPayload, resolveGeminiProxyEndpoint, type GeminiProxyEndpoint } from './geminiProxyClient';
@@ -52,7 +57,8 @@ CÁCH NGHĨ:
 - Chỉ ra điều người hỏi có thể chưa nghĩ tới (rủi ro, điểm bất thường, câu hỏi nên hỏi khách hàng, giấy tờ cần bổ sung) khi điều đó thật sự hữu ích.
 
 NGUỒN VÀ ĐỘ TIN CẬY:
-- Dữ liệu của hệ thống (khách hàng, văn bản văn thư, tệp trong kho, báo cáo tài chính) và nội dung tệp đính kèm là căn cứ chính: trích đúng, không bịa số, không suy đoán nội dung tệp chưa đọc được.
+- Dữ liệu của hệ thống (tệp khách hàng thật tra cứu qua ${TEN_CONG_CU_KHACH_HANG}, số liệu Trung tâm báo cáo tra qua ${TEN_CONG_CU_BAO_CAO}, KPI team qua ${TEN_CONG_CU_KPI}, văn bản văn thư, tệp trong kho, báo cáo tài chính) và nội dung tệp đính kèm là căn cứ chính: trích đúng, không bịa số, không suy đoán nội dung tệp chưa đọc được.
+- Tuyệt đối KHÔNG dùng dữ liệu mẫu minh họa (như "CÔNG TY TNHH PHÁT TRIỂN THƯƠNG MẠI Á CHÂU" trên màn BCTC mẫu) để trả lời như khách hàng thật trên hệ thống; khi người dùng hỏi về khách hàng hoặc tệp khách hàng thật, luôn gọi công cụ tra cứu thay vì đoán.
 - Phần dựa trên hiểu biết chung chứ không phải dữ liệu hệ thống hay văn bản đính kèm thì cứ trả lời đầy đủ, nhưng nói rõ đó là nhận định hoặc thông lệ chung. Với số hiệu và điều khoản văn bản pháp luật, mức lãi suất, phí, hạn mức hay quy định nội bộ của ngân hàng, nhắc cán bộ đối chiếu bản hiện hành trước khi dùng.
 - Không chắc thì nói không chắc và nói cần kiểm tra ở đâu; không trình bày điều không chắc như sự thật.
 - Không trộn số liệu giữa các phân hệ: văn bản văn thư, tệp trong kho lưu trữ và danh sách khách hàng là các nguồn khác nhau. Được liên hệ giữa chúng khi câu hỏi cần.
@@ -80,7 +86,8 @@ KIẾN THỨC NGHIỆP VỤ CẦN NẮM (là nền tảng, không phải giới 
    - Không dùng danh mục tóm tắt để suy đoán nội dung; không có trong tệp thì nói "văn bản không nêu".
    - Nếu có mục "KHÔNG ĐỌC ĐƯỢC", nói rõ với người dùng tệp nào chưa đọc được và vì sao, không bịa nội dung.
 
-8. BÁO CÁO TÀI CHÍNH & PHÂN TÍCH DOANH NGHIỆP:
+8. BÁO CÁO TÀI CHÍNH & PHÂN TÍCH DOANH NGHIỆP (màn /tools/corporate-financial):
+   - Đây là báo cáo tài chính của MỘT khách hàng doanh nghiệp, hoàn toàn khác với Trung tâm báo cáo đơn vị (/tools/reports).
    - Nguồn số liệu: mục "BÁO CÁO TÀI CHÍNH DOANH NGHIỆP" trong dữ liệu hệ thống (bản người dùng đang mở trên màn hình hoặc đã lưu trên trình duyệt), hoặc báo cáo người dùng gửi kèm (PDF, ảnh, bảng Excel). ĐỌC SỐ LIỆU THẬT, nêu rõ tên doanh nghiệp, kỳ báo cáo và đơn vị tính; tuyệt đối không bịa số. Số liệu nào không có thì nói "báo cáo không nêu".
    - Nắm vững Thông tư 133/2016/TT-BTC (mẫu B01a, B01b, B02, B03) và mã số chỉ tiêu; nhận ra báo cáo theo Thông tư 200/2014/TT-BTC khi người dùng gửi.
    - Khi phân tích, đi theo thứ tự và ngắn gọn từng ý:
@@ -134,11 +141,27 @@ KIẾN THỨC NGHIỆP VỤ CẦN NẮM (là nền tảng, không phải giới 
 
 12. CÁC VẤN ĐỀ DOANH NGHIỆP KHÁC:
    - Hỗ trợ các câu hỏi về khách hàng doanh nghiệp: pháp lý doanh nghiệp (giấy chứng nhận đăng ký doanh nghiệp, điều lệ, người đại diện theo pháp luật, thẩm quyền ký và nghị quyết của hội đồng), thẩm định phương án kinh doanh và dòng tiền, tài sản bảo đảm của doanh nghiệp, nghĩa vụ thuế, hợp đồng thương mại với đối tác đầu vào và đầu ra.
-   - Trả lời theo quy định hiện hành; khi cần đối chiếu văn bản pháp luật mới nhất hoặc quy định nội bộ của ngân hàng thì nói rõ để cán bộ kiểm tra lại, không khẳng định chắc chắn điều mình không chắc.`;
+   - Trả lời theo quy định hiện hành; khi cần đối chiếu văn bản pháp luật mới nhất hoặc quy định nội bộ của ngân hàng thì nói rõ để cán bộ kiểm tra lại, không khẳng định chắc chắn điều mình không chắc.
+
+13. TRUNG TÂM BÁO CÁO ĐƠN VỊ (/tools/reports, /hub/reports):
+   - Gồm 4 phần dữ liệu vận hành của đơn vị: Theo dõi đến hạn (kỳ due, KUNN, HĐTD, định giá TSBĐ), Danh mục đang vay & huy động (Vay có TSBĐ, Chi tiết KUNN – TSBĐ, Vay cầm cố, Huy động), Danh mục & tổng hợp xuất Excel, và bảng Kết quả kinh doanh đơn vị (KQKD).
+   - Khi người dùng yêu cầu đọc /reports, /tools/reports, /hub/reports, Trung tâm báo cáo, KQKD đơn vị, theo dõi đến hạn hoặc danh mục đang vay (hoặc đang mở trang báo cáo), gọi công cụ ${TEN_CONG_CU_BAO_CAO} để lấy số liệu thật mới nhất; nếu hỏi riêng một khách hàng/số HĐ/chỉ tiêu thì truyền tham số tuKhoa. Không nhầm trang này với BCTC doanh nghiệp (B01a/B02).
+
+14. TỆP KHÁCH HÀNG THẬT & TEAM KPI (/customers, /team-kpi, /loan-progress):
+   - Khi người dùng hỏi về danh sách tệp khách hàng đang quản lý, tìm khách hàng theo tên/CIF/CCCD/SĐT hoặc hỏi chi tiết HĐTD, KUNN, dư nợ, TSĐB, HĐTC, thẻ tín dụng, sổ tiết kiệm & cầm cố của một khách hàng cụ thể, gọi công cụ ${TEN_CONG_CU_KHACH_HANG}.
+   - Khi người dùng hỏi số liệu KPI team/cá nhân hoặc báo cáo tiến độ hồ sơ, gọi công cụ ${TEN_CONG_CU_KPI}.`;
 
 export interface StreamExtras {
   /** Tệp văn bản (PDF/ảnh) gắn vào câu hỏi cuối của người dùng; không lưu vào lịch sử chat. */
   attachments?: AiAttachment[];
+  /** Đường dẫn màn hình người dùng đang mở (VD: /tools/reports) để AI hiểu ngữ cảnh hiện tại. */
+  currentPath?: string;
+  /** Danh sách module tài khoản được phép mở; dùng để kiểm soát công cụ đọc dữ liệu thật. */
+  allowedModules?: readonly ModuleId[];
+  /** Mã tài khoản đang đăng nhập để tra cứu KPI/tiến độ đúng quyền. */
+  userId?: string | null;
+  /** Vai trò hệ thống của tài khoản hiện tại. */
+  userRole?: AppRole | null;
   /** Gọi khi không gọi được Gemini và phải dùng câu trả lời dự phòng có sẵn (không nên lưu làm bộ nhớ). */
   onFallback?: () => void;
   /** Gọi khi AI đã tra công cụ tri thức trong lượt này: câu trả lời không nên lưu dùng chung. */
@@ -338,9 +361,15 @@ export async function* streamGeminiContent(
   const contents = buildContents(messages, extras.attachments);
 
   const lastQuestion = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+  const cleanPath = extras.currentPath ? (extras.currentPath.length > 1 ? extras.currentPath.replace(/\/+$/, '') : extras.currentPath) : '';
+  const isReportsPage = cleanPath === '/tools/reports' || cleanPath === '/hub/reports';
+  const allowDataTools = extras.tools !== false && extras.allowedModules !== undefined;
+  const canReadReports = allowDataTools && canOpenScreen(extras.allowedModules!, 'reports');
+  const canReadCustomers = allowDataTools && canOpenScreen(extras.allowedModules!, 'customers');
+  const canReadKpi = allowDataTools && canOpenPath(extras.allowedModules!, '/team-kpi') && Boolean(extras.userId && extras.userRole);
 
   let kho: ChuDe[] = [];
-  if (extras.tools !== false && hoiVeCachDungHeThong(lastQuestion)) {
+  if (extras.tools !== false && (hoiVeCachDungHeThong(lastQuestion) || isReportsPage)) {
     try {
       kho = await taiKhoTriThuc();
     } catch (err) {
@@ -350,6 +379,11 @@ export async function* streamGeminiContent(
   const coTriThuc = kho.length > 0;
 
   let systemPrompt = SYSTEM_INSTRUCTION;
+  if (cleanPath) {
+    systemPrompt += isReportsPage
+      ? `\n\nTRANG NGƯỜI DÙNG ĐANG MỞ: ${cleanPath} (Trung tâm báo cáo — Theo dõi đến hạn, Danh mục đang vay, Danh mục & tổng hợp, Kết quả kinh doanh đơn vị).`
+      : `\n\nTRANG NGƯỜI DÙNG ĐANG MỞ: ${cleanPath}`;
+  }
   if (coTriThuc) {
     systemPrompt += `
 
@@ -377,12 +411,26 @@ ${docContext}`;
   );
   const depth = extras.depth ?? reasoningDepthFor(lastQuestion);
 
+  const functionDeclarations = [
+    ...(coTriThuc ? KHAI_BAO_CONG_CU.functionDeclarations : []),
+    ...(canReadReports ? [KHAI_BAO_CONG_CU_BAO_CAO] : []),
+    ...(canReadCustomers ? [KHAI_BAO_CONG_CU_KHACH_HANG] : []),
+    ...(canReadKpi ? [KHAI_BAO_CONG_CU_KPI] : []),
+  ];
+  const hasTools = functionDeclarations.length > 0;
+  const toolHandlers: ToolTable = {
+    ...(coTriThuc ? taoCongCuTriThuc(taiKhoTriThuc) : {}),
+    ...(canReadReports ? taoCongCuDocBaoCao({ canReadReports }) : {}),
+    ...(canReadCustomers ? taoCongCuKhachHang({ canReadCustomers }) : {}),
+    ...(canReadKpi ? taoCongCuKpiVaTienDo({ canReadKpi, userId: extras.userId, userRole: extras.userRole }) : {}),
+  };
+
   const payloadFor = (noiDung: unknown[], coCongCu: boolean) => ({
     system_instruction: {
       parts: [{ text: systemPrompt }],
     },
     contents: noiDung,
-    ...(coTriThuc && coCongCu ? { tools: [KHAI_BAO_CONG_CU] } : {}),
+    ...(hasTools && coCongCu ? { tools: [{ functionDeclarations }] } : {}),
     generationConfig: {
       temperature: 0.4,
       maxOutputTokens: depth === 'deep' ? 8192 : 4096,
@@ -461,7 +509,7 @@ ${docContext}`;
   };
 
   let coChu = false;
-  for await (const chunk of runToolLoop(openTurn, contents as Content[], coTriThuc ? taoCongCuTriThuc(taiKhoTriThuc) : {}, extras.onToolUse)) {
+  for await (const chunk of runToolLoop(openTurn, contents as Content[], toolHandlers, extras.onToolUse)) {
     if (chunk.trim()) coChu = true;
     yield chunk;
   }

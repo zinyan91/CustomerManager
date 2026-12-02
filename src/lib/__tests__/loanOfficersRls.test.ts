@@ -1,0 +1,81 @@
+// @vitest-environment node
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+const M89 = readFileSync('supabase/migrations/89_can_bo_quan_ly.sql', 'utf8');
+const db = new PGlite();
+const admin = '00000000-0000-0000-0000-000000000001';
+const staff = '00000000-0000-0000-0000-000000000002';
+
+const asUser = async (id: string, sql: string) => {
+  await db.exec(`SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','${id}',false);`);
+  try {
+    return await db.query(sql);
+  } finally {
+    await db.exec('RESET ROLE');
+  }
+};
+const setFlag = (name: string, value: string) => db.exec(`SELECT set_config('${name}','${value}',false)`);
+
+beforeAll(async () => {
+  await db.exec(`
+    CREATE ROLE authenticated; CREATE ROLE anon; CREATE ROLE service_role;
+    CREATE SCHEMA auth;
+    GRANT USAGE ON SCHEMA auth TO authenticated;
+    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
+      $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+    CREATE TABLE auth.users(id uuid PRIMARY KEY);
+    INSERT INTO auth.users VALUES ('${admin}'),('${staff}');
+    CREATE FUNCTION public.has_module(text) RETURNS boolean LANGUAGE sql STABLE AS
+      $$ SELECT coalesce(current_setting('test.module',true),'yes')<>'no' $$;
+    CREATE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql STABLE AS
+      $$ SELECT coalesce(current_setting('test.admin',true),'no')='yes' $$;
+  `);
+  await db.exec(M89);
+  // Chạy lại không lỗi và không ghi đè tên đã sửa.
+  await db.exec(`UPDATE public."LoanOfficers" SET "Name"='TEN DA SUA' WHERE "Code"='005331002'`);
+  await db.exec(M89);
+}, 60_000);
+
+afterAll(async () => {
+  await db.close();
+});
+
+describe.sequential('migration 89 — LoanOfficers', () => {
+  it('nạp sẵn 10 cán bộ; chạy lại giữ tên đã sửa', async () => {
+    const r = await asUser(staff, 'SELECT "Code","Name" FROM public."LoanOfficers" ORDER BY "Code"');
+    expect(r.rows).toHaveLength(10);
+    expect(r.rows).toContainEqual({ Code: '005331002', Name: 'TEN DA SUA' });
+    expect(r.rows).toContainEqual({ Code: '003153978', Name: 'VOÒNG NGỌC MAI' });
+  });
+
+  it('không có module Tín dụng/Công cụ thì không xem được', async () => {
+    await setFlag('test.module', 'no');
+    expect((await asUser(staff, 'SELECT * FROM public."LoanOfficers"')).rows).toHaveLength(0);
+    await setFlag('test.module', 'yes');
+  });
+
+  it('người thường không thêm, sửa, xóa được', async () => {
+    await expect(asUser(staff, `INSERT INTO public."LoanOfficers" ("Code","Name") VALUES ('009','X')`)).rejects.toThrow(/row-level security/);
+    expect((await asUser(staff, `UPDATE public."LoanOfficers" SET "Name"='X' RETURNING *`)).rows).toHaveLength(0);
+    expect((await asUser(staff, 'DELETE FROM public."LoanOfficers" RETURNING *')).rows).toHaveLength(0);
+  });
+
+  it('admin thêm được; người sửa ghi ở máy chủ', async () => {
+    await setFlag('test.admin', 'yes');
+    const r = await asUser(admin, `INSERT INTO public."LoanOfficers" ("Code","Name","UpdatedBy") VALUES ('009','X','${staff}') RETURNING *`);
+    expect(r.rows[0]).toMatchObject({ Code: '009', UpdatedBy: admin });
+    expect((await asUser(admin, `DELETE FROM public."LoanOfficers" WHERE "Code"='009' RETURNING *`)).rows).toHaveLength(1);
+    await setFlag('test.admin', 'no');
+  });
+
+  it('tên rỗng bị chặn; anon không có quyền', async () => {
+    await expect(db.query(`INSERT INTO public."LoanOfficers" ("Code","Name") VALUES ('010','  ')`)).rejects.toThrow(/check constraint/);
+    const grants = await db.query<{ grantee: string }>(
+      `SELECT DISTINCT grantee FROM information_schema.role_table_grants
+       WHERE table_schema='public' AND table_name='LoanOfficers' ORDER BY grantee`,
+    );
+    expect(grants.rows.map(g => g.grantee)).not.toContain('anon');
+  });
+});

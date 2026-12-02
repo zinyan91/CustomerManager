@@ -1,5 +1,10 @@
 import { fetchKqkdSheetAPI } from '../../api/businessResultApi';
 import { fetchDebtReportsAPI } from '../../api/debtReportApi';
+import { fetchDisbursementReportsAPI } from '../../api/disbursementReportApi';
+import { fetchLoanOfficersAPI } from '../../api/loanOfficerApi';
+import type { OfficerNames } from '../../disbursementReport/officers';
+import type { DisbursementReport } from '../../../types/disbursementReport';
+import { dinhDangThuNoGiaiNganChoAi } from './docThuNoGiaiNgan';
 import { cellValue, formatKqkdNumber, visibleRows } from '../../businessResult/sheet';
 import type { DebtReport } from '../../../types/debtReport';
 import { dinhDangBaoCaoNoChoAi } from './docBaoCaoNo';
@@ -18,19 +23,19 @@ function moTaSoNgayConLai(daysLeft: number | null | undefined): string {
 
 export const TEN_CONG_CU_BAO_CAO = 'docTrungTamBaoCao';
 
-export type PhanMucBaoCao = 'tat-ca' | 'kqkd' | 'den-han' | 'danh-muc' | 'bao-cao-no';
+export type PhanMucBaoCao = 'tat-ca' | 'kqkd' | 'den-han' | 'danh-muc' | 'bao-cao-no' | 'thu-no-giai-ngan';
 
 export const KHAI_BAO_CONG_CU_BAO_CAO = {
   name: TEN_CONG_CU_BAO_CAO,
   description:
-    'Đọc số liệu thật từ trang Trung tâm báo cáo (/tools/reports, /hub/reports), gồm: Theo dõi đến hạn (kỳ due, KUNN, HĐTD, định giá TSBĐ), Danh mục đang vay & huy động, Báo cáo nợ (file nợ nhóm hằng tháng đã nạp: nhóm nợ, dư nợ, trích lập dự phòng, khách hàng chuyển nhóm giữa các tháng) và bảng Kết quả kinh doanh (KQKD) đơn vị. Dùng công cụ này thay cho dữ liệu BCTC doanh nghiệp khi người dùng hỏi /reports, tình hình đơn vị, dư nợ đang vay, hồ sơ sắp đến hạn, nhóm nợ / nợ xấu / chuyển nhóm / dự phòng hoặc KQKD.',
+    'Đọc số liệu thật từ trang Trung tâm báo cáo (/tools/reports, /hub/reports), gồm: Theo dõi đến hạn (kỳ due, KUNN, HĐTD, định giá TSBĐ), Danh mục đang vay & huy động, Báo cáo nợ (file nợ nhóm hằng tháng đã nạp: nhóm nợ, dư nợ, trích lập dự phòng, khách hàng chuyển nhóm giữa các tháng), Thu nợ giải ngân (file biến động dư nợ từng khoản vay hằng tháng: dư nợ đầu/cuối kỳ, giải ngân, thu nợ, tất toán, theo cán bộ quản lý) và bảng Kết quả kinh doanh (KQKD) đơn vị. Dùng công cụ này thay cho dữ liệu BCTC doanh nghiệp khi người dùng hỏi /reports, tình hình đơn vị, dư nợ đang vay, hồ sơ sắp đến hạn, nhóm nợ / nợ xấu / chuyển nhóm / dự phòng, giải ngân / thu nợ / tất toán trong tháng hoặc KQKD.',
   parameters: {
     type: 'OBJECT',
     properties: {
       phanMuc: {
         type: 'STRING',
         description:
-          'Phần báo cáo cần đọc: "tat-ca" (mặc định), "kqkd" (Kết quả kinh doanh đơn vị), "den-han" (Theo dõi đến hạn), hoặc "danh-muc" (Danh mục đang vay & huy động), hoặc "bao-cao-no" (Báo cáo nợ nhóm: phân bố nhóm, nợ xấu, chuyển nhóm, dự phòng).',
+          'Phần báo cáo cần đọc: "tat-ca" (mặc định), "kqkd" (Kết quả kinh doanh đơn vị), "den-han" (Theo dõi đến hạn), hoặc "danh-muc" (Danh mục đang vay & huy động), hoặc "bao-cao-no" (Báo cáo nợ nhóm: phân bố nhóm, nợ xấu, chuyển nhóm, dự phòng), hoặc "thu-no-giai-ngan" (Thu nợ giải ngân: giải ngân, thu nợ, tất toán, dư nợ đầu/cuối kỳ, theo cán bộ).',
       },
       tuKhoa: {
         type: 'STRING',
@@ -51,7 +56,7 @@ const chuanHoa = (v: unknown) => String(v ?? '').toLocaleLowerCase('vi').trim();
 
 export function chonPhanMucBaoCao(raw: unknown): PhanMucBaoCao {
   const s = chuanHoa(raw);
-  if (s === 'kqkd' || s === 'den-han' || s === 'danh-muc' || s === 'bao-cao-no' || s === 'tat-ca') return s;
+  if (s === 'kqkd' || s === 'den-han' || s === 'danh-muc' || s === 'bao-cao-no' || s === 'thu-no-giai-ngan' || s === 'tat-ca') return s;
   return 'tat-ca';
 }
 
@@ -175,6 +180,8 @@ export interface BaoCaoToolDeps {
   fetchKqkd?: () => ReturnType<typeof fetchKqkdSheetAPI>;
   loadAlerts?: (today: string) => Promise<AlertSnapshot>;
   fetchDebtReports?: () => Promise<DebtReport[]>;
+  fetchDisbursementReports?: () => Promise<DisbursementReport[]>;
+  fetchLoanOfficers?: () => Promise<OfficerNames>;
 }
 
 export function taoCongCuDocBaoCao(deps: BaoCaoToolDeps): ToolTable {
@@ -182,6 +189,8 @@ export function taoCongCuDocBaoCao(deps: BaoCaoToolDeps): ToolTable {
   const getKqkd = deps.fetchKqkd ?? fetchKqkdSheetAPI;
   const getAlerts = deps.loadAlerts ?? loadAlertSnapshot;
   const getDebt = deps.fetchDebtReports ?? fetchDebtReportsAPI;
+  const getDisbursement = deps.fetchDisbursementReports ?? fetchDisbursementReportsAPI;
+  const getOfficers = deps.fetchLoanOfficers ?? fetchLoanOfficersAPI;
 
   return {
     [TEN_CONG_CU_BAO_CAO]: async (args) => {
@@ -197,9 +206,10 @@ export function taoCongCuDocBaoCao(deps: BaoCaoToolDeps): ToolTable {
       const canAlerts = phanMuc === 'tat-ca' || phanMuc === 'den-han';
       const canPortfolio = phanMuc === 'tat-ca' || phanMuc === 'danh-muc';
       const canDebt = phanMuc === 'tat-ca' || phanMuc === 'bao-cao-no';
+      const canDisbursement = phanMuc === 'tat-ca' || phanMuc === 'thu-no-giai-ngan';
 
       const wrap = <T,>(p: Promise<T>) => p.then(data => ({ ok: true as const, data })).catch(err => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }));
-      const [kqkdRes, snapshotRes, debtRes] = await Promise.all([
+      const [kqkdRes, snapshotRes, debtRes, disbursementRes] = await Promise.all([
         canKqkd
           ? getKqkd().then(r => ({ ok: true as const, data: r })).catch(err => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
           : Promise.resolve(null),
@@ -207,6 +217,10 @@ export function taoCongCuDocBaoCao(deps: BaoCaoToolDeps): ToolTable {
           ? getAlerts(getToday()).then(r => ({ ok: true as const, data: r })).catch(err => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
           : Promise.resolve(null),
         canDebt ? wrap(getDebt()) : Promise.resolve(null),
+        // Không đọc được danh mục cán bộ thì vẫn trả báo cáo, chỉ hiện mã thay tên.
+        canDisbursement
+          ? wrap(Promise.all([getDisbursement(), getOfficers().catch(() => ({}))]))
+          : Promise.resolve(null),
       ]);
 
       const parts: string[] = [];
@@ -221,6 +235,10 @@ export function taoCongCuDocBaoCao(deps: BaoCaoToolDeps): ToolTable {
       if (canDebt) {
         if (debtRes?.ok) parts.push(dinhDangBaoCaoNoChoAi(debtRes.data, tuKhoa));
         else if (debtRes) parts.push(`Lỗi nạp Báo cáo nợ: ${debtRes.error}`);
+      }
+      if (canDisbursement) {
+        if (disbursementRes?.ok) parts.push(dinhDangThuNoGiaiNganChoAi(disbursementRes.data[0], tuKhoa, disbursementRes.data[1]));
+        else if (disbursementRes) parts.push(`Lỗi nạp Thu nợ giải ngân: ${disbursementRes.error}`);
       }
       if (canKqkd) {
         if (kqkdRes?.ok) parts.push(dinhDangKqkdChoAi(kqkdRes.data, tuKhoa));

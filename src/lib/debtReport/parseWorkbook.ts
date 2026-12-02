@@ -41,12 +41,13 @@ export function excelSerialToIso(serial: number): string {
   return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
 }
 
-function lastDayOfMonthIso(year: number, month: number): string {
+export function lastDayOfMonthIso(year: number, month: number): string {
   const day = new Date(Date.UTC(year, month, 0)).getUTCDate();
   return `${year}-${pad2(month)}-${pad2(day)}`;
 }
 
-function toIsoDate(v: unknown): string | null {
+/** Ô ngày: số kiểu Excel, "dd/mm/yyyy" hoặc "yyyy-mm-dd"; trống hoặc 0 là null. */
+export function toIsoDate(v: unknown): string | null {
   if (typeof v === 'number' && Number.isFinite(v) && v > 0) return excelSerialToIso(v);
   const s = String(v ?? '').trim();
   const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
@@ -56,7 +57,7 @@ function toIsoDate(v: unknown): string | null {
 }
 
 /** Số tiền: ô trống là 0; chuỗi "1,234,567" vẫn đọc được. Không dùng `||` vì 0 là giá trị hợp lệ. */
-function toAmount(v: unknown): number {
+export function toAmount(v: unknown): number {
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
   const s = String(v ?? '').replace(/[,\s]/g, '');
   if (s === '') return 0;

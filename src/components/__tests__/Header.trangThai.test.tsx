@@ -130,6 +130,7 @@ describe('Header mới — gọn tài khoản, Quản trị, bỏ Trực tuyến
       'Người dùng',
       'Team',
       'Dữ liệu KPI',
+      'Cán bộ quản lý',
       'Chuyển giao khách hàng',
       'Cấu hình kho lưu trữ',
       'Trợ lý AI',
@@ -145,6 +146,7 @@ describe('Header mới — gọn tài khoản, Quản trị, bỏ Trực tuyến
     expect(within(screen.getByRole('menu', { name: 'Quản trị hệ thống' })).getAllByRole('menuitem').map(m => m.textContent?.trim())).toEqual([
       'Tổng quan',
       'Người dùng',
+      'Cán bộ quản lý',
       'Chuyển giao khách hàng',
     ]);
   });

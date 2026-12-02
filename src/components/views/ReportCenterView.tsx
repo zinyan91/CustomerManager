@@ -11,14 +11,17 @@ import { useLoanPortfolio } from '../../hooks/useLoanPortfolio';
 import { LoanPortfolioWorkspace } from '../reports/LoanPortfolioWorkspace';
 import { useDebtReport } from '../../hooks/useDebtReport';
 import { DebtReportWorkspace } from '../reports/DebtReportWorkspace';
+import { useDisbursementReport } from '../../hooks/useDisbursementReport';
+import { DisbursementReportWorkspace } from '../reports/DisbursementReportWorkspace';
 
-type ReportTab = 'alerts' | 'portfolio' | 'summary' | 'debt' | 'kqkd';
+type ReportTab = 'alerts' | 'portfolio' | 'summary' | 'debt' | 'disbursement' | 'kqkd';
 
 const TABS: { id: ReportTab; label: string }[] = [
   { id: 'alerts', label: 'Theo dõi đến hạn' },
   { id: 'portfolio', label: 'Danh mục đang vay' },
   { id: 'summary', label: 'Danh mục & tổng hợp' },
   { id: 'debt', label: 'Báo cáo nợ' },
+  { id: 'disbursement', label: 'Thu nợ giải ngân' },
   { id: 'kqkd', label: 'Kết quả kinh doanh' },
 ];
 
@@ -39,6 +42,7 @@ export function ReportCenterView() {
   const summary = useReportCenterController();
   const portfolio = useLoanPortfolio(alerts);
   const debt = useDebtReport();
+  const disbursement = useDisbursementReport();
   return (
     <div data-workspace-page className="text-xs min-w-0 bg-panel font-app pb-8">
       <WorkspacePageHeader title="Trung tâm báo cáo" icon={BarChart3} />
@@ -83,6 +87,7 @@ export function ReportCenterView() {
           {tab === 'portfolio' && <LoanPortfolioWorkspace ctrl={portfolio} />}
           {tab === 'summary' && <ReportSummaryWorkspace ctrl={summary} />}
           {tab === 'debt' && <DebtReportWorkspace ctrl={debt} />}
+          {tab === 'disbursement' && <DisbursementReportWorkspace ctrl={disbursement} />}
         </div>
       )}
       {kqkdOpened && (

@@ -3,6 +3,8 @@ import type { AlertSnapshot } from '../../reports/alertData';
 import type { KqkdRecord } from '../../../types/businessResult';
 import type { DebtReport } from '../../../types/debtReport';
 import { dinhDangBaoCaoNoChoAi } from '../tools/docBaoCaoNo';
+import type { DisbursementReport } from '../../../types/disbursementReport';
+import { dinhDangThuNoGiaiNganChoAi } from '../tools/docThuNoGiaiNgan';
 import {
   TEN_CONG_CU_BAO_CAO,
   dinhDangKqkdChoAi,
@@ -124,6 +126,7 @@ describe('docTrungTamBaoCao', () => {
       fetchKqkd,
       loadAlerts,
       fetchDebtReports: async () => debtReports(),
+      fetchDisbursementReports: async () => disbursementReports(),
     })[TEN_CONG_CU_BAO_CAO];
 
     const res = (await tool({})) as { trang: string; phanMuc: string; noiDung: string };
@@ -137,6 +140,7 @@ describe('docTrungTamBaoCao', () => {
     expect(res.noiDung).toContain('Vay có TSBĐ');
     expect(res.noiDung).toContain('BÁO CÁO KQKD');
     expect(res.noiDung).toContain('Chuyển nhóm nợ T10/2026 → T11/2026');
+    expect(res.noiDung).toContain('### Thu nợ giải ngân');
   });
 
   it('phanMuc bao-cao-no chỉ nạp báo cáo nợ', async () => {
@@ -179,5 +183,57 @@ describe('dinhDangBaoCaoNoChoAi', () => {
     const s = dinhDangBaoCaoNoChoAi(debtReports(), 'tran duc');
     expect(s.split('| Trần Đức An |')).toHaveLength(3);
     expect(s).not.toContain('Bình');
+  });
+});
+
+const dRow = (code: string, name: string, dau: number, cr: number, de: number, nv = '005331002') => ({
+  customerCode: code, customerName: name, openingBalance: dau, disbursed: cr, collected: de, closingBalance: dau + cr - de,
+  openDate: '2026-11-11', dueDate: '2027-05-11', limit: 0, loanType: 'TDCN', officerCode: nv,
+});
+const OFFICERS = { '005331002': 'NGUYỄN CHÍ CƯỜNG' };
+const disbursementReports = (): DisbursementReport[] => [
+  { period: '2026-11-30', fileName: 'x.xlsx', rows: [dRow('001', 'Phạm Ngọc Cảnh', 0, 150, 0), dRow('002', 'Bình', 200, 0, 200, ''), dRow('003', 'Cường', 1000, 0, 100)] },
+];
+
+describe('dinhDangThuNoGiaiNganChoAi', () => {
+  it('chưa có kỳ nào thì nói rõ', () => {
+    expect(dinhDangThuNoGiaiNganChoAi([])).toContain('Chưa có kỳ thu nợ giải ngân');
+  });
+
+  it('tổng theo kỳ, theo cán bộ, liệt kê giải ngân, tất toán, thu nợ một phần', () => {
+    const s = dinhDangThuNoGiaiNganChoAi(disbursementReports(), '', OFFICERS);
+    expect(s).toContain('| T11/2026 | 3 | 1.200 | 150 (1) | 300 | 1.050 | 1 |');
+    expect(s).toContain('| 005331002 | NGUYỄN CHÍ CƯỜNG | 2 | 150 | 100 | 1.050 | 50 |');
+    expect(s).toContain('| TDCN | NGUYỄN CHÍ CƯỜNG |');
+    expect(s).toContain('#### Giải ngân T11/2026 (1 khoản)');
+    expect(s).toContain('#### Tất toán T11/2026 (1 khoản)');
+    expect(s).toContain('#### Thu nợ một phần T11/2026 (1 khoản)');
+  });
+
+  it('tra theo tên không dấu', () => {
+    const s = dinhDangThuNoGiaiNganChoAi(disbursementReports(), 'pham ngoc');
+    expect(s).toContain('| T11/2026 | 001 | Phạm Ngọc Cảnh |');
+    expect(s).not.toContain('Bình');
+  });
+
+  it('tra theo tên cán bộ quản lý', () => {
+    const s = dinhDangThuNoGiaiNganChoAi(disbursementReports(), 'chi cuong', OFFICERS);
+    expect(s).toContain('Phạm Ngọc Cảnh');
+    expect(s).not.toContain('Bình');
+  });
+
+  it('công cụ: phanMuc thu-no-giai-ngan chỉ nạp thu nợ giải ngân', async () => {
+    const fetchKqkd = vi.fn();
+    const fetchDebtReports = vi.fn();
+    const tool = taoCongCuDocBaoCao({
+      canReadReports: true, fetchKqkd, loadAlerts: vi.fn(), fetchDebtReports, fetchDisbursementReports: async () => disbursementReports(),
+      fetchLoanOfficers: async () => { throw new Error('mất mạng'); },
+    })[TEN_CONG_CU_BAO_CAO];
+    const res = (await tool({ phanMuc: 'thu-no-giai-ngan' })) as { noiDung: string };
+    // Không đọc được danh mục cán bộ thì vẫn có báo cáo, cột cán bộ hiện mã.
+    expect(res.noiDung).toContain('| TDCN | 005331002 |');
+    expect(fetchKqkd).not.toHaveBeenCalled();
+    expect(fetchDebtReports).not.toHaveBeenCalled();
+    expect(res.noiDung).toContain('### Thu nợ giải ngân');
   });
 });

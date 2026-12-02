@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import type { DebtCellTone, DebtColKind, DebtTable } from '../../lib/debtReport/tables';
 import { debtCellTone, formatDebtCell, totalLabelSpan } from '../../lib/debtReport/tables';
 import { fmtNumber } from '../../lib/utils';
@@ -6,6 +7,9 @@ interface Props {
   table: DebtTable;
   label: string;
   emptyText: string;
+  /** Bấm (hoặc Enter) vào một dòng; kèm nhãn đọc màn hình cho dòng đó. */
+  onRowClick?: (rowIndex: number) => void;
+  rowLabel?: (rowIndex: number) => string;
 }
 
 const ALIGN: Record<DebtColKind, string> = {
@@ -36,7 +40,7 @@ function groupTone(v: unknown): string {
   return '';
 }
 
-export function DebtTableView({ table, label, emptyText }: Props) {
+export function DebtTableView({ table, label, emptyText, onRowClick, rowLabel }: Props) {
   const span = totalLabelSpan(table);
   return (
     <div className="report-table-scroll bg-panel">
@@ -55,7 +59,21 @@ export function DebtTableView({ table, label, emptyText }: Props) {
             </tr>
           ) : (
             table.rows.map((row, r) => (
-              <tr key={r}>
+              <tr
+                key={r}
+                {...(onRowClick && {
+                  tabIndex: 0,
+                  'aria-label': rowLabel?.(r),
+                  className: 'cursor-pointer hover:bg-panel-muted/60 focus-visible:outline-2 focus-visible:outline-accent',
+                  onClick: () => onRowClick(r),
+                  onKeyDown: (e: KeyboardEvent) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onRowClick(r);
+                    }
+                  },
+                })}
+              >
                 {row.map((v, i) => {
                   const kind = table.columns[i].kind;
                   const semantic = debtCellTone(table, row, i);

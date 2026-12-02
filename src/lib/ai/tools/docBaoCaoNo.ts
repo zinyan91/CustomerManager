@@ -1,4 +1,5 @@
 import type { DebtReport, DebtTransition } from '../../../types/debtReport';
+import { listGroupedDebt, summarizeGroupedDebt } from '../../debtReport/groupedDebt';
 import { compareDebtReports, debtReportTotals, effectiveGroup, periodLabel, summarizeTransitions, TRANSITION_LABELS } from '../../debtReport/transitions';
 
 const MAX_LIST = 30;
@@ -82,13 +83,19 @@ export function dinhDangBaoCaoNoChoAi(reports: DebtReport[], tuKhoa = ''): strin
   lines.push('', '#### Xu hướng theo kỳ', ...xuHuong(sorted));
   lines.push('', `#### Phân bố nhóm nợ ${periodLabel(latest.period)}`, ...phanBoNhom(latest));
 
-  const bad = latest.rows.filter(x => (effectiveGroup(x) ?? 1) >= 2).sort((a, b) => (effectiveGroup(b) ?? 0) - (effectiveGroup(a) ?? 0) || b.totalDebt - a.totalDebt);
-  if (bad.length > 0) {
-    lines.push('', `#### Khách hàng nhóm 2–5 kỳ ${periodLabel(latest.period)} (${bad.length})`, '| Mã KH | Tên KH | Nhóm tự PL | Nhóm CIC | Dư nợ | TLDP phải trích | (Hoàn)/Bổ sung | TCTD nhóm cao hơn |', '| --- | --- | --- | --- | --- | --- | --- | --- |');
-    for (const x of bad.slice(0, MAX_LIST)) {
-      lines.push(`| ${x.customerCode} | ${x.customerName} | ${nhom(x.selfGroup)} | ${nhom(x.cicGroup)} | ${so(x.totalDebt)} | ${so(x.provisionThisMonth)} | ${so(x.provisionDelta)} | ${x.higherGroupLender || '—'} |`);
+  const grouped = listGroupedDebt(latest, prev);
+  if (grouped.length > 0) {
+    const s = summarizeGroupedDebt(grouped, latest);
+    const so2 = prev ? ` (so với ${periodLabel(prev.period)}: hiện hữu = kỳ đó đã nợ nhóm 2–5; mới vào nhóm = kỳ đó nhóm 1 hoặc chưa có)` : '';
+    lines.push('', `#### Khách hàng nợ nhóm 2–5 kỳ ${periodLabel(latest.period)}${so2}`);
+    lines.push(`- Tổng: **${s.total.count} KH**, dư nợ ${so(s.total.debt)}${prev ? `; hiện hữu ${s.total.existing} KH, mới vào nhóm ${s.total.fresh} KH` : ''}; ${s.total.cic} KH bị xếp nhóm theo CIC (nhóm CIC cao hơn nhóm tự phân loại, do nợ ở TCTD khác).`);
+    lines.push('', '| Mã KH | Tên KH | Nhóm tự PL | Nhóm CIC | Xếp theo | Nhóm kỳ trước | Tình trạng | Dư nợ | TLDP phải trích | (Hoàn)/Bổ sung | TCTD nhóm cao hơn |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+    for (const c of grouped.slice(0, MAX_LIST)) {
+      const status = c.status === 'existing' ? 'Hiện hữu' : c.status === 'new' ? 'Mới vào nhóm' : '—';
+      const prevG = c.prevGroup === undefined ? '—' : c.prevGroup === null ? 'chưa có' : String(c.prevGroup);
+      lines.push(`| ${c.customerCode} | ${c.customerName} | ${nhom(c.selfGroup)} | ${c.group} | ${c.byCic ? 'CIC' : 'Tự PL'} | ${prevG} | ${status} | ${so(c.totalDebt)} | ${so(c.provision)} | ${so(c.provisionDelta)} | ${c.higherGroupLender || '—'} |`);
     }
-    if (bad.length > MAX_LIST) lines.push(`*(Còn ${bad.length - MAX_LIST} KH nữa.)*`);
+    if (grouped.length > MAX_LIST) lines.push(`*(Còn ${grouped.length - MAX_LIST} KH nữa.)*`);
   }
 
   if (prev) {

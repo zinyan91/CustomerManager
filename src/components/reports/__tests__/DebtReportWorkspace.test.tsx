@@ -67,7 +67,6 @@ describe('DebtReportWorkspace', () => {
     await waitFor(() => expect(within(moved).getByText('AN')).toBeTruthy());
     expect(within(moved).queryByText('BINH')).toBeNull();
     expect(within(moved).queryByText('Diễn biến')).toBeNull();
-    expect(screen.getByText(/Có ở T10\/2026, không còn ở T11\/2026/)).toBeTruthy();
     expect(api.saveDebtReportAPI).toHaveBeenCalledTimes(2);
     expect(api.saveDebtReportAPI.mock.calls.map(c => (c[0] as DebtReport).period)).toEqual(['2026-10-31', '2026-11-30']);
   });
@@ -95,6 +94,35 @@ describe('DebtReportWorkspace', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Xóa' }));
     await waitFor(() => expect(api.deleteDebtReportAPI).toHaveBeenCalledWith('2026-11-30'));
     expect(await screen.findByRole('table', { name: 'Báo cáo nợ T10/2026' })).toBeTruthy();
+  });
+
+  it('tab Nợ nhóm 2–5: tổng hợp theo nhóm, tách hiện hữu / mới vào nhóm, lọc KH bị CIC kéo nhóm', async () => {
+    const r = (period: string, code: string, self: number, cic: number, debt: number) => ({
+      customerCode: code, customerName: `KH${code}`, selfGroup: self, cicGroup: cic, totalDebt: debt,
+      provisionThisMonth: 1, provisionLastMonth: 0, provisionDelta: 1, higherGroupLender: cic > self ? '830-HC' : '', period,
+    });
+    const rep = (period: string, rows: ReturnType<typeof r>[]) => ({ period, fileName: 'f.xlsx', uploadedAt: '', uploadedBy: ME, rows });
+    api.fetchDebtReportsAPI.mockResolvedValue([
+      rep('2026-10-31', [r('2026-10-31', '1', 2, 2, 100), r('2026-10-31', '2', 1, 1, 50)]),
+      rep('2026-11-30', [r('2026-11-30', '1', 3, 3, 100), r('2026-11-30', '2', 1, 2, 50), r('2026-11-30', '3', 1, 1, 70)]),
+    ]);
+    render(<Harness />);
+    fireEvent.click(await screen.findByRole('tab', { name: /Nợ nhóm 2–5/ }));
+    const summary = screen.getByRole('table', { name: 'Tổng hợp nợ nhóm T11/2026' });
+    expect(within(summary).getAllByRole('row').map(x => x.textContent)).toEqual([
+      expect.stringContaining('Hiện hữu'),
+      expect.stringMatching(/^Nhóm 2s*10150/),
+      expect.stringMatching(/^Nhóm 3s*110100/),
+      expect.stringMatching(/^TỔNG CỘNGs*211150/),
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Theo CIC' }));
+    const detail = screen.getByRole('table', { name: 'Khách hàng nợ nhóm 2–5 T11/2026' });
+    expect(within(detail).getByText('KH2')).toBeTruthy();
+    expect(within(detail).queryByText('KH1')).toBeNull();
+    expect(within(detail).getByText('Mới vào nhóm')).toBeTruthy();
+    const lender = within(detail).getAllByText('830-HC')[0];
+    expect(lender.className).toContain('text-neg');
+    expect(lender.closest('td')?.className).toContain('bg-neg-soft');
   });
 
   it('lưu lên máy chủ lỗi thì báo, không hiện kỳ đó như đã lưu', async () => {

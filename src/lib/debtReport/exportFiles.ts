@@ -1,7 +1,7 @@
 import { buildMultiSheetXlsx, columnLetter, type XlsxCell, type XlsxSheet, type XlsxStyle } from '../xlsxWriter';
 import { NUM_FMT_ACCOUNTING, ST, ST_TOTAL } from '../reports/sheetStyles';
-import type { DebtColKind, DebtTable } from './tables';
-import { formatDebtCell, totalLabelSpan } from './tables';
+import type { DebtCellTone, DebtColKind, DebtTable } from './tables';
+import { debtCellTone, formatDebtCell, totalLabelSpan } from './tables';
 
 export interface DebtExportSection {
   /** Tên sheet Excel. */
@@ -10,10 +10,18 @@ export interface DebtExportSection {
   table: DebtTable;
 }
 
-const COL_WIDTH: Record<DebtColKind, number> = { index: 6, code: 12, text: 30, group: 11, money: 17, date: 12 };
+const COL_WIDTH: Record<DebtColKind, number> = { index: 6, code: 12, text: 30, group: 13, money: 17, date: 12, count: 10, percent: 12 };
+
+/** Nền ô theo nghĩa (Excel không dùng màu chữ): đỏ nhạt nhóm cao hơn / bổ sung, vàng nhạt dự phòng, xanh nhạt hoàn nhập. */
+const TONE_FILL: Record<DebtCellTone, string> = {
+  higherGroup: 'FDE2E1', addition: 'FDE2E1', provision: 'FEF3C7', release: 'DCFCE7',
+};
+
+const PERCENT: XlsxStyle = { ...ST.money, numFmt: '0.00%' };
 
 function bodyStyle(kind: DebtColKind): XlsxStyle {
   if (kind === 'money') return ST.money;
+  if (kind === 'percent') return PERCENT;
   if (kind === 'text') return ST.left;
   return ST.center;
 }
@@ -25,9 +33,10 @@ function sectionSheet({ sheetName, title, table }: DebtExportSection): XlsxSheet
   const header: XlsxCell[] = table.columns.map(c => ({ value: c.header, style: ST.headerCenter }));
   const body = table.rows.map(row => row.map((v, i): XlsxCell => {
     const kind = table.columns[i].kind;
-    const style = bodyStyle(kind);
+    const tone = debtCellTone(table, row, i);
+    const style = tone ? { ...bodyStyle(kind), fill: TONE_FILL[tone] } : bodyStyle(kind);
     if (v === null) return { value: '', style };
-    if (kind === 'money' || kind === 'index' || kind === 'group') {
+    if (kind === 'money' || kind === 'index' || kind === 'group' || kind === 'count' || kind === 'percent') {
       return typeof v === 'number' ? { value: v, numeric: true, style } : { value: v, style };
     }
     // Mã KH giữ dạng chữ để không mất số 0 đầu; ngày ghi dd/mm/yyyy.
@@ -36,7 +45,10 @@ function sectionSheet({ sheetName, title, table }: DebtExportSection): XlsxSheet
   const span = totalLabelSpan(table);
   const totals: XlsxCell[] = table.totals.map((v, i) => {
     if (i === 0) return { value: 'TỔNG CỘNG', style: ST_TOTAL.label };
-    if (typeof v === 'number') return { value: v, numeric: true, style: { ...ST_TOTAL.money, numFmt: NUM_FMT_ACCOUNTING } };
+    if (typeof v === 'number') {
+      const numFmt = table.columns[i].kind === 'percent' ? '0.00%' : table.columns[i].kind === 'count' ? '#,##0' : NUM_FMT_ACCOUNTING;
+      return { value: v, numeric: true, style: { ...ST_TOTAL.money, numFmt } };
+    }
     return { value: '', style: ST_TOTAL.blank };
   });
   const rows = [titleRow, header, ...body, totals];
@@ -58,10 +70,10 @@ export function buildDebtReportWorkbook(sections: DebtExportSection[]): Uint8Arr
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const ALIGN: Record<DebtColKind, string> = { index: 'c', code: 'c', text: 'l', group: 'c', money: 'r', date: 'c' };
+const ALIGN: Record<DebtColKind, string> = { index: 'c', code: 'c', text: 'l', group: 'c', money: 'r', date: 'c', count: 'r', percent: 'r' };
 
 /** Tỷ trọng bề rộng cột trên khổ A4 ngang; quy về phần trăm theo tổng các cột của bảng. */
-const PRINT_WEIGHT: Record<DebtColKind, number> = { index: 3.5, code: 8, text: 17, group: 6.5, money: 11, date: 7 };
+const PRINT_WEIGHT: Record<DebtColKind, number> = { index: 3.5, code: 8, text: 17, group: 7.5, money: 11, date: 7, count: 6, percent: 8 };
 
 function colgroup(table: DebtTable): string {
   const total = table.columns.reduce((s, c) => s + PRINT_WEIGHT[c.kind], 0);
@@ -74,7 +86,8 @@ function sectionHtml({ title, table }: DebtExportSection, formatNumber: (n: numb
     ? `<tr><td colspan="${table.columns.length}" class="c empty">Không có dòng nào.</td></tr>`
     : table.rows.map(row => `<tr>${row.map((v, i) => {
       const kind = table.columns[i].kind;
-      return `<td class="${ALIGN[kind]}">${esc(formatDebtCell(kind, v, formatNumber))}</td>`;
+      const tone = debtCellTone(table, row, i);
+      return `<td class="${ALIGN[kind]}${tone ? ` t-${tone}` : ''}">${esc(formatDebtCell(kind, v, formatNumber))}</td>`;
     }).join('')}</tr>`).join('');
   const span = totalLabelSpan(table);
   const totalCells = table.totals.slice(span).map((v, i) => {
@@ -114,6 +127,10 @@ export function buildDebtReportPrintHtml(sections: DebtExportSection[], formatNu
   td.l { text-align: left; }
   tr.total td { font-weight: bold; background: #f2f2f2; }
   .empty { font-style: italic; }
+  td.t-higherGroup, td.t-addition { background: #fde2e1; }
+  td.t-provision { background: #fef3c7; }
+  td.t-release { background: #dcfce7; }
+  td[class*="t-"] { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 </style>
 </head>
 <body>

@@ -19,8 +19,8 @@ const KIND_ORDER: DebtTransitionKind[] = ['worse', 'better', 'new', 'closed'];
  * Khách hàng giữ nguyên nhóm không đưa vào kết quả.
  */
 export function compareDebtReports(prev: DebtReport, next: DebtReport): DebtTransition[] {
-  const before = byCustomer(prev.rows);
-  const after = byCustomer(next.rows);
+  const before = aggregateByCustomer(prev.rows);
+  const after = aggregateByCustomer(next.rows);
   const result: DebtTransition[] = [];
 
   for (const [code, cur] of after) {
@@ -59,29 +59,47 @@ export function summarizeTransitions(list: DebtTransition[]): TransitionSummary[
   });
 }
 
-interface CustomerAgg {
+/** Một khách hàng trong một kỳ sau khi gộp các dòng cùng mã. */
+export interface CustomerAgg {
   name: string;
+  /** Nhóm tự phân loại cao nhất. */
+  self: number | null;
+  /** Nhóm tham chiếu CIC cao nhất (nhóm dùng để so sánh). */
   group: number | null;
   debt: number;
   provision: number;
+  provisionDelta: number;
   lender: string;
 }
 
-function byCustomer(rows: DebtReportRow[]): Map<string, CustomerAgg> {
+const maxGroup = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.max(a, b));
+
+/**
+ * Gộp theo mã khách hàng: nhóm lấy cao nhất, tiền cộng dồn.
+ * Khách hàng tất toán trong kỳ vẫn có dòng trong file (trống nhóm, dư nợ 0, chỉ còn hoàn nhập dự phòng):
+ * coi như không còn trong kỳ đó.
+ */
+export function aggregateByCustomer(rows: DebtReportRow[]): Map<string, CustomerAgg> {
   const map = new Map<string, CustomerAgg>();
   for (const r of rows) {
     const g = effectiveGroup(r);
     const cur = map.get(r.customerCode);
     if (!cur) {
       map.set(r.customerCode, {
-        name: r.customerName, group: g, debt: r.totalDebt, provision: r.provisionThisMonth, lender: r.higherGroupLender,
+        name: r.customerName, self: r.selfGroup, group: g, debt: r.totalDebt, provision: r.provisionThisMonth,
+        provisionDelta: r.provisionDelta, lender: r.higherGroupLender,
       });
       continue;
     }
-    cur.group = cur.group === null ? g : g === null ? cur.group : Math.max(cur.group, g);
+    cur.self = maxGroup(cur.self, r.selfGroup);
+    cur.group = maxGroup(cur.group, g);
     cur.debt += r.totalDebt;
     cur.provision += r.provisionThisMonth;
+    cur.provisionDelta += r.provisionDelta;
     if (!cur.lender) cur.lender = r.higherGroupLender;
+  }
+  for (const [code, c] of map) {
+    if (c.group === null && c.debt <= 0) map.delete(code);
   }
   return map;
 }

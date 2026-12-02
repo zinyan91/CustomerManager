@@ -1,5 +1,5 @@
-import type { DebtColKind, DebtTable } from '../../lib/debtReport/tables';
-import { formatDebtCell, totalLabelSpan } from '../../lib/debtReport/tables';
+import type { DebtCellTone, DebtColKind, DebtTable } from '../../lib/debtReport/tables';
+import { debtCellTone, formatDebtCell, totalLabelSpan } from '../../lib/debtReport/tables';
 import { fmtNumber } from '../../lib/utils';
 
 interface Props {
@@ -10,10 +10,20 @@ interface Props {
 
 const ALIGN: Record<DebtColKind, string> = {
   index: 'text-center', code: 'text-center', text: 'text-left', group: 'text-center', money: 'text-right', date: 'text-center',
+  count: 'text-right', percent: 'text-right',
 };
 
 const WIDTH: Record<DebtColKind, string> = {
   index: 'w-10', code: 'whitespace-nowrap', text: 'min-w-[12rem]', group: 'w-20', money: 'whitespace-nowrap', date: 'whitespace-nowrap',
+  count: 'w-16 whitespace-nowrap', percent: 'whitespace-nowrap',
+};
+
+/** Nhóm cao hơn: nền đỏ nhạt chữ đỏ; bổ sung trích lập: đỏ; dự phòng: cam; hoàn nhập: xanh. */
+const TONE: Record<DebtCellTone, { cell: string; text: string }> = {
+  higherGroup: { cell: 'bg-neg-soft', text: 'text-neg font-semibold' },
+  addition: { cell: '', text: 'text-neg font-semibold' },
+  provision: { cell: '', text: 'text-warn font-semibold' },
+  release: { cell: '', text: 'text-pos font-semibold' },
 };
 
 const formatNumber = (n: number) => fmtNumber(n, '');
@@ -48,11 +58,15 @@ export function DebtTableView({ table, label, emptyText }: Props) {
               <tr key={r}>
                 {row.map((v, i) => {
                   const kind = table.columns[i].kind;
-                  const tone = kind === 'group' ? groupTone(v) : kind === 'money' && typeof v === 'number' && v < 0 ? 'text-neg' : '';
-                  const mono = kind === 'money' || kind === 'code' ? 'font-mono' : '';
+                  const semantic = debtCellTone(table, row, i);
+                  const cell = semantic ? TONE[semantic].cell : '';
+                  // Màu chữ đặt trên span: .table-fintech tbody td cố định màu chữ của ô.
+                  const text = semantic ? TONE[semantic].text : kind === 'group' ? groupTone(v) : kind === 'money' && typeof v === 'number' && v < 0 ? 'text-neg' : '';
+                  const mono = kind === 'money' || kind === 'code' || kind === 'count' || kind === 'percent' ? 'font-mono' : '';
+                  const content = formatDebtCell(kind, v, formatNumber);
                   return (
-                    <td key={i} className={`${ALIGN[kind]} ${WIDTH[kind]} ${mono} ${tone}`}>
-                      {formatDebtCell(kind, v, formatNumber)}
+                    <td key={i} className={`${ALIGN[kind]} ${WIDTH[kind]} ${mono} ${cell}`}>
+                      {text ? <span className={text}>{content}</span> : content}
                     </td>
                   );
                 })}

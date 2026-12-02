@@ -2,7 +2,6 @@ import type { DebtReportController, TransitionFilter } from '../../hooks/useDebt
 import { periodLabel, TRANSITION_LABELS } from '../../lib/debtReport/transitions';
 import type { DebtTransitionKind } from '../../types/debtReport';
 import { KpiCard, type KpiHue } from '../ui/KpiCard';
-import { fmtNumber } from '../../lib/utils';
 import { DebtTableView } from './DebtTableView';
 import { segmentClass } from './segmentClass';
 
@@ -11,14 +10,6 @@ interface Props {
 }
 
 const HUE: Record<DebtTransitionKind, KpiHue> = { worse: 'neg', better: 'pos', new: 'accent', closed: 'cust' };
-
-/** Một dòng giải thích dưới số khách hàng của mỗi thẻ. */
-function cardNote(kind: DebtTransitionKind, from: string, to: string): string {
-  if (kind === 'worse') return `Nhóm ${to} cao hơn ${from}`;
-  if (kind === 'better') return `Nhóm ${to} thấp hơn ${from}`;
-  if (kind === 'new') return `Có ở ${to}, chưa có ở ${from}`;
-  return `Có ở ${from}, không còn ở ${to}`;
-}
 
 const FILTERS: { id: TransitionFilter; label: string }[] = [
   { id: 'changed', label: 'Đổi nhóm' },
@@ -46,7 +37,6 @@ export function DebtTransitionPanel({ ctrl }: Props) {
             hue={HUE[s.kind]}
             label={TRANSITION_LABELS[s.kind]}
             value={`${s.count} KH`}
-            subtext={<>{cardNote(s.kind, periodLabel(previous.period), periodLabel(current.period))}<br />Dư nợ{s.kind === 'closed' ? ` ${periodLabel(previous.period)}` : ''} {fmtNumber(s.debt, '0')}</>}
             onClick={() => ctrl.setTransitionFilter(s.kind)}
           />
         ))}

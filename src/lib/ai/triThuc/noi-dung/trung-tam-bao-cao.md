@@ -25,7 +25,7 @@ Trang tổng hợp số liệu thật và báo cáo vận hành tín dụng củ
    - **Huy động** (`deposit`): Sổ tiết kiệm, chứng chỉ tiền gửi, số tiền quy đổi VND và hợp đồng đang cầm cố.
    - Lọc theo nhóm nợ (Toàn bộ / Nhóm 1 / Nhóm 2–5) và xuất workbook Excel nhiều sheet.
 3. **Danh mục & tổng hợp**: Chọn một hoặc nhiều mẫu báo cáo (Danh mục đang vay, Nợ due, KUNN, HĐTD, TSBĐ) và xuất chung vào một tệp Excel.
-4. **Báo cáo nợ**: Nạp file nợ nhóm hằng tháng (đọc theo tiêu đề cột, tên file tùy ý), lưu CSDL (`DebtGroupReports`). Tab Danh sách nợ và Chuyển nhóm nợ (so 2 kỳ theo nhóm CIC). AI đọc qua phanMuc `bao-cao-no`.
-5. **Kết quả kinh doanh (KQKD)**: Bảng chỉ tiêu kinh doanh đơn vị lưu trên CSDL (`BusinessResultSheets`): Dư nợ, Huy động, Thẻ, BHNT/PNT, Số KH, CASA, TOI, LNTT, Lợi nhuận theo mốc ngày. Thu phí, Thu nhập lãi/dịch vụ đang ẩn.
+4. **Báo cáo nợ**: Nạp file nợ nhóm hằng tháng (tên file tùy ý), lưu CSDL (`DebtGroupReports`). Tab Danh sách nợ, Nợ nhóm 2–5 (hiện hữu/mới vào nhóm, theo CIC), Chuyển nhóm nợ (so 2 kỳ). AI đọc qua phanMuc `bao-cao-no`.
+5. **Kết quả kinh doanh (KQKD)**: Bảng chỉ tiêu kinh doanh lưu CSDL (`BusinessResultSheets`): Dư nợ, Huy động, Thẻ, BHNT/PNT, Số KH, CASA, TOI, LNTT, Lợi nhuận theo mốc ngày. Thu phí, Thu nhập lãi/dịch vụ đang ẩn.
    - Cột chênh lệch (`+/- tuần`, `+/- ...`) chọn theo chiều `Từ mốc → Đến mốc` và tính `Đến mốc − Từ mốc`.
    - Cột `GAP 2026` tính bằng `KH 2026 − Thực hiện` (dòng lũy kế cộng các mốc; dòng số dư lấy mốc cuối).

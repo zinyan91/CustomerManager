@@ -45,3 +45,24 @@ export interface DebtTransition {
   toProvision: number;
   higherGroupLender: string;
 }
+
+/** Hiện hữu: kỳ so sánh đã nợ nhóm 2–5; mới vào nhóm: kỳ so sánh còn nhóm 1 hoặc chưa có. */
+export type GroupedDebtStatus = 'existing' | 'new';
+
+/** Một khách hàng đang nợ nhóm 2–5 trong kỳ (đã gộp các dòng cùng mã). */
+export interface GroupedDebtCustomer {
+  customerCode: string;
+  customerName: string;
+  selfGroup: number | null;
+  /** Nhóm tham chiếu CIC (2–5). */
+  group: number;
+  /** Nhóm kỳ so sánh: null nếu kỳ đó chưa có KH; undefined nếu không chọn kỳ so sánh. */
+  prevGroup?: number | null;
+  status: GroupedDebtStatus | null;
+  /** Nhóm CIC cao hơn nhóm tự phân loại: bị kéo nhóm do nợ ở TCTD khác. */
+  byCic: boolean;
+  totalDebt: number;
+  provision: number;
+  provisionDelta: number;
+  higherGroupLender: string;
+}

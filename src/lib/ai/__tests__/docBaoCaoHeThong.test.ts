@@ -169,6 +169,8 @@ describe('dinhDangBaoCaoNoChoAi', () => {
     expect(s).toContain('| T11/2026 | 3 | 1.500 | 400 | 900 | 60% |');
     expect(s).toContain('Chuyển nhóm xấu hơn: **1 KH**');
     expect(s).toContain('Khách hàng mới: **1 KH**');
+    expect(s).toContain('Tổng: **2 KH**, dư nợ 1.300; hiện hữu 1 KH, mới vào nhóm 1 KH; 0 KH bị xếp nhóm theo CIC');
+    expect(s).toContain('| 001 | Trần Đức An | 3 | 3 | Tự PL | 1 | Mới vào nhóm |');
     expect(s).toContain('Không còn dư nợ: **1 KH**, dư nợ T10/2026 300');
     expect(s).toContain('| 001 | Trần Đức An | 1 | 3 |');
   });

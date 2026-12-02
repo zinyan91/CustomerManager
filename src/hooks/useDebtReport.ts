@@ -4,6 +4,10 @@ import {
   compareDebtReports, DEBT_ROW_FILTER_LABELS, filterDebtRows, periodLabel, summarizeTransitions, type DebtRowFilter,
 } from '../lib/debtReport/transitions';
 import { buildDebtReportTable, buildTransitionTable } from '../lib/debtReport/tables';
+import {
+  buildGroupedDebtTable, buildGroupedSummaryTable, filterGroupedDebt, GROUPED_DEBT_FILTER_LABELS, listGroupedDebt,
+  summarizeGroupedDebt, type GroupedDebtFilter,
+} from '../lib/debtReport/groupedDebt';
 import { buildDebtReportPrintHtml, buildDebtReportWorkbook, type DebtExportSection } from '../lib/debtReport/exportFiles';
 import { deleteDebtReportAPI, fetchDebtReportsAPI, saveDebtReportAPI, type StoredDebtReport } from '../lib/api/debtReportApi';
 import { MIME_XLSX } from '../lib/xlsxWriter';
@@ -43,6 +47,7 @@ export function useDebtReport() {
   const [filter, setFilter] = useState<DebtRowFilter>('all');
   const [query, setQuery] = useState('');
   const [transitionFilter, setTransitionFilter] = useState<TransitionFilter>('changed');
+  const [groupedFilter, setGroupedFilter] = useState<GroupedDebtFilter>('all');
   const [importing, setImporting] = useState(false);
   const [importErrors, setImportErrors] = useState<string[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -139,6 +144,18 @@ export function useDebtReport() {
     [shownTransitions, current, previous],
   );
 
+  const groupedList = useMemo(() => (current ? listGroupedDebt(current, previous) : []), [current, previous]);
+  const groupedSummary = useMemo(() => (current ? summarizeGroupedDebt(groupedList, current) : null), [groupedList, current]);
+  const groupedSummaryTable = useMemo(
+    () => (groupedSummary ? buildGroupedSummaryTable(groupedSummary, previous !== null) : null),
+    [groupedSummary, previous],
+  );
+  const prevLabel = previous ? periodLabel(previous.period) : null;
+  const groupedTable = useMemo(
+    () => buildGroupedDebtTable(filterGroupedDebt(groupedList, groupedFilter), prevLabel),
+    [groupedList, groupedFilter, prevLabel],
+  );
+
   const sections = (): DebtExportSection[] => {
     if (!current) return [];
     const label = periodLabel(current.period);
@@ -148,6 +165,20 @@ export function useDebtReport() {
       title: `Báo cáo nợ ${label}${filterNote}`,
       table,
     }];
+    if (groupedSummaryTable) {
+      const versus = prevLabel ? ` (so với ${prevLabel})` : '';
+      list.push({
+        sheetName: `Tong hop no nhom ${label.replace('/', '-')}`,
+        title: `Tổng hợp nợ nhóm 2–5 ${label}${versus}`,
+        table: groupedSummaryTable,
+      });
+      const groupedNote = groupedFilter === 'all' ? '' : ` (${GROUPED_DEBT_FILTER_LABELS[groupedFilter]})`;
+      list.push({
+        sheetName: `KH no nhom ${label.replace('/', '-')}`,
+        title: `Khách hàng nợ nhóm 2–5 ${label}${groupedNote}`,
+        table: groupedTable,
+      });
+    }
     if (previous && transitions) {
       const all = buildTransitionTable(transitions, periodLabel(previous.period), label);
       list.push({
@@ -185,6 +216,7 @@ export function useDebtReport() {
     reports, period, setPeriod, comparePeriod, setComparePeriod, current, previous,
     filter, setFilter, query, setQuery, rows, table,
     transitions, summary, transitionFilter, setTransitionFilter, transitionTable,
+    groupedSummary, groupedSummaryTable, groupedTable, groupedFilter, setGroupedFilter,
     loaded, loading, loadError, load, removing,
     importing, importErrors, importFiles, removeReport, actionError, exportExcel, exportPdf,
   };

@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import type { StoredDebtReport } from '../../lib/api/debtReportApi';
 import { Input, Select } from '../ui/Field';
 import { DebtTableView } from './DebtTableView';
+import { DebtGroupedPanel } from './DebtGroupedPanel';
 import { DebtTransitionPanel } from './DebtTransitionPanel';
 import { segmentClass } from './segmentClass';
 
@@ -15,7 +16,7 @@ interface Props {
   ctrl: DebtReportController;
 }
 
-type View = 'list' | 'transitions';
+type View = 'list' | 'grouped' | 'transitions';
 
 const ROW_FILTERS = Object.keys(DEBT_ROW_FILTER_LABELS) as DebtRowFilter[];
 
@@ -84,7 +85,7 @@ export function DebtReportWorkspace({ ctrl }: Props) {
           {reports.map(r => (
             <li key={r.period} className="inline-flex items-center gap-1 rounded-[var(--r-control)] border border-line bg-panel pl-2 pr-1 py-0.5 text-[11px]">
               <span className="font-semibold">{periodLabel(r.period)}</span>
-              <span className="text-ink-muted truncate max-w-[12rem]" title={r.fileName}>{r.fileName} · {r.rows.length} dòng</span>
+              <span className="text-ink-muted truncate max-w-[12rem]" title={r.fileName}>{r.fileName}</span>
               {canRemove(r) && (
               <button type="button" disabled={ctrl.removing === r.period} onClick={() => setConfirmRemove(r.period)} aria-label={`Bỏ kỳ ${periodLabel(r.period)}`} className="p-0.5 rounded text-ink-muted hover:text-neg cursor-pointer">
                 <X className="w-3 h-3" />
@@ -114,7 +115,10 @@ export function DebtReportWorkspace({ ctrl }: Props) {
         <>
           <div role="tablist" aria-label="Phần báo cáo nợ" className="flex flex-wrap items-center gap-1 px-4 py-2 bg-surface">
             <button type="button" role="tab" aria-selected={view === 'list'} onClick={() => setView('list')} className={segmentClass(view === 'list')}>
-              Danh sách nợ {periodLabel(current.period)} <span className="font-mono">({ctrl.rows.length})</span>
+              Danh sách nợ {periodLabel(current.period)}
+            </button>
+            <button type="button" role="tab" aria-selected={view === 'grouped'} onClick={() => setView('grouped')} className={segmentClass(view === 'grouped')}>
+              Nợ nhóm 2–5
             </button>
             <button type="button" role="tab" aria-selected={view === 'transitions'} onClick={() => setView('transitions')} className={segmentClass(view === 'transitions')}>
               Chuyển nhóm nợ
@@ -139,6 +143,10 @@ export function DebtReportWorkspace({ ctrl }: Props) {
                 />
               </div>
               <DebtTableView table={ctrl.table} label={`Báo cáo nợ ${periodLabel(current.period)}`} emptyText="Không có khách hàng nào phù hợp bộ lọc." />
+            </div>
+          ) : view === 'grouped' ? (
+            <div role="tabpanel" aria-label="Nợ nhóm 2–5">
+              <DebtGroupedPanel ctrl={ctrl} />
             </div>
           ) : (
             <div role="tabpanel" aria-label="Chuyển nhóm nợ">

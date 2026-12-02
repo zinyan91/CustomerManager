@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { formatNumberWith } from '../../lib/formatSettings';
 import { useFormatSettings } from '../../context/FormatSettingsContext';
 import { fmtMoney, fmtPercent } from '../../lib/utils';
@@ -5,12 +6,13 @@ import type { KpiForecastRank, KpiForecastResult } from '../../types/kpiForecast
 
 export function KpiForecastBonus({ result, rank }: { result: Pick<KpiForecastResult, 'bonusTiers' | 'bonus' | 'growthCompletion'>; rank: KpiForecastRank }) {
   const { formatSettings } = useFormatSettings();
+  const titleId = useId();
   const growthLabel = rank.startsWith('RBO') ? 'Tăng ròng dư nợ' : 'Tăng ròng huy động CKH';
   const formatPoints = (value: number) => formatNumberWith(value, formatSettings.decimalDigits, formatSettings.numberStyle);
   return (
-    <section aria-labelledby="kpi-forecast-bonus-title" className="border-y border-line bg-panel">
+    <section aria-labelledby={titleId} className="border-y border-line bg-panel">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
-        <h2 id="kpi-forecast-bonus-title" className="text-sm font-semibold text-ink">Thưởng kinh doanh dự kiến</h2>
+        <h2 id={titleId} className="text-sm font-semibold text-ink">Thưởng kinh doanh dự kiến</h2>
         <span className="text-xs text-ink-muted">{growthLabel}: {fmtPercent(result.growthCompletion, '0%')}</span>
       </div>
       <div className="overflow-x-auto">

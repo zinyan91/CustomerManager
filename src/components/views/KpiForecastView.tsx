@@ -1,25 +1,31 @@
 import { Calculator } from 'lucide-react';
-import { useKpiForecast } from '../../hooks/useKpiForecast';
-import { KpiForecastBonus } from '../kpiForecast/KpiForecastBonus';
-import { KpiForecastControls } from '../kpiForecast/KpiForecastControls';
-import { KpiForecastSummary } from '../kpiForecast/KpiForecastSummary';
-import { KpiForecastTable } from '../kpiForecast/KpiForecastTable';
+import { useSearchParams } from 'react-router';
+import { KpiCampaignPanel } from '../kpiCampaign/KpiCampaignPanel';
+import { KpiForecastPanel } from '../kpiForecast/KpiForecastPanel';
+import { WorkspacePageHeader } from '../ui/WorkspacePageHeader';
+import { WorkspaceTabs, type WorkspaceTab } from '../ui/WorkspaceTabs';
 
+type KpiForecastTab = 'rbo' | 'dot';
+
+const TABS: WorkspaceTab<KpiForecastTab>[] = [
+  { id: 'rbo', label: 'Dự báo KPI RBO, CSO' },
+  { id: 'dot', label: 'KPI theo đợt' },
+];
+
+/** Tab đang mở nằm trên URL (`?tab=dot`) để đường dẫn cũ /kpi-dot mở thẳng tab đợt. Hai tab đều giữ trên trang nên số đã nhập không mất khi chuyển tab. */
 export function KpiForecastView() {
-  const forecast = useKpiForecast();
+  const [params, setParams] = useSearchParams();
+  const tab: KpiForecastTab = params.get('tab') === 'dot' ? 'dot' : 'rbo';
+  const select = (next: KpiForecastTab) => setParams(next === 'rbo' ? {} : { tab: next }, { replace: true });
   return (
-    <div className="w-full space-y-4 pb-8 text-ink">
-      <div className="flex items-center gap-2.5 border-b border-line/60 p-3">
-        <span className="rounded-[var(--r-control)] bg-accent-soft p-2 text-accent">
-          <Calculator className="h-4 w-4" />
-        </span>
-        <h1 className="text-base font-bold tracking-tight text-ink sm:text-lg">Dự báo KPI RBO, CSO</h1>
-      </div>
-      <KpiForecastControls inputs={forecast.inputs} onRankChange={forecast.setRank}
-        onRegionChange={forecast.setRegion} onTenureChange={forecast.setTenureMonths} />
-      <KpiForecastSummary result={forecast.result} />
-      <KpiForecastTable result={forecast.result} onActualChange={forecast.setActual} onFeeChange={forecast.setFee} />
-      <KpiForecastBonus result={forecast.result} rank={forecast.inputs.rank} />
+    <div data-workspace-page className="min-w-0 bg-panel font-app pb-8">
+      <WorkspacePageHeader title="Dự báo KPI" icon={Calculator} />
+      <WorkspaceTabs tabs={TABS} active={tab} onSelect={select} label="Loại dự báo KPI" idPrefix="kpi" />
+      {TABS.map(item => (
+        <div key={item.id} role="tabpanel" id={`kpi-panel-${item.id}`} aria-labelledby={`kpi-tab-${item.id}`} hidden={tab !== item.id}>
+          {item.id === 'rbo' ? <KpiForecastPanel /> : <KpiCampaignPanel />}
+        </div>
+      ))}
     </div>
   );
 }

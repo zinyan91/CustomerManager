@@ -60,17 +60,18 @@ export function buildTransitionTable(list: DebtTransition[], fromLabel: string, 
       { header: 'Mã KH', kind: 'code' },
       { header: 'Tên khách hàng', kind: 'text' },
       { header: `Nhóm ${fromLabel}`, kind: 'group' },
-      { header: `Nhóm ${toLabel}`, kind: 'group' },
+      { header: `Nhóm tự phân loại ${toLabel}`, kind: 'group', role: 'selfGroup' },
+      { header: `Nhóm CIC ${toLabel}`, kind: 'group', role: 'cicGroup' },
       { header: `Dư nợ ${fromLabel}`, kind: 'money' },
       { header: `Dư nợ ${toLabel}`, kind: 'money' },
       { header: `TLDP phải trích ${toLabel}`, kind: 'money', role: 'provision' },
       { header: 'TCTD có nhóm nợ cao hơn', kind: 'text', role: 'lender' },
     ],
     rows: list.map((t, i) => [
-      i + 1, t.customerCode, t.customerName, t.fromGroup, t.toGroup,
+      i + 1, t.customerCode, t.customerName, t.fromGroup, t.toSelfGroup, t.toGroup,
       t.fromDebt, t.toDebt, t.toProvision, t.higherGroupLender,
     ]),
-    totals: [null, null, null, null, null, sum(t => t.fromDebt), sum(t => t.toDebt), sum(t => t.toProvision), null],
+    totals: [null, null, null, null, null, null, sum(t => t.fromDebt), sum(t => t.toDebt), sum(t => t.toProvision), null],
   };
 }
 

@@ -31,13 +31,17 @@ export interface DebtReport {
   rows: DebtReportRow[];
 }
 
-export type DebtTransitionKind = 'worse' | 'better' | 'new' | 'closed';
+/** cic: nhóm không đổi giữa hai kỳ nhưng kỳ sau nhóm CIC cao hơn nhóm tự phân loại. */
+export type DebtTransitionKind = 'worse' | 'better' | 'cic' | 'new' | 'closed';
 
 export interface DebtTransition {
   kind: DebtTransitionKind;
   customerCode: string;
   customerName: string;
   fromGroup: number | null;
+  /** Nhóm tự phân loại kỳ sau. */
+  toSelfGroup: number | null;
+  /** Nhóm tham chiếu CIC kỳ sau. */
   toGroup: number | null;
   fromDebt: number;
   toDebt: number;

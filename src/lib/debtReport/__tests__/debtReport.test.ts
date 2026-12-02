@@ -119,6 +119,14 @@ describe('compareDebtReports', () => {
     expect(compareDebtReports(a, b)).toMatchObject([{ kind: 'worse', toGroup: 3, toDebt: 15 }]);
   });
 
+  it('nhóm không đổi nhưng kỳ sau nhóm CIC cao hơn tự phân loại: loại "cic", không có thẻ riêng', () => {
+    const a = report('2026-10-31', [row('8', 'HC', 2, 50, { selfGroup: 1, cicGroup: 2 }), row('9', 'GIU', 2, 10)]);
+    const b = report('2026-11-30', [row('8', 'HC', 2, 50, { selfGroup: 1, cicGroup: 2 }), row('9', 'GIU', 2, 10)]);
+    const list = compareDebtReports(a, b);
+    expect(list).toMatchObject([{ kind: 'cic', customerCode: '8', fromGroup: 2, toSelfGroup: 1, toGroup: 2 }]);
+    expect(summarizeTransitions(list).map(s => s.kind)).toEqual(['worse', 'better', 'new', 'closed']);
+  });
+
   it('tổng hợp số khách hàng và dư nợ theo loại', () => {
     const summary = summarizeTransitions(compareDebtReports(t10, t11));
     expect(summary).toEqual([

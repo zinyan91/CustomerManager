@@ -1,6 +1,6 @@
 import type { DebtReport, DebtTransition } from '../../../types/debtReport';
 import { listGroupedDebt, summarizeGroupedDebt } from '../../debtReport/groupedDebt';
-import { compareDebtReports, debtReportTotals, effectiveGroup, periodLabel, summarizeTransitions, TRANSITION_LABELS } from '../../debtReport/transitions';
+import { CHANGED_KINDS, compareDebtReports, debtReportTotals, effectiveGroup, periodLabel, summarizeTransitions, TRANSITION_LABELS } from '../../debtReport/transitions';
 
 const MAX_LIST = 30;
 
@@ -39,11 +39,13 @@ function danhSachChuyenNhom(list: DebtTransition[], from: string, to: string): s
   for (const s of summarizeTransitions(list)) {
     lines.push(`- ${TRANSITION_LABELS[s.kind]}: **${s.count} KH**, dư nợ ${s.kind === 'closed' ? from : to} ${so(s.debt)}`);
   }
-  const changed = list.filter(t => t.kind === 'worse' || t.kind === 'better');
+  const cic = list.filter(t => t.kind === 'cic').length;
+  if (cic > 0) lines.push(`- Nhóm không đổi nhưng ${to} nhóm CIC cao hơn nhóm tự phân loại (theo CIC): **${cic} KH**`);
+  const changed = list.filter(t => CHANGED_KINDS.includes(t.kind));
   if (changed.length > 0) {
-    lines.push('', `| Mã KH | Tên KH | Nhóm ${from} | Nhóm ${to} | Dư nợ ${to} | TLDP phải trích ${to} | TCTD nhóm cao hơn |`, '| --- | --- | --- | --- | --- | --- | --- |');
+    lines.push('', `| Mã KH | Tên KH | Nhóm ${from} | Nhóm tự PL ${to} | Nhóm CIC ${to} | Dư nợ ${to} | TLDP phải trích ${to} | TCTD nhóm cao hơn |`, '| --- | --- | --- | --- | --- | --- | --- | --- |');
     for (const t of changed.slice(0, MAX_LIST)) {
-      lines.push(`| ${t.customerCode} | ${t.customerName} | ${nhom(t.fromGroup)} | ${nhom(t.toGroup)} | ${so(t.toDebt)} | ${so(t.toProvision)} | ${t.higherGroupLender || '—'} |`);
+      lines.push(`| ${t.customerCode} | ${t.customerName} | ${nhom(t.fromGroup)} | ${nhom(t.toSelfGroup)} | ${nhom(t.toGroup)} | ${so(t.toDebt)} | ${so(t.toProvision)} | ${t.higherGroupLender || '—'} |`);
     }
     if (changed.length > MAX_LIST) lines.push(`*(Còn ${changed.length - MAX_LIST} KH đổi nhóm nữa; truyền tuKhoa để xem riêng.)*`);
   }

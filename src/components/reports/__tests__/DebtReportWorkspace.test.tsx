@@ -124,12 +124,14 @@ describe('DebtReportWorkspace', () => {
     expect(lender.className).toContain('text-neg');
     expect(lender.closest('td')?.className).toContain('bg-neg-soft');
 
-    // Chuyển nhóm nợ: thẻ Theo CIC liệt kê KH kỳ đang xem có nhóm CIC cao hơn tự phân loại.
+    // Chuyển nhóm nợ: Đổi nhóm gồm cả KH đổi nhóm giữa hai kỳ và KH bị CIC kéo nhóm; có cột tự phân loại và CIC.
     fireEvent.click(screen.getByRole('tab', { name: 'Chuyển nhóm nợ' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Theo CIC/ }));
     const moved = screen.getByRole('table', { name: 'Khách hàng chuyển nhóm nợ' });
+    expect(within(moved).getByText('KH1')).toBeTruthy();
     expect(within(moved).getByText('KH2')).toBeTruthy();
-    expect(within(moved).queryByText('KH1')).toBeNull();
+    expect(within(moved).getByText('Nhóm tự phân loại T11/2026')).toBeTruthy();
+    expect(within(moved).getByText('Nhóm CIC T11/2026')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Theo CIC/ })).toBeNull();
   });
 
   it('lưu lên máy chủ lỗi thì báo, không hiện kỳ đó như đã lưu', async () => {

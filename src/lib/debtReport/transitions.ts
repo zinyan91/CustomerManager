@@ -8,15 +8,22 @@ export function effectiveGroup(row: Pick<DebtReportRow, 'cicGroup' | 'selfGroup'
 export const TRANSITION_LABELS: Record<DebtTransitionKind, string> = {
   worse: 'Chuyển nhóm xấu hơn',
   better: 'Chuyển nhóm tốt hơn',
+  cic: 'Theo CIC',
   new: 'Khách hàng mới',
   closed: 'Không còn dư nợ',
 };
 
-const KIND_ORDER: DebtTransitionKind[] = ['worse', 'better', 'new', 'closed'];
+const KIND_ORDER: DebtTransitionKind[] = ['worse', 'better', 'cic', 'new', 'closed'];
+
+/** Các loại có thẻ tổng hợp; "cic" gộp vào danh sách Đổi nhóm, không có thẻ riêng. */
+const CARD_KINDS: DebtTransitionKind[] = ['worse', 'better', 'new', 'closed'];
+
+/** Đổi nhóm: xấu hơn, tốt hơn, và nhóm CIC cao hơn nhóm tự phân loại ở kỳ sau. */
+export const CHANGED_KINDS: DebtTransitionKind[] = ['worse', 'better', 'cic'];
 
 /**
  * So hai kỳ theo mã khách hàng. Một khách hàng có thể xuất hiện nhiều dòng: lấy nhóm cao nhất và cộng dư nợ.
- * Khách hàng giữ nguyên nhóm không đưa vào kết quả.
+ * Khách hàng giữ nguyên nhóm không đưa vào kết quả, trừ khi kỳ sau nhóm CIC cao hơn nhóm tự phân loại (loại "cic").
  */
 export function compareDebtReports(prev: DebtReport, next: DebtReport): DebtTransition[] {
   const before = aggregateByCustomer(prev.rows);
@@ -31,6 +38,8 @@ export function compareDebtReports(prev: DebtReport, next: DebtReport): DebtTran
     }
     if (old.group !== null && cur.group !== null && old.group !== cur.group) {
       result.push(make(cur.group > old.group ? 'worse' : 'better', code, old, cur));
+    } else if (cur.self !== null && cur.group !== null && cur.self < cur.group) {
+      result.push(make('cic', code, old, cur));
     }
   }
   for (const [code, old] of before) {
@@ -52,7 +61,7 @@ export interface TransitionSummary {
 }
 
 export function summarizeTransitions(list: DebtTransition[]): TransitionSummary[] {
-  return KIND_ORDER.map(kind => {
+  return CARD_KINDS.map(kind => {
     const items = list.filter(t => t.kind === kind);
     const debt = items.reduce((s, t) => s + (kind === 'closed' ? t.fromDebt : t.toDebt), 0);
     return { kind, count: items.length, debt };
@@ -110,6 +119,7 @@ function make(kind: DebtTransitionKind, code: string, old: CustomerAgg | null, c
     customerCode: code,
     customerName: (cur ?? old)?.name ?? '',
     fromGroup: old?.group ?? null,
+    toSelfGroup: cur?.self ?? null,
     toGroup: cur?.group ?? null,
     fromDebt: old?.debt ?? 0,
     toDebt: cur?.debt ?? 0,

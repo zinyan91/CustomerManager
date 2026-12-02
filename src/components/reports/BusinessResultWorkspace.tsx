@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react';
 import { Columns3, Eye, FileSpreadsheet, Pencil, Plus, RefreshCw, Save, Undo2, Users } from 'lucide-react';
+import { useConfirm } from '../../context/ConfirmContext';
 import type { BusinessResultController } from '../../hooks/useBusinessResultSheet';
 import { addDiffColumn, addRow, addValueColumn, periodColumns } from '../../lib/businessResult/sheet';
+import { todayIso } from '../../lib/utils';
+import { DateInput, dateToDisplay } from '../DateInput';
 import { Button } from '../ui/Button';
-import { Input, Select } from '../ui/Field';
+import { Input, Select, controlClass } from '../ui/Field';
 import { BusinessResultTable } from './BusinessResultTable';
 import { BusinessResultEditorsPanel } from './BusinessResultEditorsPanel';
 
@@ -20,10 +23,12 @@ const savedAtText = (iso: string) =>
 
 export function BusinessResultWorkspace({ ctrl }: Props) {
   const sectionRef = useRef<HTMLElement>(null);
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState<Adding>(null);
   const [showEditors, setShowEditors] = useState(false);
   const [label, setLabel] = useState('');
+  const [dateIso, setDateIso] = useState('');
   const [minuend, setMinuend] = useState('');
   const [subtrahend, setSubtrahend] = useState('');
 
@@ -44,16 +49,40 @@ export function BusinessResultWorkspace({ ctrl }: Props) {
   const openAdd = (kind: Adding) => {
     setAdding(kind);
     setLabel('');
+    setDateIso(kind === 'value' ? todayIso() : '');
     const last = periods[periods.length - 1]?.id ?? '';
     setMinuend(last);
     setSubtrahend(periods[periods.length - 2]?.id ?? last);
   };
+  const canConfirmAdd =
+    adding === 'value' ? Boolean(dateIso.trim()) : Boolean(label.trim() && minuend && subtrahend);
   const confirmAdd = () => {
+    if (adding === 'value') {
+      const displayDate = dateToDisplay(dateIso, 'dd/mm/yyyy').trim();
+      if (!displayDate) return;
+      ctrl.edit(s => addValueColumn(s, displayDate));
+      setAdding(null);
+      return;
+    }
     const name = label.trim();
     if (!name) return;
-    if (adding === 'value') ctrl.edit(s => addValueColumn(s, name));
     if (adding === 'diff' && minuend && subtrahend) ctrl.edit(s => addDiffColumn(s, name, minuend, subtrahend));
     setAdding(null);
+  };
+  const handleReload = async (force = false) => {
+    if (!force && ctrl.dirty) {
+      const ok = await confirm({
+        title: 'Tải lại dữ liệu mới nhất',
+        message: 'Bạn đang có thay đổi chưa lưu. Tải lại sẽ bỏ các thay đổi này và lấy bản mới nhất từ hệ thống.',
+        confirmText: 'Tải lại',
+        cancelText: 'Giữ lại',
+        tone: 'danger',
+      });
+      if (!ok) return;
+    }
+    setEditing(false);
+    setAdding(null);
+    await ctrl.reload();
   };
   const handleSave = async () => {
     const invalid = sectionRef.current?.querySelector<HTMLElement>('[data-kqkd-table] [aria-invalid="true"]');
@@ -119,6 +148,9 @@ export function BusinessResultWorkspace({ ctrl }: Props) {
               </Button>
             </>
           )}
+          <Button variant="secondary" loading={ctrl.loading} disabled={ctrl.saving} onClick={() => void handleReload()} leftIcon={<RefreshCw className="w-4 h-4" />}>
+            Làm mới
+          </Button>
           <Button variant="secondary" onClick={ctrl.exportExcel} leftIcon={<FileSpreadsheet className="w-4 h-4" />}>Xuất Excel</Button>
         </div>
       </div>
@@ -129,7 +161,7 @@ export function BusinessResultWorkspace({ ctrl }: Props) {
         <div role="alert" className="px-4 py-3 text-neg flex flex-wrap items-center gap-3">
           <span>{ctrl.actionError}</span>
           {ctrl.conflict && (
-            <Button size="sm" variant="secondary" onClick={() => void ctrl.reload()} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>Tải bản mới nhất</Button>
+            <Button size="sm" variant="secondary" onClick={() => void handleReload(true)} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>Tải bản mới nhất</Button>
           )}
         </div>
       )}
@@ -144,19 +176,31 @@ export function BusinessResultWorkspace({ ctrl }: Props) {
               className="flex flex-wrap items-end gap-2 ml-2"
               onSubmit={e => { e.preventDefault(); confirmAdd(); }}
             >
-              <label className="space-y-1 w-40">
-                <span className="block text-[11px] text-ink-muted">{adding === 'value' ? 'Tên cột (mốc ngày)' : 'Tên cột chênh lệch'}</span>
-                <Input autoFocus value={label} onChange={e => setLabel(e.target.value)} placeholder={adding === 'value' ? '26/10/2026' : '+/- tuần'} />
-              </label>
-              {adding === 'diff' && (
+              {adding === 'value' ? (
+                <div className="space-y-1 w-44">
+                  <label htmlFor="kqkd-new-col-date" className="block text-[11px] text-ink-muted">Tên cột (mốc ngày)</label>
+                  <DateInput
+                    id="kqkd-new-col-date"
+                    ariaLabel="Tên cột (mốc ngày)"
+                    format="dd/mm/yyyy"
+                    value={dateIso}
+                    onChange={setDateIso}
+                    className={controlClass()}
+                  />
+                </div>
+              ) : (
                 <>
-                  <label className="space-y-1 w-36">
+                  <label className="space-y-1 w-44">
+                    <span className="block text-[11px] text-ink-muted">Tên cột chênh lệch</span>
+                    <Input autoFocus value={label} onChange={e => setLabel(e.target.value)} placeholder="+/- tuần" />
+                  </label>
+                  <label className="space-y-1 w-48 sm:w-52">
                     <span className="block text-[11px] text-ink-muted">Từ mốc</span>
                     <Select value={subtrahend} onChange={e => setSubtrahend(e.target.value)}>
                       {periods.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
                     </Select>
                   </label>
-                  <label className="space-y-1 w-36">
+                  <label className="space-y-1 w-48 sm:w-52">
                     <span className="block text-[11px] text-ink-muted">Đến mốc</span>
                     <Select value={minuend} onChange={e => setMinuend(e.target.value)}>
                       {periods.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -164,7 +208,7 @@ export function BusinessResultWorkspace({ ctrl }: Props) {
                   </label>
                 </>
               )}
-              <Button size="sm" type="submit" disabled={!label.trim()}>Thêm</Button>
+              <Button size="sm" type="submit" disabled={!canConfirmAdd}>Thêm</Button>
               <Button size="sm" type="button" variant="ghost" onClick={() => setAdding(null)}>Bỏ</Button>
             </form>
           )}

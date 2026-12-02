@@ -102,11 +102,50 @@ describe('BusinessResultWorkspace', () => {
     const formTo = within(form).getByLabelText('Đến mốc') as HTMLSelectElement;
     expect(formFrom.value).toBe('c20261031');
     expect(formTo.value).toBe('c20261125');
+    expect(formFrom.closest('label')?.className).toContain('w-48');
+    expect(formTo.closest('label')?.className).toContain('w-48');
 
     fireEvent.change(within(form).getByLabelText('Tên cột chênh lệch'), { target: { value: 'Biến động mới' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Thêm' }));
 
     expect(screen.getAllByText('(18.217)').length).toBe(2);
+  });
+
+  it('thêm cột số liệu dùng DateInput tự định dạng ngày dd/mm/yyyy và có lịch chọn ngày', async () => {
+    render(<Harness />);
+    await screen.findByText('331.682');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa bảng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm cột số liệu' }));
+
+    const dateField = screen.getByLabelText('Tên cột (mốc ngày)') as HTMLInputElement;
+    expect(dateField.value).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
+    expect(screen.getByTitle('Chọn ngày')).toBeTruthy();
+
+    fireEvent.change(dateField, { target: { value: '' } });
+    fireEvent.change(dateField, { target: { value: '05122026' } });
+    expect(dateField.value).toBe('05/12/2026');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
+    expect(screen.getByRole('columnheader', { name: /05\/12\/2026/ })).toBeTruthy();
+  });
+
+  it('bấm nút Làm mới nạp lại số liệu mới từ người dùng khác mà không cần tải lại trang', async () => {
+    render(<Harness />);
+    await screen.findByText('331.682');
+
+    const updated = makeSheet();
+    updated.rows[0].values.c20261125 = 410_000;
+    h.fetchSheet.mockResolvedValueOnce({
+      sheet: updated,
+      version: 4,
+      updatedAt: '2026-12-02T09:00:00Z',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }));
+
+    expect(await screen.findByText('410.000')).toBeTruthy();
+    expect(h.fetchSheet).toHaveBeenCalledTimes(2);
   });
 
   it('bỏ bước Xong sửa: gõ số mới chưa cần blur rồi bấm Lưu là lưu thẳng và thoát chế độ sửa', async () => {

@@ -126,16 +126,16 @@ function ColumnHeader({ sheet, col, index, editing, onEdit }: { sheet: KqkdSheet
   const sources = sheet.columns.filter(c => c.kind === 'value');
   const periods = periodColumns(sheet);
   return (
-    <th className={`${thClass} min-w-[8.5rem]`}>
+    <th className={`${thClass} ${col.kind === 'diff' ? 'min-w-[13.5rem]' : 'min-w-[8.5rem]'}`}>
       <div className="space-y-1">
         <TextCell value={col.label} label={`Tên cột ${col.label}`} onCommit={v => onEdit(s => updateColumn(s, col.id, { label: v }))} className="text-center font-semibold" />
         {col.kind === 'diff' && (
-          <div className="flex items-center gap-0.5 font-normal">
-            <select aria-label="Từ mốc" value={col.subtrahend} onChange={e => onEdit(s => updateColumn(s, col.id, { subtrahend: e.target.value }))} className="w-full text-[10px] bg-surface border border-line/60 rounded">
+          <div className="flex items-center gap-1 font-normal">
+            <select aria-label="Từ mốc" value={col.subtrahend} onChange={e => onEdit(s => updateColumn(s, col.id, { subtrahend: e.target.value }))} className="w-full min-w-[6rem] px-1 py-0.5 text-[11px] bg-surface border border-line/60 rounded">
               {periods.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
             <span aria-hidden="true">→</span>
-            <select aria-label="Đến mốc" value={col.minuend} onChange={e => onEdit(s => updateColumn(s, col.id, { minuend: e.target.value }))} className="w-full text-[10px] bg-surface border border-line/60 rounded">
+            <select aria-label="Đến mốc" value={col.minuend} onChange={e => onEdit(s => updateColumn(s, col.id, { minuend: e.target.value }))} className="w-full min-w-[6rem] px-1 py-0.5 text-[11px] bg-surface border border-line/60 rounded">
               {periods.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
           </div>

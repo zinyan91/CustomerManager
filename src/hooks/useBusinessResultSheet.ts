@@ -67,6 +67,24 @@ export function useBusinessResultSheet() {
     () => Boolean(saved && draft && JSON.stringify(saved.sheet) !== JSON.stringify(draft)),
     [saved, draft]
   );
+  const dirtyRef = useRef(dirty);
+  const savingRef = useRef(saving);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+  useEffect(() => {
+    savingRef.current = saving;
+  }, [saving]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && !dirtyRef.current && !savingRef.current) {
+        void reload();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [reload]);
 
   /** Áp một thao tác sửa; thao tác báo lỗi (ví dụ xóa cột đang được tính) thì giữ nguyên bảng và hiện lỗi. */
   const edit = useCallback((fn: (s: KqkdSheet) => KqkdSheet) => {

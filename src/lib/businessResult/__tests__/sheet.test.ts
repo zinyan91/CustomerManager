@@ -3,8 +3,9 @@ import type { KqkdSheet } from '../../../types/businessResult';
 import { defaultKqkdSheet } from '../seed';
 import {
   addDiffColumn, addRow, addValueColumn, assertKqkdSheet, cellValue, formatKqkdNumber,
-  applyDefaultHidden, hiddenRowIds, moveColumn, parseKqkdInput, removeColumn, rowNumbers, setCell, visibleRows,
+  applyDefaultHidden, hiddenMainRowCount, hiddenRowIds, moveColumn, parseKqkdInput, removeColumn, rowNumbers, setCell, visibleRows,
 } from '../sheet';
+import { buildKqkdWorkbook } from '../exportXlsx';
 
 function valueAt(sheet: KqkdSheet, rowId: string, colId: string): number | null {
   const row = sheet.rows.find(r => r.id === rowId)!;
@@ -86,6 +87,25 @@ describe('ẩn dòng', () => {
     expect(out.rows.find(r => r.id === 'thuPhi')?.hidden).toBe(true);
     expect(out.rows.find(r => r.id === 'thuNhapDv')?.hidden).toBe(false);
     expect(applyDefaultHidden(out)).toBe(out);
+  });
+
+  it('tích "Hiện dòng đang ẩn": đủ mọi dòng, dòng ẩn được đánh số như dòng thường', () => {
+    const s = defaultKqkdSheet();
+    expect(hiddenMainRowCount(s)).toBe(3);
+    expect(visibleRows(s, { includeHidden: true })).toHaveLength(s.rows.length);
+    const shown = rowNumbers(s, { includeHidden: true });
+    const plain = rowNumbers(s);
+    expect(plain.get('thuPhi')).toBeNull();
+    expect(shown.get('thuPhi')).toBe(7);
+    expect(shown.get('thuPhiSoDep')).toBeNull();
+    expect(shown.get('loiNhuan')).toBe(plain.get('loiNhuan')! + 3);
+  });
+
+  it('bản xuất Excel chỉ có dòng ẩn khi tích "Hiện dòng đang ẩn"', () => {
+    const s = defaultKqkdSheet();
+    const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+    expect(text(buildKqkdWorkbook(s))).not.toContain('Thu bảo lãnh');
+    expect(text(buildKqkdWorkbook(s, { includeHidden: true }))).toContain('Thu bảo lãnh');
   });
 
   it('dữ liệu lưu có hidden sai kiểu thì báo lỗi', () => {

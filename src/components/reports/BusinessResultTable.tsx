@@ -10,6 +10,8 @@ import { fmtDecimals, parseDecimalNumber } from '../../lib/utils';
 interface Props {
   sheet: KqkdSheet;
   editing: boolean;
+  /** Hiện cả dòng đánh dấu Ẩn (mờ) và đánh số như dòng thường. */
+  showHidden?: boolean;
   onEdit: (fn: (s: KqkdSheet) => KqkdSheet) => void;
 }
 
@@ -179,11 +181,11 @@ function RowCells({ sheet, row, editing, onEdit }: { sheet: KqkdSheet; row: Kqkd
   );
 }
 
-export function BusinessResultTable({ sheet, editing, onEdit }: Props) {
-  const nums = rowNumbers(sheet);
+export function BusinessResultTable({ sheet, editing, showHidden = false, onEdit }: Props) {
+  const nums = rowNumbers(sheet, { includeHidden: showHidden });
   const hidden = hiddenRowIds(sheet);
-  // Khi sửa vẫn thấy dòng ẩn (mờ) để bật lại; khi xem thì bỏ hẳn.
-  const rows = editing ? sheet.rows : sheet.rows.filter(r => !hidden.has(r.id));
+  // Khi sửa hoặc khi tích "Hiện dòng đang ẩn" vẫn thấy dòng ẩn (mờ); còn lại thì bỏ hẳn.
+  const rows = editing || showHidden ? sheet.rows : sheet.rows.filter(r => !hidden.has(r.id));
   return (
     <div className="report-table-scroll bg-panel">
       <table data-kqkd-table className="table-fintech w-full text-xs">

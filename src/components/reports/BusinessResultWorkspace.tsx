@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Columns3, Eye, FileSpreadsheet, Pencil, Plus, RefreshCw, Save, Undo2, Users } from 'lucide-react';
 import { useConfirm } from '../../context/ConfirmContext';
 import type { BusinessResultController } from '../../hooks/useBusinessResultSheet';
-import { addDiffColumn, addRow, addValueColumn, periodColumns } from '../../lib/businessResult/sheet';
+import { addDiffColumn, addRow, addValueColumn, hiddenMainRowCount, periodColumns } from '../../lib/businessResult/sheet';
 import { todayIso } from '../../lib/utils';
 import { DateInput, dateToDisplay } from '../DateInput';
 import { Button } from '../ui/Button';
@@ -45,6 +45,7 @@ export function BusinessResultWorkspace({ ctrl }: Props) {
   const sheet = ctrl.sheet;
   const periods = periodColumns(sheet);
   const isEditing = editing && ctrl.canEdit;
+  const hiddenCount = hiddenMainRowCount(sheet);
 
   const openAdd = (kind: Adding) => {
     setAdding(kind);
@@ -120,6 +121,15 @@ export function BusinessResultWorkspace({ ctrl }: Props) {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {hiddenCount > 0 && (
+            <label
+              className="inline-flex items-center gap-1.5 text-xs text-ink-muted cursor-pointer select-none"
+              title="Hiện các dòng đã đánh dấu Ẩn trên bảng và trong bản xuất Excel. Không đổi dữ liệu đã lưu."
+            >
+              <input type="checkbox" checked={ctrl.showHidden} onChange={e => ctrl.setShowHidden(e.target.checked)} className="accent-accent" />
+              Hiện dòng đang ẩn ({hiddenCount})
+            </label>
+          )}
           {!ctrl.canEdit && (
             <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted"><Eye className="w-3.5 h-3.5" /> Chỉ xem</span>
           )}
@@ -215,7 +225,7 @@ export function BusinessResultWorkspace({ ctrl }: Props) {
         </div>
       )}
 
-      <BusinessResultTable sheet={sheet} editing={isEditing} onEdit={ctrl.edit} />
+      <BusinessResultTable sheet={sheet} editing={isEditing} showHidden={ctrl.showHidden && hiddenCount > 0} onEdit={ctrl.edit} />
     </section>
   );
 }

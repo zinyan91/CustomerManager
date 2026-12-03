@@ -31,6 +31,8 @@ export function useBusinessResultSheet() {
   const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
   const [isEditor, setIsEditor] = useState(false);
+  /** Ô "Hiện dòng đang ẩn": hiện cả dòng đánh dấu Ẩn trên bảng và bản xuất; chỉ đổi cách xem, không lưu. */
+  const [showHidden, setShowHidden] = useState(false);
   const seq = useRef(0);
   const draftRef = useRef<KqkdSheet | null>(null);
 
@@ -140,11 +142,11 @@ export function useBusinessResultSheet() {
     if (!draft) return;
     setActionError(null);
     try {
-      downloadBytes(buildKqkdWorkbook(draft), `Bao_Cao_Nhanh_KQKD_${todayIso()}.xlsx`, MIME_XLSX);
+      downloadBytes(buildKqkdWorkbook(draft, { includeHidden: showHidden }), `Bao_Cao_Nhanh_KQKD_${todayIso()}.xlsx`, MIME_XLSX);
     } catch (err) {
       setActionError(reportErrorMessage(err));
     }
-  }, [draft]);
+  }, [draft, showHidden]);
 
   // ---- Người được sửa (chỉ admin) ----
   const [editorIds, setEditorIds] = useState<string[]>([]);
@@ -193,7 +195,7 @@ export function useBusinessResultSheet() {
     sheet: draft,
     savedAt: saved?.updatedAt ?? null,
     neverSaved: saved?.version === null,
-    loading, error, actionError, conflict, saving, dirty, canEdit, isAdmin,
+    loading, error, actionError, conflict, saving, dirty, canEdit, isAdmin, showHidden, setShowHidden,
     reload, edit, save, discard, exportExcel, reportValidationError,
     editors: { ids: editorIds, users, loading: editorsLoading, error: editorsError, load: loadEditors, add: addEditor, remove: removeEditor },
   };

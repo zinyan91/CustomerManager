@@ -54,15 +54,26 @@ export function hiddenRowIds(sheet: KqkdSheet): Set<string> {
   return hidden;
 }
 
+/** includeHidden: người dùng tích "Hiện dòng đang ẩn", dòng ẩn được hiện và đánh số như dòng thường. */
+export interface KqkdViewOptions {
+  includeHidden?: boolean;
+}
+
 /** Các dòng hiển thị trên bảng xem và bản xuất. */
-export function visibleRows(sheet: KqkdSheet): KqkdRow[] {
+export function visibleRows(sheet: KqkdSheet, { includeHidden = false }: KqkdViewOptions = {}): KqkdRow[] {
+  if (includeHidden) return sheet.rows;
   const hidden = hiddenRowIds(sheet);
   return sheet.rows.filter(r => !hidden.has(r.id));
 }
 
+/** Số dòng chính đang đánh dấu ẩn (không tính dòng chi tiết ẩn theo). */
+export function hiddenMainRowCount(sheet: KqkdSheet): number {
+  return sheet.rows.filter(r => !r.sub && r.hidden === true).length;
+}
+
 /** STT của dòng chính đang hiện (1, 2, 3…); dòng chi tiết và dòng ẩn trả null. */
-export function rowNumbers(sheet: KqkdSheet): Map<string, number | null> {
-  const hidden = hiddenRowIds(sheet);
+export function rowNumbers(sheet: KqkdSheet, { includeHidden = false }: KqkdViewOptions = {}): Map<string, number | null> {
+  const hidden = includeHidden ? new Set<string>() : hiddenRowIds(sheet);
   const result = new Map<string, number | null>();
   let n = 0;
   for (const r of sheet.rows) result.set(r.id, r.sub || hidden.has(r.id) ? null : ++n);

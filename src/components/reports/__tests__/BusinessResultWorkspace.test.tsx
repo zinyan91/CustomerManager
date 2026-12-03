@@ -191,6 +191,35 @@ describe('BusinessResultWorkspace', () => {
     expect(screen.getByText('(18.217)')).toBeTruthy();
   });
 
+  it('ô "Hiện dòng đang ẩn" ở chế độ xem bật lại dòng ẩn và dòng con, không lưu gì', async () => {
+    const sheet = makeSheet();
+    sheet.rows.push(
+      { id: 'thuPhi', label: 'Thu phí', unit: 'Triệu đồng', sub: false, cumulative: true, hidden: true, values: {} },
+      { id: 'thuPhiQuay', label: 'Phí tại quầy', unit: 'Triệu đồng', sub: true, cumulative: true, values: {} },
+    );
+    h.fetchSheet.mockResolvedValue({ sheet, version: 3, updatedAt: '2026-11-25T10:00:00Z' });
+    render(<Harness />);
+    await screen.findByText('331.682');
+
+    expect(screen.queryByText('Thu phí')).toBeNull();
+    const toggle = screen.getByLabelText('Hiện dòng đang ẩn (1)') as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+
+    fireEvent.click(toggle);
+    expect(screen.getByText('Thu phí').closest('tr')?.className).toContain('opacity-45');
+    expect(screen.getByText('+ Phí tại quầy')).toBeTruthy();
+
+    fireEvent.click(toggle);
+    expect(screen.queryByText('Thu phí')).toBeNull();
+    expect(h.saveSheet).not.toHaveBeenCalled();
+  });
+
+  it('không có dòng ẩn thì không hiện ô "Hiện dòng đang ẩn"', async () => {
+    render(<Harness />);
+    await screen.findByText('331.682');
+    expect(screen.queryByText(/Hiện dòng đang ẩn/)).toBeNull();
+  });
+
   it('chặn lưu và báo lỗi nếu còn ô số liệu sai định dạng', async () => {
     render(<Harness />);
     await screen.findByText('331.682');

@@ -1,7 +1,7 @@
 import type { KqkdSheet } from '../../types/businessResult';
 import { buildXlsx, columnLetter, type XlsxCell, type XlsxStyle } from '../xlsxWriter';
 import { NUM_FMT_ACCOUNTING, ST } from '../reports/sheetStyles';
-import { cellValue, rowNumbers, visibleRows } from './sheet';
+import { cellValue, rowNumbers, visibleRows, type KqkdViewOptions } from './sheet';
 
 const NUM_FMT_1 = '#,##0.0;(#,##0.0);"-"';
 const NUM_FMT_2 = '#,##0.00;(#,##0.00);"-"';
@@ -19,11 +19,11 @@ function numberCell(v: number | null, computed: boolean, sub: boolean): XlsxCell
   return { value: v, numeric: true, style: { ...base, numFmt: numFmtFor(v) } };
 }
 
-/** Xuất bảng KQKD ra một sheet Excel: số tự tính ghi thành giá trị, ô tô nền xám nhạt. */
-export function buildKqkdWorkbook(sheet: KqkdSheet): Uint8Array {
+/** Xuất bảng KQKD ra một sheet Excel: số tự tính ghi thành giá trị, ô tô nền xám nhạt. Dòng ẩn chỉ có khi includeHidden. */
+export function buildKqkdWorkbook(sheet: KqkdSheet, view: KqkdViewOptions = {}): Uint8Array {
   const width = 3 + sheet.columns.length;
   const last = columnLetter(width - 1);
-  const nums = rowNumbers(sheet);
+  const nums = rowNumbers(sheet, view);
 
   const blank = (n: number): XlsxCell[] => Array.from({ length: n }, () => ({ value: '' }));
   const titleRow: XlsxCell[] = [{ value: sheet.title, style: { ...ST.title } }, ...blank(width - 1)];
@@ -40,7 +40,7 @@ export function buildKqkdWorkbook(sheet: KqkdSheet): Uint8Array {
     { value: 'ĐVT', style: ST.headerCenter },
     ...sheet.columns.map(c => ({ value: c.label, style: ST.headerCenter })),
   ];
-  const body = visibleRows(sheet).map((r): XlsxCell[] => [
+  const body = visibleRows(sheet, view).map((r): XlsxCell[] => [
     { value: nums.get(r.id) ?? '', numeric: nums.get(r.id) !== null, style: { ...ST.center, bold: !r.sub } },
     { value: r.sub ? `+ ${r.label}` : r.label, style: { ...ST.left, bold: !r.sub, italic: r.sub } },
     { value: r.unit, style: { ...ST.center, italic: r.sub } },

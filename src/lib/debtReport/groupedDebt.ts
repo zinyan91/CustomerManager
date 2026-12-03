@@ -1,5 +1,5 @@
 import type { DebtReport, GroupedDebtCustomer } from '../../types/debtReport';
-import { aggregateByCustomer, debtReportTotals } from './transitions';
+import { aggregateByCustomer } from './transitions';
 import type { DebtCell, DebtTable } from './tables';
 
 /**
@@ -58,8 +58,6 @@ export interface GroupedDebtBucket {
 export interface GroupedDebtSummary {
   byGroup: (GroupedDebtBucket & { group: number })[];
   total: GroupedDebtBucket;
-  /** Tổng dư nợ toàn kỳ (mọi nhóm), để tính tỷ trọng. */
-  portfolioDebt: number;
   /** Nợ xấu: nhóm 3–5. */
   bad: GroupedDebtBucket;
 }
@@ -75,7 +73,7 @@ function add(b: GroupedDebtBucket, c: GroupedDebtCustomer) {
   b.provision += c.provision;
 }
 
-export function summarizeGroupedDebt(list: GroupedDebtCustomer[], current: DebtReport): GroupedDebtSummary {
+export function summarizeGroupedDebt(list: GroupedDebtCustomer[]): GroupedDebtSummary {
   const total = emptyBucket();
   const bad = emptyBucket();
   const groups = new Map<number, GroupedDebtBucket>();
@@ -88,17 +86,17 @@ export function summarizeGroupedDebt(list: GroupedDebtCustomer[], current: DebtR
   return {
     byGroup: [...groups].sort(([a], [b]) => a - b).map(([group, b]) => ({ group, ...b })),
     total,
-    portfolioDebt: debtReportTotals(current.rows).totalDebt,
     bad,
   };
 }
 
-const share = (debt: number, portfolio: number) => (portfolio > 0 ? debt / portfolio : 0);
-
-/** Bảng tổng hợp theo nhóm; withStatus = có kỳ so sánh thì thêm cột hiện hữu / mới vào nhóm. */
+/**
+ * Bảng tổng hợp theo nhóm; withStatus = có kỳ so sánh thì thêm cột hiện hữu / mới vào nhóm.
+ * Tỷ lệ trên tổng dư nợ nằm ở bảng nhóm 1–5 dùng chung (groupShares.ts).
+ */
 export function buildGroupedSummaryTable(s: GroupedDebtSummary, withStatus: boolean): DebtTable {
   const line = (label: string | null, b: GroupedDebtBucket): DebtCell[] => [
-    label, b.count, ...(withStatus ? [b.existing, b.fresh] : []), b.debt, share(b.debt, s.portfolioDebt), b.provision,
+    label, b.count, ...(withStatus ? [b.existing, b.fresh] : []), b.debt, b.provision,
   ];
   const totals = line(null, s.total);
   return {
@@ -107,7 +105,6 @@ export function buildGroupedSummaryTable(s: GroupedDebtSummary, withStatus: bool
       { header: 'Số KH', kind: 'count' },
       ...(withStatus ? [{ header: 'Hiện hữu', kind: 'count' as const }, { header: 'Mới vào nhóm', kind: 'count' as const }] : []),
       { header: 'Dư nợ', kind: 'money' },
-      { header: 'Tỷ trọng trên tổng dư nợ', kind: 'percent' },
       { header: 'TLDP phải trích', kind: 'money', role: 'provision' },
     ],
     rows: s.byGroup.map(g => line(`Nhóm ${g.group}`, g)),

@@ -9,6 +9,7 @@ import {
   buildGroupedDebtTable, buildGroupedSummaryTable, filterGroupedDebt, GROUPED_DEBT_FILTER_LABELS, listGroupedDebt,
   summarizeGroupedDebt, type GroupedDebtFilter,
 } from '../lib/debtReport/groupedDebt';
+import { buildGroupSharesTable, debtGroupShares } from '../lib/debtReport/groupShares';
 import { buildDebtReportPrintHtml, buildDebtReportWorkbook, type DebtExportSection } from '../lib/debtReport/exportFiles';
 import { deleteDebtReportAPI, fetchDebtReportsAPI, saveDebtReportAPI, type StoredDebtReport } from '../lib/api/debtReportApi';
 import { MIME_XLSX } from '../lib/xlsxWriter';
@@ -146,7 +147,8 @@ export function useDebtReport() {
     return buildTransitionTable(shown, prevLabel, periodLabel(current.period));
   }, [transitions, transitionFilter, current, prevLabel]);
 
-  const groupedSummary = useMemo(() => (current ? summarizeGroupedDebt(groupedList, current) : null), [groupedList, current]);
+  const groupShares = useMemo(() => (current ? debtGroupShares(current.rows) : null), [current]);
+  const groupedSummary = useMemo(() => (current ? summarizeGroupedDebt(groupedList) : null), [groupedList, current]);
   const groupedSummaryTable = useMemo(
     () => (groupedSummary ? buildGroupedSummaryTable(groupedSummary, previous !== null) : null),
     [groupedSummary, previous],
@@ -165,6 +167,13 @@ export function useDebtReport() {
       title: `Báo cáo nợ ${label}${filterNote}`,
       table,
     }];
+    if (groupShares) {
+      list.push({
+        sheetName: `Ty le no nhom ${label.replace('/', '-')}`,
+        title: `Tỷ lệ nợ nhóm 1–5 ${label}`,
+        table: buildGroupSharesTable(groupShares),
+      });
+    }
     if (groupedSummaryTable) {
       const versus = prevLabel ? ` (so với ${prevLabel})` : '';
       list.push({
@@ -216,7 +225,7 @@ export function useDebtReport() {
     reports, period, setPeriod, comparePeriod, setComparePeriod, current, previous,
     filter, setFilter, query, setQuery, rows, table,
     transitions, summary, transitionFilter, setTransitionFilter, transitionTable,
-    groupedSummary, groupedSummaryTable, groupedTable, groupedFilter, setGroupedFilter,
+    groupShares, groupedSummary, groupedSummaryTable, groupedTable, groupedFilter, setGroupedFilter,
     loaded, loading, loadError, load, removing,
     importing, importErrors, importFiles, removeReport, actionError, exportExcel, exportPdf,
   };

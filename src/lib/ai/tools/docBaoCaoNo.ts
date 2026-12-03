@@ -1,5 +1,6 @@
 import type { DebtReport, DebtTransition } from '../../../types/debtReport';
 import { listGroupedDebt, summarizeGroupedDebt } from '../../debtReport/groupedDebt';
+import { debtGroupShares } from '../../debtReport/groupShares';
 import { CHANGED_KINDS, compareDebtReports, debtReportTotals, effectiveGroup, periodLabel, summarizeTransitions, TRANSITION_LABELS } from '../../debtReport/transitions';
 
 const MAX_LIST = 30;
@@ -21,16 +22,12 @@ function xuHuong(reports: DebtReport[]): string[] {
   return lines;
 }
 
-/** Phân bố theo nhóm nợ tham chiếu CIC của một kỳ. */
+/** Tỷ lệ nợ nhóm 1–5 của một kỳ, cùng cách tính với màn hình Báo cáo nợ (gộp theo KH). */
 function phanBoNhom(r: DebtReport): string[] {
-  const total = debtReportTotals(r.rows).totalDebt;
-  const lines = ['| Nhóm | Số KH | Dư nợ | Tỷ trọng |', '| --- | --- | --- | --- |'];
-  for (const g of [1, 2, 3, 4, 5]) {
-    const rows = r.rows.filter(x => (effectiveGroup(x) ?? 1) === g);
-    if (rows.length === 0) continue;
-    const debt = rows.reduce((s, x) => s + x.totalDebt, 0);
-    lines.push(`| ${g} | ${rows.length} | ${so(debt)} | ${tyLe(debt, total)} |`);
-  }
+  const s = debtGroupShares(r.rows);
+  const lines = ['| Nhóm | Số KH | Dư nợ | Tỷ lệ trên tổng dư nợ |', '| --- | --- | --- | --- |'];
+  for (const g of s.groups) lines.push(`| ${g.group} | ${g.count} | ${so(g.debt)} | ${tyLe(g.debt, s.debt)} |`);
+  lines.push(`| Tổng | ${s.count} | ${so(s.debt)} | ${tyLe(s.debt, s.debt)} |`);
   return lines;
 }
 
@@ -87,7 +84,7 @@ export function dinhDangBaoCaoNoChoAi(reports: DebtReport[], tuKhoa = ''): strin
 
   const grouped = listGroupedDebt(latest, prev);
   if (grouped.length > 0) {
-    const s = summarizeGroupedDebt(grouped, latest);
+    const s = summarizeGroupedDebt(grouped);
     const so2 = prev ? ` (so với ${periodLabel(prev.period)}: hiện hữu = kỳ đó đã nợ nhóm 2–5; mới vào nhóm = kỳ đó nhóm 1 hoặc chưa có)` : '';
     lines.push('', `#### Khách hàng nợ nhóm 2–5 kỳ ${periodLabel(latest.period)}${so2}`);
     lines.push(`- Tổng: **${s.total.count} KH**, dư nợ ${so(s.total.debt)}${prev ? `; hiện hữu ${s.total.existing} KH, mới vào nhóm ${s.total.fresh} KH` : ''}; ${s.total.cic} KH bị xếp nhóm theo CIC (nhóm CIC cao hơn nhóm tự phân loại, do nợ ở TCTD khác).`);

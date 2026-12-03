@@ -9,6 +9,7 @@ import type { StoredDebtReport } from '../../lib/api/debtReportApi';
 import { Input, Select } from '../ui/Field';
 import { DebtTableView } from './DebtTableView';
 import { DebtGroupedPanel } from './DebtGroupedPanel';
+import { DebtGroupSharesStrip } from './DebtGroupSharesStrip';
 import { DebtTransitionPanel } from './DebtTransitionPanel';
 import { segmentClass } from './segmentClass';
 
@@ -112,6 +113,7 @@ export function DebtReportWorkspace({ ctrl }: Props) {
         </div>
       ) : (
         <>
+          {ctrl.groupShares && <DebtGroupSharesStrip shares={ctrl.groupShares} />}
           <div role="tablist" aria-label="Phần báo cáo nợ" className="flex flex-wrap items-center gap-1 px-4 py-2 bg-surface">
             <button type="button" role="tab" aria-selected={view === 'list'} onClick={() => setView('list')} className={segmentClass(view === 'list')}>
               Danh sách nợ {periodLabel(current.period)}

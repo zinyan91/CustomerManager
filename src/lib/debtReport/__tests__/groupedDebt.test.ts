@@ -55,20 +55,19 @@ describe('listGroupedDebt', () => {
 });
 
 describe('summarizeGroupedDebt', () => {
-  it('cộng số KH, hiện hữu, mới, dư nợ, TLDP theo từng nhóm; tỷ trọng trên tổng dư nợ kỳ', () => {
-    const s = summarizeGroupedDebt(listGroupedDebt(t11, t10), t11);
+  it('cộng số KH, hiện hữu, mới, dư nợ, TLDP theo từng nhóm', () => {
+    const s = summarizeGroupedDebt(listGroupedDebt(t11, t10));
     expect(s.byGroup.map(g => [g.group, g.count, g.existing, g.fresh, g.debt])).toEqual([
       [2, 2, 1, 1, 500],
       [3, 1, 1, 0, 90],
       [5, 1, 0, 1, 70],
     ]);
     expect(s.total).toMatchObject({ count: 4, existing: 2, fresh: 2, cic: 2, debt: 660 });
-    expect(s.portfolioDebt).toBe(1659);
     expect(s.bad).toMatchObject({ count: 2, debt: 160 });
   });
 
   it('bảng tổng hợp có hàng TỔNG CỘNG cộng cả số KH', () => {
-    const t = buildGroupedSummaryTable(summarizeGroupedDebt(listGroupedDebt(t11, t10), t11), true);
+    const t = buildGroupedSummaryTable(summarizeGroupedDebt(listGroupedDebt(t11, t10)), true);
     expect(t.rows.map(r => r[0])).toEqual(['Nhóm 2', 'Nhóm 3', 'Nhóm 5']);
     expect(t.totals.slice(1, 5)).toEqual([4, 2, 2, 660]);
   });

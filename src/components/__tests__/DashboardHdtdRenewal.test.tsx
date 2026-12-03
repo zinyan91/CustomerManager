@@ -16,6 +16,8 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('../../lib/api', () => api);
 vi.mock('../../context/ConfirmContext', () => ({ useConfirm: () => vi.fn() }));
+// Dashboard cá nhân: không phải trưởng team, không tải báo cáo đơn vị
+vi.mock('../../hooks/useLeaderReports', () => ({ useLeaderReports: () => ({ isLeader: false, reports: null, loading: false, reload: vi.fn() }) }));
 
 import { DashboardView } from '../views/DashboardView';
 

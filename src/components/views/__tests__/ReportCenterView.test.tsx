@@ -1,14 +1,22 @@
 ﻿// @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
-import { ReportCenterView } from '../ReportCenterView';
+import { MemoryRouter } from 'react-router';
+import { ReportCenterView as View } from '../ReportCenterView';
 import { loadAlertSnapshot } from '../../../lib/reports/alertLoader';
+
+const ReportCenterView = () => <MemoryRouter><View /></MemoryRouter>;
 vi.mock('../../../lib/reports/alertLoader',()=>({loadAlertSnapshot:vi.fn()}));
+vi.mock('../../../context/AuthContext',()=>({useAuth:()=>({user:{id:'u1'},role:'user',isAdmin:false,can:()=>true})}));
 const fixture={today:'2026-10-20',customers:[],contracts:[],creditContracts:[],collaterals:[],paidPrincipalMap:{},periods:[]};
 beforeEach(()=>{vi.mocked(loadAlertSnapshot).mockReset().mockResolvedValue(fixture);});
 afterEach(cleanup);
 
 describe('ReportCenterView', () => {
+  it('mở thẳng tab theo ?tab= (dashboard trưởng team bấm Xem chi tiết)', () => {
+    render(<MemoryRouter initialEntries={['/tools/reports?tab=disbursement']}><View /></MemoryRouter>);
+    expect(screen.getByRole('tab',{name:'Thu nợ giải ngân'}).getAttribute('aria-selected')).toBe('true');
+  });
   it('có hai nhóm ngang, bốn cảnh báo và không có sidebar báo cáo lặp', async () => {
     const {container}=render(<ReportCenterView />);
     expect(screen.getByRole('tab',{name:'Theo dõi đến hạn'}).getAttribute('aria-selected')).toBe('true');

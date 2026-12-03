@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { BarChart3 } from 'lucide-react';
 import { useAlertReports } from '../../hooks/useAlertReports';
 import { useReportCenterController } from '../../hooks/useReportCenterController';
@@ -33,11 +34,15 @@ function BusinessResultTab() {
 }
 
 export function ReportCenterView() {
-  const [tab, setTab] = useState<ReportTab>('alerts');
-  const [kqkdOpened, setKqkdOpened] = useState(false);
+  // Tab đang mở nằm trên URL (?tab=debt) để dashboard mở thẳng đúng báo cáo
+  const [params, setParams] = useSearchParams();
+  const fromUrl = TABS.find(t => t.id === params.get('tab'))?.id ?? 'alerts';
+  const [tab, setTab] = useState<ReportTab>(fromUrl);
+  const [kqkdOpened, setKqkdOpened] = useState(fromUrl === 'kqkd');
   const selectTab = (next: ReportTab) => {
     setTab(next);
     if (next === 'kqkd') setKqkdOpened(true);
+    setParams(next === 'alerts' ? {} : { tab: next }, { replace: true });
   };
   const alerts = useAlertReports();
   const summary = useReportCenterController();

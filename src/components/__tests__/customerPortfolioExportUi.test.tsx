@@ -62,7 +62,7 @@ describe('Nút xuất danh mục đang vay chuyển về báo cáo', () => {
   });
   it('tab Danh mục đang vay xuất đúng nhóm nợ đang chọn',async()=>{
     const user=userEvent.setup();
-    render(<ReportCenterView />);
+    render(<MemoryRouter><ReportCenterView /></MemoryRouter>);
     await user.click(screen.getByRole('tab',{name:'Danh mục đang vay'}));
     await user.click(await screen.findByRole('button',{name:'Nhóm 1'}));
     await user.click(screen.getByRole('button',{name:'Xuất Excel'}));

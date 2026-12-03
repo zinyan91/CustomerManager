@@ -33,6 +33,8 @@ import { DueSectionPanel, dueBadgeClass, dueBadgeText } from '../dashboard/DueSe
 import { DashboardSummaryKpis } from '../dashboard/DashboardSummaryKpis';
 import { ErrorState } from '../ui/FeedbackStates';
 import { DashboardPortfolioStructure } from '../dashboard/DashboardPortfolioStructure';
+import { DashboardLeaderReports } from '../dashboard/DashboardLeaderReports';
+import { useLeaderReports } from '../../hooks/useLeaderReports';
 import type { ColumnDef } from '../ui/DataTable';
 import { appraisalTone, hdtdEndTone, type PortfolioTone } from '../../lib/reports/portfolioTone';
 
@@ -45,6 +47,7 @@ const STATUS_TONE_CLASS: Record<PortfolioTone, string> = {
 export const DashboardView: React.FC = () => {
   const { toast, show, dismiss } = useToast();
   const navigate = useNavigate();
+  const leader = useLeaderReports();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [collaterals, setCollaterals] = useState<Collateral[]>([]);
   const [contracts, setContracts] = useState<LoanContract[]>([]);
@@ -589,6 +592,9 @@ export const DashboardView: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Trưởng team và admin: số kỳ mới nhất của ba báo cáo đơn vị */}
+      {leader.isLeader && <DashboardLeaderReports reports={leader.reports} loading={leader.loading} onReload={() => void leader.reload()} />}
 
       {/* 1. Tầng Vĩ Mô: Top 5 Thẻ KPI Bento */}
       <DashboardSummaryKpis

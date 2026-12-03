@@ -1,5 +1,5 @@
 import { fmtDate, parseAnyDate } from './utils';
-import { formatMoneyWith, formatMoneyTextWith, formatQuantityWith } from './formatSettings';
+import { formatMoneyWith, formatMoneyTextWith, formatQuantityWith, parseMoneyWith } from './formatSettings';
 import { moneyTextToWords, moneyToVietnameseWords } from './numberToWords';
 import type { TemplateType } from '../types/documents';
 import type { SaleItem, ConstItem, PaymentStageItem } from '../types/documents';
@@ -1200,7 +1200,7 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
       }));
       const total = items.reduce((sum, item) => sum + (item.quantity * item.price), 0);
       const loanAmount = constStage2Amount
-        ? Number(String(constStage2Amount).replace(/[^\d.-]/g, '')) || Math.round(total * 0.8)
+        ? parseMoneyWith(constStage2Amount) || Math.round(total * 0.8)
         : Math.round(total * 0.8);
 
       return buildEstimateDocHtml({

@@ -2,11 +2,11 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { fetchCollateralsAPI, fetchCustomersAPI, saveCollateralAPI, deleteCollateralAPI, fetchMortgageContractsAPI, fetchContractsAPI, fetchAllCreditContractsAPI } from '../lib/api';
 import { archivedCustomerIdSet, filterActiveCustomers, isCustomerArchived } from '../lib/customerStatus';
 import { buildCollateralUsage, displayAppraisalStatus } from '../lib/collateralUsage';
-import { parseAnyDate, fmtDate, parseMoneyInput, formatMoneyInput, todayIso } from '../lib/utils';
+import { fmtDate, parseMoneyInput, formatMoneyInput, todayIso } from '../lib/utils';
 import { useSelectedCustomerId } from './useSelectedCustomerId';
 import {
   defaultLtvForAssetType, getEffectiveLtv, isRestrictedAsset, collateralValue,
-  maxLoanFromCollateral, totalUsableCapacity,
+  maxLoanFromCollateral, totalUsableCapacity, appraisalExpiryDate,
 } from '../lib/collateralMath';
 import type { Collateral, CreditContract, Customer, LoanContract, MortgageContract } from '../types';
 import { mortgagesOfCollateral } from '../lib/mortgageContract';
@@ -90,14 +90,8 @@ export function useCollateralController() {
 
   useEffect(() => {
     if (inputAppraisalDate && inputAppraisalTenorMonths) {
-      const parsed = parseAnyDate(inputAppraisalDate);
-      if (parsed) {
-        const d = new Date(parsed.year, parsed.month - 1 + Number(inputAppraisalTenorMonths), parsed.day);
-        const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const dd = String(d.getDate()).padStart(2, '0');
-        setInputAppraisalExpiryDate(fmtDate(`${yyyy}-${mm}-${dd}`));
-      }
+      const expiry = appraisalExpiryDate({ AppraisalDate: inputAppraisalDate, AppraisalTenorMonths: Number(inputAppraisalTenorMonths) });
+      if (expiry) setInputAppraisalExpiryDate(fmtDate(expiry));
     } else {
       setInputAppraisalExpiryDate('');
     }
@@ -190,14 +184,7 @@ export function useCollateralController() {
 
     let expiryDateIso: string | null = null;
     if (inputAppraisalDate && inputAppraisalTenorMonths) {
-      const parsed = parseAnyDate(inputAppraisalDate);
-      if (parsed) {
-        const d = new Date(parsed.year, parsed.month - 1 + Number(inputAppraisalTenorMonths), parsed.day);
-        const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const dd = String(d.getDate()).padStart(2, '0');
-        expiryDateIso = `${yyyy}-${mm}-${dd}`;
-      }
+      expiryDateIso = appraisalExpiryDate({ AppraisalDate: inputAppraisalDate, AppraisalTenorMonths: Number(inputAppraisalTenorMonths) });
     }
 
     setLoading(true);

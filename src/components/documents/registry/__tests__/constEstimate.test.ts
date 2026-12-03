@@ -98,3 +98,21 @@ it('supports switching between landscape (default) and portrait orientation', ()
   expect(htmlPortrait).toContain('size: A4 portrait');
 });
 
+
+it('mẫu dự toán: không ghi số tiền vay thì lấy 80% tổng dự toán, không lấy tổng giá trị nhập ở thông tin chung', () => {
+  const common = sampleCommon();
+  common.totalAmount = '5000';
+  const html = constEstimateTemplate.buildHtml(common, sampleSpecific);
+  expect(html).toContain((Math.round(36.5 * 6000000 * 0.8)).toLocaleString('vi-VN'));
+  expect(html).not.toMatch(/>5\.000</);
+});
+
+it('mẫu cũ: đọc đúng "Thanh toán Đợt 2" có dấu chấm phân cách', () => {
+  const html = buildDocumentHtml('const_estimate', {
+    ...baseDraft(),
+    constStage2Amount: '150.000.000',
+    constItems: sampleCommon().items as any,
+  });
+  expect(html).toContain('150.000.000');
+  expect(html).not.toContain((Math.round(36.5 * 6000000 * 0.8)).toLocaleString('vi-VN'));
+});

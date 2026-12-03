@@ -30,13 +30,6 @@ export const defaultEstimateSpecific: EstimateSpecific = {
   orientation: 'landscape',
 };
 
-function parseNum(val: unknown): number {
-  if (typeof val === 'number') return val;
-  if (!val) return 0;
-  const s = String(val).replace(/[^\d.-]/g, '');
-  return Number(s) || 0;
-}
-
 export function estimateToLegacyParams(common: DossierCommon, s: EstimateSpecific): DocumentDraft {
   return {
     ...baseDraft(),
@@ -73,9 +66,7 @@ export const constEstimateTemplate: DocTemplate<EstimateSpecific> = {
   buildHtml: (common: DossierCommon, s: EstimateSpecific = defaultEstimateSpecific) => {
     const items = resolveItems(common);
     const total = items.reduce((sum, item) => sum + (item.quantity * item.price), 0);
-    const loanAmount = s.loanAmount !== undefined && s.loanAmount > 0
-      ? s.loanAmount
-      : (common?.totalAmount ? parseNum(common.totalAmount) : Math.round(total * 0.8));
+    const loanAmount = s.loanAmount !== undefined && s.loanAmount > 0 ? s.loanAmount : Math.round(total * 0.8);
 
     return buildEstimateDocHtml({
       sheetTitle: s.sheetTitle || 'BẢNG DỰ TOÁN CÔNG TRÌNH SỬA CHỮA CHI TIẾT',
@@ -94,9 +85,7 @@ export const constEstimateTemplate: DocTemplate<EstimateSpecific> = {
   buildXlsx: (common: DossierCommon, s: EstimateSpecific = defaultEstimateSpecific) => {
     const items = resolveItems(common);
     const total = items.reduce((sum, item) => sum + (item.quantity * item.price), 0);
-    const loanAmount = s.loanAmount !== undefined && s.loanAmount > 0
-      ? s.loanAmount
-      : (common?.totalAmount ? parseNum(common.totalAmount) : Math.round(total * 0.8));
+    const loanAmount = s.loanAmount !== undefined && s.loanAmount > 0 ? s.loanAmount : Math.round(total * 0.8);
 
     return buildEstimateXlsx({
       sheetTitle: s.sheetTitle || 'BẢNG DỰ TOÁN CÔNG TRÌNH SỬA CHỮA CHI TIẾT',

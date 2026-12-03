@@ -1,31 +1,10 @@
-export const MIME_XLS = 'application/vnd.ms-excel;charset=utf-8';
+import { downloadTextFile } from './download';
 
-export function downloadTextFile(content: string, fileName: string, mimeType: string): void {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
+export { downloadTextFile, downloadBytes } from './download';
+export const MIME_XLS = 'application/vnd.ms-excel;charset=utf-8';
 
 export function downloadXls(html: string, fileName: string): void {
   downloadTextFile(html, fileName, MIME_XLS);
-}
-
-export function downloadBytes(bytes: Uint8Array, fileName: string, mimeType: string): void {
-  const blob = new Blob([bytes as unknown as BlobPart], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
 }
 
 export function xlsShell(title: string, subtitle: string, tableHtml: string, note?: string): string {

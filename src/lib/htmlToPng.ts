@@ -1,3 +1,4 @@
+export { downloadBlob } from './download';
 export const MM_TO_PX = 96 / 25.4;
 
 export const A4_PORTRAIT_PX = { width: 794, height: 1123 };
@@ -107,13 +108,3 @@ export async function renderHtmlToPngBlob(options: HtmlToPngOptions): Promise<Bl
   });
 }
 
-export function downloadBlob(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}

@@ -1,3 +1,4 @@
+import { foldVi } from '../textFold';
 import type { DisbursementRow } from '../../types/disbursementReport';
 import type { DebtCell, DebtTable } from '../debtReport/tables';
 import { officerName, type OfficerNames } from './officers';
@@ -17,7 +18,7 @@ export const NO_OFFICER = '(Chưa gán)';
 /** Tất toán trong kỳ: đầu kỳ còn dư nợ, cuối kỳ hết. */
 export const isSettled = (r: DisbursementRow) => r.openingBalance > 0 && r.closingBalance <= 0;
 
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
+const fold = foldVi;
 
 /**
  * File để trống MANV_QLTK ở khoản mới giải ngân. Khách hàng đó có khoản khác trong cùng kỳ và mọi khoản đó do đúng

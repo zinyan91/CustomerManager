@@ -1,3 +1,4 @@
+import { downloadBlob } from './download';
 import type { ZipSinkMode } from './dispatch/folderZipPlan';
 
 interface SaveFileHandle {
@@ -24,14 +25,7 @@ function memorySink(fileName: string): WritableStream<Uint8Array> {
     },
     close() {
       // Đóng = chốt tệp: tạo Blob rồi kích hoạt tải xuống
-      const url = URL.createObjectURL(new Blob(chunks as BlobPart[], { type: 'application/zip' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      downloadBlob(new Blob(chunks as BlobPart[], { type: 'application/zip' }), fileName);
     },
   });
 }

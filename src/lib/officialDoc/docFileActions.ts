@@ -1,25 +1,11 @@
+import { downloadBlob } from '../download';
 import type { OfficialDocFile } from '../../types/officialDoc';
 import { fetchDocFileBlob } from './docFiles';
 import { zipBlobs } from './formBundle';
 
-const REVOKE_AFTER_MS = 60_000;
-
-const keepUrlAlive = (url: string) => setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
-
-function saveBlob(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  keepUrlAlive(url);
-}
-
 /** Tải tệp từ Kho về máy. Ném lỗi tiếng Việt khi hỏng. */
 export async function downloadDocFile(file: OfficialDocFile): Promise<void> {
-  saveBlob(await fetchDocFileBlob(file), file.name);
+  downloadBlob(await fetchDocFileBlob(file), file.name);
 }
 
 /**
@@ -29,6 +15,6 @@ export async function downloadDocFile(file: OfficialDocFile): Promise<void> {
 export async function downloadDocFilesZip(files: OfficialDocFile[], zipName: string): Promise<void> {
   const inputs = [];
   for (const file of files) inputs.push({ name: file.name, blob: await fetchDocFileBlob(file) });
-  saveBlob(await zipBlobs(inputs), zipName);
+  downloadBlob(await zipBlobs(inputs), zipName);
 }
 

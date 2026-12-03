@@ -1,16 +1,8 @@
+import { foldVi } from '../textFold';
 import type { BlogPost } from './types';
 
-function stripAccents(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase();
-}
-
 export function toBlogSlug(title: string): string {
-  const base = stripAccents(title)
+  const base = foldVi(title)
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 72);
@@ -35,13 +27,13 @@ export function filterBlogPosts(
   query: string,
   category: string,
 ): BlogPost[] {
-  const tokens = stripAccents(query.trim()).split(/\s+/).filter(Boolean);
+  const tokens = foldVi(query.trim()).split(/\s+/).filter(Boolean);
   const cat = category.trim();
   return [...posts]
     .filter((p) => (!cat || cat === 'all' ? true : p.category === cat))
     .filter((p) => {
       if (tokens.length === 0) return true;
-      const hay = stripAccents(`${p.title} ${p.summary} ${p.category} ${p.tags.join(' ')} ${p.authorName}`);
+      const hay = foldVi(`${p.title} ${p.summary} ${p.category} ${p.tags.join(' ')} ${p.authorName}`);
       return tokens.every((t) => hay.includes(t));
     })
     .sort((a, b) => {

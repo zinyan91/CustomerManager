@@ -1,12 +1,8 @@
+import { foldSearch } from '../textFold';
+
 /** Chữ thường, bỏ dấu tiếng Việt (đ thành d), gộp khoảng trắng. Giữ nguyên / và - của số hiệu. */
 export function normalizeSearch(input: string): string {
-  return input
-    .replace(/[đĐ]/g, 'd')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
+  return foldSearch(input);
 }
 
 export function searchTokens(input: string): string[] {

@@ -1,3 +1,4 @@
+import { foldSearch } from './textFold';
 import rawData from '../data/mdsdv.json';
 
 export interface MdsdvSectorRaw {
@@ -45,17 +46,7 @@ export const MDSDV_VERSION = data.version;
 
 const overdraftCodeSet = new Set(data.overdraftCodes);
 
-export function normalizeVi(value?: string | null): string {
-  if (!value) return '';
-  return value
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+export const normalizeVi = foldSearch;
 
 function buildEntry(sector: MdsdvSectorRaw, detailCode: string, purposeName: string): MdsdvEntry {
   const code = sector.c5 + detailCode;

@@ -1,3 +1,4 @@
+import { foldVi } from '../textFold';
 import type { DebtReport, DebtReportRow, DebtTransition, DebtTransitionKind } from '../../types/debtReport';
 
 /** Nhóm nợ dùng để so sánh: nhóm tham chiếu CIC (nhóm cuối cùng để trích lập), thiếu thì lấy nhóm tự phân loại. */
@@ -167,9 +168,7 @@ export function debtReportTotals(rows: DebtReportRow[]): DebtReportTotals {
   }), { totalDebt: 0, provisionThisMonth: 0, provisionLastMonth: 0, provisionDelta: 0 });
 }
 
-function foldText(s: string): string {
-  return s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
-}
+const foldText = foldVi;
 
 /** "2026-11-30" → "T11/2026". */
 export function periodLabel(iso: string): string {

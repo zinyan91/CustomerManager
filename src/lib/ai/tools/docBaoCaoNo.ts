@@ -1,3 +1,4 @@
+import { foldVi } from '../../textFold';
 import type { DebtReport, DebtTransition } from '../../../types/debtReport';
 import { listGroupedDebt, summarizeGroupedDebt } from '../../debtReport/groupedDebt';
 import { debtGroupShares } from '../../debtReport/groupShares';
@@ -7,7 +8,7 @@ const MAX_LIST = 30;
 
 const so = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 0 });
 const tyLe = (a: number, b: number) => (b > 0 ? `${((a / b) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%` : '—');
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase().trim();
+const fold = (s: string) => foldVi(s).trim();
 const nhom = (g: number | null) => (g === null ? '—' : String(g));
 
 /** Diễn biến các kỳ: số KH, dư nợ, dư nợ nhóm 2 và nhóm 3–5 (nợ xấu), TLDP phải trích. */

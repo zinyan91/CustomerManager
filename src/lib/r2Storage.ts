@@ -6,6 +6,8 @@
  *                 với ưu điểm 0 USD Egress Fee và phân phối siêu tốc qua Cloudflare CDN.
  */
 
+import { stripDiacritics } from './textFold';
+
 export interface R2Config {
   publicUrl: string;
   bucketName: string;
@@ -30,11 +32,7 @@ export function buildR2ObjectKey(
   entityId: string,
   filename: string
 ): string {
-  const normalized = filename
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
+  const normalized = stripDiacritics(filename)
     .trim()
     .replace(/\s+/g, '_')
     .replace(/[^a-zA-Z0-9._-]/g, '');

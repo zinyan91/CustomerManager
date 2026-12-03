@@ -1,3 +1,4 @@
+import { foldVi } from '../../textFold';
 import type { DisbursementReport, DisbursementRow } from '../../../types/disbursementReport';
 import { periodLabel } from '../../debtReport/transitions';
 import {
@@ -8,7 +9,7 @@ import { officerName, type OfficerNames } from '../../disbursementReport/officer
 const MAX_LIST = 30;
 
 const so = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 0 });
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase().trim();
+const fold = (s: string) => foldVi(s).trim();
 const ngay = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : '—');
 
 const HEAD = '| Mã KH | Tên KH | Dư nợ đầu kỳ | Giải ngân | Thu nợ | Dư nợ cuối kỳ | Ngày mở | Ngày đáo hạn | Loại vay | Cán bộ QL |';

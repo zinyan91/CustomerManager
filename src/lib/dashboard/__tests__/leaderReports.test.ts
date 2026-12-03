@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { debtHighlight, disbursementHighlight, filterDebtCustomers } from '../leaderReports';
+import { debtHighlight, disbursementHighlight } from '../leaderReports';
 import type { DebtReport, DebtReportRow } from '../../../types/debtReport';
 import type { DisbursementReport, DisbursementRow } from '../../../types/disbursementReport';
 
@@ -10,38 +10,14 @@ const debtRow = (code: string, group: number | null, debt: number): DebtReportRo
 const debtReport = (period: string, rows: DebtReportRow[]): DebtReport => ({ period, fileName: 'x.xlsx', rows });
 
 describe('debtHighlight', () => {
-  it('lấy kỳ mới nhất dù danh sách không theo thứ tự, so với kỳ ngay trước', () => {
+  it('lấy tỷ lệ nhóm của kỳ mới nhất dù danh sách không theo thứ tự; chưa có kỳ nào thì null', () => {
     const h = debtHighlight([
       debtReport('2026-11-30', [debtRow('A', 1, 600), debtRow('B', 3, 400), debtRow('C', null, 50), debtRow('D', null, 0)]),
       debtReport('2026-10-31', [debtRow('A', 1, 600), debtRow('B', 1, 400)]),
     ])!;
     expect(h.period).toBe('2026-11-30');
-    expect(h.previousPeriod).toBe('2026-10-31');
     expect(h.shares.groups.find(g => g.group === 3)!.share).toBeCloseTo(400 / 1050);
-    // Nhóm cao trước; trống nhóm mà còn dư nợ là nhóm 1; tất toán (dư nợ 0, trống nhóm) bỏ
-    expect(h.customers.map(c => [c.code, c.group, c.prevGroup, c.worse])).toEqual([
-      ['B', 3, 1, true], ['A', 1, 1, false], ['C', 1, null, false],
-    ]);
-  });
-
-  it('mới một kỳ thì không có nhóm kỳ trước; chưa có kỳ nào thì null', () => {
-    const h = debtHighlight([debtReport('2026-11-30', [debtRow('A', 2, 100)])])!;
-    expect(h.previousPeriod).toBeNull();
-    expect(h.customers[0]).toMatchObject({ prevGroup: undefined, worse: false });
     expect(debtHighlight([])).toBeNull();
-  });
-});
-
-describe('filterDebtCustomers', () => {
-  const rows = debtHighlight([
-    debtReport('2026-11-30', [debtRow('111', 1, 10), debtRow('222', 2, 20), debtRow('333', 3, 30)]),
-    debtReport('2026-10-31', [debtRow('111', 1, 10), debtRow('222', 1, 20), debtRow('333', 3, 30)]),
-  ])!.customers.map(c => (c.code === '222' ? { ...c, name: 'Nguyễn Văn Đức' } : c));
-  it('lọc theo nhóm, chuyển nhóm xấu hơn, và tìm tên không dấu', () => {
-    expect(filterDebtCustomers(rows, 3, '').map(r => r.code)).toEqual(['333']);
-    expect(filterDebtCustomers(rows, 'worse', '').map(r => r.code)).toEqual(['222']);
-    expect(filterDebtCustomers(rows, 'all', 'van duc').map(r => r.code)).toEqual(['222']);
-    expect(filterDebtCustomers(rows, 'all', '11').map(r => r.code)).toEqual(['111']);
   });
 });
 

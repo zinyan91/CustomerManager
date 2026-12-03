@@ -1,34 +1,38 @@
 import React from 'react';
-import { FileText, ShieldAlert } from 'lucide-react';
-
-interface LoanMethodStat {
-  method: string;
-  count: number;
-  amount: number;
-  isGrantedLimit?: boolean;
-}
-
-interface DebtGroupStat {
-  group: number;
-  count: number;
-  amount: number;
-}
+import { ArrowRight, FileText, ShieldAlert } from 'lucide-react';
+import type { DebtGroupStat, LoanMethodStat } from '../../lib/dashboard/portfolioStructure';
 
 interface DashboardPortfolioStructureProps {
   cardBg: string;
-  totalDebt: number;
   loanMethodStats: LoanMethodStat[];
   debtGroupStats: DebtGroupStat[];
   formatMoney: (val: number) => string;
+  /** Ghi chú góc phải của hai khung; trưởng team ghi báo cáo và kỳ lấy số. */
+  methodNote?: string;
+  groupNote?: string;
+  /** Đơn vị đếm ở khung nhóm nợ: hợp đồng (số liệu cá nhân) hoặc khách hàng (báo cáo nợ). */
+  groupCountUnit?: string;
+  /** Có thì ghi chú khung nhóm nợ thành liên kết xem chi tiết (trưởng team: mở Báo cáo nợ ở Trung tâm báo cáo). */
+  onGroupDetail?: () => void;
 }
+
+const debtOf = (stats: { amount: number; isGrantedLimit?: boolean }[]) =>
+  stats.reduce((sum, s) => sum + (s.isGrantedLimit ? 0 : s.amount), 0);
+
+const EMPTY = <p className="text-xs text-ink-muted">Chưa có số liệu.</p>;
 
 export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructureProps> = ({
   cardBg,
-  totalDebt,
   loanMethodStats,
   debtGroupStats,
   formatMoney,
+  methodNote,
+  groupNote,
+  groupCountUnit = 'HĐ',
+  onGroupDetail,
 }) => {
+  const methodTotal = debtOf(loanMethodStats);
+  const groupTotal = debtOf(debtGroupStats);
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       {/* Cột 1: Dư nợ theo phương thức vay */}
@@ -41,14 +45,15 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
             <span className="uppercase tracking-wider">Dư nợ theo phương thức vay</span>
           </div>
           <span className="text-[11px] font-semibold text-ink-faint">
-            {loanMethodStats.length} phương thức
+            {methodNote ?? `${loanMethodStats.length} phương thức`}
           </span>
         </div>
         <div className="space-y-3">
+          {loanMethodStats.length === 0 && EMPTY}
           {loanMethodStats.map(item => {
             const percent = item.isGrantedLimit
               ? 0
-              : (totalDebt > 0 ? (item.amount / totalDebt) * 100 : 0);
+              : (methodTotal > 0 ? (item.amount / methodTotal) * 100 : 0);
             return (
               <div key={item.method} className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-3 text-xs font-medium">
@@ -89,13 +94,24 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
             </span>
             <span className="uppercase tracking-wider">Phân bổ dư nợ theo nhóm nợ</span>
           </div>
-          <span className="text-[11px] font-semibold text-ink-faint">
-            Phân loại CIC / Nội bộ
-          </span>
+          {onGroupDetail ? (
+            <button
+              type="button"
+              onClick={onGroupDetail}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline cursor-pointer"
+            >
+              {groupNote ?? 'Xem chi tiết'} <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <span className="text-[11px] font-semibold text-ink-faint">
+              {groupNote ?? 'Phân loại CIC / Nội bộ'}
+            </span>
+          )}
         </div>
         <div className="space-y-3">
+          {debtGroupStats.length === 0 && EMPTY}
           {debtGroupStats.map(item => {
-            const percent = totalDebt > 0 ? (item.amount / totalDebt) * 100 : 0;
+            const percent = groupTotal > 0 ? (item.amount / groupTotal) * 100 : 0;
             const gradientClass = item.group === 1
               ? 'from-pos to-pos/70 shadow-[0_0_8px_rgba(52,211,153,0.3)]'
               : item.group === 2
@@ -112,7 +128,7 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
                       N{item.group}
                     </span>
                     <span className="text-ink font-semibold">Nhóm {item.group}</span>
-                    <span className="text-ink-faint text-[11px]">({item.count} HĐ)</span>
+                    <span className="text-ink-faint text-[11px]">({item.count} {groupCountUnit})</span>
                   </span>
                   <span className={`font-mono font-bold shrink-0 whitespace-nowrap ${textClass}`}>
                     {formatMoney(item.amount)}{' '}

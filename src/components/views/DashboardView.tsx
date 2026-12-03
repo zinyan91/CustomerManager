@@ -23,7 +23,7 @@ import { useNavigate } from 'react-router';
 import { customerPath } from '../../lib/customerRoutes';
 import { isKunnOfClosedHdtd, summarizeCreditContracts, totalsOfCreditContracts } from '../../lib/creditContract';
 import { Toast, useToast } from '../Toast';
-import { ROUTE_OF } from '../../lib/routes';
+import { ROUTE_OF, reportCenterTabPath } from '../../lib/routes';
 import type { Customer, Collateral, LoanContract, CardContract, CreditContract, PledgeBundle } from '../../types';
 import {
   Building2, RefreshCw, Calendar, Clock,
@@ -35,6 +35,7 @@ import { ErrorState } from '../ui/FeedbackStates';
 import { DashboardPortfolioStructure } from '../dashboard/DashboardPortfolioStructure';
 import { DashboardLeaderReports } from '../dashboard/DashboardLeaderReports';
 import { useLeaderReports } from '../../hooks/useLeaderReports';
+import { portfolioFromReports } from '../../lib/dashboard/portfolioStructure';
 import type { ColumnDef } from '../ui/DataTable';
 import { appraisalTone, hdtdEndTone, type PortfolioTone } from '../../lib/reports/portfolioTone';
 
@@ -593,8 +594,22 @@ export const DashboardView: React.FC = () => {
         </div>
       </div>
 
-      {/* Trưởng team và admin: số kỳ mới nhất của ba báo cáo đơn vị */}
-      {leader.isLeader && <DashboardLeaderReports reports={leader.reports} loading={leader.loading} onReload={() => void leader.reload()} />}
+      {/* Trưởng team và admin: cơ cấu dư nợ từ báo cáo kỳ mới nhất, rồi chi tiết từng báo cáo. Nhân sự xem cơ cấu của mình dưới hàng thẻ tổng quan. */}
+      {leader.isLeader && (
+        <DashboardLeaderReports
+          reports={leader.reports}
+          loading={leader.loading}
+          onReload={() => void leader.reload()}
+          structure={(
+            <DashboardPortfolioStructure
+              cardBg={cardBg}
+              {...portfolioFromReports(leader.reports?.debt.data, leader.reports?.disbursement.data)}
+              formatMoney={formatMoney}
+              onGroupDetail={() => navigate(reportCenterTabPath('debt'))}
+            />
+          )}
+        />
+      )}
 
       {/* 1. Tầng Vĩ Mô: Top 5 Thẻ KPI Bento */}
       <DashboardSummaryKpis
@@ -612,13 +627,9 @@ export const DashboardView: React.FC = () => {
         formatMoney={formatMoney}
       />
 
-      <DashboardPortfolioStructure
-        cardBg={cardBg}
-        totalDebt={totalDebt}
-        loanMethodStats={loanMethodStats}
-        debtGroupStats={debtGroupStats}
-        formatMoney={formatMoney}
-      />
+      {!leader.isLeader && (
+        <DashboardPortfolioStructure cardBg={cardBg} loanMethodStats={loanMethodStats} debtGroupStats={debtGroupStats} formatMoney={formatMoney} />
+      )}
 
       <div className="space-y-4">
         <div className="space-y-4">

@@ -3,20 +3,19 @@ import { ArrowRight, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { PANEL } from '../../lib/uiClasses';
 import { periodLabel } from '../../lib/debtReport/transitions';
+import { reportCenterTabPath } from '../../lib/routes';
 import type { Block, LeaderReports } from '../../hooks/useLeaderReports';
 import { useBusinessResultSheet } from '../../hooks/useBusinessResultSheet';
 import { BusinessResultWorkspace } from '../reports/BusinessResultWorkspace';
-import { DashboardDebtConsole } from './DashboardDebtConsole';
 import { DashboardDisbursementConsole } from './DashboardDisbursementConsole';
 
 interface Props {
   reports: LeaderReports | null;
   loading: boolean;
   onReload: () => void;
+  /** Khung cơ cấu dư nợ (phương thức vay, nhóm nợ), đặt trước chi tiết từng báo cáo. */
+  structure?: ReactNode;
 }
-
-// Đường thật của Trung tâm báo cáo; đường cũ /tools/reports chuyển hướng và làm mất ?tab=
-const REPORT_CENTER_PATH = '/hub/reports';
 
 /** Khung một báo cáo: tiêu đề kèm kỳ, nút xem chi tiết mở đúng tab ở Trung tâm báo cáo. */
 function ReportFrame({ title, period, tab, children }: { title: string; period: string | null; tab: string; children: ReactNode }) {
@@ -31,7 +30,7 @@ function ReportFrame({ title, period, tab, children }: { title: string; period: 
         </h3>
         <button
           type="button"
-          onClick={() => navigate(`${REPORT_CENTER_PATH}?tab=${tab}`)}
+          onClick={() => navigate(reportCenterTabPath(tab))}
           className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline cursor-pointer"
         >
           Xem chi tiết <ArrowRight className="w-3.5 h-3.5" />
@@ -72,9 +71,8 @@ function BusinessResultPanel() {
   );
 }
 
-/** Báo cáo đơn vị trên dashboard của trưởng team: lọc khách hàng nợ, thu nợ giải ngân và sửa kết quả kinh doanh tại chỗ. */
-export function DashboardLeaderReports({ reports, loading, onReload }: Props) {
-  const debt = reports?.debt.data;
+/** Báo cáo đơn vị trên dashboard của trưởng team: cơ cấu dư nợ, thu nợ giải ngân và sửa kết quả kinh doanh tại chỗ. */
+export function DashboardLeaderReports({ reports, loading, onReload, structure }: Props) {
   const disb = reports?.disbursement.data;
   return (
     <section aria-labelledby="leader-reports-title" className="space-y-3">
@@ -91,9 +89,9 @@ export function DashboardLeaderReports({ reports, loading, onReload }: Props) {
         </button>
       </div>
 
-      <ReportPanel title="Báo cáo nợ" period={debt ? periodLabel(debt.period) : null} tab="debt" block={reports?.debt} loading={loading} empty="Chưa nạp kỳ báo cáo nợ nào.">
-        {d => <DashboardDebtConsole data={d} />}
-      </ReportPanel>
+      {structure}
+
+      {reports?.debt.error && <p role="alert" className="text-xs text-neg">Báo cáo nợ: {reports.debt.error}</p>}
 
       <ReportPanel title="Thu nợ giải ngân" period={disb ? periodLabel(disb.period) : null} tab="disbursement" block={reports?.disbursement} loading={loading} empty="Chưa nạp kỳ thu nợ giải ngân nào.">
         {d => <DashboardDisbursementConsole data={d} officers={reports?.officers ?? {}} />}

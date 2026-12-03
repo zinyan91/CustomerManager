@@ -3,11 +3,11 @@ import { useAuth } from '../context/AuthContext';
 import { fetchOwnTeamMembership } from '../lib/api/teamApi';
 import { fetchDebtReportsAPI } from '../lib/api/debtReportApi';
 import { fetchDisbursementReportsAPI } from '../lib/api/disbursementReportApi';
-import { fetchKqkdSheetAPI } from '../lib/api/businessResultApi';
+import { fetchLoanOfficersAPI } from '../lib/api/loanOfficerApi';
+import type { OfficerNames } from '../lib/disbursementReport/officers';
 import {
-  debtHighlight, disbursementHighlight, kqkdAsOf, type DebtHighlight, type DisbursementHighlight,
+  debtHighlight, disbursementHighlight, type DebtHighlight, type DisbursementHighlight,
 } from '../lib/dashboard/leaderReports';
-import type { KqkdSheet } from '../types/businessResult';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
 
 /** Mỗi khối tải riêng: một báo cáo lỗi (thiếu quyền, chưa nạp) không làm mất hai khối kia. */
@@ -19,8 +19,8 @@ export interface Block<T> {
 export interface LeaderReports {
   debt: Block<DebtHighlight>;
   disbursement: Block<DisbursementHighlight>;
-  /** Bảng Kết quả kinh doanh đầy đủ (chế độ xem) và mốc số liệu gần nhất. */
-  kqkd: Block<{ sheet: KqkdSheet; asOf: string | null }>;
+  /** Tên cán bộ quản lý theo mã; lỗi thì để trống, danh sách hiện mã. */
+  officers: OfficerNames;
 }
 
 const settle = async <T,>(load: () => Promise<T | null>): Promise<Block<T>> => {
@@ -32,8 +32,8 @@ const settle = async <T,>(load: () => Promise<T | null>): Promise<Block<T>> => {
 };
 
 /**
- * Báo cáo đơn vị trên dashboard của trưởng team (và admin): Báo cáo nợ, Thu nợ giải ngân, Kết quả kinh doanh
- * ở kỳ mới nhất. Thành viên thường không tải gì.
+ * Báo cáo đơn vị trên dashboard của trưởng team (và admin): Báo cáo nợ và Thu nợ giải ngân kỳ mới nhất.
+ * Bảng Kết quả kinh doanh tự nạp qua useBusinessResultSheet. Thành viên thường không tải gì.
  */
 export function useLeaderReports() {
   const { user, isAdmin, fullName, roleLoading } = useAuth();
@@ -57,15 +57,12 @@ export function useLeaderReports() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [debt, disbursement, kqkd] = await Promise.all([
+    const [debt, disbursement, officers] = await Promise.all([
       settle(async () => debtHighlight(await fetchDebtReportsAPI())),
       settle(async () => disbursementHighlight(await fetchDisbursementReportsAPI())),
-      settle(async () => {
-        const { sheet } = await fetchKqkdSheetAPI();
-        return { sheet, asOf: kqkdAsOf(sheet) };
-      }),
+      fetchLoanOfficersAPI().catch((): OfficerNames => ({})),
     ]);
-    setReports({ debt, disbursement, kqkd });
+    setReports({ debt, disbursement, officers });
     setLoading(false);
   }, []);
 

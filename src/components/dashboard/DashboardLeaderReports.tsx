@@ -2,13 +2,12 @@ import type { ReactNode } from 'react';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { PANEL } from '../../lib/uiClasses';
-import { fmtNumber } from '../../lib/utils';
-import { formatDebtCell } from '../../lib/debtReport/tables';
 import { periodLabel } from '../../lib/debtReport/transitions';
 import type { Block, LeaderReports } from '../../hooks/useLeaderReports';
-import { DebtGroupSharesStrip } from '../reports/DebtGroupSharesStrip';
-import { BusinessResultTable } from '../reports/BusinessResultTable';
-import { KpiCard } from '../ui/KpiCard';
+import { useBusinessResultSheet } from '../../hooks/useBusinessResultSheet';
+import { BusinessResultWorkspace } from '../reports/BusinessResultWorkspace';
+import { DashboardDebtConsole } from './DashboardDebtConsole';
+import { DashboardDisbursementConsole } from './DashboardDisbursementConsole';
 
 interface Props {
   reports: LeaderReports | null;
@@ -19,18 +18,8 @@ interface Props {
 // Đường thật của Trung tâm báo cáo; đường cũ /tools/reports chuyển hướng và làm mất ?tab=
 const REPORT_CENTER_PATH = '/hub/reports';
 
-const money = (v: number) => formatDebtCell('money', v, n => fmtNumber(n, ''));
-
 /** Khung một báo cáo: tiêu đề kèm kỳ, nút xem chi tiết mở đúng tab ở Trung tâm báo cáo. */
-function ReportPanel<T>({ title, period, tab, block, loading, empty, children }: {
-  title: string;
-  period: string | null;
-  tab: string;
-  block: Block<T> | undefined;
-  loading: boolean;
-  empty: string;
-  children: (data: T) => ReactNode;
-}) {
+function ReportFrame({ title, period, tab, children }: { title: string; period: string | null; tab: string; children: ReactNode }) {
   const navigate = useNavigate();
   const id = `leader-report-${tab}`;
   return (
@@ -48,19 +37,45 @@ function ReportPanel<T>({ title, period, tab, block, loading, empty, children }:
           Xem chi tiết <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
-      {!block && loading && <p className="px-4 py-6 text-xs text-ink-muted">Đang tải…</p>}
-      {block?.error && <p role="alert" className="px-4 py-6 text-xs text-neg">{block.error}</p>}
-      {block && !block.error && !block.data && <p className="px-4 py-6 text-xs text-ink-muted">{empty}</p>}
-      {block?.data && children(block.data)}
+      {children}
     </section>
   );
 }
 
-/** Báo cáo đơn vị trên dashboard của trưởng team: số kỳ mới nhất, chi tiết vẫn ở Trung tâm báo cáo. */
+/** Khung báo cáo nạp qua useLeaderReports: đang tải, lỗi, chưa có kỳ nào, hoặc nội dung. */
+function ReportPanel<T>({ block, loading, empty, children, ...frame }: {
+  title: string;
+  period: string | null;
+  tab: string;
+  block: Block<T> | undefined;
+  loading: boolean;
+  empty: string;
+  children: (data: T) => ReactNode;
+}) {
+  return (
+    <ReportFrame {...frame}>
+      {!block && loading && <p className="px-4 py-6 text-xs text-ink-muted">Đang tải…</p>}
+      {block?.error && <p role="alert" className="px-4 py-6 text-xs text-neg">{block.error}</p>}
+      {block && !block.error && !block.data && <p className="px-4 py-6 text-xs text-ink-muted">{empty}</p>}
+      {block?.data && children(block.data)}
+    </ReportFrame>
+  );
+}
+
+/** Bảng Kết quả kinh doanh sửa được ngay trên dashboard, cùng quyền sửa và cách lưu với Trung tâm báo cáo. */
+function BusinessResultPanel() {
+  const ctrl = useBusinessResultSheet();
+  return (
+    <ReportFrame title="Kết quả kinh doanh" period={null} tab="kqkd">
+      <BusinessResultWorkspace ctrl={ctrl} />
+    </ReportFrame>
+  );
+}
+
+/** Báo cáo đơn vị trên dashboard của trưởng team: lọc khách hàng nợ, thu nợ giải ngân và sửa kết quả kinh doanh tại chỗ. */
 export function DashboardLeaderReports({ reports, loading, onReload }: Props) {
   const debt = reports?.debt.data;
   const disb = reports?.disbursement.data;
-  const sheet = reports?.kqkd.data;
   return (
     <section aria-labelledby="leader-reports-title" className="space-y-3">
       <div className="flex items-center gap-2">
@@ -77,34 +92,14 @@ export function DashboardLeaderReports({ reports, loading, onReload }: Props) {
       </div>
 
       <ReportPanel title="Báo cáo nợ" period={debt ? periodLabel(debt.period) : null} tab="debt" block={reports?.debt} loading={loading} empty="Chưa nạp kỳ báo cáo nợ nào.">
-        {d => (
-          <>
-            <DebtGroupSharesStrip shares={d.shares} />
-            {d.worse && d.previousPeriod && (
-              <p className="px-4 py-2.5 border-t border-line/60 text-xs text-ink-muted">
-                Chuyển nhóm xấu hơn so với {periodLabel(d.previousPeriod)}:{' '}
-                <span className={`font-semibold ${d.worse.count > 0 ? 'text-neg' : 'text-ink'}`}>{d.worse.count} KH</span>
-                {d.worse.count > 0 && <>, dư nợ <span className="font-semibold tabular-nums text-ink">{money(d.worse.debt)}</span></>}
-              </p>
-            )}
-          </>
-        )}
+        {d => <DashboardDebtConsole data={d} />}
       </ReportPanel>
 
       <ReportPanel title="Thu nợ giải ngân" period={disb ? periodLabel(disb.period) : null} tab="disbursement" block={reports?.disbursement} loading={loading} empty="Chưa nạp kỳ thu nợ giải ngân nào.">
-        {d => (
-          <div role="group" aria-label="Số liệu thu nợ giải ngân" className="grid gap-3 p-4 grid-cols-2 lg:grid-cols-4">
-            <KpiCard hue="debt" label="Dư nợ đầu kỳ" value={money(d.totals.openingBalance)} />
-            <KpiCard hue="pos" label="Giải ngân" value={money(d.totals.disbursed)} subtext={`${d.totals.disbursedLoans} khoản`} />
-            <KpiCard hue="warn" label="Thu nợ" value={money(d.totals.collected)} subtext={`${d.totals.settledLoans} khoản tất toán`} />
-            <KpiCard hue="accent" label="Dư nợ cuối kỳ" value={money(d.totals.closingBalance)} subtext={`${d.totals.customers} KH`} />
-          </div>
-        )}
+        {d => <DashboardDisbursementConsole data={d} officers={reports?.officers ?? {}} />}
       </ReportPanel>
 
-      <ReportPanel title="Kết quả kinh doanh" period={sheet?.asOf ? `đến ${sheet.asOf}` : null} tab="kqkd" block={reports?.kqkd} loading={loading} empty="Chưa có số liệu kết quả kinh doanh.">
-        {k => <BusinessResultTable sheet={k.sheet} editing={false} onEdit={() => {}} />}
-      </ReportPanel>
+      <BusinessResultPanel />
     </section>
   );
 }

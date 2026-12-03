@@ -173,7 +173,7 @@ function DataTableImpl<T>({
               {columns.map((c) => (
                 <th
                   key={c.key}
-                  className={`px-4 py-3 whitespace-nowrap ${alignClass(c.align)}`}
+                  className={`px-4 py-3 whitespace-nowrap ${alignClass(c.align)} ${stickyHeader && maxHeight ? 'bg-panel-muted' : ''}`}
                   style={c.width ? { width: c.width } : undefined}
                 >
                   {c.label}

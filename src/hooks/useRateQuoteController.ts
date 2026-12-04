@@ -25,6 +25,7 @@ export function useRateQuoteController() {
 
   const [preparedBy, setPreparedBy] = useState('');
   const [exportingImage, setExportingImage] = useState(false);
+  const [exportError, setExportError] = useState('');
 
   const [selectedTierId, setSelectedTierId] = useState<number | null>(null);
   const [amountStr, setAmountStr] = useState('1.000.000.000');
@@ -78,14 +79,16 @@ export function useRateQuoteController() {
 
   const handleExportSheet = useCallback(() => {
     if (!sheetInput || sheetBlockers.length > 0) return;
+    setExportError('');
     const html = buildRateSheetHtml(sheetInput);
     if (!printHtmlDoc(html, rateSheetFileBase(sheetInput.program))) {
-      setSaveMsg('Không mở được bản in. Thử lại hoặc tải trang lại.');
+      setExportError('Không mở được bản in. Thử lại hoặc tải trang lại.');
     }
   }, [sheetInput, sheetBlockers]);
 
   const handleExportImage = useCallback(async () => {
     if (!sheetInput || sheetBlockers.length > 0) return;
+    setExportError('');
     setExportingImage(true);
     try {
       const parts = buildRateSheetParts(sheetInput);
@@ -95,8 +98,8 @@ export function useRateQuoteController() {
         page: parts.landscape ? A4_LANDSCAPE_PX : A4_PORTRAIT_PX,
       });
       downloadBlob(blob, `${parts.fileBase}.png`);
-    } catch (err: any) {
-      setSaveMsg(err?.message || 'Không xuất được hình ảnh.');
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Không xuất được hình ảnh.');
     } finally {
       setExportingImage(false);
     }
@@ -188,6 +191,7 @@ export function useRateQuoteController() {
     preparedBy,
     setPreparedBy,
     exportingImage,
+    exportError,
     selectedTierId,
     setSelectedTierId,
     amountStr,

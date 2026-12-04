@@ -106,8 +106,10 @@ export function findRateSheetBlockers(input: RateSheetInput): RateSheetBlocker[]
     });
   }
 
-  const relevant = program.Kind === 'huy_dong' && input.channel
-    ? tiers.filter(t => t.Channel === input.channel)
+  const relevant = program.Kind === 'huy_dong'
+    ? tiers.filter(t => t.Channel === 'ftp'
+      ? input.includeFtp || input.channel === 'ftp'
+      : Boolean(t.Channel && (!input.channel || t.Channel === input.channel)))
     : tiers;
 
   if (relevant.length === 0) {

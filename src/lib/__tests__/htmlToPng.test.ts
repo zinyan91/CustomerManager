@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   mmToPx, contentBox, fitScale, buildForeignObjectSvg, svgToDataUri,
-  A4_PORTRAIT_PX, A4_LANDSCAPE_PX, SHEET_ROOT_CLASS,
+  A4_PORTRAIT_PX, A4_LANDSCAPE_PX, SHEET_ROOT_CLASS, fitSheetToPage,
 } from '../htmlToPng';
 
 describe('khổ giấy A4', () => {
@@ -20,6 +20,12 @@ describe('khổ giấy A4', () => {
     expect(contentBox(A4_PORTRAIT_PX)).toEqual({ width: 794 - 57 * 2, height: 1123 - 45 * 2 });
     expect(contentBox(A4_LANDSCAPE_PX)).toEqual({ width: 1123 - 57 * 2, height: 794 - 45 * 2 });
   });
+});
+
+it('fits wide deposit tables in the page even when their height already fits', () => {
+  const page = contentBox(A4_LANDSCAPE_PX);
+  expect(fitSheetToPage({ width: page.width * 1.25, height: page.height }, page)).toBe(0.8);
+  expect(fitSheetToPage({ width: page.width * 1.25, height: page.height * 2 }, page)).toBe(0.5);
 });
 
 describe('fitScale', () => {

@@ -28,6 +28,7 @@ export const RateQuoteView: React.FC = () => {
     preparedBy,
     setPreparedBy,
     exportingImage,
+    exportError,
     selectedTierId,
     setSelectedTierId,
     amountStr,
@@ -499,6 +500,8 @@ export const RateQuoteView: React.FC = () => {
                 <span className="text-[11px] font-bold">Kèm bảng FTP mua (VOF) chương trình</span>
               </label>
             )}
+
+            {exportError && <p role="alert" className="text-xs text-neg">{exportError}</p>}
 
             {sheetBlockers.length > 0 ? (
               <div data-workspace-panel className="rounded-md border border-neg/30 bg-neg-soft p-3 space-y-1">

@@ -13,9 +13,11 @@ export type ToolId =
   | 'settlement_estimate'
   | 'repayment_compare'
   | 'rate_conversion'
-  | 'overdue_penalty';
+  | 'overdue_penalty'
+  | 'deposit_interest'
+  | 'deposit_compare';
 
-export type CategoryId = 'credit' | 'stk' | 'rate';
+export type CategoryId = 'credit' | 'stk' | 'rate' | 'savings';
 
 export interface ToolCategory {
   id: CategoryId;
@@ -54,6 +56,15 @@ export const CALCULATOR_CATEGORIES: ToolCategory[] = [
       { id: 'rate_reduction', label: '1. Tính Giảm Lãi Suất Vay', icon: TrendingDown },
       { id: 'rate_conversion', label: '2. Quy Đổi Lãi Phẳng & EAR', icon: RefreshCw },
       { id: 'overdue_penalty', label: '3. Tính Phạt Chậm Trả Quá Hạn', icon: AlertTriangle },
+    ],
+  },
+  {
+    id: 'savings',
+    label: '4. Gửi tiết kiệm',
+    icon: PiggyBank,
+    tools: [
+      { id: 'deposit_interest', label: '1. Tính lãi tiết kiệm', icon: Calculator },
+      { id: 'deposit_compare', label: '2. So sánh hai ngân hàng', icon: BarChart2 },
     ],
   },
 ];

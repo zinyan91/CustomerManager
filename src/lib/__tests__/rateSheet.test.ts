@@ -151,6 +151,8 @@ describe('findRateSheetBlockers', () => {
       { Id: 2, ProgramId: 3, Label: 'FTP 6 tháng', Channel: 'ftp', TenorMonths: 6, PayoutMode: 'cuoi_ky', RateAnnual: null, SortOrder: 2 },
     ];
     expect(findRateSheetBlockers({ program: deposit, tiers, channel: 'quay' })).toEqual([]);
+    expect(findRateSheetBlockers({ program: deposit, tiers, includeFtp: false })).toEqual([]);
+    expect(findRateSheetBlockers({ program: deposit, tiers, includeFtp: true })).toHaveLength(1);
     expect(findRateSheetBlockers({ program: deposit, tiers, channel: 'ftp' }).length).toBeGreaterThan(0);
   });
 });

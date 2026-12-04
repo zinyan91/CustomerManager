@@ -38,10 +38,14 @@ export function fitScale(naturalHeight: number, availableHeight: number): number
   return availableHeight / naturalHeight;
 }
 
+export function fitSheetToPage(sheet: PageSize, available: PageSize): number {
+  return Math.min(fitScale(sheet.width, available.width), fitScale(sheet.height, available.height));
+}
+
 export function buildForeignObjectSvg(
-  bodyHtml: string, styles: string, page: PageSize, background: string, zoom: number
+  bodyHtml: string, styles: string, page: PageSize, background: string, zoom: number,
+  layoutWidth = contentBox(page).width,
 ): string {
-  const box = contentBox(page);
   const padV = mmToPx(SHEET_MARGIN_MM.vertical);
   const padH = mmToPx(SHEET_MARGIN_MM.horizontal);
 
@@ -49,9 +53,9 @@ export function buildForeignObjectSvg(
     + `viewBox="0 0 ${page.width} ${page.height}">`
     + `<foreignObject x="0" y="0" width="${page.width}" height="${page.height}">`
     + `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${page.width}px;height:${page.height}px;`
-    + `background:${background};padding:${padV}px ${padH}px;overflow:hidden;">`
+    + `background:${background};box-sizing:border-box;padding:${padV}px ${padH}px;overflow:hidden;">`
     + `<style>${styles}</style>`
-    + `<div class="${SHEET_ROOT_CLASS}" style="width:${box.width}px;`
+    + `<div class="${SHEET_ROOT_CLASS}" style="width:${layoutWidth}px;`
     + `transform:scale(${zoom});transform-origin:top left;">`
     + bodyHtml
     + '</div></div></foreignObject></svg>';
@@ -61,27 +65,36 @@ export function svgToDataUri(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-export function measureSheetHeight(bodyHtml: string, styles: string, widthPx: number): number {
+function measureSheet(bodyHtml: string, styles: string, widthPx: number): PageSize {
   const holder = document.createElement('div');
   holder.style.cssText =
     `position:fixed;left:-10000px;top:0;width:${widthPx}px;visibility:hidden;`;
-  holder.innerHTML =
+  const root = holder.attachShadow({ mode: 'open' });
+  root.innerHTML =
     `<style>${styles}</style>`
     + `<div class="${SHEET_ROOT_CLASS}" style="width:${widthPx}px;">${bodyHtml}</div>`;
   document.body.appendChild(holder);
-  const inner = holder.querySelector(`.${SHEET_ROOT_CLASS}`) as HTMLElement | null;
-  const height = Math.ceil(inner ? inner.getBoundingClientRect().height : 0);
-  holder.remove();
-  return height;
+  try {
+    const inner = root.querySelector<HTMLElement>(`.${SHEET_ROOT_CLASS}`)!;
+    const bounds = inner.getBoundingClientRect();
+    return {
+      width: Math.max(Math.ceil(bounds.width), inner.scrollWidth),
+      height: Math.max(Math.ceil(bounds.height), inner.scrollHeight),
+    };
+  } finally {
+    holder.remove();
+  }
 }
 
 export async function renderHtmlToPngBlob(options: HtmlToPngOptions): Promise<Blob> {
   const { styles, bodyHtml, page, scale = 2, background = '#ffffff' } = options;
 
   const box = contentBox(page);
-  const natural = measureSheetHeight(bodyHtml, styles, box.width);
-  const zoom = fitScale(natural, box.height);
-  const svg = buildForeignObjectSvg(bodyHtml, styles, page, background, zoom);
+  const initial = measureSheet(bodyHtml, styles, box.width);
+  const layoutWidth = initial.width;
+  const measured = layoutWidth > box.width ? measureSheet(bodyHtml, styles, layoutWidth) : initial;
+  const zoom = fitSheetToPage(measured, box);
+  const svg = buildForeignObjectSvg(bodyHtml, styles, page, background, zoom, layoutWidth);
 
   const image = new Image();
   await new Promise<void>((resolve, reject) => {

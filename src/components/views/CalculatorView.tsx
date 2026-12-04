@@ -13,6 +13,7 @@ const Tool10SettlementEstimateCalc = lazy(() => import('../calculator/Tool10Sett
 const Tool7RepaymentMethodCompareCalc = lazy(() => import('../calculator/Tool7RepaymentMethodCompareCalc').then(m => ({ default: m.Tool7RepaymentMethodCompareCalc })));
 const Tool8InterestRateConversionCalc = lazy(() => import('../calculator/Tool8InterestRateConversionCalc').then(m => ({ default: m.Tool8InterestRateConversionCalc })));
 const Tool9OverduePenaltyCalc = lazy(() => import('../calculator/Tool9OverduePenaltyCalc').then(m => ({ default: m.Tool9OverduePenaltyCalc })));
+const SavingsDepositCalc = lazy(() => import('../calculator/SavingsDepositCalc').then(m => ({ default: m.SavingsDepositCalc })));
 
 const ToolFallback = () => (
   <div data-workspace-panel className="flex items-center justify-center p-12 text-ink-muted bg-panel-muted/40 rounded-xl border border-line">
@@ -100,6 +101,9 @@ export const CalculatorView: React.FC = () => {
         {activeTool === 'repayment_compare' && <Tool7RepaymentMethodCompareCalc styles={styles} />}
         {activeTool === 'rate_conversion' && <Tool8InterestRateConversionCalc styles={styles} />}
         {activeTool === 'overdue_penalty' && <Tool9OverduePenaltyCalc styles={styles} />}
+        {(activeTool === 'deposit_interest' || activeTool === 'deposit_compare') && (
+          <SavingsDepositCalc compare={activeTool === 'deposit_compare'} />
+        )}
       </Suspense>
     </div>
   );

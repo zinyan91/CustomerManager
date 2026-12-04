@@ -12,7 +12,8 @@ import { ADMIN_NAV } from './adminNav';
 export const WORKSPACE_SECTIONS = [
   { id: 'overview', label: 'Tổng quan', items: ['dashboard', 'team-kpi', 'kpi-forecast', 'loan-progress', 'reports'] },
   { id: 'credit', label: 'Tín dụng', items: ['customers', 'credit-contracts', 'collaterals', 'mortgage-contracts', 'savings-pledge', 'disbursement', 'loans', 'credit-cards', 'post-loan'] },
-  { id: 'finance', label: 'Phân tích', items: ['business-plan', 'corporate-financial', 'toi', 'calculators'] },
+  { id: 'finance', label: 'Phân tích', items: ['business-plan', 'corporate-financial', 'toi'] },
+  { id: 'calculators', label: 'Công cụ tính toán', items: ['calculators'] },
   { id: 'documents', label: 'Hồ sơ chứng từ', items: ['templates'] },
   { id: 'dispatch', label: 'Quản lý văn thư', items: ['dispatches'] },
   { id: 'storage', label: 'Kho lưu trữ', items: ['storage'] },
@@ -26,6 +27,7 @@ export type WorkspaceSectionId = typeof WORKSPACE_SECTIONS[number]['id'];
 
 export const WORKSPACE_SECTION_ICONS: Record<WorkspaceSectionId, NavItem['icon']> = {
   overview: LayoutDashboard, credit: Users, finance: TrendingUp, documents: FileSignature, dispatch: FolderArchive,
+  calculators: Calculator,
   storage: Database, retail: Boxes, reference: Landmark, admin: ShieldCheck, system: Settings,
 };
 

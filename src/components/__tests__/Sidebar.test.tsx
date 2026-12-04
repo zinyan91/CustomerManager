@@ -40,7 +40,7 @@ describe('Sidebar gom phân hệ và màn con vào một cây', () => {
     for (const nhan of ['Tổng quan', 'Tín dụng', 'Phân tích', 'Dự toán', 'Tra cứu']) {
       expect(phanHe(nhan).getAttribute('aria-expanded'), nhan).not.toBeNull();
     }
-    for (const [nhan, href] of [['Hồ sơ chứng từ', '/hub/documents'], ['Quản lý văn thư', '/dispatches'], ['Kho lưu trữ', '/storage']]) {
+    for (const [nhan, href] of [['Công cụ tính toán', '/tools/calculators'], ['Hồ sơ chứng từ', '/hub/documents'], ['Quản lý văn thư', '/dispatches'], ['Kho lưu trữ', '/storage']]) {
       expect(screen.getByRole('link', { name: nhan }).getAttribute('href'), nhan).toBe(href);
     }
     expect(screen.queryByRole('link', { name: 'Cài đặt' })).toBeNull();
@@ -99,7 +99,9 @@ describe('Sidebar giữ ngữ cảnh khách hàng', () => {
   it('đang có khách thì mục ngoài phạm vi khách vẫn trỏ đường phẳng', () => {
     const { container } = dungLen('/customers/55/loans');
     fireEvent.click(phanHe('Phân tích'));
-    expect(container.querySelector('a[href="/tools/calculators"]')).toBeTruthy();
+    const finance = within(screen.getByRole('group', { name: 'Phân tích' }));
+    expect(finance.queryByRole('link', { name: 'Công cụ tính toán' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Công cụ tính toán' }).getAttribute('href')).toBe('/tools/calculators');
     expect(container.querySelector('a[href="/tools/business-plan"]')).toBeTruthy();
   });
 

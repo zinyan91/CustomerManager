@@ -40,7 +40,7 @@ describe('workspace navigation', () => {
   });
 
   it.each([
-    ['/tools/business-plan', 'finance'], ['/tools/calculators', 'finance'],
+    ['/tools/business-plan', 'finance'], ['/tools/calculators', 'calculators'],
     ['/tools/rate-quote', 'reference'], ['/tools/inventory', 'retail'],
     ['/hub/estimate', 'retail'], ['/hub/toi', 'finance'],
     ['/hub/corporate-financial', 'finance'], ['/hub/documents', 'documents'],

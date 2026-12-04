@@ -1,5 +1,6 @@
 import React from 'react';
 import { fmtPercent } from '../../lib/utils';
+import { depositTenorLabel } from '../../lib/depositTenorLabel';
 import { CHANNEL_LABELS, PAYOUT_MODE_LABELS } from '../../lib/rateQuote';
 import type {
   DepositChannel, DepositRateRow, RateProgram, RateProgramKind, RateProgramTier,
@@ -73,7 +74,10 @@ export const RateTierTable: React.FC<RateTierTableProps> = ({
                 </td>
                 <td className="px-3.5 py-2.5 text-ink">{row.balanceTierLabel || '—'}</td>
                 <td className="px-3.5 py-2.5 text-center font-mono font-semibold text-ink-muted">
-                  {row.tenorMonths ? `${row.tenorMonths} tháng` : '—'}
+                  {row.tenorMonths
+                    ? depositTenorLabel(row.tenorMonths, program.DocumentNumber,
+                      row.tierIdByChannel.quay === undefined ? 'online' : 'quay', row.balanceTierLabel)
+                    : '—'}
                 </td>
                 <td className="px-3.5 py-2.5 text-ink-muted">
                   {row.payoutMode ? PAYOUT_MODE_LABELS[row.payoutMode] : '—'}

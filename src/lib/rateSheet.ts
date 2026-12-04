@@ -4,6 +4,7 @@ import type {
 } from './rateQuote';
 import { PAYOUT_MODE_LABELS, CHANNEL_LABELS } from './rateQuote';
 import { SHEET_MARGIN_MM } from './htmlToPng';
+import { depositTenorLabel } from './depositTenorLabel';
 
 export const SHEET_PAGE_MARGIN = `${SHEET_MARGIN_MM.vertical}mm ${SHEET_MARGIN_MM.horizontal}mm`;
 
@@ -297,6 +298,9 @@ function depositRateTable(input: RateSheetInput): string {
     }
 
     const m = buildDepositMatrix(input.tiers, ch);
+    const dayRanges = m.tenors
+      .map(months => depositTenorLabel(months, input.program.DocumentNumber, ch))
+      .filter(label => label.includes('ngày'));
     const groupHead = m.tenors
       .map(t => `<th class="mid" colspan="${m.payoutModes.length}">Kỳ hạn ${String(t).padStart(2, '0')} tháng</th>`)
       .join('');
@@ -317,7 +321,8 @@ function depositRateTable(input: RateSheetInput): string {
           <tr>${modeHead}</tr>
         </thead>
         <tbody>${body}</tbody>
-      </table>`;
+      </table>
+      ${dayRanges.length ? `<p class="note">Kỳ hạn Tuần lễ vàng tại quầy · ${dayRanges.join(', ')}</p>` : ''}`;
   }).join('');
 }
 

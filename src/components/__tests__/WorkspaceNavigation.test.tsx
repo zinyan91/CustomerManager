@@ -96,7 +96,7 @@ describe('workspace shell navigation', () => {
   });
   it.each([
     ['/hub/documents', 'Hồ sơ chứng từ'],
-    ['/tools/business-plan', 'Phân tích'], ['/tools/calculators', 'Phân tích'],
+    ['/tools/business-plan', 'Phân tích'], ['/tools/calculators', 'Công cụ tính toán'],
     ['/tools/inventory', 'Dự toán'], ['/customers/55/loans', 'Tín dụng'],
     ['/dispatches', 'Quản lý văn thư'], ['/storage', 'Kho lưu trữ'],
   ])('marks the correct rail section at %s', (path, label) => {

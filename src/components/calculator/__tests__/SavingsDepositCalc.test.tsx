@@ -80,3 +80,39 @@ it('hiện lỗi tải biểu lãi và cho phép quay lại nhập tay', async (
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   expect(screen.getByLabelText(/Lãi suất ngân hàng A/)).toBeTruthy();
 });
+
+it('tách bảng theo kênh và tô tất cả mức lãi cao nhất sau khi nhập 500 triệu', async () => {
+  vi.mocked(fetchRateProgramsAPI).mockResolvedValue([{
+    Id: 2, Kind: 'huy_dong', Name: 'Biểu gửi tiết kiệm', DocumentNumber: '2',
+    EffectiveFrom: '2020-01-01', AllowRateReduction: false, AllowPrepayFeeWaive: false, SourceVerified: true,
+  }]);
+  const base = {
+    Id: 10, ProgramId: 2, Label: '6 tháng', TenorMonths: 6,
+    PayoutMode: 'cuoi_ky' as const, Channel: 'quay' as const, RateAnnual: 0.065, SortOrder: 1,
+  };
+  vi.mocked(fetchRateProgramTiersAPI).mockResolvedValue([
+    { ...base, BalanceTierLabel: '100 triệu đồng ≤ Quy mô KH < 1 tỷ đồng' },
+    { ...base, Id: 11, BalanceTierLabel: 'Quy mô KH < 100 triệu đồng' },
+    { ...base, Id: 12, TenorMonths: 12, Channel: 'online', RateAnnual: 0.09 },
+    { ...base, Id: 13, Channel: 'online', RateAnnual: 0.09 },
+    { ...base, Id: 14, TenorMonths: 9, Channel: 'online', RateAnnual: 0.08 },
+    { ...base, Id: 15, PayoutMode: 'tra_truoc', RateAnnual: 0.09,
+      BalanceTierLabel: 'Tiết kiệm phong tỏa CASA · 100 triệu đồng ≤ Quy mô KH < 1 tỷ đồng' },
+  ]);
+
+  render(<CalculatorView />);
+  fireEvent.click(screen.getByRole('button', { name: /Gửi tiết kiệm/ }));
+  fireEvent.change(await screen.findByLabelText('Số tiền gửi (VNĐ)'), { target: { value: '500000000' } });
+  const online = await screen.findByRole('table', { name: 'Online' });
+  const counter = screen.getByRole('table', { name: 'Tại quầy' });
+  const casa = screen.getByRole('table', { name: 'Tiết kiệm phong tỏa CASA' });
+  expect(online.querySelectorAll('tbody tr')).toHaveLength(3);
+  expect(online.querySelectorAll('tbody tr.bg-pos-soft')).toHaveLength(2);
+  expect(counter.querySelectorAll('tbody tr.bg-pos-soft')).toHaveLength(1);
+  expect(counter.querySelectorAll('tbody tr')).toHaveLength(1);
+  expect(casa.querySelectorAll('tbody tr.bg-pos-soft')).toHaveLength(1);
+  expect(casa.textContent).toContain('Lãnh lãi trước, phong tỏa đến đáo hạn');
+  expect(document.querySelector('[data-kpi-hue]')).toBeNull();
+  expect(screen.queryByText('Quy mô KH < 100 triệu đồng')).toBeNull();
+  expect(screen.queryByLabelText('Kỳ hạn')).toBeNull();
+});

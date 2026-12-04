@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildDepositRateRows, type RateProgramTier } from '../rateQuote';
+import { buildDepositRateRows, type RateProgram, type RateProgramTier } from '../rateQuote';
+import { buildRateSheetParts } from '../rateSheet';
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
 const SCHEMA = ['09_rate_programs', '10_rate_program_tdh_verified', '15_rate_program_scope'].map((name) => read(`supabase/migrations/${name}.sql`));
@@ -84,5 +85,15 @@ describe('migration 84 — huy động 3541/2026/TB-TGĐ', () => {
     const casa = rows.filter((row) => row.balanceTierLabel.startsWith('Tiết kiệm phong tỏa CASA ·'));
     expect(casa).toHaveLength(20);
     expect(casa.every((row) => row.byChannel.quay !== undefined && row.byChannel.online === undefined)).toBe(true);
+  });
+
+  it('bản xuất 3541 chỉ ghi khoảng ngày cho Tuần lễ vàng tại quầy', async () => {
+    const pid = await programId('3541/2026/TB-TGĐ');
+    const { rows: [program] } = await db.query<RateProgram>('SELECT * FROM public."RatePrograms" WHERE "Id" = $1', [pid]);
+    const { rows } = await db.query<RateProgramTier>('SELECT * FROM public."RateProgramTiers" WHERE "ProgramId" = $1', [pid]);
+    const tiers = rows.map(tier => ({ ...tier, RateAnnual: Number(tier.RateAnnual) }));
+    expect(buildRateSheetParts({ program, tiers, channel: 'quay' }).bodyHtml)
+      .toContain('6 tháng (180–239 ngày), 9 tháng (270–299 ngày), 12 tháng (365–425 ngày)');
+    expect(buildRateSheetParts({ program, tiers, channel: 'online' }).bodyHtml).not.toContain('180–239');
   });
 });

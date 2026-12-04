@@ -6,6 +6,7 @@ export function useVietbankDepositRates(onDate: string) {
   const [snapshot, setSnapshot] = useState<{
     date: string;
     tiers: RateProgramTier[];
+    documentNumber?: string;
     error?: string;
   }>();
 
@@ -19,7 +20,7 @@ export function useVietbankDepositRates(onDate: string) {
         if (cancelled) return;
         const program = findActiveProgram(programs, 'huy_dong', onDate);
         const tiers = program ? await fetchRateProgramTiersAPI([program.Id]) : [];
-        if (!cancelled) setSnapshot({ date: onDate, tiers });
+        if (!cancelled) setSnapshot({ date: onDate, tiers, documentNumber: program?.DocumentNumber });
       } catch (error) {
         const message = error && typeof error === 'object' && 'message' in error
           ? String(error.message)
@@ -33,5 +34,8 @@ export function useVietbankDepositRates(onDate: string) {
   }, [onDate]);
 
   const current = snapshot?.date === onDate ? snapshot : undefined;
-  return { tiers: current?.tiers ?? [], error: current?.error, loading: Boolean(onDate && !current) };
+  return {
+    tiers: current?.tiers ?? [], documentNumber: current?.documentNumber,
+    error: current?.error, loading: Boolean(onDate && !current),
+  };
 }

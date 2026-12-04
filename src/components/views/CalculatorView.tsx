@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from 'react';
 import { UI } from '../../lib/uiClasses';
 import { Loader2 } from 'lucide-react';
 import { useCalculatorController } from '../../hooks/useCalculatorController';
+const CurrencyConversionCalc = lazy(() => import('../calculator/CurrencyConversionCalc').then(m => ({ default: m.CurrencyConversionCalc })));
 
 const Tool1LoanScheduleCalc = lazy(() => import('../calculator/Tool1LoanScheduleCalc').then(m => ({ default: m.Tool1LoanScheduleCalc })));
 const Tool2StkSingleCalc = lazy(() => import('../calculator/Tool2StkSingleCalc').then(m => ({ default: m.Tool2StkSingleCalc })));
@@ -104,6 +105,7 @@ export const CalculatorView: React.FC = () => {
         {activeTool === 'overdue_penalty' && <Tool9OverduePenaltyCalc styles={styles} />}
         {activeTool === 'deposit_interest' && <SavingsOffersCalc />}
         {activeTool === 'deposit_compare' && <SavingsDepositCalc compare />}
+        {activeTool === 'currency_conversion' && <CurrencyConversionCalc />}
       </Suspense>
     </div>
   );

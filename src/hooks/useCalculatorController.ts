@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import {
-  Calculator, CalendarCheck, Layers, TrendingUp, TrendingDown, ShieldCheck, Award, RefreshCw, BarChart2, AlertTriangle, FileText, PiggyBank, Percent,
+  Calculator, CalendarCheck, Layers, TrendingUp, TrendingDown, ShieldCheck, Award, RefreshCw, BarChart2, AlertTriangle, FileText, PiggyBank, Percent, ArrowLeftRight,
 } from 'lucide-react';
 
 export type ToolId =
@@ -15,9 +15,10 @@ export type ToolId =
   | 'rate_conversion'
   | 'overdue_penalty'
   | 'deposit_interest'
-  | 'deposit_compare';
+  | 'deposit_compare'
+  | 'currency_conversion';
 
-export type CategoryId = 'credit' | 'stk' | 'rate' | 'savings';
+export type CategoryId = 'credit' | 'stk' | 'rate' | 'savings' | 'currency';
 
 export interface ToolCategory {
   id: CategoryId;
@@ -66,6 +67,12 @@ export const CALCULATOR_CATEGORIES: ToolCategory[] = [
       { id: 'deposit_interest', label: '1. Tính lãi tiết kiệm', icon: Calculator },
       { id: 'deposit_compare', label: '2. So sánh hai ngân hàng', icon: BarChart2 },
     ],
+  },
+  {
+    id: 'currency',
+    label: '5. Ngoại tệ',
+    icon: ArrowLeftRight,
+    tools: [{ id: 'currency_conversion', label: '1. Quy đổi ngoại tệ', icon: Calculator }],
   },
 ];
 

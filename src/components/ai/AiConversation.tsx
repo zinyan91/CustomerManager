@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Copy, Check, FileText, Sparkles, Loader2, Image as ImageIcon } from 'lucide-react';
-import type { AiChatMessage, StarterPrompt } from '../../types/ai';
-import { BANKING_STARTER_PROMPTS } from '../../types/ai';
+import { Copy, Check, FileText, Loader2, Image as ImageIcon } from 'lucide-react';
+import type { AiChatMessage } from '../../types/ai';
 import { FelixAiAvatar } from './FelixAiAvatar';
 import { AiMarkdownMessage } from './AiMarkdownMessage';
 import { formatFileSize } from '../../lib/ai/fileToAttachment';
@@ -10,7 +9,7 @@ interface AiConversationProps {
   messages: AiChatMessage[];
   isStreaming: boolean;
   streamingText: string;
-  onSelectPrompt: (prompt: string) => void;
+  onSelectPrompt?: (prompt: string) => void;
   onClearHistory?: () => void;
   /** Tiến trình trước khi có chữ đầu tiên (đang tra cứu / đọc văn bản). */
   statusText?: string;
@@ -20,23 +19,16 @@ interface AiConversationProps {
   onRefreshAnswer?: (messageId: string) => void;
   /** Nội dung chèn sau tin nhắn cuối (vd: thẻ đề xuất ghi nhận văn bản). */
   footer?: ReactNode;
-  /** Danh sách câu hỏi gợi ý ban đầu */
-  starterPrompts?: StarterPrompt[];
-  /** Đang trong ngữ cảnh phân tích báo cáo tài chính doanh nghiệp */
-  isFinancialContext?: boolean;
 }
 
 export function AiConversation({
   messages,
   isStreaming,
   streamingText,
-  onSelectPrompt,
   statusText,
   scrollKey,
   onRefreshAnswer,
   footer,
-  starterPrompts,
-  isFinancialContext,
 }: AiConversationProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -55,11 +47,7 @@ export function AiConversation({
   return (
     <div className="flex-1 overflow-y-auto p-4 space-y-4">
       {messages.length === 0 ? (
-        <EmptyWelcomeState
-          onSelectPrompt={onSelectPrompt}
-          starterPrompts={starterPrompts}
-          isFinancialContext={isFinancialContext}
-        />
+        <EmptyWelcomeState />
       ) : (
         <>
           {messages.map((msg) => (
@@ -87,7 +75,7 @@ export function AiConversation({
                 {/* Header người gửi & Đính kèm */}
                 <div className="flex items-center justify-between gap-3 mb-1.5 pb-1 border-b border-slate-200/40 dark:border-slate-700/40 text-[10px]">
                   <span className="font-semibold opacity-75">
-                    {msg.role === 'user' ? 'Bạn' : 'Trợ lý Tín dụng & Văn thư'}
+                    {msg.role === 'user' ? 'Bạn' : 'Trợ lý Felix'}
                   </span>
                   <span className="opacity-50">
                     {new Date(msg.createdAt).toLocaleTimeString('vi-VN', {
@@ -222,49 +210,14 @@ export function AiConversation({
   );
 }
 
-function EmptyWelcomeState({
-  onSelectPrompt,
-  starterPrompts = BANKING_STARTER_PROMPTS,
-  isFinancialContext = false,
-}: {
-  onSelectPrompt: (p: string) => void;
-  starterPrompts?: StarterPrompt[];
-  isFinancialContext?: boolean;
-}) {
-  const prompts = starterPrompts && starterPrompts.length > 0 ? starterPrompts : BANKING_STARTER_PROMPTS;
+function EmptyWelcomeState() {
   return (
-    <div className="max-w-2xl mx-auto py-6 text-center space-y-6">
-      <div className="space-y-2">
+    <div className="max-w-2xl mx-auto py-10 text-center">
+      <div className="space-y-3">
         <FelixAiAvatar size="xl" status="idle" className="mx-auto" />
-        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center justify-center gap-2">
-          <span>{isFinancialContext ? 'Trợ Lý AI Phân Tích Báo Cáo Tài Chính' : 'Trợ Lý AI Tín Dụng & Quản Lý Văn Thư'}</span>
-          <Sparkles className="w-4 h-4 text-teal-600" />
+        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+          Trợ lý Felix
         </h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-          {isFinancialContext
-            ? 'Đọc và phân tích trực tiếp số liệu BCTC doanh nghiệp đang mở trên màn hình. Hỗ trợ đánh giá khả năng thanh toán, kiểm tra cân đối, biên lợi nhuận và thẩm định rủi ro tín dụng.'
-            : 'Hỗ trợ tra cứu quy chuẩn tín dụng, thẩm định hồ sơ, tính toán lịch trả nợ, tóm tắt và phân tích công văn, văn thư lưu trữ.'}
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left pt-2">
-        {prompts.map((starter: StarterPrompt, idx: number) => (
-          <button
-            key={idx}
-            type="button"
-            onClick={() => onSelectPrompt(starter.prompt)}
-            className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/60 hover:border-teal-500/50 hover:bg-teal-50/30 dark:hover:bg-teal-950/20 transition-all text-left shadow-2xs group cursor-pointer"
-          >
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                {starter.badge}
-              </span>
-            </div>
-            <div className="text-xs font-medium text-slate-800 dark:text-slate-200 group-hover:text-teal-700 dark:group-hover:text-teal-400 transition-colors">
-              {starter.title}
-            </div>
-          </button>
-        ))}
       </div>
     </div>
   );

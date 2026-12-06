@@ -118,3 +118,46 @@ export const FINANCIAL_STARTER_PROMPTS: StarterPrompt[] = [
     prompt: 'Thực hiện stress-test khả năng trả nợ khi doanh thu giảm 20% hoặc lãi suất tăng 2%/năm; chỉ ra các dấu hiệu cảnh báo sớm rủi ro tín dụng của doanh nghiệp.',
   },
 ];
+
+export interface AiMemoryItem {
+  id: string;
+  content: string;
+  source: 'user' | 'ai';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AiWriteTarget =
+  | 'khach-hang'
+  | 'tai-san-bao-dam'
+  | 'tien-do-ho-so'
+  | 'kiem-soat-sau-vay'
+  | 'blog-nghiep-vu';
+
+export type AiWriteProposalStatus = 'pending' | 'saving' | 'saved' | 'error';
+
+export interface AiProposalField {
+  key: string;
+  label: string;
+  value: string;
+  previousValue?: string;
+  editable?: boolean;
+  inputType?: 'text' | 'number' | 'textarea';
+}
+
+export interface AiWriteProposal {
+  id: string;
+  target: AiWriteTarget;
+  targetLabel: string;
+  mode: 'create' | 'update';
+  title: string;
+  fields: AiProposalField[];
+  payload: Record<string, unknown>;
+  /** Bản ghi gốc dùng khi cập nhật (VD: LoanProgressEntry cần Id + Version). */
+  existingMeta?: Record<string, unknown>;
+  status: AiWriteProposalStatus;
+  summary: string | null;
+  error: string | null;
+  createdAt: string;
+}
+

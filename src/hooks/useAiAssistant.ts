@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import type { AiChatMessage, AiThreadSummary, AiAttachment } from '../types/ai';
+import type { AiChatMessage, AiThreadSummary, AiAttachment, AiMemoryItem, AiWriteProposal } from '../types/ai';
 import type { DispatchDocument } from '../types/dispatch';
 import type { CorporateFinancialProfile } from '../types/corporateFinancial';
 import { streamGeminiContent, DEFAULT_AI_MODEL, type ModelAttempt } from '../lib/ai/geminiClient';
@@ -30,6 +30,14 @@ export interface UseAiAssistantOptions {
   allowedModules?: readonly ModuleId[];
   /** Vai trò của tài khoản hiện tại (dùng khi đọc Team & KPI) */
   userRole?: AppRole | null;
+  /** Tên hiển thị của tài khoản hiện tại */
+  userDisplayName?: string | null;
+  /** Bộ nhớ dài hạn của tài khoản hiện tại */
+  userMemories?: readonly AiMemoryItem[];
+  /** Callback cập nhật bộ nhớ khi AI thêm/xóa ghi chú */
+  onMemoryChange?: (items: AiMemoryItem[]) => void;
+  /** Callback tạo thẻ đề xuất cập nhật dữ liệu chờ người dùng xác nhận */
+  onProposeAction?: (proposal: AiWriteProposal) => void;
 }
 
 const isReportsPath = (path?: string) => {
@@ -71,6 +79,26 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
   useEffect(() => {
     userRoleRef.current = assistantOptions.userRole;
   }, [assistantOptions.userRole]);
+
+  const userDisplayNameRef = useRef<string | null | undefined>(assistantOptions.userDisplayName);
+  useEffect(() => {
+    userDisplayNameRef.current = assistantOptions.userDisplayName;
+  }, [assistantOptions.userDisplayName]);
+
+  const userMemoriesRef = useRef<readonly AiMemoryItem[] | undefined>(assistantOptions.userMemories);
+  useEffect(() => {
+    userMemoriesRef.current = assistantOptions.userMemories;
+  }, [assistantOptions.userMemories]);
+
+  const onMemoryChangeRef = useRef<((items: AiMemoryItem[]) => void) | undefined>(assistantOptions.onMemoryChange);
+  useEffect(() => {
+    onMemoryChangeRef.current = assistantOptions.onMemoryChange;
+  }, [assistantOptions.onMemoryChange]);
+
+  const onProposeActionRef = useRef<((proposal: AiWriteProposal) => void) | undefined>(assistantOptions.onProposeAction);
+  useEffect(() => {
+    onProposeActionRef.current = assistantOptions.onProposeAction;
+  }, [assistantOptions.onProposeAction]);
 
   const abortControllerRef = useRef<boolean>(false);
   // Văn bản đang bàn ở lượt trước: câu hỏi nối tiếp ("bảng lãi suất chi tiết?") không phải nêu lại số hiệu
@@ -228,10 +256,12 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
       const explicitEnterpriseFinancials = /bctc|b01a|b01b|b02|b03|tt ?133|tt ?200|doanh nghiệp|doanh nghiep/iu.test(cleanText);
 
       const key = questionKey(cleanText);
+      const hasMemories = (userMemoriesRef.current?.length ?? 0) > 0;
       const shareable =
         history.length === 0 &&
         !hasAttachments &&
         !targetDoc &&
+        !hasMemories &&
         !mentionsCustomers(cleanText) &&
         !mentionsFinancials(cleanText) &&
         !mentionsAccountData(cleanText) &&
@@ -240,7 +270,8 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
         key !== '';
 
       const startedAt = performance.now();
-      setStatusText('Đang tra cứu văn bản...');
+      const shouldMentionDocs = Boolean(targetDoc) || focusDocIdsRef.current.length > 0 || mentionsDispatch(cleanText);
+      setStatusText(shouldMentionDocs ? 'Đang tra cứu văn bản...' : 'Đang chuẩn bị phản hồi...');
       let lookup: SharedLookup | null = null;
       if (shareable && !options.skipCache) {
         lookup = await lookupSharedAnswer(cleanText);
@@ -299,6 +330,10 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
           allowedModules: allowedModulesRef.current,
           userId,
           userRole: userRoleRef.current,
+          userDisplayName: userDisplayNameRef.current,
+          userMemories: userMemoriesRef.current,
+          onMemoryChange: (items) => onMemoryChangeRef.current?.(items),
+          onProposeAction: (proposal) => onProposeActionRef.current?.(proposal),
           onFallback: () => {
             usedFallback = true;
           },

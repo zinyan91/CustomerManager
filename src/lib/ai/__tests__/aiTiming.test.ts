@@ -29,6 +29,9 @@ describe('nhận biết loại câu hỏi', () => {
     ['Làm sao để lưu hồ sơ tài sản?', true],
     ['Nhóm nợ 2 là gì?', false],
     ['Phân tích khả năng trả nợ của doanh nghiệp', false],
+    ['Làm sao nấu phở bò ngon?', false],
+    ['Thủ đô nước Pháp ở đâu?', false],
+    ['Làm thế nào viết hàm Python đọc file CSV?', false],
   ])('"%s" hỏi về hệ thống: %s', (q, expected) => expect(hoiVeCachDungHeThong(q)).toBe(expected));
 
   it.each([

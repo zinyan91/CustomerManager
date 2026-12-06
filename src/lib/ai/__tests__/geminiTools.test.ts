@@ -159,21 +159,37 @@ describe('streamGeminiContent với công cụ tri thức', () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 
-  it('ở trang /tools/reports với quyền credit: cấp đủ công cụ traCuuHeThong, docTrungTamBaoCao, traCuuKhachHang và docTeamKpiVaTienDo', async () => {
+  it('ở trang /tools/reports với quyền credit: cấp đủ công cụ tra cứu, bộ nhớ và đề xuất theo quyền', async () => {
     m.kho.mockResolvedValue([CHU_DE]);
     const f = vi.fn(async () => khoiSse(parts([{ text: 'ok' }])));
     vi.stubGlobal('fetch', f);
 
-    const kq = await gom({ currentPath: '/tools/reports', allowedModules: ['credit'], userId: 'u-1', userRole: 'user' });
+    const kq = await gom({
+      currentPath: '/tools/reports',
+      allowedModules: ['credit'],
+      userId: 'u-1',
+      userRole: 'user',
+      onProposeAction: () => {},
+    });
     expect(kq).toBe('ok');
 
     const body = bodyCuaLanGoi(f, 0);
     const names = body.tools[0].functionDeclarations.map((d: { name: string }) => d.name);
-    expect(names).toEqual(['traCuuHeThong', 'docTrungTamBaoCao', 'traCuuKhachHang', 'docTeamKpiVaTienDo']);
+    expect(names).toEqual([
+      'traCuuHeThong',
+      'docTrungTamBaoCao',
+      'traCuuKhachHang',
+      'docTeamKpiVaTienDo',
+      'traCuuLaiSuatVaCof',
+      'traCuuQuyDinhNghiepVu',
+      'docKiemSoatSauVay',
+      'quanLyBoNho',
+      'deXuatCapNhatDuLieu',
+    ]);
     expect(body.system_instruction.parts[0].text).toContain('TRANG NGƯỜI DÙNG ĐANG MỞ: /tools/reports');
   });
 
-  it('hỏi /reports nhưng thiếu quyền module credit/tools: không cấp docTrungTamBaoCao', async () => {
+  it('hỏi /reports nhưng thiếu quyền module credit/tools: không cấp công cụ tín dụng/báo cáo, vẫn cấp tra cứu chung & văn thư', async () => {
     m.kho.mockResolvedValue([CHU_DE]);
     const f = vi.fn(async () => khoiSse(parts([{ text: 'ok' }])));
     vi.stubGlobal('fetch', f);
@@ -190,6 +206,6 @@ describe('streamGeminiContent với công cụ tri thức', () => {
     expect(out).toBe('ok');
     const body = bodyCuaLanGoi(f, 0);
     const names = body.tools[0].functionDeclarations.map((d: { name: string }) => d.name);
-    expect(names).toEqual(['traCuuHeThong']);
+    expect(names).toEqual(['traCuuHeThong', 'traCuuLaiSuatVaCof', 'traCuuQuyDinhNghiepVu', 'traCuuVanThu']);
   });
 });

@@ -40,10 +40,11 @@ describe('traCuuHeThong', () => {
 });
 
 describe('dungChiDanTriThuc', () => {
-  it('nêu tên công cụ, dặn không bịa, và chứa bản đồ chủ đề', () => {
+  it('nêu tên công cụ, dặn không bịa, cho phép trả lời câu hỏi ngoài lề và chứa bản đồ chủ đề', () => {
     const s = dungChiDanTriThuc(kho);
     expect(s).toContain('traCuuHeThong');
     expect(s).toContain('không tự bịa');
+    expect(s).toContain('câu hỏi ngoài lề');
     expect(s).toContain('- Tính toán và lãi: lai-lich-tra-no (Lãi và lịch trả nợ)');
   });
 });

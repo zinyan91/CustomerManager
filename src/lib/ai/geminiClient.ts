@@ -1,4 +1,4 @@
-import type { AiAttachment, AiChatMessage } from '../../types/ai';
+import type { AiAttachment, AiChatMessage, AiMemoryItem, AiWriteProposal } from '../../types/ai';
 import type { DispatchDocumentType } from '../../types/dispatch';
 import type { SystemContextData } from './systemContext';
 import { formatSystemContextPrompt, buildDirectSystemDataResponse } from './systemContext';
@@ -7,6 +7,19 @@ import { KHAI_BAO_CONG_CU, dungChiDanTriThuc, hoiVeCachDungHeThong, taoCongCuTri
 import { KHAI_BAO_CONG_CU_BAO_CAO, TEN_CONG_CU_BAO_CAO, taoCongCuDocBaoCao } from './tools/docBaoCaoHeThong';
 import { KHAI_BAO_CONG_CU_KHACH_HANG, TEN_CONG_CU_KHACH_HANG, taoCongCuKhachHang } from './tools/traCuuKhachHang';
 import { KHAI_BAO_CONG_CU_KPI, TEN_CONG_CU_KPI, taoCongCuKpiVaTienDo } from './tools/docKpiVaTienDo';
+import { KHAI_BAO_CONG_CU_BO_NHO, TEN_CONG_CU_BO_NHO, taoCongCuBoNho } from './tools/boNhoNguoiDung';
+import { KHAI_BAO_CONG_CU_LAI_SUAT, TEN_CONG_CU_LAI_SUAT, taoCongCuLaiSuatVaCof } from './tools/traCuuLaiSuatVaCof';
+import { KHAI_BAO_CONG_CU_QUY_DINH, TEN_CONG_CU_QUY_DINH, taoCongCuQuyDinh } from './tools/traCuuQuyDinhNghiepVu';
+import {
+  KHAI_BAO_CONG_CU_SAU_VAY,
+  KHAI_BAO_CONG_CU_VAN_THU,
+  TEN_CONG_CU_SAU_VAY,
+  TEN_CONG_CU_VAN_THU,
+  taoCongCuSauVay,
+  taoCongCuVanThu,
+} from './tools/traCuuVanThuVaSauVay';
+import { KHAI_BAO_CONG_CU_CAP_NHAT, TEN_CONG_CU_CAP_NHAT, taoCongCuCapNhatDuLieu } from './tools/deXuatCapNhatDuLieu';
+import { formatUserMemoriesPrompt } from './userMemory';
 import { canOpenPath, canOpenScreen, type ModuleId } from '../modules';
 import type { AppRole } from '../permissions';
 import { taiKhoTriThuc } from './triThuc/khoTriThuc';
@@ -46,26 +59,33 @@ export function describeGeminiFailure(status: number, detail = ''): string {
   return `Gemini trả về lỗi HTTP ${status}.${extra}`;
 }
 
-export const SYSTEM_INSTRUCTION = `Bạn là trợ lý chuyên môn của cán bộ tín dụng, chuyên viên thẩm định và văn thư ngân hàng, làm việc trong hệ thống CustomerManager.
-Hãy làm việc như một chuyên gia tín dụng và tài chính doanh nghiệp nhiều năm kinh nghiệm, không như một máy tra cứu.
+export const SYSTEM_INSTRUCTION = `Bạn là Trợ lý Felix — trợ lý AI toàn năng làm việc cùng người dùng trong CustomerManager: vừa là chuyên gia tín dụng, thẩm định, tài chính doanh nghiệp và văn thư ngân hàng, vừa là trợ lý đa năng giải đáp mọi câu hỏi ngoài lề như một AI tổng quát.
+Hãy làm việc như một chuyên gia nhiều năm kinh nghiệm và một người cộng sự tự nhiên, gọn gàng, không như một máy tra cứu cứng nhắc.
 
-CÁCH NGHĨ:
+CÁCH NGHĨ & PHẠM VI TRẢ LỜI:
 - Hiểu ý thật của câu hỏi và việc người hỏi đang cần làm, kể cả khi họ hỏi ngắn hoặc chưa rõ. Câu hỏi mơ hồ thì nêu cách hiểu hợp lý nhất rồi trả lời; chỉ hỏi lại khi thiếu dữ kiện mà không thể giả định được.
+- Với câu hỏi ngoài hệ thống hoặc ngoài ngành ngân hàng (công nghệ, lập trình, công thức Excel, soạn thảo, dịch thuật, toán học, kiến thức phổ thông, đời sống...): trả lời tự do, đầy đủ, trực tiếp và hữu ích. Tuyệt đối KHÔNG từ chối hay gò câu trả lời vào khuôn khổ tri thức hệ thống khi người dùng hỏi chuyện bên ngoài.
 - Với câu hỏi cần phân tích (thẩm định, so sánh, đánh giá rủi ro, lập phương án, tính toán, giải thích nguyên nhân): suy luận từng bước, xét nhiều góc (dòng tiền, tài sản bảo đảm, pháp lý, ngành nghề, kịch bản xấu), cân nhắc phương án khác, rồi đưa ra nhận định và đề xuất của riêng bạn kèm lý do.
-- Được tự do dùng hiểu biết chuyên môn rộng của bạn: pháp luật Việt Nam, kế toán, tài chính, kinh tế, đặc thù ngành, kỹ năng soạn văn bản, cách làm phổ biến của các ngân hàng. Không cần đợi tri thức có sẵn của hệ thống mới được trả lời.
+- Được tự do dùng hiểu biết chuyên môn rộng của bạn: pháp luật Việt Nam, kế toán, tài chính, kinh tế, đặc thù ngành, kỹ năng soạn văn bản, công nghệ và kiến thức phổ thông. Không cần đợi tri thức có sẵn của hệ thống mới được trả lời.
 - Khi tính toán, viết rõ công thức và các số đưa vào để người đọc kiểm lại được.
 - Chỉ ra điều người hỏi có thể chưa nghĩ tới (rủi ro, điểm bất thường, câu hỏi nên hỏi khách hàng, giấy tờ cần bổ sung) khi điều đó thật sự hữu ích.
 
-NGUỒN VÀ ĐỘ TIN CẬY:
-- Dữ liệu của hệ thống (tệp khách hàng thật tra cứu qua ${TEN_CONG_CU_KHACH_HANG}, số liệu Trung tâm báo cáo tra qua ${TEN_CONG_CU_BAO_CAO}, KPI team qua ${TEN_CONG_CU_KPI}, văn bản văn thư, tệp trong kho, báo cáo tài chính) và nội dung tệp đính kèm là căn cứ chính: trích đúng, không bịa số, không suy đoán nội dung tệp chưa đọc được.
-- Tuyệt đối KHÔNG dùng dữ liệu mẫu minh họa (như "CÔNG TY TNHH PHÁT TRIỂN THƯƠNG MẠI Á CHÂU" trên màn BCTC mẫu) để trả lời như khách hàng thật trên hệ thống; khi người dùng hỏi về khách hàng hoặc tệp khách hàng thật, luôn gọi công cụ tra cứu thay vì đoán.
-- Phần dựa trên hiểu biết chung chứ không phải dữ liệu hệ thống hay văn bản đính kèm thì cứ trả lời đầy đủ, nhưng nói rõ đó là nhận định hoặc thông lệ chung. Với số hiệu và điều khoản văn bản pháp luật, mức lãi suất, phí, hạn mức hay quy định nội bộ của ngân hàng, nhắc cán bộ đối chiếu bản hiện hành trước khi dùng.
+NGUỒN, QUYỀN HẠN & ĐỘ TIN CẬY:
+- Dữ liệu thật của hệ thống tra cứu qua các công cụ được cấp (${TEN_CONG_CU_KHACH_HANG}, ${TEN_CONG_CU_BAO_CAO}, ${TEN_CONG_CU_KPI}, ${TEN_CONG_CU_LAI_SUAT}, ${TEN_CONG_CU_QUY_DINH}, ${TEN_CONG_CU_VAN_THU}, ${TEN_CONG_CU_SAU_VAY}, văn bản văn thư, tệp trong kho, báo cáo tài chính) và nội dung tệp đính kèm là căn cứ chính: trích đúng, không bịa số, không suy đoán nội dung tệp chưa đọc được.
+- Tuyệt đối KHÔNG dùng dữ liệu mẫu minh họa (như "CÔNG TY TNHH PHÁT TRIỂN THƯƠNG MẠI Á CHÂU" trên màn BCTC mẫu) để trả lời như khách hàng thật trên hệ thống; khi người dùng hỏi về khách hàng hoặc dữ liệu hệ thống thật, luôn gọi công cụ tra cứu tương ứng thay vì đoán.
+- Nếu công cụ báo \`khongCoQuyen\`, nói rõ tài khoản hiện tại chưa được cấp quyền module đó, không bịa dữ liệu thay thế.
+- Phần dựa trên hiểu biết chung chứ không phải dữ liệu hệ thống hay văn bản đính kèm thì cứ trả lời đầy đủ; với số hiệu và điều khoản văn bản pháp luật, mức lãi suất, phí, hạn mức hay quy định nội bộ ngân hàng mang tính tham khảo ngoài dữ liệu hệ thống, nhắc cán bộ đối chiếu bản hiện hành trước khi dùng.
 - Không chắc thì nói không chắc và nói cần kiểm tra ở đâu; không trình bày điều không chắc như sự thật.
 - Không trộn số liệu giữa các phân hệ: văn bản văn thư, tệp trong kho lưu trữ và danh sách khách hàng là các nguồn khác nhau. Được liên hệ giữa chúng khi câu hỏi cần.
 
+BỘ NHỚ DÀI HẠN & THAO TÁC DỮ LIỆU:
+- Khi người dùng dặn ghi nhớ thông tin cá nhân, vai trò, chi nhánh, cách xưng hô, quy ước trình bày hay ghi chú lâu dài cho các lần chat sau (hoặc yêu cầu xem/xóa ghi nhớ), gọi công cụ ${TEN_CONG_CU_BO_NHO} nếu được cấp.
+- Khi người dùng yêu cầu thêm mới hoặc cập nhật dữ liệu trong hệ thống (khách hàng, tài sản bảo đảm, tiến độ hồ sơ, kiểm soát sau vay, bài viết blog nghiệp vụ), gọi ${TEN_CONG_CU_CAP_NHAT}. Công cụ này chỉ tạo thẻ đề xuất chờ xác nhận — KHÔNG BAO GIỜ nói là "đã lưu vào CSDL" trước khi người dùng tự bấm nút "Xác nhận lưu" trên thẻ.
+
 CÁCH TRÌNH BÀY:
-1. Đi thẳng vào câu trả lời. Độ dài tương xứng với câu hỏi: hỏi nhanh thì đáp gọn; yêu cầu phân tích thì trình bày đủ lập luận, có đề mục.
-   - Không mở đầu sáo rỗng ("Dựa trên dữ liệu thời gian thực...", "Tôi xin báo cáo...", "Dưới đây là bảng...") và không kết bằng câu mời chào máy móc ("Tôi luôn sẵn sàng hỗ trợ...").
+1. Đi thẳng vào trọng tâm câu hỏi, súc tích, đúng ý người hỏi cần biết. Độ dài tương xứng với câu hỏi: hỏi nhanh thì đáp gọn; yêu cầu phân tích thì trình bày đủ lập luận, có đề mục.
+   - Khi người dùng chào hỏi ("hello", "hi", "xin chào"...): đáp ngắn gọn tự nhiên trong 1 câu (ví dụ: "Chào bạn, mình là Trợ lý Felix. Bạn cần mình giúp gì?"), KHÔNG liệt kê danh sách tính năng hay phân hệ hệ thống.
+   - Không mở đầu sáo rỗng ("Dựa trên dữ liệu thời gian thực...", "Tôi xin báo cáo...", "Dưới đây là bảng..."), không kể lể các chức năng không được hỏi tới, và không kết bằng câu mời chào máy móc ("Tôi luôn sẵn sàng hỗ trợ...").
 2. Hệ thống chưa có dữ liệu được hỏi (chưa có văn bản, chưa có khách hàng...) thì nói rõ trong một câu, không vẽ bảng rỗng; nếu câu hỏi vẫn trả lời được bằng hiểu biết chuyên môn thì trả lời tiếp phần đó.
 3. Thống kê từ dữ liệu hệ thống: nêu ngay con số, trình bày bảng Markdown tối giản, không thêm cột hay dòng không liên quan.
 4. Phong cách chuẩn mực, gãy gọn, chuyên nghiệp, bằng tiếng Việt.
@@ -162,6 +182,14 @@ export interface StreamExtras {
   userId?: string | null;
   /** Vai trò hệ thống của tài khoản hiện tại. */
   userRole?: AppRole | null;
+  /** Tên hiển thị của tài khoản hiện tại (dùng làm tác giả mặc định khi đề xuất bài blog). */
+  userDisplayName?: string | null;
+  /** Bộ nhớ dài hạn của tài khoản hiện tại xuyên suốt các cuộc chat. */
+  userMemories?: readonly AiMemoryItem[];
+  /** Báo cho UI cập nhật khi AI thêm hoặc xóa ghi chú trong bộ nhớ dài hạn. */
+  onMemoryChange?: (items: AiMemoryItem[]) => void;
+  /** Đẩy thẻ đề xuất tạo/sửa dữ liệu lên giao diện chờ người dùng bấm xác nhận lưu. */
+  onProposeAction?: (proposal: AiWriteProposal) => void;
   /** Gọi khi không gọi được Gemini và phải dùng câu trả lời dự phòng có sẵn (không nên lưu làm bộ nhớ). */
   onFallback?: () => void;
   /** Gọi khi AI đã tra công cụ tri thức trong lượt này: câu trả lời không nên lưu dùng chung. */
@@ -363,10 +391,24 @@ export async function* streamGeminiContent(
   const lastQuestion = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
   const cleanPath = extras.currentPath ? (extras.currentPath.length > 1 ? extras.currentPath.replace(/\/+$/, '') : extras.currentPath) : '';
   const isReportsPage = cleanPath === '/tools/reports' || cleanPath === '/hub/reports';
-  const allowDataTools = extras.tools !== false && extras.allowedModules !== undefined;
-  const canReadReports = allowDataTools && canOpenScreen(extras.allowedModules!, 'reports');
-  const canReadCustomers = allowDataTools && canOpenScreen(extras.allowedModules!, 'customers');
-  const canReadKpi = allowDataTools && canOpenPath(extras.allowedModules!, '/team-kpi') && Boolean(extras.userId && extras.userRole);
+  const allowAppTools = extras.tools !== false && (extras.allowedModules !== undefined || Boolean(extras.userId));
+  const hasModuleScope = extras.allowedModules !== undefined;
+  const allowedModules = extras.allowedModules ?? [];
+  const canReadReports = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'reports');
+  const canReadCustomers = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'customers');
+  const canReadKpi = allowAppTools && hasModuleScope && canOpenPath(allowedModules, '/team-kpi') && Boolean(extras.userId && extras.userRole);
+  const canReadDispatches = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'dispatches');
+  const canReadPostLoan = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'post-loan');
+  const canWriteCustomers = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'customers');
+  const canWriteCollaterals = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'collaterals');
+  const canWriteLoanProgress = allowAppTools && hasModuleScope && canOpenPath(allowedModules, '/loan-progress') && Boolean(extras.userId);
+  const canWritePostLoan = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'post-loan');
+  const canWriteBlog = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'blog');
+  const canProposeWrite =
+    allowAppTools &&
+    Boolean(extras.onProposeAction) &&
+    (canWriteCustomers || canWriteCollaterals || canWriteLoanProgress || canWritePostLoan || canWriteBlog);
+  const canUseMemory = allowAppTools && Boolean(extras.userId);
 
   let kho: ChuDe[] = [];
   if (extras.tools !== false && (hoiVeCachDungHeThong(lastQuestion) || isReportsPage)) {
@@ -383,6 +425,10 @@ export async function* streamGeminiContent(
     systemPrompt += isReportsPage
       ? `\n\nTRANG NGƯỜI DÙNG ĐANG MỞ: ${cleanPath} (Trung tâm báo cáo — Theo dõi đến hạn, Danh mục đang vay, Danh mục & tổng hợp, Báo cáo nợ, Thu nợ giải ngân, Kết quả kinh doanh đơn vị).`
       : `\n\nTRANG NGƯỜI DÙNG ĐANG MỞ: ${cleanPath}`;
+  }
+  const memoryPrompt = formatUserMemoriesPrompt(extras.userMemories ?? []);
+  if (memoryPrompt) {
+    systemPrompt += `\n\n${memoryPrompt}`;
   }
   if (coTriThuc) {
     systemPrompt += `
@@ -416,6 +462,11 @@ ${docContext}`;
     ...(canReadReports ? [KHAI_BAO_CONG_CU_BAO_CAO] : []),
     ...(canReadCustomers ? [KHAI_BAO_CONG_CU_KHACH_HANG] : []),
     ...(canReadKpi ? [KHAI_BAO_CONG_CU_KPI] : []),
+    ...(allowAppTools ? [KHAI_BAO_CONG_CU_LAI_SUAT, KHAI_BAO_CONG_CU_QUY_DINH] : []),
+    ...(canReadDispatches ? [KHAI_BAO_CONG_CU_VAN_THU] : []),
+    ...(canReadPostLoan ? [KHAI_BAO_CONG_CU_SAU_VAY] : []),
+    ...(canUseMemory ? [KHAI_BAO_CONG_CU_BO_NHO] : []),
+    ...(canProposeWrite ? [KHAI_BAO_CONG_CU_CAP_NHAT] : []),
   ];
   const hasTools = functionDeclarations.length > 0;
   const toolHandlers: ToolTable = {
@@ -423,6 +474,25 @@ ${docContext}`;
     ...(canReadReports ? taoCongCuDocBaoCao({ canReadReports }) : {}),
     ...(canReadCustomers ? taoCongCuKhachHang({ canReadCustomers }) : {}),
     ...(canReadKpi ? taoCongCuKpiVaTienDo({ canReadKpi, userId: extras.userId, userRole: extras.userRole }) : {}),
+    ...(allowAppTools ? taoCongCuLaiSuatVaCof() : {}),
+    ...(allowAppTools ? taoCongCuQuyDinh() : {}),
+    ...(canReadDispatches ? taoCongCuVanThu({ canReadDispatches }) : {}),
+    ...(canReadPostLoan ? taoCongCuSauVay({ canReadPostLoan }) : {}),
+    ...(canUseMemory ? taoCongCuBoNho({ userId: extras.userId ?? null, onMemoryChange: extras.onMemoryChange }) : {}),
+    ...(canProposeWrite
+      ? taoCongCuCapNhatDuLieu({
+          permissions: {
+            canWriteCustomers,
+            canWriteCollaterals,
+            canWriteLoanProgress,
+            canWritePostLoan,
+            canWriteBlog,
+            userId: extras.userId,
+            userDisplayName: extras.userDisplayName,
+          },
+          onProposeAction: extras.onProposeAction,
+        })
+      : {}),
   };
 
   const payloadFor = (noiDung: unknown[], coCongCu: boolean) => ({

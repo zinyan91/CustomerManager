@@ -22,7 +22,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const aside = () => screen.getByRole('complementary', { name: /Trợ lý AI/ });
+const aside = () => screen.getByRole('complementary', { name: /Trợ lý Felix/ });
 const handle = () => screen.getByRole('separator', { name: /độ rộng khung chat/ });
 
 describe('Khung chat AI - đổi độ rộng', () => {

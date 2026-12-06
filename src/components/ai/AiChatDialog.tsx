@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import {
-  X, Plus, Trash2, MessageSquare, Sparkles,
+  X, Plus, Trash2, MessageSquare, Sparkles, Brain,
   Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen
 } from 'lucide-react';
 import { FelixAiAvatar } from './FelixAiAvatar';
 import { AiConversation } from './AiConversation';
 import { AiComposer, type AiComposerHandle } from './AiComposer';
+import { AiActionProposalCard } from './AiActionProposalCard';
 import { AiDocProposalCard } from './AiDocProposalCard';
+import { AiMemoryPanel } from './AiMemoryPanel';
 import { AiRateProgramCard } from './AiRateProgramCard';
 import { useAiRateProposals } from '../../hooks/useAiRateProposals';
 import { AiCreditProposalCard } from './AiCreditProposalCard';
@@ -15,13 +17,14 @@ import { useAiAssistant } from '../../hooks/useAiAssistant';
 import { AVAILABLE_AI_MODELS } from '../../lib/ai/geminiClient';
 import { useAiDocProposals } from '../../hooks/useAiDocProposals';
 import { useAiCreditProposals } from '../../hooks/useAiCreditProposals';
+import { useAiMemories } from '../../hooks/useAiMemories';
+import { useAiWriteProposals } from '../../hooks/useAiWriteProposals';
 import { useFileDrop } from '../../hooks/useFileDrop';
 import { useResizableWidth } from '../../hooks/useResizableWidth';
 import { useAuth } from '../../context/AuthContext';
 import { useOptionalModules } from '../../context/ModulesContext';
 import type { DispatchDocument } from '../../types/dispatch';
 import type { CorporateFinancialProfile } from '../../types/corporateFinancial';
-import { FINANCIAL_STARTER_PROMPTS } from '../../types/ai';
 
 interface AiChatDialogProps {
   isOpen: boolean;
@@ -58,8 +61,20 @@ export function AiChatDialog({
   const currentPath = useSafePathname();
   const modulesCtx = useOptionalModules();
   const allowedModules = modulesCtx ? (modulesCtx.ready ? modulesCtx.allowed : []) : undefined;
+  const userId = user?.id ?? null;
+  const memory = useAiMemories(userId);
+  const actions = useAiWriteProposals({ userId, userDisplayName: user?.email ?? null });
   // Chat riêng theo tài khoản: nhân viên khác đăng nhập trên cùng máy không thấy chat của nhau
-  const assistant = useAiAssistant(user?.id ?? null, { liveFinancialProfile, currentPath, allowedModules, userRole: role });
+  const assistant = useAiAssistant(userId, {
+    liveFinancialProfile,
+    currentPath,
+    allowedModules,
+    userRole: role,
+    userDisplayName: user?.email ?? null,
+    userMemories: memory.memories,
+    onMemoryChange: memory.setMemories,
+    onProposeAction: actions.addProposal,
+  });
   const composerRef = useRef<AiComposerHandle>(null);
   const recordAllowed = canRecordDocs ?? can('dispatch.upload');
   const docs = useAiDocProposals({ enabled: recordAllowed, model: assistant.model, onRecorded: onDocRecorded });
@@ -67,6 +82,7 @@ export function AiChatDialog({
   const rate = useAiRateProposals({ model: assistant.model, enabled: isAdmin });
   const { isDragging, dropHandlers } = useFileDrop((items) => composerRef.current?.addItems(items));
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isMemoryOpen, setIsMemoryOpen] = useState(false);
   const resize = useResizableWidth({ storageKey: 'cm_ai_chat_width', defaultWidth: 480, minWidth: 380, wideWidth: 800 });
   const isMaximized = resize.isWide;
 
@@ -98,9 +114,7 @@ export function AiChatDialog({
             />
             <div className="min-w-0">
               <div className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
-                <span className="truncate">
-                  {liveFinancialProfile ? 'Trợ Lý AI Báo Cáo Tài Chính' : 'Trợ Lý AI Tín Dụng & Văn Thư'}
-                </span>
+                <span className="truncate">Trợ lý Felix</span>
                 <select
                   value={assistant.model}
                   onChange={(e) => assistant.setModel(e.target.value)}
@@ -110,18 +124,34 @@ export function AiChatDialog({
                   {AVAILABLE_AI_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
                 </select>
               </div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[200px] sm:max-w-xs">
-                {assistant.attachedDoc
-                  ? `Đang xem: ${assistant.attachedDoc.title}`
-                  : liveFinancialProfile
-                  ? `Đang đọc BCTC: ${liveFinancialProfile.name || 'Doanh nghiệp'} (${liveFinancialProfile.year})`
-                  : 'Sẵn sàng giải đáp & phân tích tài liệu'}
-              </div>
+              {(assistant.attachedDoc || liveFinancialProfile) && (
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[200px] sm:max-w-xs">
+                  {assistant.attachedDoc
+                    ? `Đang xem: ${assistant.attachedDoc.title}`
+                    : `Đang đọc BCTC: ${liveFinancialProfile?.name || 'Doanh nghiệp'} (${liveFinancialProfile?.year})`}
+                </div>
+              )}
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsMemoryOpen((v) => !v)}
+            className={`p-1.5 rounded-lg transition-colors flex items-center gap-1 text-xs shrink-0 cursor-pointer ${
+              isMemoryOpen || memory.memories.length > 0
+                ? 'text-teal-700 dark:text-teal-300 bg-teal-500/10 hover:bg-teal-500/20'
+                : 'text-slate-500 hover:text-teal-700 dark:hover:text-teal-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+            title="Bộ nhớ dài hạn của AI"
+          >
+            <Brain className="w-4 h-4 shrink-0" />
+            {memory.memories.length > 0 && (
+              <span className="text-[10px] font-semibold">{memory.memories.length}</span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => assistant.createNewThread()}
@@ -199,6 +229,16 @@ export function AiChatDialog({
 
         {/* Vùng trò chuyện */}
         <div {...dropHandlers} className="flex-1 flex flex-col min-w-0 bg-white dark:bg-slate-900 relative">
+          {isMemoryOpen && (
+            <AiMemoryPanel
+              memories={memory.memories}
+              canSave={Boolean(userId)}
+              onAdd={memory.addMemory}
+              onRemove={memory.removeMemory}
+              onClearAll={memory.clearMemories}
+              onClose={() => setIsMemoryOpen(false)}
+            />
+          )}
           {isDragging && (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-900/10 dark:bg-slate-100/10 border-2 border-dashed border-teal-600 rounded-lg pointer-events-none">
               <span className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-100 shadow">
@@ -211,13 +251,20 @@ export function AiChatDialog({
             isStreaming={assistant.isStreaming}
             streamingText={assistant.streamingText}
             statusText={assistant.statusText}
-            scrollKey={[...docs.proposals, ...credit.proposals, ...rate.proposals].map((p) => `${p.id}:${p.status}`).join('|')}
+            scrollKey={[...actions.proposals, ...docs.proposals, ...credit.proposals, ...rate.proposals].map((p) => `${p.id}:${p.status}`).join('|')}
             onRefreshAnswer={(id) => void assistant.refreshAnswer(id)}
             onSelectPrompt={(p) => assistant.sendMessage(p)}
             onClearHistory={assistant.clearMessages}
-            starterPrompts={liveFinancialProfile ? FINANCIAL_STARTER_PROMPTS : undefined}
-            isFinancialContext={Boolean(liveFinancialProfile)}
             footer={[
+              ...actions.proposals.map((p) => (
+                <AiActionProposalCard
+                  key={p.id}
+                  proposal={p}
+                  onEditField={actions.editField}
+                  onConfirm={(id) => void actions.confirmProposal(id)}
+                  onDismiss={actions.dismissProposal}
+                />
+              )),
               ...rate.proposals.map((p) => (
                 <AiRateProgramCard key={p.id} proposal={p} onRecord={(id) => void rate.record(id)} onDismiss={rate.dismiss} />
               )),
@@ -308,7 +355,7 @@ export function AiChatDialog({
   if (mode === 'sidebar') {
     return (
       <aside
-        aria-label="Trợ lý AI Tín dụng & Văn thư"
+        aria-label="Trợ lý Felix"
         style={{ width: resize.width }}
         className="relative h-full max-w-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col shrink-0 z-20 max-md:fixed max-md:inset-0 max-md:z-50 max-md:w-full! max-md:border-l-0"
       >
@@ -339,13 +386,12 @@ export function FloatingAiAssistantButton({ onClick }: { onClick: () => void }) 
     <button
       type="button"
       onClick={onClick}
-      aria-label="Trợ lý AI"
+      aria-label="Trợ lý Felix"
       className="fixed right-0 bottom-16 z-30 h-9 pl-2.5 pr-2 rounded-l-full bg-panel/95 hover:bg-accent-soft text-accent border border-r-0 border-line-strong shadow-md flex items-center gap-1.5 group cursor-pointer transition-all duration-150 focus-visible:outline-2 focus-visible:outline-accent"
-      title="Mở Trợ lý AI Tín dụng & Quản lý văn thư"
     >
       <Sparkles className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-      <span className="max-w-0 overflow-hidden whitespace-nowrap text-xs font-semibold text-ink group-hover:max-w-[72px] group-focus-visible:max-w-[72px] transition-all duration-150">
-        Trợ lý AI
+      <span className="max-w-0 overflow-hidden whitespace-nowrap text-xs font-semibold text-ink group-hover:max-w-[76px] group-focus-visible:max-w-[76px] transition-all duration-150">
+        Trợ lý Felix
       </span>
     </button>
   );

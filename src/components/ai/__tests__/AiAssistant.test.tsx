@@ -117,7 +117,7 @@ describe('AiChatDialog - Sidebar & Drawer Modes', () => {
 
     const sidebar = container.querySelector('aside');
     expect(sidebar).toBeTruthy();
-    expect(screen.getByText('Trợ Lý AI Tín Dụng & Văn Thư')).toBeTruthy();
+    expect(screen.getAllByText('Trợ lý Felix').length).toBeGreaterThanOrEqual(1);
 
     const closeButton = screen.getByTitle('Đóng cửa sổ');
     fireEvent.click(closeButton);

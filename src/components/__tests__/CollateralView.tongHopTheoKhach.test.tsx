@@ -4,6 +4,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import { CollateralView } from '../views/CollateralView';
+vi.mock('../../lib/api/customerClassificationApi', () => ({ fetchCustomerClassificationAPI: async () => new Map() }));
 
 vi.mock('../../lib/api', () => ({
   fetchMortgageContractsAPI: async () => [],

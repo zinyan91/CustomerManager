@@ -3,6 +3,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
+vi.mock('../../lib/api/customerClassificationApi', () => ({ fetchCustomerClassificationAPI: async () => new Map() }));
 
 vi.mock('../../lib/api', () => ({
   fetchMortgageContractsAPI: async () => { throw new Error('mất mạng'); },

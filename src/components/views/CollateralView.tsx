@@ -11,7 +11,9 @@ import { useCollateralController } from '../../hooks/useCollateralController';
 export const CollateralView: React.FC = () => {
   const {
     customers,
+    formCustomers,
     loading,
+    loadError,
     selectedCollateral,
     formCollapsed,
     setFormCollapsed,
@@ -69,12 +71,14 @@ export const CollateralView: React.FC = () => {
         title="Định giá tài sản"
         icon={ShieldCheck}
         actions={
-          <button type="button" onClick={handleOpenCreateForm} className={`${BTN_PRIMARY} text-xs px-4 py-2 inline-flex items-center gap-1.5 cursor-pointer`}>
+          <button type="button" onClick={handleOpenCreateForm} disabled={loading || !!loadError} className={`${BTN_PRIMARY} text-xs px-4 py-2 inline-flex items-center gap-1.5 cursor-pointer`}>
             <Plus className="w-4 h-4" />
             <span>Thêm TSBĐ mới</span>
           </button>
         }
       />
+      {loadError && <p role="alert" className="border-b border-line px-4 py-3 text-neg">{loadError}</p>}
+      {!loadError && <>
       <CollateralSummaryStrip
         totalValue={totalCollateralVal}
         count={customerScopedCollateralCount}
@@ -108,7 +112,7 @@ export const CollateralView: React.FC = () => {
         selectedCollateral={selectedCollateral}
         formCollapsed={formCollapsed}
         setFormCollapsed={setFormCollapsed}
-        customers={customers}
+        customers={formCustomers}
         inputCustomerId={inputCustomerId}
         setInputCustomerId={setInputCustomerId}
         inputAssetCode={inputAssetCode}
@@ -130,6 +134,7 @@ export const CollateralView: React.FC = () => {
         handleReset={handleResetForm}
         loading={loading}
       />
+      </>}
     </div>
   );
 };

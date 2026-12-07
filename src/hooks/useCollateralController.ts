@@ -11,6 +11,7 @@ import {
 import type { Collateral, CreditContract, Customer, LoanContract, MortgageContract } from '../types';
 import { mortgagesOfCollateral } from '../lib/mortgageContract';
 import { useConfirm } from '../context/ConfirmContext';
+import { fetchCustomerClassificationAPI } from '../lib/api/customerClassificationApi';
 
 export const COL_PAGE_SIZE = 10;
 
@@ -19,6 +20,8 @@ export function useCollateralController() {
   const [collaterals, setCollaterals] = useState<Collateral[]>([]);
   const [mortgages, setMortgages] = useState<MortgageContract[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [depositOnlyIds, setDepositOnlyIds] = useState<ReadonlySet<number>>(new Set());
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedCollateral, setSelectedCollateral] = useState<Collateral | null>(null);
   const [formCollapsed, setFormCollapsed] = useState(false);
@@ -49,6 +52,7 @@ export function useCollateralController() {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [colList, custList, mcs, loans, ccs] = await Promise.all([
         fetchCollateralsAPI(),
@@ -69,12 +73,19 @@ export function useCollateralController() {
         }),
       ]);
       const archivedIds = archivedCustomerIdSet(custList);
+      const activeCustomers = filterActiveCustomers(custList);
+      const classifications = await fetchCustomerClassificationAPI(activeCustomers.map(customer => customer.Id));
+      const depositOnly = new Set<number>();
+      for (const [id, classification] of classifications) {
+        if (classification.HasDeposit && !classification.HasLoan) depositOnly.add(id);
+      }
       setCollaterals(colList.filter(col => !archivedIds.has(col.CustomerId) && !isCustomerArchived(col.customer)));
-      setCustomers(filterActiveCustomers(custList));
+      setCustomers(activeCustomers);
+      setDepositOnlyIds(depositOnly);
       setMortgages(mcs);
       setUsageSources(loans && ccs ? { loans, creditContracts: ccs } : null);
-    } catch (err: any) {
-      showNotify('error', `Lỗi tải dữ liệu TSBĐ: ${err.message}`);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
     }
@@ -84,9 +95,15 @@ export function useCollateralController() {
     fetchData();
   }, [fetchData]);
 
+  const scopedCustomerEligible = customers.some(customer =>
+    customer.Id === scopedCustomerId && !depositOnlyIds.has(customer.Id));
   useEffect(() => {
-    if (scopedCustomerId !== null) setInputCustomerId(scopedCustomerId);
-  }, [scopedCustomerId]);
+    setInputCustomerId(scopedCustomerEligible && scopedCustomerId !== null ? scopedCustomerId : '');
+  }, [scopedCustomerId, scopedCustomerEligible]);
+
+  const formCustomers = useMemo(() => customers.filter(customer =>
+    !depositOnlyIds.has(customer.Id) || customer.Id === selectedCollateral?.CustomerId),
+  [customers, depositOnlyIds, selectedCollateral?.CustomerId]);
 
   useEffect(() => {
     if (inputAppraisalDate && inputAppraisalTenorMonths) {
@@ -158,7 +175,7 @@ export function useCollateralController() {
 
   const handleSave = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputCustomerId) {
+    if (!formCustomers.some(customer => customer.Id === inputCustomerId)) {
       showNotify('error', 'Vui lòng chọn Khách hàng sở hữu TSBĐ!');
       return;
     }
@@ -213,7 +230,7 @@ export function useCollateralController() {
       setLoading(false);
     }
   }, [
-    inputCustomerId, inputAppraisedValue, inputLtvPercent, inputAssetType,
+    formCustomers, inputCustomerId, inputAppraisedValue, inputLtvPercent, inputAssetType,
     inputAppraisalDate, inputAppraisalTenorMonths, selectedCollateral,
     inputAssetCode, inputAddress, showNotify, handleResetForm, fetchData, confirm,
   ]);
@@ -227,10 +244,11 @@ export function useCollateralController() {
   const statusOf = useCallback((c: Collateral) => displayAppraisalStatus(c, usageOf), [usageOf]);
 
   const customerScopedCollaterals = useMemo(
-    () => scopedCustomerId === null
-      ? collaterals.filter(col => usageOf(col.Id) !== 'released')
-      : collaterals.filter(col => col.CustomerId === scopedCustomerId),
-    [collaterals, scopedCustomerId, usageOf]
+    () => collaterals.filter(col => {
+      if (depositOnlyIds.has(col.CustomerId) && usageOf(col.Id) !== 'securing') return false;
+      return scopedCustomerId === null ? usageOf(col.Id) !== 'released' : col.CustomerId === scopedCustomerId;
+    }),
+    [collaterals, depositOnlyIds, scopedCustomerId, usageOf]
   );
 
   const filteredCollaterals = useMemo(() => customerScopedCollaterals.filter(col => {
@@ -288,7 +306,9 @@ export function useCollateralController() {
 
   return {
     customers,
+    formCustomers,
     loading,
+    loadError,
     statusOf,
     selectedCollateral,
     formCollapsed,

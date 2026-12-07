@@ -18,7 +18,7 @@ describe('username', () => {
     const actor = { id: 'admin', role: 'master_admin' as const };
     expect(checkAdminAction(actor, { action: 'create', username: 'Thanh.Tung', fullName: 'Tùng', role: 'user', password: 'fixture-password' }, null)).toBeNull();
     expect(checkAdminAction(actor, { action: 'update', userId: 'user', username: 'x@y.vn' }, { role: 'user' })).toMatch(/Tên đăng nhập/);
-    expect(checkAdminAction({ id: 'user', role: 'user' }, { action: 'update', userId: 'other', username: 'abc' }, { role: 'user' })).toMatch(/Chỉ Master Admin/);
+    expect(checkAdminAction({ id: 'user', role: 'user' }, { action: 'update', userId: 'other', username: 'abc' }, { role: 'user' })).toMatch(/Chỉ Admin/);
   });
 });
 

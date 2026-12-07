@@ -39,6 +39,7 @@ export const ROUTE_OF: Record<ScreenId, string> = {
 };
 
 export const DEFAULT_ROUTE = ROUTE_OF.dashboard;
+export const DEPARTMENT_DASHBOARD_PATH = '/department-dashboard';
 
 /** Mở thẳng một tab của Trung tâm báo cáo. Dùng đường /hub/reports: đường cũ /tools/reports chuyển hướng và làm mất ?tab=. */
 export const reportCenterTabPath = (tab: string) => `/hub/reports?tab=${tab}`;

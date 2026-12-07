@@ -3,8 +3,10 @@ import { Routes, Route, Navigate } from 'react-router';
 import { AppLayout } from './components/AppLayout';
 import { LegacyHubRedirect } from './components/hub/LegacyHubRedirect';
 import { ViewSkeleton } from './components/SkeletonLoader';
-import { ROUTE_OF, DEFAULT_ROUTE } from './lib/routes';
+import { useAuth } from './context/AuthContext';
+import { ROUTE_OF, DEFAULT_ROUTE, DEPARTMENT_DASHBOARD_PATH } from './lib/routes';
 
+const DepartmentDashboardView = lazy(() => import('./components/views/DepartmentDashboardView').then(m => ({ default: m.DepartmentDashboardView })));
 const DashboardView = lazy(() => import('./components/views/DashboardView').then(m => ({ default: m.DashboardView })));
 const TeamKpiView = lazy(() => import('./components/views/TeamKpiView').then(m => ({ default: m.TeamKpiView })));
 const KpiForecastView = lazy(() => import('./components/views/KpiForecastView').then(m => ({ default: m.KpiForecastView })));
@@ -50,6 +52,16 @@ const ReportCenterView = lazy(() => import('./components/views/ReportCenterView'
 const ToiProjectionView = lazy(() => import('./components/views/ToiProjectionView').then(m => ({ default: m.ToiProjectionView })));
 const StorageManagementView = lazy(() => import('./components/views/StorageManagementView').then(m => ({ default: m.StorageManagementView })));
 
+function AppLanding() {
+  const { role } = useAuth();
+  return <Navigate to={role === 'user_admin' ? DEPARTMENT_DASHBOARD_PATH : DEFAULT_ROUTE} replace />;
+}
+
+function DepartmentDashboardRoute() {
+  const { can } = useAuth();
+  return can('department.dashboard') ? <DepartmentDashboardView /> : <Navigate to={DEFAULT_ROUTE} replace />;
+}
+
 export function App() {
   return (
     <Routes>
@@ -84,7 +96,8 @@ export function App() {
         <Route path={ROUTE_OF.storage} element={<Suspense fallback={<ViewSkeleton />}><StorageManagementView /></Suspense>} />
         <Route path="/hub/dispatches" element={<Navigate to={ROUTE_OF.dispatches} replace />} />
         <Route path="/hub/storage" element={<Navigate to={ROUTE_OF.storage} replace />} />
-        <Route index element={<Navigate to={DEFAULT_ROUTE} replace />} />
+        <Route index element={<AppLanding />} />
+        <Route path={DEPARTMENT_DASHBOARD_PATH} element={<Suspense fallback={<ViewSkeleton />}><DepartmentDashboardRoute /></Suspense>} />
         <Route path={ROUTE_OF.dashboard} element={<Suspense fallback={<ViewSkeleton />}><DashboardView /></Suspense>} />
         <Route path="/team-kpi" element={<Suspense fallback={<ViewSkeleton />}><TeamKpiView /></Suspense>} />
         <Route path="/kpi-forecast" element={<Suspense fallback={<ViewSkeleton />}><KpiForecastView /></Suspense>} />
@@ -128,7 +141,7 @@ export function App() {
         <Route path={`/customers/:customerId${ROUTE_OF['credit-cards']}`} element={<Suspense fallback={<ViewSkeleton />}><CardContractView /></Suspense>} />
         <Route path={`/customers/:customerId${ROUTE_OF['post-loan']}`} element={<Suspense fallback={<ViewSkeleton />}><PostLoanControlView /></Suspense>} />
         <Route path="/customers/:customerId/profile" element={<Suspense fallback={<ViewSkeleton />}><CustomerListView /></Suspense>} />
-        <Route path="*" element={<Navigate to={DEFAULT_ROUTE} replace />} />
+        <Route path="*" element={<AppLanding />} />
       </Route>
     </Routes>
   );

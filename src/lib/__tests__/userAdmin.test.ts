@@ -14,10 +14,10 @@ describe('canEditUser / canLockOrDeleteUser', () => {
   const master = { id: 'm', role: 'master_admin' as const };
   const uadmin = { id: 'a', role: 'user_admin' as const };
 
-  it('User Admin không sửa, khóa, xóa Master Admin', () => {
+  it('SRBO không quản lý tài khoản', () => {
     expect(canEditUser('user_admin', { role: 'master_admin' })).toBe(false);
     expect(canLockOrDeleteUser(uadmin, { id: 'x', role: 'master_admin' })).toBe(false);
-    expect(canLockOrDeleteUser(uadmin, { id: 'x', role: 'user' })).toBe(true);
+    expect(canLockOrDeleteUser(uadmin, { id: 'x', role: 'user' })).toBe(false);
   });
   it('không tự khóa hay xóa chính mình nhưng vẫn tự sửa được', () => {
     expect(canLockOrDeleteUser(master, { id: 'm', role: 'master_admin' })).toBe(false);

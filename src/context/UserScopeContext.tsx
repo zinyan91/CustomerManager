@@ -53,7 +53,7 @@ function writeSavedScope(userId: string, id: string): void {
 }
 
 export const UserScopeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, can, roleLoading, loading: authLoading } = useAuth();
+  const { user, role, can, roleLoading, loading: authLoading } = useAuth();
   const userId = user?.id ?? null;
   const canSwitch = can('scope.switch');
 
@@ -98,13 +98,13 @@ export const UserScopeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const effectiveId = useMemo(
     () =>
-      resolveScopeId({
+      role === 'user_admin' ? SCOPE_ALL : resolveScopeId({
         canSwitch,
         ownUserId: userId,
         requestedId,
         knownUserIds: managedUsers.map((u) => u.userId),
       }),
-    [canSwitch, userId, requestedId, managedUsers]
+    [role, canSwitch, userId, requestedId, managedUsers]
   );
 
   const ready = !authLoading && !roleLoading && (!canSwitch || usersLoaded);

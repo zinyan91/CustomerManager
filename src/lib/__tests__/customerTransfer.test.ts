@@ -27,11 +27,11 @@ describe('parseTransferCounts', () => {
 
 describe('transferTargets', () => {
   const users = [user('a', 'master_admin'), user('b', 'user'), user('c', 'user', { disabled: true }), user('d', null), user('e', 'user_admin')];
-  it('bỏ người chuyển, tài khoản bị khóa và tài khoản chưa có vai trò', () => {
-    expect(transferTargets(users, 'b').map((u) => u.id)).toEqual(['a', 'e']);
+  it('bỏ người chuyển, SRBO, tài khoản bị khóa và tài khoản chưa có vai trò', () => {
+    expect(transferTargets(users, 'b').map((u) => u.id)).toEqual(['a']);
   });
   it('chưa chọn người chuyển thì giữ mọi tài khoản nhận được', () => {
-    expect(transferTargets(users, null).map((u) => u.id)).toEqual(['a', 'b', 'e']);
+    expect(transferTargets(users, null).map((u) => u.id)).toEqual(['a', 'b']);
   });
 });
 

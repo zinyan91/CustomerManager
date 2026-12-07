@@ -33,12 +33,11 @@ const STATUS_STYLES: Record<UserStatus, string> = {
 const iconBtn =
   'p-1.5 rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-surface disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer';
 
-/** Thêm, sửa, khóa, xóa tài khoản và gán vai trò. Chỉ Master Admin và User Admin; luật thật nằm ở Edge Function. */
 export function UserManagementView() {
   const { can, role, user: me } = useAuth();
   const allowed = can('user.manage');
   const { users, loading, error, reload, create, update, remove } = useAdminUsers(allowed);
-  const { byUser: modulesByUser, error: modulesError } = useUserModules(allowed, me?.id ?? null);
+  const { byUser: modulesByUser, access, error: modulesError } = useUserModules(allowed, me?.id ?? null);
   const { managedUsers } = useUserScope();
 
   const [form, setForm] = useState<FormState>(null);
@@ -53,7 +52,7 @@ export function UserManagementView() {
     return (
       <div role="alert" className="p-6 flex items-center gap-2 text-sm text-ink">
         <ShieldAlert className="w-4 h-4 shrink-0" />
-        <span>Chỉ Master Admin và User Admin được quản lý người dùng.</span>
+        <span>Chỉ Admin được quản lý người dùng.</span>
       </div>
     );
   }
@@ -65,11 +64,15 @@ export function UserManagementView() {
 
   const submitForm = async (values: UserFormValues) => {
     const editing = form?.user ?? null;
+    const employeeCode = values.employeeCode.trim() || null;
+    const rboLevel = values.role === 'user' ? values.rboLevel : null;
     if (editing) {
       await update({
         userId: editing.id,
         username: values.username.trim().toLowerCase(),
         fullName: values.fullName.trim(),
+        ...(employeeCode !== (editing.employeeCode ?? null) ? { employeeCode } : {}),
+        ...(rboLevel !== (editing.rboLevel ?? null) ? { rboLevel } : {}),
         ...(values.role && values.role !== editing.role ? { role: values.role } : {}),
         ...(values.password ? { newPassword: values.password } : {}),
         // Tài khoản chưa có vai trò bắt buộc gửi vai trò dù chưa đổi
@@ -77,7 +80,7 @@ export function UserManagementView() {
       });
       say(`Đã cập nhật ${displayName(editing)}.`);
     } else {
-      await create({ username: values.username.trim().toLowerCase(), fullName: values.fullName.trim(), role: values.role as Role, password: values.password });
+      await create({ username: values.username.trim().toLowerCase(), fullName: values.fullName.trim(), role: values.role as Role, password: values.password, ...(employeeCode ? { employeeCode } : {}), ...(rboLevel ? { rboLevel } : {}) });
       say(`Đã tạo tài khoản ${values.username.trim().toLowerCase()}. Hãy gửi mật khẩu tạm cho nhân viên.`);
     }
     setForm(null);
@@ -158,6 +161,7 @@ export function UserManagementView() {
             <tr className={headRow}>
               <th className={th}>Họ tên</th>
               <th className={th}>Tên đăng nhập</th>
+              <th className={th}>Mã nhân sự</th>
               <th className={th}>Vai trò</th>
               <th className={th}>Module</th>
               <th className={`${th} text-right`}>KH phụ trách</th>
@@ -169,7 +173,7 @@ export function UserManagementView() {
           <tbody className="divide-y divide-line">
             {users.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-10 text-center text-ink-muted">
+                <td colSpan={9} className="py-10 text-center text-ink-muted">
                   {loading ? (
                     <span className="inline-flex items-center gap-2">
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -185,6 +189,8 @@ export function UserManagementView() {
                 const status = userStatus(u);
                 const busy = busyId === u.id;
                 const isSelf = u.id === actor.id;
+                const editableAccess = canEditModules(actor.role, u.role);
+                const hiddenCount = editableAccess ? access[u.id]?.disabledFeatures.length ?? 0 : 0;
                 return (
                   <tr key={u.id} className="hover:bg-surface">
                     <td className={`${td} font-semibold text-ink`}>
@@ -192,8 +198,12 @@ export function UserManagementView() {
                       {isSelf ? ' (bạn)' : ''}
                     </td>
                     <td className={`${td} text-ink-muted break-all`}>{u.username ?? u.email?.split('@')[0] ?? '—'}</td>
-                    <td className={`${td} text-ink-muted`}>{u.role ? roleLabel(u.role) : '—'}</td>
-                    <td className={`${td} text-ink-muted`}>{modulesError ? '—' : modulesSummary(effectiveModules(u, modulesByUser[u.id]))}</td>
+                    <td className={`${td} text-ink-muted`}>{u.employeeCode ?? '—'}</td>
+                    <td className={`${td} text-ink-muted`}>{u.role === 'user' && u.rboLevel ? `RBO ${u.rboLevel}` : u.role ? roleLabel(u.role) : '—'}</td>
+                    <td className={`${td} text-ink-muted`}>
+                      {modulesError ? '—' : modulesSummary(effectiveModules(u, modulesByUser[u.id]))}
+                      {!modulesError && hiddenCount > 0 && <div className="mt-0.5 text-xs">{hiddenCount} chức năng đã tắt</div>}
+                    </td>
                     <td className={`${td} text-right tabular-nums`}>{counts.get(u.id) ?? 0}</td>
                     <td className={`${td} text-center`}>
                       <span className={`inline-block px-2 py-0.5 rounded border text-xs font-medium whitespace-nowrap ${STATUS_STYLES[status]}`}>{STATUS_LABELS[status]}</span>
@@ -205,8 +215,8 @@ export function UserManagementView() {
                           <Loader2 className="w-4 h-4 animate-spin text-slate-500" aria-label="Đang xử lý" />
                         ) : (
                           <>
-                            {canEditModules(actor.role, u.role) && (
-                              <Link to={`/admin/users/${u.id}`} title="Chọn module" aria-label={`Chọn module của ${displayName(u)}`} className={iconBtn}>
+                            {editableAccess && (
+                              <Link to={`/admin/users/${u.id}`} title="Quyền chức năng" aria-label={`Quyền chức năng của ${displayName(u)}`} className={iconBtn}>
                                 <SlidersHorizontal className="w-4 h-4" />
                               </Link>
                             )}

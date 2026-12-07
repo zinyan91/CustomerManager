@@ -6,7 +6,7 @@ import { canOpenPath, landingPath } from '../lib/modules';
 
 /** Chặn tuyến thuộc module tài khoản không có: chuyển về màn đầu tiên được phép. Không thay cho RLS, chỉ để người dùng không rơi vào màn trống. */
 export function ModuleGate({ children }: { children: ReactNode }) {
-  const { allowed, ready, error, reload } = useModules();
+  const { allowed, disabledFeatures, ready, error, reload } = useModules();
   const { pathname } = useLocation();
 
   if (error) {
@@ -32,6 +32,6 @@ export function ModuleGate({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!canOpenPath(allowed, pathname)) return <Navigate to={landingPath(allowed)} replace />;
+  if (!canOpenPath(allowed, pathname, disabledFeatures)) return <Navigate to={landingPath(allowed, disabledFeatures)} replace />;
   return <>{children}</>;
 }

@@ -7,13 +7,13 @@ import { useAdminUsers } from '../../hooks/useAdminUsers';
 import { useUserModules } from '../../hooks/useUserModules';
 import { canEditModules, effectiveModules } from '../../lib/adminOverview';
 import {
-  MODULE_DB_ENFORCED, MODULE_IDS, MODULE_LABELS, MODULE_PRESETS,
-  moduleFeatures, normalizeModules, sameModules, toggleModule, type ModuleId,
+  MODULE_PRESETS, moduleFeatures, normalizeModules, sameModules, sameDisabledFeatures, toggleModule, type ModuleId,
 } from '../../lib/modules';
 import { roleLabel } from '../../lib/permissions';
 import { displayName } from '../../lib/userAdmin';
-import { headRow, panel, primaryBtn, secondaryBtn, td, th } from '../admin/tableStyles';
+import { panel, primaryBtn, secondaryBtn } from '../admin/tableStyles';
 import { AdminPageHeader } from '../admin/AdminPageHeader';
+import { ModuleAccessRows } from '../admin/ModuleAccessRows';
 
 /** Chọn module cho một tài khoản. Lưu xong có hiệu lực ngay ở CSDL (RLS), không cần người đó đăng nhập lại. */
 export function UserModulesView() {
@@ -21,9 +21,11 @@ export function UserModulesView() {
   const { user: me, role } = useAuth();
   const { t } = useLang();
   const { users, loading: usersLoading, error: usersError } = useAdminUsers(true);
-  const { byUser, loading: modulesLoading, error: modulesError, save } = useUserModules(true, me?.id ?? null);
+  const { byUser, access, loading: modulesLoading, error: modulesError, save } = useUserModules(true, me?.id ?? null);
 
   const [draft, setDraft] = useState<ModuleId[] | null>(null);
+  const [featureDraft, setFeatureDraft] = useState<string[] | null>(null);
+  const [expanded, setExpanded] = useState<ModuleId | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -32,7 +34,10 @@ export function UserModulesView() {
   const target = users.find((u) => u.id === userId) ?? null;
   const stored = target ? effectiveModules(target, byUser[target.id]) : [];
   const current = draft ?? stored;
-  const dirty = draft !== null && !sameModules(draft, stored);
+  const savedFeatures = target ? access?.[target.id]?.disabledFeatures ?? [] : [];
+  const disabledFeatures = featureDraft ?? savedFeatures;
+  const featuresChanged = !sameDisabledFeatures(disabledFeatures, savedFeatures);
+  const dirty = !sameModules(current, stored) || featuresChanged;
   const editable = target ? canEditModules(role, target.role) : false;
   const loadError = usersError ?? modulesError;
 
@@ -42,14 +47,22 @@ export function UserModulesView() {
     setDraft(next);
   };
 
+  const changeFeatures = (next: string[]) => {
+    setNotice(null);
+    setSaveError(null);
+    setFeatureDraft(next);
+  };
+
   const submit = async () => {
-    if (!target || !draft) return;
+    if (!target || !dirty || !editable) return;
     setSaving(true);
     setSaveError(null);
     try {
-      await save(target.id, draft);
+      if (featuresChanged) await save(target.id, current, disabledFeatures);
+      else await save(target.id, current);
       setDraft(null);
-      setNotice(`Đã lưu module của ${displayName(target)}.`);
+      setFeatureDraft(null);
+      setNotice(`Đã lưu quyền của ${displayName(target)}.`);
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Không lưu được module.');
     } finally {
@@ -100,7 +113,10 @@ export function UserModulesView() {
           {editable && (
             <div className="flex flex-wrap items-center gap-2">
               {MODULE_PRESETS.map((p) => (
-                <button key={p.id} type="button" disabled={saving} onClick={() => edit(normalizeModules(p.modules))} className={secondaryBtn}>
+                <button key={p.id} type="button" disabled={saving} onClick={() => {
+                  edit(normalizeModules(p.modules));
+                  changeFeatures([]);
+                }} className={secondaryBtn}>
                   {p.label}
                 </button>
               ))}
@@ -132,37 +148,11 @@ export function UserModulesView() {
           <div className="px-4 py-2.5 text-sm text-ink">{roleLabel(target.role)} luôn dùng được mọi module.</div>
         )}
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse">
-            <thead>
-              <tr className={headRow}>
-                <th className={`${th} w-px`}>Dùng</th>
-                <th className={th}>Module</th>
-                <th className={th}>Gồm</th>
-                <th className={`${th} text-center border-r-0`}>Chặn ở CSDL</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {MODULE_IDS.map((id) => (
-                <tr key={id} className="hover:bg-surface">
-                  <td className={`${td} text-center`}>
-                    <input
-                      type="checkbox"
-                      checked={current.includes(id)}
-                      disabled={!editable || saving}
-                      onChange={() => edit(toggleModule(current, id))}
-                      aria-label={MODULE_LABELS[id]}
-                      className="w-4 h-4 cursor-pointer disabled:cursor-not-allowed"
-                    />
-                  </td>
-                  <td className={`${td} font-semibold text-ink`}>{MODULE_LABELS[id]}</td>
-                  <td className={`${td} text-ink-muted`}>{features[id].join(', ')}</td>
-                  <td className={`${td} text-center border-r-0`}>{MODULE_DB_ENFORCED[id] ? 'Có' : 'Không'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ModuleAccessRows features={features} allowed={current} disabledFeatures={disabledFeatures} editable={editable && !saving}
+          expanded={expanded} onExpand={setExpanded}
+          onModuleChange={id => edit(toggleModule(current, id))}
+          onFeatureChange={id => changeFeatures(disabledFeatures.includes(id)
+            ? disabledFeatures.filter(feature => feature !== id) : [...disabledFeatures, id])} />
       </div>
     </div>
   );

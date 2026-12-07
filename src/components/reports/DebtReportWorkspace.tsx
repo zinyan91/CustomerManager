@@ -15,17 +15,19 @@ import { segmentClass } from './segmentClass';
 
 interface Props {
   ctrl: DebtReportController;
+  requestedPeriod?: string | null;
 }
 
 type View = 'list' | 'grouped' | 'transitions';
 
 const ROW_FILTERS = Object.keys(DEBT_ROW_FILTER_LABELS) as DebtRowFilter[];
 
-export function DebtReportWorkspace({ ctrl }: Props) {
+export function DebtReportWorkspace({ ctrl, requestedPeriod }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [view, setView] = useState<View>('list');
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
-  const { current, reports, loaded, load } = ctrl;
+  const { current, reports, loaded, load, setPeriod } = ctrl;
+  const [appliedPeriod, setAppliedPeriod] = useState<string | null>(null);
   const { user, isAdmin } = useAuth();
   // Người đã nạp kỳ đó hoặc admin mới thấy nút xóa; RLS kiểm lại ở máy chủ.
   const canRemove = (r: StoredDebtReport) => isAdmin || (user?.id !== undefined && r.uploadedBy === user.id);
@@ -34,6 +36,13 @@ export function DebtReportWorkspace({ ctrl }: Props) {
   useEffect(() => {
     if (!loaded) void load();
   }, [loaded, load]);
+
+  useEffect(() => {
+    if (requestedPeriod && requestedPeriod !== appliedPeriod && reports.some(report => report.period === requestedPeriod)) {
+      setPeriod(requestedPeriod);
+      setAppliedPeriod(requestedPeriod);
+    }
+  }, [requestedPeriod, appliedPeriod, reports, setPeriod]);
 
   return (
     <section aria-label="Báo cáo nợ" className="divide-y divide-line">

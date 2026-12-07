@@ -62,7 +62,7 @@ export const Header = memo<HeaderProps>(({ onToggleMobileMenu, onOpenCommandPale
         <button
           type="button"
           onClick={() => navigate('/dashboard')}
-          className="flex items-center gap-2.5 cursor-pointer text-left focus-visible:outline-none"
+          className="flex min-w-0 items-center gap-2.5 cursor-pointer text-left focus-visible:outline-none"
           title="Trang chủ / Tổng quan CRM"
         >
           <div className="relative inline-flex shrink-0">
@@ -79,7 +79,7 @@ export const Header = memo<HeaderProps>(({ onToggleMobileMenu, onOpenCommandPale
         <button
           type="button"
           onClick={onOpenCommandPalette}
-          className="hidden sm:flex items-center gap-2.5 w-full max-w-sm lg:max-w-md px-3.5 py-1.5 rounded-xl border border-line/70 bg-surface/70 hover:bg-surface text-ink-muted hover:text-ink hover:border-accent/50 text-xs transition-all cursor-pointer shadow-2xs group"
+          className="hidden sm:flex min-w-0 flex-1 items-center gap-2.5 max-w-sm lg:max-w-md px-3.5 py-1.5 rounded-xl border border-line/70 bg-surface/70 hover:bg-surface text-ink-muted hover:text-ink hover:border-accent/50 text-xs transition-all cursor-pointer shadow-2xs group"
           title="Mở tìm kiếm nhanh (Ctrl + K)"
         >
           <Search className="w-3.5 h-3.5 text-ink-faint group-hover:text-accent transition-colors" />

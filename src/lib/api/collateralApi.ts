@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import { allPages } from './paging';
 import type { Collateral, LoanContract, CollateralAppraisal } from '../../types';
 import { defaultLtvForAssetType } from '../collateralMath';
 import { mortgageLinkErrorMessage } from '../mortgageContract';
@@ -13,9 +14,7 @@ export async function fetchCollateralsStrictAPI(scope: OwnerScope = getActiveOwn
     async (part) => {
       let query = supabase.from('Collaterals').select('*').is('MovedToSavingsBookId', null).order('Id', { ascending: false });
       if (part) query = query.in('CustomerId', part);
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data || []) as Collateral[];
+      return allPages<Collateral>((from, to) => query.range(from, to));
     },
     (a, b) => b.Id - a.Id
   );

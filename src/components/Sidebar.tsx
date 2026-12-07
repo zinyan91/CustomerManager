@@ -9,12 +9,13 @@ interface SidebarProps {
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
   isMasterAdmin?: boolean;
+  canViewDepartment?: boolean;
   overlay?: boolean;
 }
 
-export const Sidebar = memo<SidebarProps>(({ isOpenMobile = false, onCloseMobile, isMasterAdmin = false, overlay = false }) => {
+export const Sidebar = memo<SidebarProps>(({ isOpenMobile = false, onCloseMobile, isMasterAdmin = false, canViewDepartment = isMasterAdmin, overlay = false }) => {
   const { t, customerId, asideRef, activeId, groups, openId, toggleSection, drawerVisible } = useSidebarNavigation({
-    isOpenMobile, onCloseMobile, isMasterAdmin,
+    isOpenMobile, onCloseMobile, isMasterAdmin, canViewDepartment,
   });
   const itemLabel = useCallback((item: WorkspaceItem) => item.labelKey ? t(item.labelKey) : item.label ?? '', [t]);
 

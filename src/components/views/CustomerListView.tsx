@@ -24,6 +24,7 @@ import { CustomerListSummaryStrip } from '../customers/CustomerListSummaryStrip'
 
 export const CustomerListView: React.FC = () => {
   const { can, user } = useAuth();
+  const canEdit = can('customer.edit');
   const { selectedUserId, selectedUser, setSelectedUserId } = useUserScope();
   const scopeBannerLabel =
     selectedUserId === 'all' ? 'Tất cả tài khoản' : selectedUserId === 'unassigned' ? 'Chưa phân công' : selectedUser?.fullName || 'Tài khoản đã chọn';
@@ -96,12 +97,12 @@ export const CustomerListView: React.FC = () => {
       <WorkspacePageHeader
         title="Danh sách khách hàng"
         icon={UserCheck}
-        actions={
+        actions={canEdit && (
           <button type="button" onClick={openDrawerForCreate} className={`${BTN_PRIMARY} text-xs px-4 py-2 inline-flex items-center gap-1.5 cursor-pointer`}>
             <Plus className="w-4 h-4" />
             <span>Thêm khách hàng mới</span>
           </button>
-        }
+        )}
       />
 
       {/* Banner thông báo phạm vi tài khoản đang xem (dành cho Admin) */}
@@ -266,10 +267,10 @@ export const CustomerListView: React.FC = () => {
                     className="border border-line/80 bg-panel-muted/80 hover:bg-accent hover:text-accent-ink hover:border-accent text-ink px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center space-x-1 transition-all shadow-2xs cursor-pointer"
                   >
                     <Edit3 className="w-3 h-3" />
-                    <span>Sửa</span>
+                    <span>{canEdit ? 'Sửa' : 'Xem hồ sơ'}</span>
                   </button>
 
-                  <button
+                  {canEdit && <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -282,7 +283,7 @@ export const CustomerListView: React.FC = () => {
                       ? <ArchiveRestore className="w-3 h-3 text-pos" />
                       : <Archive className="w-3 h-3" />}
                     <span>{isCustomerArchived(c) ? 'Bỏ lưu trữ' : 'Lưu trữ hồ sơ'}</span>
-                  </button>
+                  </button>}
                 </div>
               )}
               columns={([
@@ -378,8 +379,9 @@ export const CustomerListView: React.FC = () => {
         onSave={handleSaveCustomer}
         onDelete={handleDeleteCustomer}
         onParseSnippet={parseAndApplySnippet}
+        readOnly={!canEdit}
         canDelete={can('customer.deleteForever')}
-        onArchive={selectedCustomer ? () => toggleArchived(selectedCustomer) : undefined}
+        onArchive={canEdit && selectedCustomer ? () => toggleArchived(selectedCustomer) : undefined}
         archiving={archiving === selectedCustomer?.Id}
       />
     </div>

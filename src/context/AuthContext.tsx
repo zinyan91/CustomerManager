@@ -122,7 +122,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const value = useMemo<AuthContextType>(() => {
     const isMasterAdmin = role === 'master_admin';
     const isUserAdmin = role === 'user_admin';
-    const isAdmin = isMasterAdmin || isUserAdmin;
+    const isAdmin = isMasterAdmin;
     const isUser = role === 'user';
 
     return {

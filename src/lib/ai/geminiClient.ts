@@ -178,6 +178,7 @@ export interface StreamExtras {
   currentPath?: string;
   /** Danh sách module tài khoản được phép mở; dùng để kiểm soát công cụ đọc dữ liệu thật. */
   allowedModules?: readonly ModuleId[];
+  disabledFeatures?: readonly string[];
   /** Mã tài khoản đang đăng nhập để tra cứu KPI/tiến độ đúng quyền. */
   userId?: string | null;
   /** Vai trò hệ thống của tài khoản hiện tại. */
@@ -394,16 +395,17 @@ export async function* streamGeminiContent(
   const allowAppTools = extras.tools !== false && (extras.allowedModules !== undefined || Boolean(extras.userId));
   const hasModuleScope = extras.allowedModules !== undefined;
   const allowedModules = extras.allowedModules ?? [];
-  const canReadReports = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'reports');
-  const canReadCustomers = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'customers');
-  const canReadKpi = allowAppTools && hasModuleScope && canOpenPath(allowedModules, '/team-kpi') && Boolean(extras.userId && extras.userRole);
-  const canReadDispatches = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'dispatches');
-  const canReadPostLoan = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'post-loan');
-  const canWriteCustomers = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'customers');
-  const canWriteCollaterals = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'collaterals');
-  const canWriteLoanProgress = allowAppTools && hasModuleScope && canOpenPath(allowedModules, '/loan-progress') && Boolean(extras.userId);
-  const canWritePostLoan = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'post-loan');
-  const canWriteBlog = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'blog');
+  const disabled = extras.disabledFeatures;
+  const canReadReports = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'reports', disabled);
+  const canReadCustomers = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'customers', disabled);
+  const canReadKpi = allowAppTools && hasModuleScope && canOpenPath(allowedModules, '/team-kpi', disabled) && Boolean(extras.userId && extras.userRole);
+  const canReadDispatches = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'dispatches', disabled);
+  const canReadPostLoan = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'post-loan', disabled);
+  const canWriteCustomers = canReadCustomers;
+  const canWriteCollaterals = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'collaterals', disabled);
+  const canWriteLoanProgress = allowAppTools && hasModuleScope && canOpenPath(allowedModules, '/loan-progress', disabled) && Boolean(extras.userId);
+  const canWritePostLoan = canReadPostLoan;
+  const canWriteBlog = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'blog', disabled);
   const canProposeWrite =
     allowAppTools &&
     Boolean(extras.onProposeAction) &&

@@ -39,6 +39,7 @@ interface CustomerDrawerFormProps {
   onDelete: () => void;
   onParseSnippet?: (raw: string) => void;
   canDelete?: boolean;
+  readOnly?: boolean;
   onArchive?: () => void;
   archiving?: boolean;
 }
@@ -54,6 +55,7 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
   onDelete,
   onParseSnippet,
   canDelete = true,
+  readOnly = false,
   onArchive,
   archiving = false,
 }) => {
@@ -157,9 +159,10 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
 
         {/* Form Body - Single Flow */}
         <form
-          onSubmit={(e) => onSave(e)}
+          onSubmit={event => readOnly ? event.preventDefault() : onSave(event)}
           className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-xs custom-scrollbar"
         >
+          <fieldset disabled={readOnly} className="min-w-0 space-y-5">
           {/* Section 1: Định danh chính */}
           <div className="bg-panel-muted/30 border border-line rounded-xl p-4 space-y-3">
             <div className="flex items-center gap-2 text-accent font-bold uppercase tracking-wider text-[11px] border-b border-line pb-2">
@@ -448,6 +451,8 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
             )}
           </div>
 
+          </fieldset>
+
           {/* Sticky Modal Footer Actions */}
           <div className="border-t border-line pt-4 flex flex-wrap items-center justify-between gap-3 sticky bottom-0 bg-panel -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 p-4 sm:px-6 z-10 shadow-lg">
             {selectedCustomer && onArchive && (
@@ -472,7 +477,7 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>XOÁ KHÁCH HÀNG</span>
               </button>
-            ) : (
+            ) : !readOnly && (
               <div className="text-[11px] text-ink-faint hidden sm:block">
                 Mẹo: Nhấn <kbd className="px-1.5 py-0.5 rounded bg-panel-muted border border-line font-mono font-bold text-ink">Ctrl + Enter</kbd> để lưu nhanh
               </div>
@@ -484,10 +489,10 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
                 onClick={onClose}
                 className="px-4 py-2 rounded-lg border border-line bg-panel-muted text-ink-muted hover:text-ink font-semibold text-xs transition-colors"
               >
-                HỦY BỎ
+                {readOnly ? 'ĐÓNG' : 'HỦY BỎ'}
               </button>
 
-              {!selectedCustomer && (
+              {!readOnly && !selectedCustomer && (
                 <button
                   type="button"
                   onClick={() => onSave(undefined, { continueAdding: true })}
@@ -498,12 +503,12 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
                 </button>
               )}
 
-              <button
+              {!readOnly && <button
                 type="submit"
                 className="bg-accent hover:opacity-90 text-accent-ink font-bold text-xs py-2 px-5 rounded-lg transition-all shadow-xs cursor-pointer"
               >
                 {selectedCustomer ? 'CẬP NHẬT HỒ SƠ' : 'LƯU HỒ SƠ KH'}
-              </button>
+              </button>}
             </div>
           </div>
         </form>

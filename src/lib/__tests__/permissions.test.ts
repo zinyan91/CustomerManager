@@ -12,16 +12,19 @@ import {
 } from '../permissions';
 
 const MATRIX: Record<Capability, Record<AppRole, boolean>> = {
+  'department.dashboard': { master_admin: true, user_admin: true, user: false },
+  'report.editAll': { master_admin: true, user_admin: true, user: false },
+  'customer.edit': { master_admin: true, user_admin: false, user: true },
   'customer.viewAll': { master_admin: true, user_admin: true, user: false },
-  'customer.assign': { master_admin: true, user_admin: true, user: false },
+  'customer.assign': { master_admin: true, user_admin: false, user: false },
   'customer.deleteForever': { master_admin: true, user_admin: false, user: false },
   'role.manage': { master_admin: true, user_admin: false, user: false },
-  'user.manage': { master_admin: true, user_admin: true, user: false },
+  'user.manage': { master_admin: true, user_admin: false, user: false },
   'storage.configure': { master_admin: true, user_admin: false, user: false },
   'storage.upload': { master_admin: true, user_admin: true, user: true },
-  'storage.delete': { master_admin: true, user_admin: true, user: false },
-  'dispatch.upload': { master_admin: true, user_admin: true, user: false },
-  'scope.switch': { master_admin: true, user_admin: true, user: false },
+  'storage.delete': { master_admin: true, user_admin: false, user: false },
+  'dispatch.upload': { master_admin: true, user_admin: false, user: false },
+  'scope.switch': { master_admin: true, user_admin: false, user: false },
   'team.manage': { master_admin: true, user_admin: false, user: false },
   'ai.configure': { master_admin: true, user_admin: false, user: false },
 };
@@ -63,9 +66,9 @@ describe('permissions: nhận diện vai trò', () => {
     expect(isAppRole(42)).toBe(false);
   });
 
-  it('isAdminRole gồm Master và User Admin; isMasterAdminRole chỉ Master', () => {
+  it('chỉ Admin có quyền quản trị', () => {
     expect(isAdminRole('master_admin')).toBe(true);
-    expect(isAdminRole('user_admin')).toBe(true);
+    expect(isAdminRole('user_admin')).toBe(false);
     expect(isAdminRole('user')).toBe(false);
     expect(isAdminRole(null)).toBe(false);
     expect(isMasterAdminRole('master_admin')).toBe(true);
@@ -74,9 +77,9 @@ describe('permissions: nhận diện vai trò', () => {
   });
 
   it('roleLabel trả nhãn tiếng Việt, chuỗi lạ trả lại nguyên văn', () => {
-    expect(roleLabel('master_admin')).toBe('Master Admin');
-    expect(roleLabel('user_admin')).toBe('User Admin');
-    expect(roleLabel('user')).toBe('User');
+    expect(roleLabel('master_admin')).toBe('Admin');
+    expect(roleLabel('user_admin')).toBe('SRBO');
+    expect(roleLabel('user')).toBe('RBO');
     expect(roleLabel(null)).toBe('Chưa phân quyền');
     expect(roleLabel('xyz')).toBe('xyz');
   });

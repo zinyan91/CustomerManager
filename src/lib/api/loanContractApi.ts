@@ -9,13 +9,12 @@ import { getActiveOwnerScope } from '../ownerScopeStore';
 import { allPages } from './paging';
 
 export async function fetchContractsStrictAPI(scope: OwnerScope = getActiveOwnerScope()): Promise<LoanContract[]> {
-  const { data, error } = await applyOwnerScope(
+  const rows = await allPages<LoanContract>((from, to) => applyOwnerScope(
     supabase.from('LoanContracts').select(`*, ${customerEmbed(scope)}` as '*').is('MovedToPledgeLoanId', null),
     scope,
     'customer.OwnerId'
-  );
-  if (error) throw error;
-  return (data || []).sort((a: any, b: any) => (a.customer?.FullName || '').localeCompare(b.customer?.FullName || '', 'vi'));
+  ).order('Id').range(from, to));
+  return rows.sort((a, b) => (a.customer?.FullName || '').localeCompare(b.customer?.FullName || '', 'vi'));
 }
 
 export async function fetchContractsAPI(scope: OwnerScope = getActiveOwnerScope()): Promise<LoanContract[]> {

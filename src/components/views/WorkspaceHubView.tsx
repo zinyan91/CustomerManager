@@ -10,9 +10,10 @@ export const WorkspaceHubView: React.FC = () => {
   const [searchParams] = useSearchParams();
   const searchQuery = searchParams.get('q') || '';
 
-  const { allowed } = useModules();
+  const { allowed, disabledFeatures } = useModules();
 
-  const sections = useMemo(() => buildHubSections(searchQuery, visibleHubTasks(allowed)), [searchQuery, allowed]);
+  const sections = useMemo(() => buildHubSections(searchQuery, visibleHubTasks(allowed, disabledFeatures)),
+    [searchQuery, allowed, disabledFeatures]);
 
   return (
     <div className="w-full space-y-6 font-app animate-in fade-in duration-150 py-1 sm:py-2">

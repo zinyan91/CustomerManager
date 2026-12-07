@@ -2,12 +2,10 @@ import { MODULE_IDS, MODULE_LABELS, resolveModules, sameModules, type ModuleId }
 import { userStatus, type AdminUser } from './userAdmin';
 import { isAdminRole } from './permissions';
 
-/** Chỉ tài khoản cấp User (hoặc chưa phân quyền) chịu cờ module; hai vai trò quản trị luôn đủ module ở CSDL. */
 export function isModuleRestrictable(role: string | null | undefined): boolean {
-  return !isAdminRole(role);
+  return !isAdminRole(role) && role !== 'user_admin';
 }
 
-/** Người thao tác có được đổi cờ module của tài khoản này không. Master Admin không bao giờ bị đổi; User Admin không chịu cờ. */
 export function canEditModules(actorRole: string | null | undefined, targetRole: string | null | undefined): boolean {
   return isAdminRole(actorRole) && isModuleRestrictable(targetRole);
 }

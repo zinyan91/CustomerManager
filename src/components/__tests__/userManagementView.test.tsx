@@ -20,14 +20,14 @@ vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({
     user: { id: h.auth.id },
     role: h.auth.role,
-    can: (c: string) => c === 'user.manage' && (h.auth.role === 'master_admin' || h.auth.role === 'user_admin'),
+    can: (c: string) => c === 'user.manage' && h.auth.role === 'master_admin',
   }),
 }));
 vi.mock('../../context/UserScopeContext', () => ({
   useUserScope: () => ({ managedUsers: [{ userId: 'u1', customerCount: 7 }] }),
 }));
 vi.mock('../../lib/api/userModulesApi', () => ({
-  fetchAllUserModules: h.api.modules,
+  fetchAllUserAccess: async () => Object.fromEntries(Object.entries(await h.api.modules()).map(([id, modules]) => [id, { modules, disabledFeatures: [] }])),
   saveUserModules: vi.fn(),
   fetchOwnModules: vi.fn(),
 }));
@@ -84,7 +84,7 @@ describe('UserManagementView', () => {
   it('không có quyền thì chỉ hiện thông báo và không gọi máy chủ', () => {
     h.auth.role = 'user';
     render(<UserManagementView />);
-    expect(screen.getByRole('alert').textContent).toMatch(/Chỉ Master Admin và User Admin/);
+    expect(screen.getByRole('alert').textContent).toMatch(/Chỉ Admin/);
     expect(h.api.list).not.toHaveBeenCalled();
   });
 
@@ -96,14 +96,12 @@ describe('UserManagementView', () => {
     expect(screen.getByLabelText(/^Khóa Nhân viên Một/)).toBeTruthy();
   });
 
-  it('User Admin không thấy nút thao tác trên Master Admin', async () => {
+  it('SRBO không mở được quản trị người dùng', () => {
     h.auth.role = 'user_admin';
     h.auth.id = 'ua';
     render(<UserManagementView />);
-    await screen.findByText('Nhân viên Một');
-    expect(screen.queryByLabelText(/^Sửa Tôi/)).toBeNull();
-    expect(screen.queryByLabelText(/^Xóa Tôi/)).toBeNull();
-    expect(screen.getByLabelText(/^Sửa Nhân viên Một/)).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toMatch(/Chỉ Admin/);
+    expect(h.api.list).not.toHaveBeenCalled();
   });
 
   it('khóa đăng nhập sau khi xác nhận thì gọi update disabled và nạp lại', async () => {
@@ -191,14 +189,17 @@ describe('UserManagementView', () => {
     await waitFor(() => expect(h.api.update).toHaveBeenCalledWith({ userId: 'u1', username: 'u1', fullName: 'Nhân viên Một', role: 'user_admin' }));
   });
 
-  it('User Admin không có lựa chọn Master Admin khi gán vai trò', async () => {
-    h.auth.role = 'user_admin';
-    h.auth.id = 'ua';
+  it('Admin lưu được mã nhân sự và bậc RBO khi sửa tài khoản', async () => {
     render(<UserManagementView />);
     await screen.findByText('Nhân viên Một');
-    fireEvent.click(screen.getByRole('button', { name: /Thêm người dùng/ }));
-    const select = (await screen.findByLabelText('Vai trò')) as HTMLSelectElement;
-    expect([...select.options].map(o => o.value)).toEqual(['user_admin', 'user']);
+    fireEvent.click(screen.getByLabelText(/^Sửa Nhân viên Một/));
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa người dùng' });
+    fireEvent.change(within(dialog).getByLabelText('Mã nhân sự'), { target: { value: 'NV-001' } });
+    fireEvent.change(within(dialog).getByLabelText('Bậc RBO'), { target: { value: '6' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu thay đổi' }));
+    await waitFor(() => expect(h.api.update).toHaveBeenCalledWith({
+      userId: 'u1', username: 'u1', fullName: 'Nhân viên Một', employeeCode: 'NV-001', rboLevel: 6,
+    }));
   });
 });
 
@@ -221,14 +222,14 @@ describe('UserManagementView: module của từng tài khoản', () => {
     expect(within(screen.getByText('Quản trị viên').closest('tr')!).getByText('Đầy đủ')).toBeTruthy();
   });
 
-  it('nút chọn module chỉ có ở tài khoản cấp User và chưa phân quyền, trỏ đúng đường dẫn', async () => {
+  it('chỉ RBO và tài khoản chưa phân quyền có nút quyền chức năng, trỏ đúng đường dẫn', async () => {
     render(<UserManagementView />);
     await screen.findByText('Nhân viên Một');
-    const link = within(screen.getByText('Nhân viên Một').closest('tr')!).getByRole('link', { name: /Chọn module/ });
+    const link = within(screen.getByText('Nhân viên Một').closest('tr')!).getByRole('link', { name: /Quyền chức năng/ });
     expect(link.getAttribute('href')).toBe('/admin/users/u1');
-    expect(within(screen.getByText('Chưa gán').closest('tr')!).getByRole('link', { name: /Chọn module/ })).toBeTruthy();
-    expect(within(screen.getByText('Quản trị viên').closest('tr')!).queryByRole('link', { name: /Chọn module/ })).toBeNull();
-    expect(within(screen.getByText(/Tôi/).closest('tr')!).queryByRole('link', { name: /Chọn module/ })).toBeNull();
+    expect(within(screen.getByText('Chưa gán').closest('tr')!).getByRole('link', { name: /Quyền chức năng/ })).toBeTruthy();
+    expect(within(screen.getByText('Quản trị viên').closest('tr')!).queryByRole('link', { name: /Quyền chức năng/ })).toBeNull();
+    expect(within(screen.getByText(/Tôi/).closest('tr')!).queryByRole('link', { name: /Quyền chức năng/ })).toBeNull();
   });
 
   it('lỗi nạp cờ module hiện nguyên thông điệp và cột Module không giả vờ là Đầy đủ', async () => {

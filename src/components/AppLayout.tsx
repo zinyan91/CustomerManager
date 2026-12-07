@@ -21,14 +21,15 @@ function AppLayoutContent() {
   const [isAiDialogOpen, setIsAiDialogOpen] = useState(false);
   const { session, loading, can } = useAuth();
   const isMasterAdmin = can('role.manage');
+  const canViewDepartment = can('department.dashboard');
   const { ready, scopeKey } = useUserScope();
   const location = useLocation();
-  const section = workspaceSectionOfPath(location.pathname);
+  const section = workspaceSectionOfPath(location.pathname, canViewDepartment);
   const screenId = workspaceItemOfPath(location.pathname)?.screenId;
   const hasContextualAi = ['dispatches', 'storage', 'corporate-financial'].includes(screenId ?? '');
   const continuousWorkspace = ['retail','dispatch','storage','documents','reference','finance','admin'].includes(section ?? '')
     || ['customers', 'credit-contracts', 'disbursement', 'loans', 'collaterals'].includes(screenId ?? '')
-    || ['/hub/reports','/tools/reports'].includes(location.pathname.replace(/\/+$/,''));
+    || ['/department-dashboard','/hub/reports','/tools/reports'].includes(location.pathname.replace(/\/+$/,''));
   const flushReport = ['/team-kpi','/kpi-forecast','/kpi-dot','/loan-progress','/dispatches','/storage'].includes(location.pathname.replace(/\/+$/,''));
   const { isSecondaryCollapsed } = useSidebarCollapse();
   const navWidth = 88;
@@ -92,12 +93,13 @@ function AppLayoutContent() {
         onOpenCommandPalette={handleOpenCommandPalette}
       />
 
-      <PrimaryRail isMasterAdmin={isMasterAdmin} />
+      <PrimaryRail isMasterAdmin={isMasterAdmin} canViewDepartment={canViewDepartment} />
 
       <Sidebar
         isOpenMobile={isMobileMenuOpen}
         onCloseMobile={handleCloseMobileMenu}
         isMasterAdmin={isMasterAdmin}
+        canViewDepartment={canViewDepartment}
       />
 
       <div className="flex flex-1 pt-[56px] relative w-full">
@@ -124,6 +126,7 @@ function AppLayoutContent() {
         isOpen={isCommandPaletteOpen}
         onClose={handleCloseCommandPalette}
         isMasterAdmin={isMasterAdmin}
+        canViewDepartment={canViewDepartment}
       />
 
       {!hasContextualAi && (

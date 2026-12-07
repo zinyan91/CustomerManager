@@ -14,15 +14,15 @@ import { APP_VERSION } from '../lib/appVersion';
 const RAIL_OPEN = 'bg-panel-muted text-ink font-semibold border-line';
 const RAIL_IDLE = 'text-ink-muted border-transparent hover:bg-panel-muted hover:text-ink hover:font-semibold hover:border-line';
 
-export const PrimaryRail = memo(({ isMasterAdmin = false }: { isMasterAdmin?: boolean }) => {
+export const PrimaryRail = memo(({ isMasterAdmin = false, canViewDepartment = isMasterAdmin }: { isMasterAdmin?: boolean; canViewDepartment?: boolean }) => {
   const { pathname } = useLocation();
   const customerId = useSelectedCustomerId();
-  const { allowed } = useModules();
+  const { allowed, disabledFeatures } = useModules();
   const { t } = useLang();
   const flyout = useRailFlyout<WorkspaceSectionId>();
-  const current = workspaceSectionOfPath(pathname);
+  const current = workspaceSectionOfPath(pathname, canViewDepartment);
   const activeId = workspaceItemOfPath(pathname)?.id;
-  const sections = sidebarWorkspaceSections(allowed, isMasterAdmin);
+  const sections = sidebarWorkspaceSections(allowed, isMasterAdmin, canViewDepartment, disabledFeatures);
   const itemLabel = useCallback((item: WorkspaceItem) => item.labelKey ? t(item.labelKey) : item.label ?? '', [t]);
   const openSection = sections.find(s => s.id === flyout.openId && s.items.length > 1);
 

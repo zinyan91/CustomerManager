@@ -1,4 +1,4 @@
-// Edge Function admin-users: quản lý tài khoản đăng nhập cho Master Admin và User Admin.
+// Edge Function admin-users: quản lý tài khoản đăng nhập cho Admin.
 // Giữ khóa service_role ở máy chủ; trình duyệt chỉ gọi hàm này bằng JWT của người đăng nhập.
 // Mọi luật phân quyền được kiểm lại ở đây (rules.ts), giao diện chỉ để ẩn nút.
 //
@@ -59,7 +59,7 @@ Deno.serve(async (req: Request) => {
     const { data: roleRow, error: roleErr } = await admin.from('UserRoles').select('Role').eq('UserId', auth.user.id).maybeSingle();
     if (roleErr) return fail(`Không đọc được vai trò của bạn: ${roleErr.message}`, 500);
     const actor: Actor = { id: auth.user.id, role: isRole(roleRow?.Role) ? roleRow.Role : null };
-    if (!isAdminRole(actor.role)) return fail('Chỉ Master Admin và User Admin được quản lý người dùng.', 403);
+    if (!isAdminRole(actor.role)) return fail('Chỉ Admin được quản lý người dùng.', 403);
 
     const body = await req.json().catch(() => null);
     if (!body || typeof body.action !== 'string') return fail('Yêu cầu không hợp lệ.', 400);
@@ -100,7 +100,7 @@ async function listUsers(admin: Admin) {
     users.push(...data.users);
     if (data.users.length < 1000) break;
   }
-  const { data: roles, error } = await admin.from('UserRoles').select('UserId, Role, FullName, Username');
+  const { data: roles, error } = await admin.from('UserRoles').select('UserId, Role, FullName, Username, EmployeeCode, RboLevel');
   if (error) return fail(`Không đọc được vai trò: ${error.message}`, 500);
   const byId = new Map((roles ?? []).map((r) => [r.UserId as string, r]));
   const now = Date.now();
@@ -114,6 +114,8 @@ async function listUsers(admin: Admin) {
         email: u.email,
         username: r?.Username ?? null,
         fullName: r?.FullName ?? null,
+        employeeCode: r?.EmployeeCode ?? null,
+        rboLevel: r?.RboLevel ?? null,
         role: isRole(r?.Role) ? r.Role : null,
         disabled: Boolean(u.banned_until && Date.parse(u.banned_until) > now),
         lastSignInAt: u.last_sign_in_at ?? null,
@@ -138,11 +140,12 @@ async function createUser(admin: Admin, req: Extract<AdminAction, { action: 'cre
   });
   if (error || !data.user) return fail(describeAuthError(error?.message ?? 'Không tạo được tài khoản.'));
 
-  const { error: roleErr } = await admin.from('UserRoles').upsert({ UserId: data.user.id, Role: req.role, FullName: fullName, Username: username }, { onConflict: 'UserId' });
+  const { error: roleErr } = await admin.from('UserRoles').upsert({ UserId: data.user.id, Role: req.role, FullName: fullName, Username: username, EmployeeCode: req.employeeCode?.trim() ?? null, RboLevel: req.rboLevel ?? null }, { onConflict: 'UserId' });
   if (roleErr) {
     // Không để lại tài khoản đăng nhập được nhưng chưa có vai trò
     await admin.auth.admin.deleteUser(data.user.id);
-    return fail(`Không gán được vai trò nên đã hủy việc tạo tài khoản: ${roleErr.message}`);
+    return fail(roleErr.code === '23505' && req.employeeCode && roleErr.message.includes('user_roles_employee_code_unique')
+      ? 'Mã nhân sự đã được sử dụng.' : `Không gán được vai trò nên đã hủy việc tạo tài khoản: ${roleErr.message}`);
   }
   return json({ ok: true, data: { id: data.user.id } });
 }
@@ -161,15 +164,18 @@ async function updateUser(admin: Admin, req: Extract<AdminAction, { action: 'upd
     if (error) return fail(describeAuthError(error.message));
   }
 
-  if (req.role !== undefined || req.fullName !== undefined || req.username !== undefined) {
+  if (req.role !== undefined || req.fullName !== undefined || req.username !== undefined || req.employeeCode !== undefined || req.rboLevel !== undefined) {
     const role = req.role ?? target.role;
     const { error } = await admin
       .from('UserRoles')
       .upsert({
         UserId: req.userId, Role: role, FullName: req.fullName?.trim() ?? target.fullName,
         ...(req.username !== undefined ? { Username: normalizeUsername(req.username) } : {}),
+        ...(req.employeeCode !== undefined ? { EmployeeCode: req.employeeCode?.trim() ?? null } : {}),
+        ...(role !== 'user' ? { RboLevel: null } : req.rboLevel !== undefined ? { RboLevel: req.rboLevel } : {}),
       }, { onConflict: 'UserId' });
-    if (error) return fail(`Không lưu được vai trò hoặc họ tên: ${error.message}`);
+    if (error) return fail(error.code === '23505' && error.message.includes('user_roles_employee_code_unique')
+      ? 'Mã nhân sự đã được sử dụng.' : `Không lưu được thông tin người dùng: ${error.message}`);
   }
   return json({ ok: true, data: { id: req.userId } });
 }

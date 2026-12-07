@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { LanguageProvider } from '../../context/LanguageContext';
 import { SidebarCollapseProvider } from '../../context/SidebarCollapseContext';
 import type { ModuleId } from '../../lib/modules';
-import type { AppRole } from '../../lib/permissions';
+import { can, type AppRole } from '../../lib/permissions';
 import { PrimaryRail } from '../PrimaryRail';
 import { Sidebar } from '../Sidebar';
 import { CommandPalette } from '../CommandPalette';
@@ -25,9 +25,9 @@ vi.mock('../common/UserScopeSelector', () => ({ UserScopeSelector: () => null })
 function NavigationFixture({ search = false }: { search?: boolean }) {
   const location = useLocation();
   return <>
-    <PrimaryRail isMasterAdmin={state.role === 'master_admin'} />
-    <Sidebar isMasterAdmin={state.role === 'master_admin'} />
-    <CommandPalette isOpen={search} onClose={() => {}} isMasterAdmin={state.role === 'master_admin'} />
+    <PrimaryRail isMasterAdmin={state.role === 'master_admin'} canViewDepartment={can(state.role, 'department.dashboard')} />
+    <Sidebar isMasterAdmin={state.role === 'master_admin'} canViewDepartment={can(state.role, 'department.dashboard')} />
+    <CommandPalette isOpen={search} onClose={() => {}} isMasterAdmin={state.role === 'master_admin'} canViewDepartment={can(state.role, 'department.dashboard')} />
     <output data-testid="destination">{location.pathname}</output>
     <section data-testid="existing-content">Nội dung chức năng giữ nguyên</section>
   </>;
@@ -56,6 +56,8 @@ describe('workspace shell navigation', () => {
     mount('/settings', true);
     expect(document.querySelector('nav[aria-label="Phân hệ"] a[href="/admin"]')).toBeNull();
     expect(document.querySelector('#app-sidebar a[href^="/admin"]')).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText('Tìm kiếm phân hệ, hợp đồng, khoản vay...'), { target: { value: 'Tổng quan phòng' } });
+    expect(Boolean(screen.queryByRole('button', { name: /Tổng quan phòng/ }))).toBe(role === 'user_admin');
     fireEvent.change(screen.getByPlaceholderText('Tìm kiếm phân hệ, hợp đồng, khoản vay...'), { target: { value: 'Quản trị' } });
     expect(screen.getByText(/Không tìm thấy phân hệ tương ứng/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Người dùng/ })).toBeNull();
@@ -74,13 +76,7 @@ describe('workspace shell navigation', () => {
     const rail = screen.getByRole('navigation', { name: 'Phân hệ' });
     expect(within(rail).queryByRole('link', { name: 'Team & KPI' })).toBeNull();
     const sidebar = screen.getByRole('group', { name: 'Tổng quan' });
-    expect(within(sidebar).getAllByRole('link').map(link => link.textContent)).toEqual(['Tổng quan', 'Team & KPI', 'Dự báo KPI', 'Báo cáo tiến độ', 'Trung tâm báo cáo']);
-    fireEvent.click(within(sidebar).getByRole('link',{name:'Trung tâm báo cáo'}));
-    expect(screen.getByTestId('destination').textContent).toBe('/hub/reports');
-    expect(within(rail).getByRole('link',{name:'Tổng quan'}).getAttribute('aria-current')).toBe('page');
-    fireEvent.click(within(sidebar).getByRole('link',{name:'Trung tâm báo cáo'}));
-    expect(screen.getByTestId('destination').textContent).toBe('/hub/reports');
-    expect(within(rail).getByRole('link',{name:'Tổng quan'}).getAttribute('aria-current')).toBe('page');
+    expect(within(sidebar).getAllByRole('link').map(link => link.textContent)).toEqual(['Tổng quan', 'Tổng quan phòng', 'Team & KPI', 'Dự báo KPI', 'Báo cáo tiến độ']);
     fireEvent.click(within(sidebar).getByRole('link', { name: 'Team & KPI' }));
     expect(screen.getByTestId('destination').textContent).toBe('/team-kpi');
     expect(within(rail).getByRole('link', { name: 'Tổng quan' }).getAttribute('aria-current')).toBe('page');
@@ -93,6 +89,23 @@ describe('workspace shell navigation', () => {
     expect(within(rail).queryByRole('link', { name: 'Báo cáo tiến độ' })).toBeNull();
     fireEvent.click(within(rail).getByRole('link', { name: 'Tổng quan' }));
     expect(screen.getByTestId('destination').textContent).toBe('/dashboard');
+  });
+
+  it.each(['master_admin', 'user_admin', 'user'] as const)('đặt Trung tâm báo cáo đúng vị trí cho %s', role => {
+    state.role = role;
+    mount('/dashboard');
+    const rail = screen.getByRole('navigation', { name: 'Phân hệ' });
+    const sidebar = screen.getByRole('group', { name: 'Tổng quan' });
+    if (role === 'user') {
+      expect(within(rail).queryByRole('link', { name: 'Trung tâm báo cáo' })).toBeNull();
+      fireEvent.click(within(sidebar).getByRole('link', { name: 'Trung tâm báo cáo' }));
+    } else {
+      expect(within(sidebar).queryByRole('link', { name: 'Trung tâm báo cáo' })).toBeNull();
+      const reports = within(rail).getByRole('link', { name: 'Trung tâm báo cáo' });
+      fireEvent.click(reports);
+      expect(reports.getAttribute('aria-current')).toBe('page');
+    }
+    expect(screen.getByTestId('destination').textContent).toBe('/hub/reports');
   });
   it.each([
     ['/hub/documents', 'Hồ sơ chứng từ'],

@@ -9,6 +9,8 @@ export interface UserFormValues {
   fullName: string;
   role: Role | '';
   password: string;
+  employeeCode: string;
+  rboLevel: number | null;
 }
 
 interface UserFormModalProps {
@@ -35,6 +37,8 @@ export function UserFormModal({ user, actor, onSubmit, onClose }: UserFormModalP
     fullName: user?.fullName ?? '',
     role: user?.role ?? (roles.includes('user') ? 'user' : ''),
     password: '',
+    employeeCode: user?.employeeCode ?? '',
+    rboLevel: user?.rboLevel ?? null,
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,13 +47,15 @@ export function UserFormModal({ user, actor, onSubmit, onClose }: UserFormModalP
   const patch = (p: Partial<UserFormValues>) => setValues((v) => ({ ...v, ...p }));
 
   const validate = (): string | null => {
+    const staff = { employeeCode: values.employeeCode.trim() || null, rboLevel: values.role === 'user' ? values.rboLevel : null };
     if (!editing) {
-      return checkAdminAction(actor, { action: 'create', username: values.username, fullName: values.fullName, role: values.role as Role, password: values.password }, null);
+      return checkAdminAction(actor, { action: 'create', username: values.username, fullName: values.fullName, role: values.role as Role, password: values.password, ...staff }, null);
     }
     return checkAdminAction(
       actor,
       {
         action: 'update',
+        ...staff,
         userId: user.id,
         username: values.username,
         fullName: values.fullName,
@@ -112,16 +118,30 @@ export function UserFormModal({ user, actor, onSubmit, onClose }: UserFormModalP
             <input id="uf-name" value={values.fullName} onChange={(e) => patch({ fullName: e.target.value })} className={control} />
           </div>
           <div>
+            <label htmlFor="uf-employee-code" className={label}>Mã nhân sự</label>
+            <input id="uf-employee-code" value={values.employeeCode} maxLength={32}
+              onChange={event => patch({ employeeCode: event.target.value })} className={control} />
+          </div>
+          <div>
             <label htmlFor="uf-role" className={label}>Vai trò</label>
             <select id="uf-role" value={values.role} disabled={isSelf} onChange={(e) => patch({ role: e.target.value as Role })} className={control}>
               {values.role === '' && <option value="">Chọn vai trò</option>}
-              {/* Giữ vai trò hiện tại trong danh sách dù người sửa không gán được (vd User Admin xem Master Admin) */}
               {user?.role && !roles.includes(user.role) && <option value={user.role}>{roleLabel(user.role)}</option>}
               {roles.map((r) => (
                 <option key={r} value={r}>{roleLabel(r)}</option>
               ))}
             </select>
           </div>
+          {values.role === 'user' && (
+            <div>
+              <label htmlFor="uf-rbo-level" className={label}>Bậc RBO</label>
+              <select id="uf-rbo-level" value={values.rboLevel ?? ''} className={control}
+                onChange={event => patch({ rboLevel: event.target.value ? Number(event.target.value) : null })}>
+                <option value="">Chưa xếp bậc</option>
+                {[1, 2, 3, 4, 5, 6].map(level => <option key={level} value={level}>{level}</option>)}
+              </select>
+            </div>
+          )}
           <div>
             <label htmlFor="uf-password" className={label}>{editing ? 'Đặt lại mật khẩu (bỏ trống nếu không đổi)' : 'Mật khẩu tạm'}</label>
             <div className="flex flex-wrap gap-2">

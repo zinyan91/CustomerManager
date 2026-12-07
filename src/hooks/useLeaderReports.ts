@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useOptionalModules } from '../context/ModulesContext';
 import { fetchOwnTeamMembership } from '../lib/api/teamApi';
 import { fetchDebtReportsAPI } from '../lib/api/debtReportApi';
 import { fetchDisbursementReportsAPI } from '../lib/api/disbursementReportApi';
@@ -32,11 +33,12 @@ const settle = async <T,>(load: () => Promise<T | null>): Promise<Block<T>> => {
 };
 
 /**
- * Báo cáo đơn vị trên dashboard của trưởng team (và admin): Báo cáo nợ và Thu nợ giải ngân kỳ mới nhất.
+ * Báo cáo đơn vị trên dashboard của trưởng team: Báo cáo nợ và Thu nợ giải ngân kỳ mới nhất.
  * Bảng Kết quả kinh doanh tự nạp qua useBusinessResultSheet. Thành viên thường không tải gì.
  */
 export function useLeaderReports() {
-  const { user, isAdmin, fullName, roleLoading } = useAuth();
+  const { user, role, fullName, roleLoading } = useAuth();
+  const reportsDisabled = useOptionalModules()?.disabledFeatures?.includes('reports') ?? false;
   const userId = user?.id ?? '';
   const [isLeader, setIsLeader] = useState(false);
   const [reports, setReports] = useState<LeaderReports | null>(null);
@@ -45,15 +47,15 @@ export function useLeaderReports() {
   useEffect(() => {
     let cancelled = false;
     if (!userId || roleLoading) return;
-    if (isAdmin) {
-      setIsLeader(true);
+    if (reportsDisabled || role === 'master_admin' || role === 'user_admin') {
+      setIsLeader(false);
       return;
     }
     fetchOwnTeamMembership(userId, fullName ?? '')
       .then(list => { if (!cancelled) setIsLeader(list.some(m => m.TeamRole === 'leader')); })
       .catch(() => { if (!cancelled) setIsLeader(false); });
     return () => { cancelled = true; };
-  }, [userId, isAdmin, fullName, roleLoading]);
+  }, [userId, role, fullName, roleLoading, reportsDisabled]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -70,5 +72,5 @@ export function useLeaderReports() {
     if (isLeader) void load();
   }, [isLeader, load]);
 
-  return { isLeader, reports, loading, reload: load };
+  return { isLeader: isLeader && !reportsDisabled, reports, loading, reload: load };
 }

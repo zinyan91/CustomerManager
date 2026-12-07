@@ -8,7 +8,7 @@ import { LanguageProvider } from '../../context/LanguageContext';
 import type { AdminUser } from '../../lib/userAdmin';
 
 const h = vi.hoisted(() => ({
-  role: 'user_admin' as string,
+  role: 'master_admin' as string,
   session: true,
   users: [] as unknown[],
   usersError: null as string | null,
@@ -42,7 +42,7 @@ const user = (id: string, role: AdminUser['role'], name = id): AdminUser => ({
 });
 
 beforeEach(() => {
-  h.role = 'user_admin';
+  h.role = 'master_admin';
   h.session = true;
   h.users = [user('u1', 'user', 'Nguyễn Văn An'), user('m1', 'master_admin', 'Chủ hệ thống'), user('a1', 'user_admin', 'Quản lý')];
   h.usersError = null;
@@ -82,8 +82,9 @@ describe('UserModulesView', () => {
     expect(hop('Hồ sơ tín dụng').checked).toBe(false);
   });
 
-  it('liệt kê màn hình thuộc module ở cột "Gồm"', () => {
+  it('liệt kê màn hình thuộc từng module khi mở rộng', () => {
     dung('u1');
+    fireEvent.click(screen.getByLabelText('Chức năng trong Hồ sơ tín dụng'));
     expect(screen.getAllByText(/Danh sách khách hàng/).length).toBeGreaterThan(0);
   });
 
@@ -104,7 +105,7 @@ describe('UserModulesView', () => {
     expect(hop('Hồ sơ tín dụng').checked).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/ }));
     await waitFor(() => expect(h.save).toHaveBeenCalledWith('u1', ['dispatch']));
-    expect((await screen.findByRole('status')).textContent).toContain('Đã lưu module của Nguyễn Văn An');
+    expect((await screen.findByRole('status')).textContent).toContain('Đã lưu quyền của Nguyễn Văn An');
   });
 
   it('bộ chọn nhanh "Đầy đủ" tích lại cả bảy', () => {
@@ -112,6 +113,19 @@ describe('UserModulesView', () => {
     dung('u1');
     fireEvent.click(screen.getByRole('button', { name: 'Đầy đủ' }));
     for (const box of screen.getAllByRole('checkbox')) expect((box as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('lưu quyền tắt riêng Trung tâm báo cáo và giữ các chức năng cùng module', async () => {
+    h.byUser = { u1: ['tools'] };
+    dung('u1');
+    fireEvent.click(screen.getByLabelText('Chức năng trong Công cụ tính'));
+    const reports = hop('Mở Trung tâm báo cáo');
+    expect(reports.checked).toBe(true);
+    fireEvent.click(reports);
+    expect(reports.checked).toBe(false);
+    expect(hop('Công cụ tính').checked).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledWith('u1', ['tools'], ['reports']));
   });
 
   it('lưu lỗi thì hiện nguyên thông điệp lỗi và giữ lựa chọn đang sửa', async () => {
@@ -125,7 +139,7 @@ describe('UserModulesView', () => {
 
   it('Master Admin chỉ xem: không bộ chọn, không nút lưu, ô tích bị khóa', () => {
     dung('m1');
-    expect(screen.getByText('Master Admin luôn dùng được mọi module.')).toBeTruthy();
+    expect(screen.getByText('Admin luôn dùng được mọi module.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Lưu thay đổi/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Chỉ Văn thư' })).toBeNull();
     for (const box of screen.getAllByRole('checkbox')) {
@@ -183,7 +197,6 @@ describe('AdminLayout', () => {
 
   it.each([
     ['master_admin', ['Tổng quan', 'Người dùng', 'Team', 'Dữ liệu KPI', 'Cán bộ quản lý', 'Chuyển giao khách hàng', 'Cấu hình kho lưu trữ', 'Trợ lý AI']],
-    ['user_admin', ['Tổng quan', 'Người dùng', 'Cán bộ quản lý', 'Chuyển giao khách hàng']],
   ])('%s thấy nội dung và thanh điều hướng quản trị theo quyền', (role, items) => {
     h.role = role;
     dungLayout();
@@ -206,10 +219,10 @@ describe('AdminLayout', () => {
     expect(screen.queryByRole('navigation', { name: 'Khu quản trị' })).toBeNull();
   });
 
-  it('tài khoản cấp User không thấy nội dung quản trị', () => {
-    h.role = 'user';
+  it.each(['user_admin', 'user'])('%s không thấy nội dung quản trị', role => {
+    h.role = role;
     dungLayout();
-    expect(screen.getByRole('alert').textContent).toContain('Chỉ Master Admin và User Admin');
+    expect(screen.getByRole('alert').textContent).toContain('Chỉ Admin');
     expect(screen.queryByText('NOI-DUNG-TONG-QUAN')).toBeNull();
   });
 });

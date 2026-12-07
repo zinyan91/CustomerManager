@@ -3,7 +3,7 @@ import { HUB_TASKS } from '../hubTasks';
 import {
   HUB_TASK_MODULE, MODULE_IDS, MODULE_LABELS, MODULE_PRESETS, SCREEN_MODULE,
   canOpenPath, canOpenScreen, canUseHubTask, filterNavGroups, landingPath, normalizeModules,
-  resolveModules, sameModules, toggleModule, visibleHubTasks, type ModuleId,
+  moduleFeatures, resolveModules, sameModules, toggleModule, visibleHubTasks, type ModuleId,
 } from '../modules';
 import { NAV_GROUPS, NAV_ITEMS } from '../navigation';
 import { ROUTE_OF } from '../routes';
@@ -73,6 +73,25 @@ describe('toggleModule / sameModules', () => {
 });
 
 describe('chặn màn hình, tác vụ Hub và đường dẫn', () => {
+  it('tắt riêng báo cáo trên cả URL cũ và URL hiện tại', () => {
+    const allowed = ['credit', 'tools'] as const;
+    const blocked = ['reports'];
+    expect(canOpenPath(allowed, '/hub/reports?tab=debt', blocked)).toBe(false);
+    expect(canOpenPath(allowed, '/TOOLS/REPORTS/', blocked)).toBe(false);
+    expect(canOpenPath(allowed, '/tools/calculators', blocked)).toBe(true);
+    expect(canOpenPath(allowed, '/customers/17/loans', blocked)).toBe(true);
+    expect(visibleHubTasks(allowed, blocked).some(task => task.id === 'reports')).toBe(false);
+  });
+
+  it('liệt kê mỗi chức năng cấu hình một lần và chặn đúng trang chi tiết', () => {
+    const entries = Object.values(moduleFeatures(key => key)).flat();
+    expect(new Set(entries.map(feature => feature.id)).size).toBe(entries.length);
+    expect(entries.some(feature => feature.id === 'reports')).toBe(true);
+    for (const feature of entries) expect(canOpenPath(MODULE_IDS, feature.path, [feature.id]), feature.path).toBe(false);
+    expect(canOpenPath(['credit'], '/customers/17/loans/2/schedule', ['loans'])).toBe(false);
+    expect(canOpenPath(['credit'], '/customers/17/profile', ['loans'])).toBe(true);
+    expect(landingPath(['credit'], ['dashboard'])).toBe('/customers');
+  });
   it('trung tâm báo cáo giữ quyền xuất của tài khoản tín dụng và công cụ', () => {
     for(const allowed of [['credit'],['tools']] as ModuleId[][]) {
       expect(canOpenPath(allowed,'/hub/reports')).toBe(true);

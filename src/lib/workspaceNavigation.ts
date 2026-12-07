@@ -2,15 +2,16 @@ import { NAV_ITEMS, type ScreenId, type NavItem } from './navigation';
 import { HUB_TASKS } from './hubTasks';
 import { canOpenPath, type ModuleId } from './modules';
 import { parseCustomerPath, screenPathFor } from './customerRoutes';
-import { screenIdOfPath } from './routes';
+import { DEPARTMENT_DASHBOARD_PATH, screenIdOfPath } from './routes';
 import {
-  Boxes, Calculator, ClipboardList, Database, FileSignature, FolderArchive, Landmark, LayoutDashboard,
+  BarChart3, Boxes, Calculator, ClipboardList, Database, FileSignature, FolderArchive, Landmark, LayoutDashboard,
   Newspaper, Receipt, Settings, ShieldCheck, TrendingUp, Users, UsersRound,
 } from 'lucide-react';
 import { ADMIN_NAV } from './adminNav';
 
 export const WORKSPACE_SECTIONS = [
-  { id: 'overview', label: 'Tổng quan', items: ['dashboard', 'team-kpi', 'kpi-forecast', 'loan-progress', 'reports'] },
+  { id: 'overview', label: 'Tổng quan', items: ['dashboard', 'department-dashboard', 'team-kpi', 'kpi-forecast', 'loan-progress', 'reports'] },
+  { id: 'reports', label: 'Trung tâm báo cáo', items: ['reports'] },
   { id: 'credit', label: 'Tín dụng', items: ['customers', 'credit-contracts', 'collaterals', 'mortgage-contracts', 'savings-pledge', 'disbursement', 'loans', 'credit-cards', 'post-loan'] },
   { id: 'finance', label: 'Phân tích', items: ['business-plan', 'corporate-financial', 'toi'] },
   { id: 'calculators', label: 'Công cụ tính toán', items: ['calculators'] },
@@ -26,7 +27,7 @@ export const WORKSPACE_SECTIONS = [
 export type WorkspaceSectionId = typeof WORKSPACE_SECTIONS[number]['id'];
 
 export const WORKSPACE_SECTION_ICONS: Record<WorkspaceSectionId, NavItem['icon']> = {
-  overview: LayoutDashboard, credit: Users, finance: TrendingUp, documents: FileSignature, dispatch: FolderArchive,
+  overview: LayoutDashboard, reports: BarChart3, credit: Users, finance: TrendingUp, documents: FileSignature, dispatch: FolderArchive,
   calculators: Calculator,
   storage: Database, retail: Boxes, reference: Landmark, admin: ShieldCheck, system: Settings,
 };
@@ -40,12 +41,18 @@ export interface WorkspaceItem {
   label?: string;
   keywords: string[];
   adminOnly?: boolean;
+  departmentDashboard?: boolean;
   newTab?: boolean;
   task?: boolean;
   preview?: boolean;
 }
 
 const WORKSPACE_ITEMS: WorkspaceItem[] = [
+  {
+    id: 'department-dashboard', screenId: 'dashboard', path: DEPARTMENT_DASHBOARD_PATH,
+    icon: TrendingUp, label: 'Tổng quan phòng', keywords: ['báo cáo', 'phòng', 'SRBO'],
+    task: true, departmentDashboard: true,
+  },
   {
     id:'loan-progress', screenId:'dashboard', path:'/loan-progress',
     icon:ClipboardList, label:'Báo cáo tiến độ', keywords:['tiến độ','hồ sơ','báo cáo'],task:true,
@@ -111,25 +118,31 @@ export function workspaceItemOfPath(pathname: string): WorkspaceItem | undefined
     ?? WORKSPACE_ITEMS.find(item => item.screenId === screenId);
 }
 
-export function workspaceSectionOfPath(pathname: string): WorkspaceSectionId | undefined {
+export function workspaceSectionOfPath(pathname: string, canViewDepartment = false): WorkspaceSectionId | undefined {
   const item = workspaceItemOfPath(pathname);
+  if (item?.id === 'reports') return canViewDepartment ? 'reports' : 'overview';
   return item ? WORKSPACE_SECTIONS.find(section => (section.items as readonly string[]).includes(item.id))?.id : undefined;
 }
 
-export function visibleWorkspaceSections(allowed: readonly ModuleId[], isMasterAdmin: boolean): WorkspaceSection[] {
+export function visibleWorkspaceSections(
+  allowed: readonly ModuleId[], isMasterAdmin: boolean, canViewDepartment = isMasterAdmin, disabled: readonly string[] = [],
+): WorkspaceSection[] {
   return WORKSPACE_SECTIONS.map(section => ({
     id: section.id,
     label: section.label,
     items: section.items
+      .filter(id => id !== 'reports' || (section.id === 'reports') === canViewDepartment)
       .map(id => WORKSPACE_ITEMS.find(item => item.id === id))
       .filter((item): item is WorkspaceItem => Boolean(item))
-      .filter(item => (!item.preview || import.meta.env.DEV && allowed.includes('credit')) && (!item.adminOnly || isMasterAdmin) && canOpenPath(allowed, item.path)),
+      .filter(item => (!item.preview || import.meta.env.DEV && allowed.includes('credit')) && (!item.adminOnly || isMasterAdmin) && (!item.departmentDashboard || canViewDepartment) && canOpenPath(allowed, item.path, disabled)),
   })).filter(section => section.items.length > 0);
 }
 
 /** Danh sách phân hệ hiển thị ở thanh bên trái (Quản trị và Cài đặt đã chuyển lên Header). */
-export function sidebarWorkspaceSections(allowed: readonly ModuleId[], isMasterAdmin: boolean): WorkspaceSection[] {
-  return visibleWorkspaceSections(allowed, isMasterAdmin).filter(
+export function sidebarWorkspaceSections(
+  allowed: readonly ModuleId[], isMasterAdmin: boolean, canViewDepartment = isMasterAdmin, disabled: readonly string[] = [],
+): WorkspaceSection[] {
+  return visibleWorkspaceSections(allowed, isMasterAdmin, canViewDepartment, disabled).filter(
     section => section.id !== 'admin' && section.id !== 'system',
   );
 }
@@ -144,8 +157,8 @@ export function workspaceItemPath(item: WorkspaceItem, customerId: number | null
   return item.task ? item.path : screenPathFor(item.screenId, customerId);
 }
 
-export function legacyHubDestination(allowed:readonly ModuleId[]):string {
-  const sections = visibleWorkspaceSections(allowed,false);
+export function legacyHubDestination(allowed: readonly ModuleId[], disabled: readonly string[] = []): string {
+  const sections = visibleWorkspaceSections(allowed, false, false, disabled);
   const reference = sections.find(section=>section.id==='reference');
   const first = reference?.items[0] ?? sections[0]?.items[0];
   return first?.path ?? '/settings';

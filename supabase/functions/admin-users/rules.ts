@@ -9,19 +9,15 @@ export type Role = (typeof ROLES)[number];
 export const MIN_PASSWORD_LENGTH = 8;
 
 export const isRole = (value: unknown): value is Role => typeof value === 'string' && (ROLES as readonly string[]).includes(value);
-export const isAdminRole = (role: unknown): role is 'master_admin' | 'user_admin' => role === 'master_admin' || role === 'user_admin';
+export const isAdminRole = (role: unknown): role is 'master_admin' => role === 'master_admin';
 
 /** Vai trò mà người thao tác được phép gán cho tài khoản khác. */
 export function assignableRoles(actor: Role | null): Role[] {
-  if (actor === 'master_admin') return [...ROLES];
-  if (actor === 'user_admin') return ['user_admin', 'user'];
-  return [];
+  return isAdminRole(actor) ? [...ROLES] : [];
 }
 
-/** User Admin không đụng tới Master Admin; Master Admin thao tác được mọi tài khoản. */
-export function canManageTarget(actor: Role | null, targetRole: Role | null): boolean {
-  if (!isAdminRole(actor)) return false;
-  return actor === 'master_admin' || targetRole !== 'master_admin';
+export function canManageTarget(actor: Role | null, _targetRole: Role | null): boolean {
+  return isAdminRole(actor);
 }
 
 export const isValidEmail = (email: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -34,14 +30,28 @@ export interface Actor {
   role: Role | null;
 }
 
+interface StaffFields {
+  employeeCode?: string | null;
+  rboLevel?: number | null;
+}
+
 export type AdminAction =
-  | { action: 'create'; username?: string; email?: string; fullName: string; role: Role; password: string }
-  | { action: 'update'; userId: string; username?: string; fullName?: string; role?: Role; disabled?: boolean; newPassword?: string }
+  | ({ action: 'create'; username?: string; email?: string; fullName: string; role: Role; password: string } & StaffFields)
+  | ({ action: 'update'; userId: string; username?: string; fullName?: string; role?: Role; disabled?: boolean; newPassword?: string } & StaffFields)
   | { action: 'delete'; userId: string };
 
-const MSG_NOT_ADMIN = 'Chỉ Master Admin và User Admin được quản lý người dùng.';
+const MSG_NOT_ADMIN = 'Chỉ Admin được quản lý người dùng.';
 const MSG_NO_TARGET = 'Không tìm thấy tài khoản.';
-const MSG_MASTER_ONLY = 'User Admin không được thao tác trên Master Admin.';
+function staffFieldError(fields: StaffFields, role: Role | null): string | null {
+  const { employeeCode, rboLevel } = fields;
+  if (employeeCode != null && (typeof employeeCode !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/.test(employeeCode.trim()))) {
+    return 'Mã nhân sự gồm tối đa 32 ký tự chữ, số, gạch nối hoặc gạch dưới.';
+  }
+  if (rboLevel != null && (role !== 'user' || !Number.isInteger(rboLevel) || rboLevel < 1 || rboLevel > 6)) {
+    return 'Bậc RBO phải là số nguyên từ 1 đến 6 và chỉ áp dụng cho RBO.';
+  }
+  return null;
+}
 
 /**
  * Kiểm một thao tác có được phép không. Trả thông điệp lỗi tiếng Việt, hoặc null nếu hợp lệ.
@@ -58,11 +68,10 @@ export function checkAdminAction(actor: Actor, req: AdminAction, target: { role:
     const pw = passwordError(req.password);
     if (pw) return pw;
     if (!isRole(req.role) || !assignableRoles(actor.role).includes(req.role)) return 'Bạn không được tạo tài khoản với vai trò này.';
-    return null;
+    return staffFieldError(req, req.role);
   }
 
   if (!target) return MSG_NO_TARGET;
-  if (!canManageTarget(actor.role, target.role)) return MSG_MASTER_ONLY;
   const isSelf = req.userId === actor.id;
 
   if (req.action === 'delete') return isSelf ? 'Không thể tự xóa tài khoản của mình.' : null;
@@ -79,5 +88,5 @@ export function checkAdminAction(actor: Actor, req: AdminAction, target: { role:
   }
   if (req.disabled === true && isSelf) return 'Không thể tự khóa tài khoản của mình.';
   if (target.role === null && req.role === undefined) return 'Chọn vai trò cho tài khoản này.';
-  return null;
+  return staffFieldError(req, req.role ?? target.role);
 }

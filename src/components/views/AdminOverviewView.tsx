@@ -11,12 +11,12 @@ export function AdminOverviewView() {
 
   const accountRows: [string, number][] = [
     ['Tổng số tài khoản', overview.totalAccounts],
-    ['Master Admin', overview.masterAdmins],
-    ['User Admin', overview.userAdmins],
-    ['User', overview.users],
+    ['Admin', overview.masterAdmins],
+    ['SRBO', overview.userAdmins],
+    ['RBO', overview.users],
     ['Chưa phân quyền', overview.unassigned],
     ['Đang bị khóa', overview.locked],
-    ['User bị giới hạn module', overview.restricted],
+    ['RBO bị giới hạn module', overview.restricted],
     ['Khách hàng trên hệ thống', overview.customers],
   ];
 

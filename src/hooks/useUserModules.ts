@@ -1,20 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
-import { fetchAllUserModules, saveUserModules } from '../lib/api/userModulesApi';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { fetchAllUserAccess, saveUserModules, type UserAccess } from '../lib/api/userModulesApi';
 import type { ModuleId } from '../lib/modules';
 
-/** Cờ module của mọi tài khoản (chỉ hai vai trò quản trị đọc được). Thao tác lưu ném lỗi để màn hiển thị. */
 export function useUserModules(enabled: boolean, actorId: string | null) {
-  const [byUser, setByUser] = useState<Record<string, ModuleId[]>>({});
+  const [access, setAccess] = useState<Record<string, UserAccess>>({});
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     setLoading(true);
     try {
-      setByUser(await fetchAllUserModules());
+      setAccess(await fetchAllUserAccess());
       setError(null);
     } catch (err) {
-      setByUser({});
+      setAccess({});
       setError(err instanceof Error ? err.message : 'Không đọc được cờ module.');
     } finally {
       setLoading(false);
@@ -25,11 +24,12 @@ export function useUserModules(enabled: boolean, actorId: string | null) {
     if (enabled) void reload();
   }, [enabled, reload]);
 
-  const save = useCallback(async (userId: string, modules: readonly ModuleId[]) => {
+  const save = useCallback(async (userId: string, modules: readonly ModuleId[], disabledFeatures?: readonly string[]) => {
     if (!actorId) throw new Error('Chưa đăng nhập.');
-    await saveUserModules(userId, modules, actorId);
+    await saveUserModules(userId, modules, actorId, disabledFeatures);
     await reload();
   }, [actorId, reload]);
 
-  return { byUser, loading, error, reload, save };
+  const byUser = useMemo(() => Object.fromEntries(Object.entries(access).map(([id, entry]) => [id, entry.modules])), [access]);
+  return { byUser, access, loading, error, reload, save };
 }

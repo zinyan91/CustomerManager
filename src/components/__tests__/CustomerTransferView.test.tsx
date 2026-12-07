@@ -33,7 +33,7 @@ vi.mock('../../lib/api/userAdminApi', () => ({
   deleteAdminUser: vi.fn(),
 }));
 vi.mock('../../lib/api/userModulesApi', () => ({
-  fetchAllUserModules: h.fetchAllUserModules,
+  fetchAllUserAccess: async () => Object.fromEntries(Object.entries(await h.fetchAllUserModules()).map(([id, modules]) => [id, { modules, disabledFeatures: [] }])),
   saveUserModules: vi.fn(),
   fetchOwnModules: vi.fn(),
 }));

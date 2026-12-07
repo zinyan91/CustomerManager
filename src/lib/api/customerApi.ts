@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import { allPages } from './paging';
 import { applyOwnerScope, type OwnerScope } from '../ownerScope';
 import { getActiveOwnerScope } from '../ownerScopeStore';
 import type { Customer } from '../../types';
@@ -16,22 +17,21 @@ export interface CustomerQueryFilters {
 /** Mã KH thuộc phạm vi; null = không lọc. Dùng cho bảng con không có cột chủ sở hữu. */
 export async function fetchCustomerIdsInScopeAPI(scope: OwnerScope = getActiveOwnerScope()): Promise<number[] | null> {
   if (scope.kind === 'all') return null;
-  const { data, error } = await applyOwnerScope(supabase.from('Customers').select('Id'), scope).limit(5000);
-  if (error) throw error;
-  return (data ?? []).map((r: { Id: number }) => r.Id);
+  const rows = await allPages<{ Id: number }>((from, to) =>
+    applyOwnerScope(supabase.from('Customers').select('Id'), scope).order('Id').range(from, to));
+  return rows.map(row => row.Id);
 }
 
 export async function fetchCustomersStrictAPI(
   filters?: CustomerQueryFilters,
   scope: OwnerScope = getActiveOwnerScope()
 ): Promise<Customer[]> {
-  let query = applyOwnerScope(supabase.from('Customers').select('*'), scope).limit(1000);
+  let query = applyOwnerScope(supabase.from('Customers').select('*'), scope).order('Id');
   if (filters?.cif) query = query.ilike('CifKh', `%${filters.cif}%`);
   if (filters?.name) query = query.ilike('FullName', `%${filters.name}%`);
   if (filters?.nationalId) query = query.ilike('NationalId', `%${filters.nationalId}%`);
-  const { data, error } = await query;
-  if (error) throw error;
-  const sorted = (data || []).sort((a: any, b: any) => (a.FullName || '').localeCompare(b.FullName || '', 'vi'));
+  const sorted = (await allPages<Customer>((from, to) => query.range(from, to)))
+    .sort((a, b) => (a.FullName || '').localeCompare(b.FullName || '', 'vi'));
   if (filters?.includeArchived === false) {
     return sorted.filter((c: Customer) => !isCustomerArchived(c));
   }

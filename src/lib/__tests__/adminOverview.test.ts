@@ -8,11 +8,11 @@ const user = (id: string, role: AdminUser['role'], extra: Partial<AdminUser> = {
 });
 
 describe('canEditModules', () => {
-  it('hai vai trò quản trị sửa được cờ của tài khoản cấp User và tài khoản chưa phân quyền', () => {
-    for (const actor of ['master_admin', 'user_admin']) {
-      expect(canEditModules(actor, 'user')).toBe(true);
-      expect(canEditModules(actor, null)).toBe(true);
-    }
+  it('chỉ Admin sửa được cờ của RBO và tài khoản chưa phân quyền', () => {
+    expect(canEditModules('master_admin', 'user')).toBe(true);
+    expect(canEditModules('master_admin', null)).toBe(true);
+    expect(canEditModules('user_admin', 'user')).toBe(false);
+    expect(canEditModules('user_admin', null)).toBe(false);
   });
   it('không ai sửa cờ của hai vai trò quản trị vì họ luôn đủ module', () => {
     for (const actor of ['master_admin', 'user_admin']) {

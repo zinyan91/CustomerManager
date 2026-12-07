@@ -28,6 +28,7 @@ export interface UseAiAssistantOptions {
   currentPath?: string;
   /** Quyền module của tài khoản hiện tại */
   allowedModules?: readonly ModuleId[];
+  disabledFeatures?: readonly string[];
   /** Vai trò của tài khoản hiện tại (dùng khi đọc Team & KPI) */
   userRole?: AppRole | null;
   /** Tên hiển thị của tài khoản hiện tại */
@@ -71,9 +72,11 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
   }, [assistantOptions.currentPath]);
 
   const allowedModulesRef = useRef<readonly ModuleId[] | undefined>(assistantOptions.allowedModules);
+  const disabledFeaturesRef = useRef(assistantOptions.disabledFeatures);
   useEffect(() => {
     allowedModulesRef.current = assistantOptions.allowedModules;
-  }, [assistantOptions.allowedModules]);
+    disabledFeaturesRef.current = assistantOptions.disabledFeatures;
+  }, [assistantOptions.allowedModules, assistantOptions.disabledFeatures]);
 
   const userRoleRef = useRef<AppRole | null | undefined>(assistantOptions.userRole);
   useEffect(() => {
@@ -328,6 +331,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
           attachments: docs.attachments,
           currentPath: activePath,
           allowedModules: allowedModulesRef.current,
+          disabledFeatures: disabledFeaturesRef.current,
           userId,
           userRole: userRoleRef.current,
           userDisplayName: userDisplayNameRef.current,

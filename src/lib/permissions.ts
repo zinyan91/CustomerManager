@@ -5,7 +5,10 @@ export const APP_ROLES = ['master_admin', 'user_admin', 'user'] as const;
 export type AppRole = (typeof APP_ROLES)[number];
 
 export const CAPABILITIES = [
+  'department.dashboard',
+  'report.editAll',
   'customer.viewAll',
+  'customer.edit',
   'customer.assign',
   'customer.deleteForever',
   'role.manage',
@@ -21,24 +24,27 @@ export const CAPABILITIES = [
 export type Capability = (typeof CAPABILITIES)[number];
 
 const GRANTS: Record<Capability, readonly AppRole[]> = {
+  'department.dashboard': ['master_admin', 'user_admin'],
+  'report.editAll': ['master_admin', 'user_admin'],
+  'customer.edit': ['master_admin', 'user'],
   'customer.viewAll': ['master_admin', 'user_admin'],
-  'customer.assign': ['master_admin', 'user_admin'],
+  'customer.assign': ['master_admin'],
   'customer.deleteForever': ['master_admin'],
   'role.manage': ['master_admin'],
-  'user.manage': ['master_admin', 'user_admin'],
+  'user.manage': ['master_admin'],
   'storage.configure': ['master_admin'],
   'storage.upload': ['master_admin', 'user_admin', 'user'],
-  'storage.delete': ['master_admin', 'user_admin'],
-  'dispatch.upload': ['master_admin', 'user_admin'],
-  'scope.switch': ['master_admin', 'user_admin'],
+  'storage.delete': ['master_admin'],
+  'dispatch.upload': ['master_admin'],
+  'scope.switch': ['master_admin'],
   'team.manage': ['master_admin'],
   'ai.configure': ['master_admin'],
 };
 
 const ROLE_LABELS: Record<AppRole, string> = {
-  master_admin: 'Master Admin',
-  user_admin: 'User Admin',
-  user: 'User',
+  master_admin: 'Admin',
+  user_admin: 'SRBO',
+  user: 'RBO',
 };
 
 export function isAppRole(value: unknown): value is AppRole {
@@ -51,7 +57,7 @@ export function can(role: string | null | undefined, capability: Capability): bo
 }
 
 export function isAdminRole(role: string | null | undefined): boolean {
-  return role === 'master_admin' || role === 'user_admin';
+  return role === 'master_admin';
 }
 
 export function isMasterAdminRole(role: string | null | undefined): boolean {

@@ -10,9 +10,10 @@ interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
   isMasterAdmin?: boolean;
+  canViewDepartment?: boolean;
 }
 
-export const CommandPalette = memo<CommandPaletteProps>(({ isOpen, onClose, isMasterAdmin = false }) => {
+export const CommandPalette = memo<CommandPaletteProps>(({ isOpen, onClose, isMasterAdmin = false, canViewDepartment = isMasterAdmin }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useLang();
@@ -20,10 +21,12 @@ export const CommandPalette = memo<CommandPaletteProps>(({ isOpen, onClose, isMa
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const { allowed } = useModules();
+  const { allowed, disabledFeatures } = useModules();
   const customerId = useSelectedCustomerId();
 
-  const allItems = useMemo(() => visibleWorkspaceSections(allowed, isMasterAdmin).flatMap(section => section.items.map(item => ({ ...item, groupLabel: section.label }))), [isMasterAdmin, allowed]);
+  const allItems = useMemo(() => visibleWorkspaceSections(allowed, isMasterAdmin, canViewDepartment, disabledFeatures)
+    .flatMap(section => section.items.map(item => ({ ...item, groupLabel: section.label }))),
+  [isMasterAdmin, canViewDepartment, allowed, disabledFeatures]);
 
   useEffect(() => {
     if (isOpen) {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { can } from '../lib/permissions';
 import type { KqkdRecord, KqkdSheet } from '../types/businessResult';
 import type { AdminUser } from '../lib/userAdmin';
 import {
@@ -20,7 +21,7 @@ import { reportErrorMessage } from '../lib/reports/errorMessage';
 
 /** Trạng thái bảng KQKD: bản đã lưu, bản đang sửa, quyền sửa và danh sách người được sửa (admin). */
 export function useBusinessResultSheet() {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, role } = useAuth();
   const userId = user?.id ?? null;
 
   const [saved, setSaved] = useState<KqkdRecord | null>(null);
@@ -64,7 +65,7 @@ export function useBusinessResultSheet() {
     return () => { seq.current++; };
   }, [reload]);
 
-  const canEdit = isAdmin || isEditor;
+  const canEdit = isAdmin || can(role, 'report.editAll') || isEditor;
   const dirty = useMemo(
     () => Boolean(saved && draft && JSON.stringify(saved.sheet) !== JSON.stringify(draft)),
     [saved, draft]

@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import { allPages } from './paging';
 import type { CreditContract } from '../../types';
 import { unarchiveCustomer, fetchCustomerIdsInScopeAPI } from './customerApi';
 import { fetchByCustomerScope, type OwnerScope } from '../ownerScope';
@@ -21,11 +22,9 @@ export async function fetchAllCreditContractsAPI(scope: OwnerScope = getActiveOw
   return fetchByCustomerScope<CreditContract>(
     ids,
     async (part) => {
-      let query = supabase.from('CreditContracts').select('*').is('MovedToPledgeLoanId', null).order('HdtdNumber', { ascending: true });
+      let query = supabase.from('CreditContracts').select('*').is('MovedToPledgeLoanId', null).order('HdtdNumber', { ascending: true }).order('Id');
       if (part) query = query.in('CustomerId', part);
-      const { data, error } = await query;
-      if (error) throw new Error(`Không nạp được danh sách HĐTD: ${error.message}`);
-      return data || [];
+      return allPages<CreditContract>((from, to) => query.range(from, to));
     },
     (a, b) => (a.HdtdNumber || '').localeCompare(b.HdtdNumber || '')
   );

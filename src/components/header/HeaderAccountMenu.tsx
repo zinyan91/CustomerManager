@@ -4,6 +4,7 @@ import { Check, ChevronDown, ChevronRight, LogOut, Search, Settings, ShieldCheck
 import { useAuth } from '../../context/AuthContext';
 import { useLang } from '../../context/LanguageContext';
 import { useUserScope } from '../../context/UserScopeContext';
+import { roleLabel } from '../../lib/permissions';
 import { ROUTE_OF } from '../../lib/routes';
 
 interface HeaderAccountMenuProps {
@@ -39,15 +40,15 @@ function nameInitials(fullName: string | null | undefined, email: string | null 
 
 function roleBadge(role: string) {
   if (role === 'master_admin') {
-    return <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-accent-soft text-accent">Master</span>;
+    return <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-accent-soft text-accent">Admin</span>;
   }
   if (role === 'user_admin') {
-    return <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-accent-soft text-accent">Admin</span>;
+    return <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-accent-soft text-accent">SRBO</span>;
   }
   if (role === 'unassigned') {
     return <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-warn-soft text-warn">Chung</span>;
   }
-  return <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-pos-soft text-pos">User</span>;
+  return <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-pos-soft text-pos">RBO</span>;
 }
 
 export function HeaderAccountMenu({ showUserScope = true, onSignOut }: HeaderAccountMenuProps) {
@@ -91,13 +92,7 @@ export function HeaderAccountMenu({ showUserScope = true, onSignOut }: HeaderAcc
 
   const canSwitchScope = showUserScope && can('scope.switch');
 
-  const roleLabel = role === 'master_admin'
-    ? 'Master Admin'
-    : role === 'user_admin'
-      ? 'User Admin'
-      : role === 'user'
-        ? t('header.roleBanker')
-        : t('header.roleNone');
+  const accountRoleLabel = role ? roleLabel(role) : t('header.roleNone');
 
   const scopeLabel = selectedUserId === 'all'
     ? 'Tất cả tài khoản'
@@ -122,7 +117,7 @@ export function HeaderAccountMenu({ showUserScope = true, onSignOut }: HeaderAcc
 
   const initials = nameInitials(fullName, user?.email);
   const displayName = fullName || user?.email || 'Tài khoản';
-  const subLabel = canSwitchScope && selectedUserId !== 'all' ? `Xem: ${scopeLabel}` : roleLabel;
+  const subLabel = canSwitchScope && selectedUserId !== 'all' ? `Xem: ${scopeLabel}` : accountRoleLabel;
   const isSettingsActive = pathname === ROUTE_OF.settings;
 
   return (
@@ -159,7 +154,7 @@ export function HeaderAccountMenu({ showUserScope = true, onSignOut }: HeaderAcc
               <span className="text-xs font-bold text-ink truncate">{displayName}</span>
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-accent-soft text-accent shrink-0">
                 {isAdmin && <ShieldCheck className="w-3 h-3" aria-hidden="true" />}
-                {roleLabel}
+                {accountRoleLabel}
               </span>
             </div>
             {user?.email && (

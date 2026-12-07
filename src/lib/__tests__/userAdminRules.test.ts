@@ -15,9 +15,9 @@ const UADMIN: Actor = { id: 'a1', role: 'user_admin' };
 const USER: Actor = { id: 'u1', role: 'user' };
 
 describe('assignableRoles', () => {
-  it('Master Admin gán được cả ba vai trò; User Admin không gán được Master Admin', () => {
+  it('Master Admin gán được cả ba vai trò; SRBO không gán được vai trò', () => {
     expect(assignableRoles('master_admin')).toEqual(['master_admin', 'user_admin', 'user']);
-    expect(assignableRoles('user_admin')).toEqual(['user_admin', 'user']);
+    expect(assignableRoles('user_admin')).toEqual([]);
   });
   it('User thường hoặc chưa có vai trò thì không gán được gì', () => {
     expect(assignableRoles('user')).toEqual([]);
@@ -29,11 +29,11 @@ describe('canManageTarget', () => {
   it('Master Admin thao tác trên mọi tài khoản, kể cả chưa có vai trò', () => {
     for (const t of ['master_admin', 'user_admin', 'user', null] as const) expect(canManageTarget('master_admin', t)).toBe(true);
   });
-  it('User Admin thao tác trên mọi tài khoản trừ Master Admin', () => {
+  it('SRBO không thao tác trên tài khoản', () => {
     expect(canManageTarget('user_admin', 'master_admin')).toBe(false);
-    expect(canManageTarget('user_admin', 'user_admin')).toBe(true);
-    expect(canManageTarget('user_admin', 'user')).toBe(true);
-    expect(canManageTarget('user_admin', null)).toBe(true);
+    expect(canManageTarget('user_admin', 'user_admin')).toBe(false);
+    expect(canManageTarget('user_admin', 'user')).toBe(false);
+    expect(canManageTarget('user_admin', null)).toBe(false);
   });
   it('User thường không thao tác được', () => {
     expect(canManageTarget('user', 'user')).toBe(false);
@@ -62,15 +62,15 @@ const create = (over: Partial<Extract<AdminAction, { action: 'create' }>> = {}):
 
 describe('checkAdminAction - tạo tài khoản', () => {
   it('admin tạo User hợp lệ', () => {
-    expect(checkAdminAction(UADMIN, create(), null)).toBeNull();
+    expect(checkAdminAction(MASTER, create(), null)).toBeNull();
     expect(checkAdminAction(MASTER, create({ role: 'master_admin' }), null)).toBeNull();
   });
-  it('User Admin không tạo được Master Admin', () => {
-    expect(checkAdminAction(UADMIN, create({ role: 'master_admin' }), null)).toMatch(/không được tạo tài khoản với vai trò này/);
+  it('SRBO không tạo được Master Admin', () => {
+    expect(checkAdminAction(UADMIN, create({ role: 'master_admin' }), null)).toMatch(/Chỉ Admin/);
   });
   it('User thường không dùng được', () => {
-    expect(checkAdminAction(USER, create(), null)).toMatch(/Chỉ Master Admin và User Admin/);
-    expect(checkAdminAction({ id: 'x', role: null }, create(), null)).toMatch(/Chỉ Master Admin và User Admin/);
+    expect(checkAdminAction(USER, create(), null)).toMatch(/Chỉ Admin/);
+    expect(checkAdminAction({ id: 'x', role: null }, create(), null)).toMatch(/Chỉ Admin/);
   });
   it('kiểm tra email, họ tên, mật khẩu', () => {
     expect(checkAdminAction(MASTER, create({ email: 'sai' }), null)).toMatch(/Email không hợp lệ/);
@@ -88,13 +88,13 @@ describe('checkAdminAction - sửa', () => {
   it('không thấy tài khoản đích thì báo không tìm thấy', () => {
     expect(checkAdminAction(MASTER, update(), null)).toMatch(/Không tìm thấy tài khoản/);
   });
-  it('User Admin không sửa được Master Admin; Master Admin sửa được', () => {
-    expect(checkAdminAction(UADMIN, update({ fullName: 'X' }), { role: 'master_admin' })).toMatch(/User Admin không được thao tác trên Master Admin/);
+  it('SRBO không sửa được Master Admin; Master Admin sửa được', () => {
+    expect(checkAdminAction(UADMIN, update({ fullName: 'X' }), { role: 'master_admin' })).toMatch(/Chỉ Admin/);
     expect(checkAdminAction(MASTER, update({ fullName: 'X' }), { role: 'master_admin' })).toBeNull();
   });
-  it('User Admin không nâng ai lên Master Admin', () => {
-    expect(checkAdminAction(UADMIN, update({ role: 'master_admin' }), { role: 'user' })).toMatch(/không được gán vai trò này/);
-    expect(checkAdminAction(UADMIN, update({ role: 'user_admin' }), { role: 'user' })).toBeNull();
+  it('SRBO không nâng ai lên Master Admin', () => {
+    expect(checkAdminAction(UADMIN, update({ role: 'master_admin' }), { role: 'user' })).toMatch(/Chỉ Admin/);
+    expect(checkAdminAction(UADMIN, update({ role: 'user_admin' }), { role: 'user' })).toMatch(/Chỉ Admin/);
   });
   it('không tự đổi vai trò của chính mình, nhưng đổi tên và mật khẩu của mình được', () => {
     const self = { ...MASTER, id: 't1' };
@@ -122,9 +122,9 @@ describe('checkAdminAction - xóa', () => {
   it('không tự xóa mình', () => {
     expect(checkAdminAction({ ...MASTER, id: 't1' }, del(), { role: 'master_admin' })).toMatch(/tự xóa/);
   });
-  it('User Admin không xóa Master Admin; xóa được User', () => {
-    expect(checkAdminAction(UADMIN, del(), { role: 'master_admin' })).toMatch(/không được thao tác trên Master Admin/);
-    expect(checkAdminAction(UADMIN, del(), { role: 'user' })).toBeNull();
+  it('SRBO không xóa được tài khoản', () => {
+    expect(checkAdminAction(UADMIN, del(), { role: 'master_admin' })).toMatch(/Chỉ Admin/);
+    expect(checkAdminAction(UADMIN, del(), { role: 'user' })).toMatch(/Chỉ Admin/);
   });
   it('Master Admin xóa được người khác, kể cả Master Admin khác', () => {
     expect(checkAdminAction(MASTER, del(), { role: 'master_admin' })).toBeNull();

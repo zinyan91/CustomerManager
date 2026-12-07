@@ -12,16 +12,18 @@ interface SidebarNavigationOptions {
   isOpenMobile: boolean;
   onCloseMobile?: () => void;
   isMasterAdmin: boolean;
+  canViewDepartment: boolean;
 }
 
-export function useSidebarNavigation({ isOpenMobile, onCloseMobile, isMasterAdmin }: SidebarNavigationOptions) {
+export function useSidebarNavigation({ isOpenMobile, onCloseMobile, isMasterAdmin, canViewDepartment }: SidebarNavigationOptions) {
   const { t } = useLang();
   const { pathname } = useLocation();
   const customerId = useSelectedCustomerId();
-  const { allowed } = useModules();
+  const { allowed, disabledFeatures } = useModules();
   const asideRef = useRef<HTMLElement>(null);
-  const groups = useMemo(() => sidebarWorkspaceSections(allowed, isMasterAdmin), [allowed, isMasterAdmin]);
-  const currentSection = workspaceSectionOfPath(pathname);
+  const groups = useMemo(() => sidebarWorkspaceSections(allowed, isMasterAdmin, canViewDepartment, disabledFeatures),
+    [allowed, isMasterAdmin, canViewDepartment, disabledFeatures]);
+  const currentSection = workspaceSectionOfPath(pathname, canViewDepartment);
   const activeId = workspaceItemOfPath(pathname)?.id;
 
   // Chuyển sang phân hệ khác thì mở phân hệ đó, bỏ lựa chọn đóng/mở cũ

@@ -16,7 +16,7 @@ export function AdminLayout() {
   if (!can('user.manage')) {
     return <div role="alert" className="flex items-center gap-2 p-5 text-sm text-ink">
       <ShieldAlert className="h-4 w-4 shrink-0" />
-      <span>Chỉ Master Admin và User Admin vào được khu quản trị.</span>
+      <span>Chỉ Admin vào được khu quản trị.</span>
     </div>;
   }
   const navItems = ADMIN_NAV.filter(item => !item.capability || can(item.capability));

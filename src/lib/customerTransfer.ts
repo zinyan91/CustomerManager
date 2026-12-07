@@ -39,9 +39,8 @@ export function parseTransferCounts(raw: unknown): TransferCounts {
   return out;
 }
 
-/** Tài khoản nhận được khách: có vai trò, chưa bị khóa, khác người chuyển. */
 export function transferTargets(users: readonly AdminUser[], fromId: string | null): AdminUser[] {
-  return users.filter((u) => u.role !== null && !u.disabled && u.id !== fromId);
+  return users.filter((u) => u.role !== null && u.role !== 'user_admin' && !u.disabled && u.id !== fromId);
 }
 
 export function transferBlocker(input: { fromId: string | null; toId: string | null; selectedCount: number }): string | null {

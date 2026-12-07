@@ -69,6 +69,7 @@ export function AiChatDialog({
     liveFinancialProfile,
     currentPath,
     allowedModules,
+    disabledFeatures: modulesCtx?.disabledFeatures,
     userRole: role,
     userDisplayName: user?.email ?? null,
     userMemories: memory.memories,

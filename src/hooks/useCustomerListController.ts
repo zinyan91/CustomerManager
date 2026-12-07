@@ -19,7 +19,7 @@ export function useCustomerListController() {
   // KH tạo mới mặc định thuộc tài khoản đang xem; để trống thì API gán cho chính người tạo
   const defaultOwnerId = ownerScope.kind === 'user' ? ownerScope.userId : '';
   const ownerOptions = useMemo(
-    () => managedUsers.filter((u) => u.role !== 'unassigned').map((u) => ({ userId: u.userId, fullName: u.fullName })),
+    () => managedUsers.filter((u) => u.role !== 'unassigned' && u.role !== 'user_admin').map((u) => ({ userId: u.userId, fullName: u.fullName })),
     [managedUsers]
   );
   const [customers, setCustomers] = useState<Customer[]>([]);

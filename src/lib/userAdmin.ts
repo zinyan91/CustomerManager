@@ -18,6 +18,8 @@ export interface AdminUser {
   username?: string | null;
   email: string | null;
   fullName: string | null;
+  employeeCode?: string | null;
+  rboLevel?: number | null;
   role: Role | null;
   disabled: boolean;
   lastSignInAt: string | null;

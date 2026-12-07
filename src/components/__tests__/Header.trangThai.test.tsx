@@ -25,7 +25,7 @@ vi.mock('../../context/AuthContext', () => ({
     user: { id: 'me', email: 'congbang@vietbank.vn' },
     role: state.role,
     fullName: 'Công Bằng',
-    isAdmin: state.role === 'master_admin' || state.role === 'user_admin',
+    isAdmin: state.role === 'master_admin',
     can: (cap: Capability) => can(state.role, cap),
     roleLoading: false,
     signOut: state.signOut,
@@ -115,7 +115,7 @@ describe('Header mới — gọn tài khoản, Quản trị, bỏ Trực tuyến
     expect(screen.queryByRole('menuitem', { name: /Chuyển đổi tài khoản/ })).toBeNull();
   });
 
-  it('ẩn nút Quản trị với user thường, hiện đúng mục cho master_admin và user_admin', () => {
+  it('chỉ Admin thấy nút Quản trị', () => {
     state.role = 'user';
     dungLen();
     expect(screen.queryByRole('button', { name: 'Quản trị' })).toBeNull();
@@ -142,12 +142,6 @@ describe('Header mới — gọn tài khoản, Quản trị, bỏ Trực tuyến
     cleanup();
     state.role = 'user_admin';
     dungLen();
-    fireEvent.click(screen.getByRole('button', { name: 'Quản trị' }));
-    expect(within(screen.getByRole('menu', { name: 'Quản trị hệ thống' })).getAllByRole('menuitem').map(m => m.textContent?.trim())).toEqual([
-      'Tổng quan',
-      'Người dùng',
-      'Cán bộ quản lý',
-      'Chuyển giao khách hàng',
-    ]);
+    expect(screen.queryByRole('button', { name: 'Quản trị' })).toBeNull();
   });
 });

@@ -15,6 +15,8 @@ export function buildOfficerNames(officers: readonly Pick<LoanOfficer, 'code' | 
 }
 
 export const STAFF_POSITIONS = {
+  rbo_staff: 'Nhân viên kinh doanh',
+  rbo_specialist: 'Chuyên viên kinh doanh',
   controller: 'Trưởng bộ phận DVKH',
   teller_cashier: 'Giao dịch viên kiêm quỹ',
   pfc: 'Chuyên viên tư vấn tài chính cá nhân (PFC)',

@@ -191,7 +191,7 @@ describe('UserManagementView', () => {
     render(<UserManagementView />);
     await screen.findByText('Nhân viên Một');
     fireEvent.click(screen.getByLabelText(/^Sửa Nhân viên Một/));
-    const dialog = await screen.findByRole('dialog', { name: 'Sửa người dùng' });
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa Nhân viên Một' });
     fireEvent.change(within(dialog).getByLabelText('Vai trò'), { target: { value: 'user_admin' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu thay đổi' }));
     await waitFor(() => expect(h.api.update).toHaveBeenCalledWith({ userId: 'u1', username: 'u1', fullName: 'Nhân viên Một', role: 'user_admin', rboLevel: null }));
@@ -201,8 +201,13 @@ describe('UserManagementView', () => {
     render(<UserManagementView />);
     await screen.findByText('Nhân viên Một');
     fireEvent.click(screen.getByLabelText(/^Sửa Nhân viên Một/));
-    const dialog = await screen.findByRole('dialog', { name: 'Sửa người dùng' });
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa Nhân viên Một' });
     fireEvent.change(within(dialog).getByLabelText('Mã nhân sự'), { target: { value: 'NV-001' } });
+    const job = within(dialog).getByLabelText('Chức danh') as HTMLSelectElement;
+    expect(job.selectedOptions[0].textContent).toBe('Nhân viên kinh doanh');
+    fireEvent.change(job, { target: { value: '4' } });
+    const level = within(dialog).getByLabelText('Bậc RBO') as HTMLSelectElement;
+    expect([...level.options].map(option => option.value)).toEqual(['', '4', '5', '6']);
     fireEvent.change(within(dialog).getByLabelText('Bậc RBO'), { target: { value: '6' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu thay đổi' }));
     await waitFor(() => expect(h.api.update).toHaveBeenCalledWith({

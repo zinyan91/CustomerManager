@@ -65,16 +65,24 @@ describe('AdminLoanOfficersView', () => {
   it('sửa tên và xóa sau khi xác nhận', async () => {
     render(<AdminLoanOfficersView />);
     await screen.findByText('NGUYỄN CHÍ CƯỜNG');
+    const list = table();
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa cán bộ 005331002' }));
+    const dialog = screen.getByRole('dialog', { name: 'Sửa cán bộ 005331002' });
+    expect(list.contains(dialog)).toBe(false);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+    expect(api.updateLoanOfficerAPI).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Sửa cán bộ 005331002' }));
     fireEvent.change(screen.getByLabelText('Họ tên cán bộ 005331002'), { target: { value: 'NGUYỄN CHÍ CƯỜNG B' } });
     fireEvent.change(screen.getByLabelText('Sửa mã nhân sự'), { target: { value: 'HSO-00-001' } });
-    fireEvent.change(screen.getByLabelText('Sửa chức danh'), { target: { value: 'pfc' } });
+    const position = screen.getByLabelText('Sửa chức danh');
+    expect(within(position).getByRole('option', { name: 'Nhân viên kinh doanh' })).toBeTruthy();
+    fireEvent.change(position, { target: { value: 'rbo_specialist' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(await screen.findByText('NGUYỄN CHÍ CƯỜNG B')).toBeTruthy();
     expect(api.updateLoanOfficerAPI).toHaveBeenCalledWith('005331002', 'NGUYỄN CHÍ CƯỜNG B', {
-      employeeCode: 'HSO-00-001', position: 'pfc',
+      employeeCode: 'HSO-00-001', position: 'rbo_specialist',
     });
-    expect(screen.getByText('Chuyên viên tư vấn tài chính cá nhân (PFC)', { selector: 'td' })).toBeTruthy();
+    expect(screen.getByText('Chuyên viên kinh doanh', { selector: 'td' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Xóa cán bộ 005331002' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xóa' }));

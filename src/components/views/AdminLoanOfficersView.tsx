@@ -6,6 +6,7 @@ import { AdminPageHeader } from '../admin/AdminPageHeader';
 import { headRow, panel, primaryBtn, secondaryBtn, td, th } from '../admin/tableStyles';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/Dialog';
 import { Input, Select } from '../ui/Field';
 import { STAFF_POSITIONS, staffGroup, type StaffGroup, type StaffPosition } from '../../lib/disbursementReport/officers';
 import { accountJobTitle, displayName } from '../../lib/userAdmin';
@@ -31,6 +32,7 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
     return (account && accountJobTitle(account) ? 'business' : staffGroup(officer.position)) === group;
   });
   const linkedIds = new Set(admin.officers.flatMap(officer => officer.userId ? [officer.userId] : []));
+  const editingOfficer = admin.officers.find(officer => officer.code === editing?.code);
 
   const submitAdd = async (e: FormEvent) => {
     e.preventDefault();
@@ -45,9 +47,8 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
   const submitRename = async (e: FormEvent) => {
     e.preventDefault();
     if (!editing) return;
-    const current = admin.officers.find(o => o.code === editing.code);
     const userId = editing.userId || null;
-    const linkFields = (current?.userId ?? null) !== userId ? { userId } : {};
+    const linkFields = (editingOfficer?.userId ?? null) !== userId ? { userId } : {};
     if (await admin.update(editing.code, editing.name, userId ? linkFields : {
       ...linkFields, employeeCode: editing.employeeCode.trim() || null, position: editing.position || null,
     })) setEditing(null);
@@ -84,7 +85,7 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
       <button type="submit" className={primaryBtn} disabled={admin.busy === 'add'}>Thêm</button>
     </form>
 
-    {admin.error && <p role="alert" className="text-sm text-neg">{admin.error}</p>}
+    {admin.error && !editing && <p role="alert" className="text-sm text-neg">{admin.error}</p>}
     {accounts.error && <p role="alert" className="text-sm text-neg">{accounts.error}</p>}
 
     {admin.loading ? <p role="status" className="py-12 text-center text-sm text-ink-muted">Đang tải danh mục cán bộ…</p>
@@ -103,42 +104,11 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
             </thead>
             <tbody className="divide-y divide-line">
               {officers.map((o, i) => {
-                const isEditing = editing?.code === o.code;
                 const account = o.userId ? accountsById.get(o.userId) : undefined;
                 const positionLabel = (account && accountJobTitle(account)) || (o.position && STAFF_POSITIONS[o.position]) || '—';
                 return <tr key={o.code}>
                   <td className={`${td} text-right tabular-nums text-ink-muted`}>{i + 1}</td>
                   <td className={`${td} tabular-nums`}>{o.code}</td>
-                  {isEditing ? <td className={td} colSpan={4}>
-                      <form onSubmit={submitRename} className="flex flex-wrap items-center gap-2">
-                        <Input
-                          aria-label={`Họ tên cán bộ ${o.code}`}
-                          value={editing.name}
-                          onChange={e => setEditing({ ...editing, name: e.target.value })}
-                          autoFocus
-                          className="max-w-sm"
-                        />
-                        {accounts.users.length > 0 && <Select aria-label="Tài khoản người dùng" value={editing.userId}
-                          onChange={e => setEditing({ ...editing, userId: e.target.value })}
-                          className="max-w-72">
-                          <option value="">Chưa liên kết tài khoản</option>
-                          {accounts.users.filter(u => u.role && (!linkedIds.has(u.id) || u.id === o.userId))
-                            .map(u => <option key={u.id} value={u.id}>{displayName(u)}{u.employeeCode ? ` · ${u.employeeCode}` : ''}</option>)}
-                        </Select>}
-                        {!editing.userId && <><Input aria-label="Sửa mã nhân sự" value={editing.employeeCode}
-                          onChange={e => setEditing({ ...editing, employeeCode: e.target.value })}
-                          className="max-w-40" />
-                        <Select aria-label="Sửa chức danh" value={editing.position}
-                          onChange={e => setEditing({ ...editing, position: e.target.value as StaffPosition | '' })}
-                          className="max-w-72">
-                          <option value="">Chưa cập nhật</option>
-                          {POSITIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-                        </Select>
-                        </>}
-                        <button type="submit" className={primaryBtn} disabled={admin.busy === o.code}>Lưu</button>
-                        <button type="button" className={secondaryBtn} onClick={() => setEditing(null)}>Hủy</button>
-                      </form>
-                    </td> : <>
                   <td className={td}>{o.name}</td>
                   <td className={td}>{(o.userId ? account?.employeeCode : o.employeeCode) ?? '—'}</td>
                   <td className={td}>{positionLabel}</td>
@@ -154,12 +124,56 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
                       </Button>
                     </div>
                   </td>
-                  </>}
                 </tr>;
               })}
             </tbody>
           </table>
         </div>}
+
+    {editing && <Dialog open onOpenChange={open => { if (!open) setEditing(null); }}>
+      <DialogContent aria-describedby={undefined} className="max-w-[calc(100%-2rem)] overflow-hidden">
+        <DialogHeader className="pr-12">
+          <DialogTitle>Sửa cán bộ {editing.code}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={submitRename} className="flex min-h-0 flex-col">
+          <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-5">
+            <label className="block space-y-1">
+              <span className="block text-xs text-ink-muted">Họ tên</span>
+              <Input aria-label={`Họ tên cán bộ ${editing.code}`} value={editing.name}
+                onChange={e => setEditing({ ...editing, name: e.target.value })} />
+            </label>
+            {accounts.users.length > 0 && <label className="block space-y-1">
+              <span className="block text-xs text-ink-muted">Tài khoản người dùng</span>
+              <Select value={editing.userId} onChange={e => setEditing({ ...editing, userId: e.target.value })}>
+                <option value="">Chưa liên kết tài khoản</option>
+                {accounts.users.filter(u => u.role && (!linkedIds.has(u.id) || editingOfficer?.userId === u.id))
+                  .map(u => <option key={u.id} value={u.id}>{displayName(u)}{u.employeeCode ? ` · ${u.employeeCode}` : ''}</option>)}
+              </Select>
+            </label>}
+            {!editing.userId && <>
+              <label className="block space-y-1">
+                <span className="block text-xs text-ink-muted">Mã nhân sự</span>
+                <Input aria-label="Sửa mã nhân sự" value={editing.employeeCode}
+                  onChange={e => setEditing({ ...editing, employeeCode: e.target.value })} />
+              </label>
+              <label className="block space-y-1">
+                <span className="block text-xs text-ink-muted">Chức danh</span>
+                <Select aria-label="Sửa chức danh" value={editing.position}
+                  onChange={e => setEditing({ ...editing, position: e.target.value as StaffPosition | '' })}>
+                  <option value="">Chưa cập nhật</option>
+                  {POSITIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </Select>
+              </label>
+            </>}
+            {admin.error && <p role="alert" className="text-sm text-neg">{admin.error}</p>}
+          </div>
+          <div className="flex shrink-0 justify-end gap-2.5 border-t border-line p-4 sm:p-5">
+            <button type="button" className={`${secondaryBtn} shrink-0 whitespace-nowrap`} onClick={() => setEditing(null)}>Hủy</button>
+            <button type="submit" className={`${primaryBtn} shrink-0 whitespace-nowrap`} disabled={admin.busy === editing.code}>Lưu</button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>}
 
     <ConfirmDialog
       open={confirmRemove !== null}

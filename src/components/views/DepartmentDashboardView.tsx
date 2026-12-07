@@ -8,7 +8,7 @@ import { useOptionalModules } from '../../context/ModulesContext';
 import { canOpenPath } from '../../lib/modules';
 import { portfolioFromReports } from '../../lib/dashboard/portfolioStructure';
 import { DashboardPortfolioStructure } from '../dashboard/DashboardPortfolioStructure';
-import { DashboardLeaderReports } from '../dashboard/DashboardLeaderReports';
+import { DashboardBusinessResultPanel, DashboardLeaderReports } from '../dashboard/DashboardLeaderReports';
 import { DepartmentAlertPanels } from '../dashboard/DepartmentAlertPanels';
 import { reportCenterTabPath } from '../../lib/routes';
 import { ErrorState, EmptyState, LoadingState } from '../ui/FeedbackStates';
@@ -43,6 +43,9 @@ export function DepartmentDashboardView() {
           Mở Trung tâm báo cáo
         </Link>
       } />
+      <div className="px-4 pt-4">
+        <DashboardBusinessResultPanel chart showReportLink={showReportLink} />
+      </div>
       {data.loading ? <LoadingState /> : data.error ? <ErrorState message={data.error} onRetry={data.reload} /> :
         !current ? <EmptyState title="Chưa có báo cáo nợ" action={showReportLink &&
           <Link className="text-sm font-semibold text-accent hover:underline" to={reportCenterTabPath('debt')}>Mở Báo cáo nợ</Link>

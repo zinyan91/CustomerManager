@@ -9,6 +9,7 @@ import { useBusinessResultSheet } from '../../hooks/useBusinessResultSheet';
 import { BusinessResultWorkspace } from '../reports/BusinessResultWorkspace';
 import { DashboardDisbursementConsole } from './DashboardDisbursementConsole';
 import { BusinessResultChart } from './BusinessResultChart';
+import { BusinessResultGapChart } from './BusinessResultGapChart';
 
 interface Props {
   reports: LeaderReports | null;
@@ -66,12 +67,17 @@ function ReportPanel<T>({ block, loading, empty, children, ...frame }: {
 }
 
 /** Bảng Kết quả kinh doanh sửa được ngay trên dashboard, cùng quyền sửa và cách lưu với Trung tâm báo cáo. */
-function BusinessResultPanel({ chart, showReportLink }: { chart: boolean; showReportLink: boolean }) {
+export function DashboardBusinessResultPanel({ chart = false, showReportLink }: { chart?: boolean; showReportLink: boolean }) {
   const ctrl = useBusinessResultSheet();
   return (
     <ReportFrame title="Kết quả kinh doanh" period={null} tab="kqkd" showReportLink={showReportLink}>
-      {chart && ctrl.sheet && <BusinessResultChart sheet={ctrl.sheet} />}
       <BusinessResultWorkspace ctrl={ctrl} />
+      {chart && ctrl.sheet && (
+        <div className="grid min-w-0 border-t border-line lg:grid-cols-2 lg:divide-x lg:divide-line">
+          <BusinessResultGapChart sheet={ctrl.sheet} />
+          <BusinessResultChart sheet={ctrl.sheet} />
+        </div>
+      )}
     </ReportFrame>
   );
 }
@@ -102,7 +108,7 @@ export function DashboardLeaderReports({ reports, loading, onReload, structure, 
         {d => <DashboardDisbursementConsole data={d} officers={reports?.officers ?? {}} namesOnly={department} />}
       </ReportPanel>
 
-      <BusinessResultPanel chart={department} showReportLink={showReportLink} />
+      {!department && <DashboardBusinessResultPanel showReportLink={showReportLink} />}
     </section>
   );
 }

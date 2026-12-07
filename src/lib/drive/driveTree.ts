@@ -99,6 +99,21 @@ const dirOfPath = (path: string) => (path.includes('/') ? path.slice(0, path.las
 const baseOfPath = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 const joinRelPath = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
 
+export function entriesUnderFolder(files: readonly DriveFile[], folderId: string, folderPath: string): DriveEntry[] {
+  return buildRepoEntries(files, folderId).map((entry) => ({ ...entry, path: joinRelPath(folderPath, entry.path) }));
+}
+
+export function replaceDriveFolderChildren(entries: readonly DriveEntry[], folderPath: string, children: DriveEntry[]): DriveEntry[] {
+  const byId = new Map(children.map((entry) => [entry.id, entry]));
+  const previous = entries.filter((entry) => dirOfPath(entry.path) === folderPath);
+  const keepBranches = previous.filter((entry) => entry.isFolder && byId.get(entry.id)?.path === entry.path);
+  const removed = previous.filter((entry) => entry.isFolder && !keepBranches.includes(entry)).map((entry) => `${entry.path}/`);
+  return [
+    ...entries.filter((entry) => dirOfPath(entry.path) !== folderPath && !byId.has(entry.id) && !removed.some((prefix) => entry.path.startsWith(prefix))),
+    ...children,
+  ];
+}
+
 /** Sắp lại cây theo thứ tự duyệt chiều rộng và tên tự nhiên từng thư mục, khớp với `buildRepoEntries`. */
 export function sortRepoEntries(entries: readonly DriveEntry[]): DriveEntry[] {
   const byDir = new Map<string, DriveEntry[]>();

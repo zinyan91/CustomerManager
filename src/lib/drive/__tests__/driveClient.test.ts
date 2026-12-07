@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   UPLOAD_CHUNK_BYTES, copyDriveFile, createDriveFolder, downloadDriveBlob, driveQueryLiteral, driveRequest, ensureDriveFolderPath, newFolderPathCache,
-  findDriveChildFolder, getDriveFile, listDriveTree, moveDriveFile, openDriveDownload, receivedBytes, renameDriveFile, toDriveFile,
+  findDriveChildFolder, getDriveFile, listDriveFolder, listDriveTree, moveDriveFile, openDriveDownload, receivedBytes, renameDriveFile, toDriveFile,
   trashDriveFile, uploadDriveFile,
 } from '../driveClient';
 import { DriveApiError } from '../driveErrors';
@@ -116,6 +116,15 @@ describe('driveRequest', () => {
 });
 
 describe('listDriveTree', () => {
+  it('chỉ đọc thư mục được yêu cầu và các mục cấp đầu của nó', async () => {
+    const folder = { ...RAW, id: 'FOLDER', mimeType: FOLDER, parents: ['ROOT'] };
+    const s = setup([json({ ...folder, id: 'ROOT', parents: [] }), json({ files: [folder] })]);
+    const files = await listDriveFolder(s.ctx, 'ROOT');
+    expect(files.map((file) => file.id)).toEqual(['ROOT', 'FOLDER']);
+    expect(s.calls).toHaveLength(2);
+    expect(params(s.calls[1].url).get('q')).toContain("'ROOT' in parents");
+  });
+
   it('đọc gốc rồi đi từng tầng theo thư mục cha, chạy được với My Drive và Shared Drive', async () => {
     const s = setup([
       json({ ...RAW, id: 'ROOT', name: 'Kho', mimeType: FOLDER, parents: [] }),

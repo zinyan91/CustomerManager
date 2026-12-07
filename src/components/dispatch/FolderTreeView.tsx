@@ -15,6 +15,7 @@ interface FolderTreeViewProps {
   selectedPath: string;
   onSelectPath: (path: string) => void;
   onCreateFolder?: (parentPath: string, folderName: string) => void;
+  showFileCounts?: boolean;
 }
 
 export function FolderTreeView({
@@ -22,6 +23,7 @@ export function FolderTreeView({
   selectedPath,
   onSelectPath,
   onCreateFolder,
+  showFileCounts = true,
 }: FolderTreeViewProps) {
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() => new Set(['']));
   const [searchQuery, setSearchQuery] = useState('');
@@ -118,7 +120,7 @@ export function FolderTreeView({
             <span className="truncate">{node.name}</span>
           </div>
 
-          <span
+          {showFileCounts && <span
             className={`text-xs px-1.5 py-0.5 rounded-full tabular-nums shrink-0 ml-1.5 ${
               isSelected
                 ? 'bg-white/20 text-white dark:bg-slate-900/20 dark:text-slate-900'
@@ -126,7 +128,7 @@ export function FolderTreeView({
             }`}
           >
             {node.fileCount}
-          </span>
+          </span>}
         </div>
 
         {hasChildren && isExpanded && (

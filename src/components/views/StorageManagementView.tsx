@@ -19,11 +19,13 @@ import { archiveStatusMessage } from '../../lib/archiveStatus';
 import { resolveFileDownloadUrl, joinArchivePath } from '../../lib/dispatch/dispatchStorage';
 import { canDeleteInRepo, canUploadToRepo, repoLabel, splitStorageRepos, type StorageScope } from '../../lib/storageRepos';
 import { browseFolder } from '../../lib/dispatch/folderBrowse';
-import { planFolderZip } from '../../lib/dispatch/folderZipPlan';
+import { planFolderZip, suggestedZipFileName } from '../../lib/dispatch/folderZipPlan';
 import { buildClip, describeClip, planClipZip, topKey, type ClipTop } from '../../lib/storageClipboard';
 import { driveContext } from '../../lib/drive/driveToken';
 import { driveOpenEntry } from '../../lib/drive/driveZip';
-import { folderIdMap } from '../../lib/drive/driveOps';
+import { entriesToDocuments } from '../../lib/drive/driveDocuments';
+import { upsertRepoEntries } from '../../lib/drive/driveTree';
+import { folderIdMap, indexEntries } from '../../lib/drive/driveOps';
 import { ROUTE_OF } from '../../lib/routes';
 import { itemsFromFileList, type UploadItem } from '../../lib/uploadItems';
 import { fmtDate } from '../../lib/utils';
@@ -63,9 +65,11 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
   const { role, user, can } = useAuth();
   const userId = user?.id ?? null;
   const { managedUsers } = useUserScope();
+  const [selectedFolder, setSelectedFolder] = useState('');
+  const currentFolder = joinArchivePath(selectedFolder);
   const {
-    repos, selectedRepo, driveRoot, driveEntries, driveWrite, selectRepo, documents, folders, mutateEntries, status, reload, refreshing, refreshError, loadedAt,
-  } = useArchive(scope);
+    repos, selectedRepo, driveRoot, driveEntries, driveWrite, selectRepo, documents, folders, mutateEntries, status, reload, refreshing, refreshError, loadedAt, readFolderEntries,
+  } = useArchive(scope, currentFolder);
   const confirm = useConfirm();
   const driveUploadTarget = useMemo<DriveUploadTarget | null>(
     () =>
@@ -83,8 +87,15 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
   const zipDl = useFolderZipDownload();
   const clipboard = useStorageClipboard();
 
-  const [selectedFolder, setSelectedFolder] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchedRepo, setSearchedRepo] = useState<string | null>(null);
+  const [searchingRepo, setSearchingRepo] = useState(false);
+  const searchRequest = useRef<AbortController | null>(null);
+  const cancelSearch = useCallback(() => {
+    searchRequest.current?.abort();
+    searchRequest.current = null;
+  }, []);
+  useEffect(() => cancelSearch, [driveRoot, cancelSearch]);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   // Điện thoại: bảng nhiều cột khó đọc nên luôn dùng thẻ; kho và cây thư mục nằm trong một ngăn bật tắt
   const isMobile = useIsMobile();
@@ -116,8 +127,6 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
   const sortedOthers = useMemo(() => [...otherRepos].sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'vi')), [otherRepos, ownerNames]); // eslint-disable-line react-hooks/exhaustive-deps
   const pageTitle = scope === 'dispatch' ? 'Kho Văn thư và Biểu mẫu' : 'Kho lưu trữ';
 
-  const currentFolder = joinArchivePath(selectedFolder);
-
   const folderTreeRoot = useMemo<FolderTreeNode>(() => {
     const fileItems = documents.map((d) => ({
       path: d.filePath || joinArchivePath(d.folderPath, d.fileName),
@@ -131,23 +140,45 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
 
   const isSearching = searchQuery.trim() !== '';
 
-  // Kiểu trình quản lý tệp: thư mục hiện thành thư mục, tệp chỉ là tệp nằm trực tiếp ở đây.
-  // Đang tìm kiếm thì quét toàn kho và trả danh sách phẳng.
+  const searchAll = async () => {
+    if (!readFolderEntries || !driveRoot || !isSearching) return;
+    cancelSearch();
+    const request = new AbortController();
+    searchRequest.current = request;
+    setSearchingRepo(true);
+    setActionError(null);
+    try {
+      const entries = await readFolderEntries('', true, request.signal);
+      if (request.signal.aborted) return;
+      mutateEntries(() => entries);
+      setSearchedRepo(driveRoot);
+    } catch (err) {
+      if (!request.signal.aborted) setActionError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (searchRequest.current === request) {
+        searchRequest.current = null;
+        setSearchingRepo(false);
+      }
+    }
+  };
+
   const browse = useMemo(() => {
     if (isSearching) {
       const q = searchQuery.toLowerCase().trim();
       return {
         folders: [],
-        files: documents.filter((d) => d.fileName.toLowerCase().includes(q) || d.title.toLowerCase().includes(q)),
+        files: documents.filter((d) =>
+          (!readFolderEntries || searchedRepo === driveRoot || d.folderPath === currentFolder)
+          && (d.fileName.toLowerCase().includes(q) || d.title.toLowerCase().includes(q))),
       };
     }
     return browseFolder(documents, folders, currentFolder);
-  }, [documents, folders, currentFolder, isSearching, searchQuery]);
+  }, [documents, folders, currentFolder, isSearching, searchQuery, readFolderEntries, searchedRepo, driveRoot]);
 
   const filteredFiles = browse.files;
-  const listedFileCount = filteredFiles.length + browse.folders.reduce((n, f) => n + f.fileCount, 0);
+  const listedFileCount = filteredFiles.length + (readFolderEntries ? 0 : browse.folders.reduce((n, f) => n + f.fileCount, 0));
   const listedBytes =
-    filteredFiles.reduce((sum, d) => sum + (d.fileSize || 0), 0) + browse.folders.reduce((sum, f) => sum + f.totalBytes, 0);
+    filteredFiles.reduce((sum, d) => sum + (d.fileSize || 0), 0) + (readFolderEntries ? 0 : browse.folders.reduce((sum, f) => sum + f.totalBytes, 0));
   const openFolder = (entryPath: string) => setSelectedFolder(entryPath);
 
   // Chọn tất cả: các mục đang hiện ở danh sách (thư mục và tệp)
@@ -169,13 +200,16 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
   }, [selectedRepo?.id, selectedFolder, searchQuery, clearSelection]);
 
   const stats = useMemo(() => {
-    const totalBytes = documents.reduce((sum, d) => sum + (d.fileSize || 0), 0);
-    return { totalFiles: documents.length, totalBytes };
-  }, [documents]);
+    const files = readFolderEntries ? documents.filter((doc) => doc.folderPath === currentFolder) : documents;
+    return { totalFiles: files.length, totalBytes: files.reduce((sum, doc) => sum + (doc.fileSize || 0), 0) };
+  }, [documents, currentFolder, readFolderEntries]);
 
   const breadcrumbSegments = useMemo(() => selectedFolder.split('/').filter(Boolean), [selectedFolder]);
 
   const handleSelectRepo = (id: number) => {
+    cancelSearch();
+    setSearchingRepo(false);
+    setSearchedRepo(null);
     selectRepo(id);
     setSelectedFolder('');
     setSearchQuery('');
@@ -185,20 +219,35 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
 
   const targetFolder = currentFolder;
 
-  const startUpload = (items: UploadItem[]) => {
+  const startUpload = async (items: UploadItem[]) => {
     if (!canUpload) {
       setActionError('Bạn không có quyền tải lên kho này.');
       return;
     }
     setActionError(null);
-    void upload.upload(items, targetFolder);
+    try {
+      const branches = readFolderEntries && driveUploadTarget
+        ? [...new Set(items.filter((item) => item.relativePath.includes('/')).map((item) => joinArchivePath(targetFolder, item.relativePath.split('/')[0])))]
+          .flatMap((path) => driveEntries.filter((entry) => entry.isFolder && entry.path.toLowerCase() === path.toLowerCase()))
+        : [];
+      if (!readFolderEntries || !driveUploadTarget || branches.length === 0) {
+        await upload.upload(items, targetFolder);
+        return;
+      }
+      const extra = await Promise.all(branches.map((branch) => readFolderEntries(branch.path, true)));
+      const entries = upsertRepoEntries(driveEntries ?? [], extra.flat());
+      const prepared = { ...driveUploadTarget, entries, existingPaths: entries.map((entry) => entry.path), folderIds: folderIdMap(entries) };
+      await upload.upload(items, targetFolder, prepared);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : String(err));
+    }
   };
 
   const handlePick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target;
     const items = itemsFromFileList(input.files ?? []);
     input.value = '';
-    if (items.length > 0) startUpload(items);
+    if (items.length > 0) void startUpload(items);
   };
 
   const handleDeleteFile = (doc: DispatchDocument) => handleTrash([topOfDoc(doc)]);
@@ -208,7 +257,15 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
     setActionError(null);
     try {
       const rootLabel = selectedRepo ? repoLabel(selectedRepo, userId) : 'Kho';
-      zipDl.start(planFolderZip(documents, folderPath, rootLabel), zipTarget);
+      if (readFolderEntries) {
+        zipDl.start({
+          fileName: suggestedZipFileName(folderPath.split('/').pop() || rootLabel),
+          load: async (signal) => {
+            const entries = await readFolderEntries(folderPath, true, signal);
+            return planFolderZip(entriesToDocuments(entries, driveRoot ?? '', new Date().toISOString()), folderPath, rootLabel);
+          },
+        }, zipTarget);
+      } else zipDl.start(planFolderZip(documents, folderPath, rootLabel), zipTarget);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Không nén được thư mục.');
     }
@@ -239,9 +296,21 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
   // Bấm vào mục đang được chọn thì thao tác áp cho cả nhóm đã chọn; mục khác thì chỉ cho riêng nó
   const actionTops = (top: ClipTop): ClipTop[] => (clipboard.selected.has(topKey(top)) ? selectedTops : [top]);
 
-  const handleCopy = (tops: ClipTop[]) => {
+  const readSelectedDocuments = async (tops: ClipTop[], signal?: AbortSignal) => {
+    if (!readFolderEntries) return documents;
+    const filePaths = new Set<string | undefined>(tops.filter((top) => top.kind === 'file').map((top) => top.path));
+    const branches = await Promise.all(tops.filter((top) => top.kind === 'folder').map((top) => readFolderEntries(top.path, true, signal)));
+    return [...documents.filter((doc) => filePaths.has(doc.filePath)), ...entriesToDocuments(branches.flat(), driveRoot ?? '', new Date().toISOString())];
+  };
+
+  const handleCopy = async (tops: ClipTop[]) => {
     if (!selectedRepo) return;
-    if (clipboard.copy(selectedRepo.repoId, documents, tops)) setActionError(null);
+    try {
+      const source = readFolderEntries && tops.some((top) => top.kind === 'folder') ? await readSelectedDocuments(tops) : documents;
+      if (clipboard.copy(selectedRepo.repoId, source, tops)) setActionError(null);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : String(err));
+    }
   };
 
   const handlePaste = async (destFolder: string) => {
@@ -251,13 +320,24 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
       return;
     }
     setActionError(null);
-    await clipboard.paste({
-      destRepoId: selectedRepo.repoId,
-      destFolder,
-      destDocs: documents,
-      serverCopy: (plan, folder) => driveOps.copyPlan(plan, folder),
-    });
+    try {
+      const destDocs = readFolderEntries
+        ? (await readFolderEntries(destFolder)).map((entry) => ({ filePath: entry.isFolder ? `${entry.path}/.keep` : entry.path }))
+        : documents;
+      await clipboard.paste({
+        destRepoId: selectedRepo.repoId,
+        destFolder,
+        destDocs,
+        serverCopy: (plan, folder) => driveOps.copyPlan(plan, folder),
+      });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : String(err));
+    }
   };
+
+  const prepareDestination = async (path: string) => readFolderEntries
+    ? indexEntries(upsertRepoEntries(driveEntries, await readFolderEntries(path)))
+    : undefined;
 
   // Chọn một thư mục đang mở mà bị đổi tên, di chuyển hay xóa thì quay về gốc, kẻo đứng ở thư mục không còn
   const leaveFolderIfAffected = (paths: readonly string[]) => {
@@ -267,13 +347,15 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
 
   const createDriveFolder = async (parent: string, name: string): Promise<string | null> => {
     setActionError(null);
+    const validationIndex = await prepareDestination(parent).catch((err) => err instanceof Error ? err.message : String(err));
+    if (typeof validationIndex === 'string') return validationIndex;
     let closedEarly = false;
     const prevFolder = selectedFolder;
     const failure = await driveOps.createFolder(parent, name, () => {
       closedEarly = true;
       setDriveDialog(null);
       setSelectedFolder(joinArchivePath(parent, name.trim()));
-    });
+    }, validationIndex);
     if (failure) {
       if (closedEarly) {
         setSelectedFolder(prevFolder);
@@ -335,13 +417,15 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
 
   const moveDriveItems = async (paths: string[], dest: string): Promise<string | null> => {
     setActionError(null);
+    const validationIndex = await prepareDestination(dest).catch((err) => err instanceof Error ? err.message : String(err));
+    if (typeof validationIndex === 'string') return validationIndex;
     let closedEarly = false;
     const failure = await driveOps.move(paths, dest, () => {
       closedEarly = true;
       setDriveDialog(null);
       leaveFolderIfAffected(paths);
       clipboard.clearSelection();
-    });
+    }, validationIndex);
     if (failure) {
       if (closedEarly) {
         setActionError(failure);
@@ -367,7 +451,12 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
     setActionError(null);
     try {
       const rootLabel = selectedFolder ? selectedFolder.split('/').pop()! : selectedRepo ? repoLabel(selectedRepo, userId) : 'Kho';
-      zipDl.start(planClipZip(buildClip(selectedRepo.repoId, documents, tops), rootLabel), zipTarget);
+      if (readFolderEntries && tops.some((top) => top.kind === 'folder')) {
+        zipDl.start({
+          fileName: suggestedZipFileName(rootLabel),
+          load: async (signal) => planClipZip(buildClip(selectedRepo.repoId, await readSelectedDocuments(tops, signal), tops), rootLabel),
+        }, zipTarget);
+      } else zipDl.start(planClipZip(buildClip(selectedRepo.repoId, documents, tops), rootLabel), zipTarget);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Không nén được các mục đã chọn.');
     }
@@ -549,7 +638,7 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
           {selectedTops.length > 0 && (
             <>
               <span className="font-medium text-slate-800 dark:text-slate-100">Đã chọn {selectedTops.length} mục</span>
-              <button type="button" onClick={() => handleCopy(selectedTops)} className={barBtn}>
+              <button type="button" onClick={() => handleCopy(selectedTops)} className={`${barBtn} disabled:opacity-50`}>
                 <Copy className="w-4 h-4" />
                 <span>Sao chép</span>
               </button>
@@ -665,7 +754,7 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
           </div>
 
           <div className="flex-1 overflow-hidden">
-            <FolderTreeView rootNode={folderTreeRoot} selectedPath={selectedFolder} onSelectPath={(path) => { setSelectedFolder(path); setIsTreeOpen(false); }} onCreateFolder={canEditDrive ? handleTreeCreateDriveFolder : undefined} />
+            <FolderTreeView rootNode={folderTreeRoot} selectedPath={selectedFolder} onSelectPath={(path) => { setSelectedFolder(path); setIsTreeOpen(false); }} onCreateFolder={canEditDrive ? handleTreeCreateDriveFolder : undefined} showFileCounts={!readFolderEntries} />
           </div>
         </div>
 
@@ -708,7 +797,7 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 max-md:w-full">
-              <div className="relative max-sm:w-full">
+              <form className="relative flex items-center gap-2 max-sm:w-full" onSubmit={(event) => { event.preventDefault(); void searchAll(); }}>
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
@@ -718,7 +807,12 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
                   aria-label="Tìm tệp tin"
                   className="w-full sm:w-40 xl:w-56 pl-9 pr-3 py-2 sm:py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm focus:outline-hidden"
                 />
-              </div>
+                {readFolderEntries && isSearching && (
+                  <button type="submit" disabled={searchingRepo} className={`${barBtn} disabled:opacity-50`}>
+                    {searchingRepo ? 'Đang tìm...' : 'Tìm toàn kho'}
+                  </button>
+                )}
+              </form>
 
               {!isSearching && (browse.folders.length > 0 || filteredFiles.length > 0) && (
                 <button
@@ -776,7 +870,9 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
             }}
             className="flex-1 overflow-y-auto p-3 sm:p-5 custom-scrollbar"
           >
-            {filteredFiles.length === 0 && browse.folders.length === 0 ? (
+            {readFolderEntries && status.kind !== 'ready' ? (
+              null
+            ) : filteredFiles.length === 0 && browse.folders.length === 0 ? (
               <div className="h-72 flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
                 <FileText className="w-12 h-12 text-slate-300 dark:text-slate-600 mb-3" />
                 <h3 className="text-base font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -812,14 +908,14 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{f.name}</div>
                         <div className="text-xs text-slate-500">
-                          {f.fileCount} tệp · {formatBytes(f.totalBytes)}
+                          {readFolderEntries ? '—' : `${f.fileCount} tệp · ${formatBytes(f.totalBytes)}`}
                         </div>
                       </div>
                       <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                     </button>
                     <button
                       type="button"
-                      disabled={zipDl.isBusy || f.fileCount === 0}
+                      disabled={zipDl.isBusy || (!readFolderEntries && f.fileCount === 0)}
                       onClick={() => handleDownloadFolder(f.path)}
                       aria-label={`Tải thư mục ${f.name} (ZIP)`}
                       className={`${iconBtn} disabled:opacity-40`}
@@ -922,14 +1018,14 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
                             <span>{f.name}</span>
                           </button>
                         </td>
-                        <td className="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">{f.fileCount} tệp</td>
-                        <td className="py-3 px-4 text-right font-mono whitespace-nowrap text-slate-600 dark:text-slate-400">{formatBytes(f.totalBytes)}</td>
+                        <td className="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">{readFolderEntries ? '—' : `${f.fileCount} tệp`}</td>
+                        <td className="py-3 px-4 text-right font-mono whitespace-nowrap text-slate-600 dark:text-slate-400">{readFolderEntries ? '—' : formatBytes(f.totalBytes)}</td>
                         <td className="py-3 px-4" />
                         <td className="py-3 px-4 text-center">
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               type="button"
-                              disabled={zipDl.isBusy || f.fileCount === 0}
+                              disabled={zipDl.isBusy || (!readFolderEntries && f.fileCount === 0)}
                               onClick={() => handleDownloadFolder(f.path)}
                               aria-label={`Tải thư mục ${f.name} (ZIP)`}
                               className={`${iconBtn} disabled:opacity-40`}

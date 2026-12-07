@@ -91,16 +91,16 @@ export function useDriveOps(
   );
 
   const createFolder = useCallback(
-    (parentPath: string, name: string, onValidated?: () => void) =>
+    (parentPath: string, name: string, onValidated?: () => void, validationIndex = index) =>
       run(
         'Tạo thư mục',
         async (t) => {
-          const created = await createFolderAt(t.ctx, index, t.rootId, parentPath, name);
+          const created = await createFolderAt(t.ctx, validationIndex, t.rootId, parentPath, name);
           const entry = driveFileToEntry(created, joinArchivePath(parentPath, name.trim()));
           return { failure: null, apply: (prev) => upsertRepoEntries(prev, [entry]) };
         },
         () => {
-          const { cleanName, path } = prepareCreateFolder(index, target?.rootId ?? '', parentPath, name);
+          const { cleanName, path } = prepareCreateFolder(validationIndex, target?.rootId ?? '', parentPath, name);
           const tempEntry: DriveEntry = {
             id: `temp-${path}`, name: cleanName, path, isFolder: true, size: 0, modifiedTime: new Date().toISOString(), mimeType: DRIVE_FOLDER_MIME, nativeMimeType: '',
           };
@@ -129,15 +129,15 @@ export function useDriveOps(
   );
 
   const move = useCallback(
-    (paths: readonly string[], destPath: string, onValidated?: () => void) =>
+    (paths: readonly string[], destPath: string, onValidated?: () => void, validationIndex = index) =>
       run(
         'Di chuyển',
         async (t) => {
-          const moved = await moveInto(t.ctx, index, t.rootId, paths, destPath);
+          const moved = await moveInto(t.ctx, validationIndex, t.rootId, paths, destPath);
           return { failure: null, apply: moved > 0 ? (prev) => moveRepoEntries(prev, paths, destPath) : undefined };
         },
         (t) => {
-          const { todo } = prepareMove(index, t.rootId, paths, destPath);
+          const { todo } = prepareMove(validationIndex, t.rootId, paths, destPath);
           return todo.length > 0 ? (prev) => moveRepoEntries(prev, paths, destPath) : null;
         },
         onValidated,

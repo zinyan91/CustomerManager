@@ -61,7 +61,7 @@ function summarize(rows: readonly UploadFileRow[], names: string[], skipped: str
 
 /** Trạng thái một lần upload nhiều tệp/folder: tiến độ, kết quả, lỗi từng tệp, hủy và thử lại từng tệp, ghi đè tệp trùng. */
 export function useArchiveUpload(
-  drive: DriveUploadTarget | null,
+  target: DriveUploadTarget | null,
   onDone: () => void | Promise<void>,
   mutateEntries?: (updater: (prev: readonly DriveEntry[]) => DriveEntry[]) => void,
 ) {
@@ -70,7 +70,7 @@ export function useArchiveUpload(
   const [summary, setSummary] = useState<UploadSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<UploadFileRow[]>([]);
-  const [waiting, setWaiting] = useState<{ items: UploadItem[]; targetFolder: string; matches: DuplicateMatch[] } | null>(null);
+  const [waiting, setWaiting] = useState<{ items: UploadItem[]; targetFolder: string; matches: DuplicateMatch[]; target?: DriveUploadTarget } | null>(null);
 
   // Dòng theo đường dẫn (giữ thứ tự thêm vào): đợt hàng nghìn tệp cập nhật một dòng không phải chép lại cả mảng
   const rowsRef = useRef(new Map<string, UploadFileRow>());
@@ -115,7 +115,7 @@ export function useArchiveUpload(
    * `overwrites` là đường dẫn đích viết thường → mã tệp cũ cho các tệp ghi đè.
    */
   const run = useCallback(
-    async (items: UploadItem[], targetFolder: string, skipped: string[], overwrites: ReadonlyMap<string, string> = new Map(), append = false) => {
+    async (items: UploadItem[], targetFolder: string, skipped: string[], overwrites: ReadonlyMap<string, string> = new Map(), append = false, drive = target) => {
       if (!drive) {
         setError('Chưa có kho lưu trữ để tải lên.');
         return;
@@ -197,23 +197,23 @@ export function useArchiveUpload(
         }
       }
     },
-    [drive, onDone, mutateEntries, resetBatch, flushNow, scheduleFlush]
+    [target, onDone, mutateEntries, resetBatch, flushNow, scheduleFlush]
   );
 
   /** Tải lên; có tệp trùng tên với tệp đã có thì dừng lại chờ `resolveDuplicates` hoặc `cancelDuplicates`. */
   const upload = useCallback(
-    async (items: UploadItem[], targetFolder: string) => {
+    async (items: UploadItem[], targetFolder: string, preparedTarget = target) => {
       if (items.length === 0) return;
-      const matches = drive?.entries ? findDuplicates(items, targetFolder, drive.entries) : [];
+      const matches = preparedTarget?.entries ? findDuplicates(items, targetFolder, preparedTarget.entries) : [];
       setError(null);
       if (matches.length > 0) {
         setSummary(null);
-        setWaiting({ items, targetFolder, matches });
+        setWaiting({ items, targetFolder, matches, target: preparedTarget ?? undefined });
         return;
       }
-      await run(items, targetFolder, []);
+      await run(items, targetFolder, [], undefined, false, preparedTarget);
     },
-    [drive, run]
+    [target, run]
   );
 
   const resolveDuplicates = useCallback(
@@ -221,7 +221,7 @@ export function useArchiveUpload(
       if (!waiting) return;
       setWaiting(null);
       const { items, skipped, overwrites } = applyDuplicateChoices(waiting.items, waiting.matches, choices);
-      await run(items, waiting.targetFolder, skipped, overwrites);
+      await run(items, waiting.targetFolder, skipped, overwrites, false, waiting.target);
     },
     [waiting, run]
   );

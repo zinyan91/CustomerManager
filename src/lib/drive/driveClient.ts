@@ -84,21 +84,7 @@ const TREE_CONCURRENCY = 4;
  * Chạy được với cả My Drive lẫn Shared Drive.
  */
 export async function listDriveTree(ctx: DriveContext, rootId: string, signal?: AbortSignal): Promise<DriveFile[]> {
-  let root: DriveFile;
-  let firstChildren: DriveFile[];
-  try {
-    const [rootRes, childrenRes] = await Promise.allSettled([
-      getDriveFile(ctx, rootId, signal),
-      listDriveQuery(ctx, `trashed = false and ('${driveQueryLiteral(rootId)}' in parents)`, signal),
-    ]);
-    if (childrenRes.status === 'rejected') throw childrenRes.reason;
-    if (rootRes.status === 'rejected') throw rootRes.reason;
-    root = rootRes.value;
-    firstChildren = childrenRes.value;
-  } catch (err) {
-    if (err instanceof DriveApiError && err.status === 404) throw new Error(DRIVE_ROOT_MISSING);
-    throw err;
-  }
+  const [root, ...firstChildren] = await listDriveFolder(ctx, rootId, signal);
   const out: DriveFile[] = [root];
   const visited = new Set<string>([rootId]);
   let frontier: string[] = [];
@@ -114,6 +100,7 @@ export async function listDriveTree(ctx: DriveContext, rootId: string, signal?: 
     for (let i = 0; i < frontier.length; i += TREE_BATCH) batches.push(frontier.slice(i, i + TREE_BATCH));
     const next: string[] = [];
     for (let i = 0; i < batches.length; i += TREE_CONCURRENCY) {
+      signal?.throwIfAborted();
       const results = await Promise.all(batches.slice(i, i + TREE_CONCURRENCY).map((ids) =>
         listDriveQuery(ctx, `trashed = false and (${ids.map((id) => `'${driveQueryLiteral(id)}' in parents`).join(' or ')})`, signal)));
       for (const file of results.flat()) {
@@ -129,9 +116,29 @@ export async function listDriveTree(ctx: DriveContext, rootId: string, signal?: 
   return out;
 }
 
+export async function listDriveFolder(ctx: DriveContext, rootId: string, signal?: AbortSignal): Promise<DriveFile[]> {
+  let root: DriveFile;
+  let firstChildren: DriveFile[];
+  try {
+    const [rootRes, childrenRes] = await Promise.allSettled([
+      getDriveFile(ctx, rootId, signal),
+      listDriveQuery(ctx, `trashed = false and ('${driveQueryLiteral(rootId)}' in parents)`, signal),
+    ]);
+    if (childrenRes.status === 'rejected') throw childrenRes.reason;
+    if (rootRes.status === 'rejected') throw rootRes.reason;
+    root = rootRes.value;
+    firstChildren = childrenRes.value;
+  } catch (err) {
+    if (err instanceof DriveApiError && err.status === 404) throw new Error(DRIVE_ROOT_MISSING);
+    throw err;
+  }
+  if (root.mimeType !== DRIVE_FOLDER_MIME) throw new Error(DRIVE_ROOT_MISSING);
+  return [root, ...firstChildren];
+}
+
 /** Các mục (tệp và thư mục) nằm trực tiếp trong một thư mục, không tính thùng rác. */
-export async function listDriveChildren(ctx: DriveContext, parentId: string): Promise<DriveFile[]> {
-  return listDriveQuery(ctx, `trashed = false and '${driveQueryLiteral(parentId)}' in parents`);
+export async function listDriveChildren(ctx: DriveContext, parentId: string, signal?: AbortSignal): Promise<DriveFile[]> {
+  return listDriveQuery(ctx, `trashed = false and ('${driveQueryLiteral(parentId)}' in parents)`, signal);
 }
 
 /** Mã thư mục tại đường dẫn "a/b/c" dưới `rootId`, không tạo gì; null nếu thiếu đoạn nào. Đường dẫn rỗng là chính `rootId`. */

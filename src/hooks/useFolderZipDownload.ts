@@ -5,6 +5,7 @@ import { hasNativeSavePicker, openZipSink } from '../lib/zipSink';
 
 /** Nơi đọc tệp khi nén: hàm mở từng tệp của kho. */
 export type ZipTarget = { openEntry: OpenZipEntry };
+type ZipRequest = FolderZipPlan | { fileName: string; load: (signal: AbortSignal) => Promise<FolderZipPlan> };
 
 export type ZipPhase = 'choosing' | 'downloading' | 'saving' | 'cancelling' | null;
 
@@ -37,13 +38,13 @@ export function useFolderZipDownload() {
   }, []);
 
   /** Gọi ĐỒNG BỘ trong sự kiện click: hộp "Lưu thành" cần user activation. */
-  const start = useCallback((plan: FolderZipPlan, target: ZipTarget) => {
+  const start = useCallback((request: ZipRequest, target: ZipTarget) => {
     if (activeRef.current) return;
 
-    const mode = chooseSinkMode(hasNativeSavePicker(), plan.totalBytes);
+    const initialMode = chooseSinkMode(hasNativeSavePicker(), 'load' in request ? 0 : request.totalBytes);
     setError(null);
     setMessage(null);
-    if (mode === 'too_large') {
+    if (initialMode === 'too_large') {
       setError(MSG_TOO_LARGE);
       return;
     }
@@ -52,13 +53,18 @@ export function useFolderZipDownload() {
     activeRef.current = run;
     const current = () => mountedRef.current && activeRef.current === run;
     setPhase('choosing');
-    setFileName(plan.fileName);
+    setFileName(request.fileName);
     setProgress(null);
 
     void (async () => {
       let started = false;
+      let sink: Awaited<ReturnType<typeof openZipSink>> | undefined;
       try {
-        const sink = await openZipSink(mode, plan.fileName);
+        if (initialMode === 'native') sink = await openZipSink('native', request.fileName);
+        run.controller.signal.throwIfAborted();
+        const plan = 'load' in request ? await request.load(run.controller.signal) : request;
+        if (!sink && chooseSinkMode(false, plan.totalBytes) === 'too_large') throw new Error(MSG_TOO_LARGE);
+        sink ??= await openZipSink('memory', plan.fileName);
         if (!current() || run.controller.signal.aborted) {
           await sink.abort().catch(() => undefined);
           return;
@@ -88,6 +94,7 @@ export function useFolderZipDownload() {
         });
         if (current()) setMessage(`Đã tải xong ${plan.fileName}.`);
       } catch (reason) {
+        if (sink && !started) await sink.abort().catch(() => undefined);
         if (!current()) return;
         if (isAbortError(reason) || run.controller.signal.aborted) {
           // Đóng hộp "Lưu thành" trước khi tải là hành vi bình thường, không báo gì

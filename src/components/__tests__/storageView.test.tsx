@@ -416,6 +416,26 @@ describe('Kho lưu trữ - tải thư mục về dạng ZIP', () => {
     vi.unstubAllGlobals();
   });
 
+  it('chỉ đọc nhánh được chọn sau khi người dùng bấm ZIP', async () => {
+    const sink = fileSink();
+    const picker = vi.fn(async () => ({ createWritable: async () => sink.writable }));
+    (window as unknown as PickerWindow).showSaveFilePicker = picker;
+    const readFolderEntries = vi.fn(async () => DOCS.slice(1).map((doc) => ({
+      id: doc.filePath, name: doc.filePath.split('/').pop(), path: doc.filePath,
+      isFolder: false, size: doc.fileSize, mimeType: 'application/pdf', modifiedTime: '', nativeMimeType: '',
+    })));
+    state.archive = makeArchive({ documents: [DOCS[0]], folders: ['MY HUE', 'Kho khác'], readFolderEntries });
+    zip.impl = fetchBySize(DOCS);
+    render(<StorageManagementView />);
+    expect(readFolderEntries).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tải thư mục MY HUE (ZIP)' }));
+    expect(picker).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(sink.events).toEqual(['close']));
+    expect(readFolderEntries).toHaveBeenCalledExactlyOnceWith('MY HUE', true, expect.any(AbortSignal));
+    expect(Object.keys(await zipNames(sink.bytes())).sort()).toEqual(['MY HUE/2026/c.pdf', 'MY HUE/a.pdf', 'MY HUE/b.pdf']);
+  });
+
   it('hộp Lưu thành mở ngay trong lúc click, rồi zip ghi ra đủ tệp với cấu trúc thư mục', async () => {
     const sink = fileSink();
     const picker = vi.fn(async () => ({ createWritable: async () => sink.writable }));

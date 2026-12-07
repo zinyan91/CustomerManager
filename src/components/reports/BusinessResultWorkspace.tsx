@@ -10,6 +10,8 @@ import { Input, Select, controlClass } from '../ui/Field';
 import { BusinessResultTable } from './BusinessResultTable';
 import { BusinessResultEditorsPanel } from './BusinessResultEditorsPanel';
 import { BusinessResultImport } from './BusinessResultImport';
+import { BusinessResultColumnPicker } from './BusinessResultColumnPicker';
+import { useBusinessResultColumnVisibility } from '../../hooks/useBusinessResultColumnVisibility';
 
 interface Props {
   ctrl: BusinessResultController;
@@ -23,6 +25,7 @@ const savedAtText = (iso: string) =>
   });
 
 export function BusinessResultWorkspace({ ctrl }: Props) {
+  const columns = useBusinessResultColumnVisibility();
   const sectionRef = useRef<HTMLElement>(null);
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
@@ -123,6 +126,8 @@ export function BusinessResultWorkspace({ ctrl }: Props) {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <BusinessResultColumnPicker columns={sheet.columns} hidden={columns.hiddenColumns}
+            onToggle={columns.toggleColumn} onShowAll={columns.showAllColumns} />
           {hiddenCount > 0 && (
             <label
               className="inline-flex items-center gap-1.5 text-xs text-ink-muted cursor-pointer select-none"
@@ -241,7 +246,8 @@ export function BusinessResultWorkspace({ ctrl }: Props) {
         </div>
       )}
 
-      <BusinessResultTable sheet={sheet} editing={isEditing} showHidden={ctrl.showHidden && hiddenCount > 0} onEdit={ctrl.edit} />
+      <BusinessResultTable sheet={sheet} editing={isEditing} showHidden={ctrl.showHidden && hiddenCount > 0}
+        hiddenColumns={columns.hiddenColumns} onEdit={ctrl.edit} />
     </section>
   );
 }

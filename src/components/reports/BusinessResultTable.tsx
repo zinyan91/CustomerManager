@@ -12,6 +12,7 @@ interface Props {
   editing: boolean;
   /** Hiện cả dòng đánh dấu Ẩn (mờ) và đánh số như dòng thường. */
   showHidden?: boolean;
+  hiddenColumns?: ReadonlySet<string>;
   onEdit: (fn: (s: KqkdSheet) => KqkdSheet) => void;
 }
 
@@ -120,7 +121,14 @@ function NumberCell({ value, onCommit, label }: { value: number | null; onCommit
   );
 }
 
-function ColumnHeader({ sheet, col, index, editing, onEdit }: { sheet: KqkdSheet; col: KqkdColumn; index: number; editing: boolean; onEdit: Props['onEdit'] }) {
+function ColumnHeader({ sheet, col, leftStep, rightStep, editing, onEdit }: {
+  sheet: KqkdSheet;
+  col: KqkdColumn;
+  leftStep: number;
+  rightStep: number;
+  editing: boolean;
+  onEdit: Props['onEdit'];
+}) {
   const computed = col.kind !== 'value';
   const thClass = `text-center align-top ${computed ? 'bg-panel-muted' : ''}`;
   if (!editing) return <th scope="col" className={thClass}><span className="inline-block max-w-32 whitespace-normal">{col.label}</span></th>;
@@ -148,8 +156,8 @@ function ColumnHeader({ sheet, col, index, editing, onEdit }: { sheet: KqkdSheet
           </select>
         )}
         <div className="flex items-center justify-center gap-0.5">
-          <button type="button" className={iconBtn} disabled={index === 0} onClick={() => onEdit(s => moveColumn(s, col.id, -1))} aria-label={`Chuyển cột ${col.label} sang trái`}><ChevronLeft className="h-3.5 w-3.5" /></button>
-          <button type="button" className={iconBtn} disabled={index === sheet.columns.length - 1} onClick={() => onEdit(s => moveColumn(s, col.id, 1))} aria-label={`Chuyển cột ${col.label} sang phải`}><ChevronRight className="h-3.5 w-3.5" /></button>
+          <button type="button" className={iconBtn} disabled={!leftStep} onClick={() => onEdit(s => moveColumn(s, col.id, leftStep))} aria-label={`Chuyển cột ${col.label} sang trái`}><ChevronLeft className="h-3.5 w-3.5" /></button>
+          <button type="button" className={iconBtn} disabled={!rightStep} onClick={() => onEdit(s => moveColumn(s, col.id, rightStep))} aria-label={`Chuyển cột ${col.label} sang phải`}><ChevronRight className="h-3.5 w-3.5" /></button>
           <button type="button" className={`${iconBtn} hover:text-neg`} onClick={() => onEdit(s => removeColumn(s, col.id))} aria-label={`Xóa cột ${col.label}`}><X className="h-3.5 w-3.5" /></button>
         </div>
       </div>
@@ -157,10 +165,12 @@ function ColumnHeader({ sheet, col, index, editing, onEdit }: { sheet: KqkdSheet
   );
 }
 
-function RowCells({ sheet, row, editing, onEdit }: { sheet: KqkdSheet; row: KqkdRow; editing: boolean; onEdit: Props['onEdit'] }) {
+function RowCells({ sheet, columns, row, editing, onEdit }: {
+  sheet: KqkdSheet; columns: readonly KqkdColumn[]; row: KqkdRow; editing: boolean; onEdit: Props['onEdit'];
+}) {
   return (
     <>
-      {sheet.columns.map(col => {
+      {columns.map(col => {
         const computed = col.kind !== 'value';
         const v = cellValue(sheet, row, col);
         const tone = v !== null && v < 0 ? 'text-neg' : '';
@@ -181,11 +191,13 @@ function RowCells({ sheet, row, editing, onEdit }: { sheet: KqkdSheet; row: Kqkd
   );
 }
 
-export function BusinessResultTable({ sheet, editing, showHidden = false, onEdit }: Props) {
+export function BusinessResultTable({ sheet, editing, showHidden = false, hiddenColumns, onEdit }: Props) {
   const nums = rowNumbers(sheet, { includeHidden: showHidden });
   const hidden = hiddenRowIds(sheet);
   // Khi sửa hoặc khi tích "Hiện dòng đang ẩn" vẫn thấy dòng ẩn (mờ); còn lại thì bỏ hẳn.
   const rows = editing || showHidden ? sheet.rows : sheet.rows.filter(r => !hidden.has(r.id));
+  const visible = sheet.columns.flatMap((col, index) => hiddenColumns?.has(col.id) ? [] : [{ col, index }]);
+  const columns = visible.map(({ col }) => col);
   return (
     <div className="report-table-scroll bg-panel">
       <table data-kqkd-table className="table-fintech w-full text-xs">
@@ -194,8 +206,11 @@ export function BusinessResultTable({ sheet, editing, showHidden = false, onEdit
             <th className="w-10 text-center sticky left-0 z-10 bg-panel-muted">STT</th>
             <th className="text-left min-w-[13rem] sticky left-10 z-10 bg-panel-muted">Chỉ tiêu</th>
             <th className="text-center w-24">ĐVT</th>
-            {sheet.columns.map((col, i) => (
-              <ColumnHeader key={col.id} sheet={sheet} col={col} index={i} editing={editing} onEdit={onEdit} />
+            {visible.map(({ col, index }, i) => (
+              <ColumnHeader key={col.id} sheet={sheet} col={col}
+                leftStep={(visible[i - 1]?.index ?? index) - index}
+                rightStep={(visible[i + 1]?.index ?? index) - index}
+                editing={editing} onEdit={onEdit} />
             ))}
             {editing && <th className="text-center w-40">Dòng</th>}
           </tr>
@@ -214,7 +229,7 @@ export function BusinessResultTable({ sheet, editing, showHidden = false, onEdit
                   ? <TextCell value={row.unit} label={`Đơn vị tính ${row.label}`} onCommit={v => onEdit(s => updateRow(s, row.id, { unit: v }))} className="text-center" />
                   : row.unit}
               </td>
-              <RowCells sheet={sheet} row={row} editing={editing} onEdit={onEdit} />
+              <RowCells sheet={sheet} columns={columns} row={row} editing={editing} onEdit={onEdit} />
               {editing && (
                 <td className="whitespace-nowrap">
                   <div className="flex items-center gap-1">

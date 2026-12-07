@@ -196,10 +196,10 @@ export function updateColumn(sheet: KqkdSheet, colId: string, patch: KqkdColumnP
   };
 }
 
-export function moveColumn(sheet: KqkdSheet, colId: string, step: -1 | 1): KqkdSheet {
+export function moveColumn(sheet: KqkdSheet, colId: string, step: number): KqkdSheet {
   const i = sheet.columns.findIndex(c => c.id === colId);
   const j = i + step;
-  if (i < 0 || j < 0 || j >= sheet.columns.length) return sheet;
+  if (!Number.isInteger(step) || !step || i < 0 || j < 0 || j >= sheet.columns.length) return sheet;
   const columns = [...sheet.columns];
   [columns[i], columns[j]] = [columns[j], columns[i]];
   return { ...sheet, columns };

@@ -78,6 +78,27 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('BusinessResultWorkspace', () => {
+  it('nhớ cột ẩn khi mở lại, vẫn tính chênh lệch và cho bật lại cột để sửa', async () => {
+    const screenView = render(<Harness />);
+    await screen.findByText('331.682');
+    fireEvent.click(screen.getByRole('button', { name: 'Hiện/ẩn cột' }));
+    const picker = await screen.findByRole('dialog', { name: 'Cột hiển thị' });
+    fireEvent.click(within(picker).getByRole('checkbox', { name: '31/10/2026' }));
+    expect(screen.queryByRole('columnheader', { name: '31/10/2026' })).toBeNull();
+    expect(screen.getByText('(18.217)')).toBeTruthy();
+    screenView.unmount();
+
+    render(<Harness />);
+    await screen.findByText('331.682');
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa bảng' }));
+    expect(screen.queryByLabelText('Dư nợ – 31/10/2026')).toBeNull();
+    expect(screen.getByLabelText('Dư nợ – 25/11/2026')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Hiện\/ẩn cột/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Hiện tất cả' }));
+    expect(screen.getByLabelText('Dư nợ – 31/10/2026')).toBeTruthy();
+    expect(h.saveSheet).not.toHaveBeenCalled();
+  });
+
   it('hiển thị chiều chọn Từ mốc -> Đến mốc cho cột +/- tuần và tính số âm khi giảm dư nợ', async () => {
     render(<Harness />);
 

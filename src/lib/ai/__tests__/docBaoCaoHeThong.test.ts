@@ -127,6 +127,7 @@ describe('docTrungTamBaoCao', () => {
       loadAlerts,
       fetchDebtReports: async () => debtReports(),
       fetchDisbursementReports: async () => disbursementReports(),
+      fetchLoanOfficers: async () => ({}),
     })[TEN_CONG_CU_BAO_CAO];
 
     const res = (await tool({})) as { trang: string; phanMuc: string; noiDung: string };

@@ -105,6 +105,9 @@ export const KunnAccordionItem: React.FC<KunnAccordionItemProps> = ({
               <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-bold bg-surface border border-line/70 text-ink-muted">
                 {cc.LoanMethod || 'HĐTD'}
               </span>
+              {cc.IsUnsecured === true && <span className="rounded-lg border border-line px-2.5 py-0.5 text-[10px] font-semibold text-ink-muted">
+                Không có TSBĐ
+              </span>}
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-faint">

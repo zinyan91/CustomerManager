@@ -16,6 +16,12 @@ const securing = () => 'securing' as const;
 const sum = (ccs: CreditContract[], kunns: LoanContract[]) => summarizeCreditContracts(ccs, kunns, { today: TODAY });
 
 describe('khả năng bảo đảm còn trống để cấp HĐTD mới', () => {
+  it('HĐTD không có TSBĐ vẫn có dư nợ và hạn mức nhưng không dùng khả năng bảo đảm', () => {
+    const summaries = sum([{ ...tungLan, IsUnsecured: true, CollateralIds: null }], [gnn]);
+    expect(summaries[0].outstanding).toBe(297_495_000);
+    expect(customerCreditCapacity(summaries, [tsbd], securing, TODAY))
+      .toEqual({ capacity: 433_300_000, used: 0, remaining: 433_300_000 });
+  });
   it('vay từng lần chỉ chiếm dư nợ: TSBĐ 619tr × 70% = 433,3tr, dư nợ 297,495tr → còn cấp được 135,805tr', () => {
     const cap = customerCreditCapacity(sum([tungLan], [gnn]), [tsbd], securing, TODAY);
     expect(cap).toEqual({ capacity: 433_300_000, used: 297_495_000, remaining: 135_805_000 });

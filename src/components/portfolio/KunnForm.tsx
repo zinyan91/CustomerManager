@@ -135,6 +135,7 @@ export const KunnForm: React.FC<KunnFormProps> = ({
         <KunnCollateralSection
           selectedCollaterals={selectedCollaterals}
           maxAllowedLoanLtv={maxAllowedLoanLtv}
+          unsecured={formCreditContract?.IsUnsecured === true}
         />
 
         <div className="flex items-center space-x-6 pt-1">

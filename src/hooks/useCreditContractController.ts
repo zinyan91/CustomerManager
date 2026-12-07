@@ -11,7 +11,9 @@ import { useBorrowerDirectory } from './useCustomerProductDirectory';
 import { customerPath } from '../lib/customerRoutes';
 import { useSelectedCustomerId, useCustomerNavigate } from './useSelectedCustomerId';
 import { todayIso, parseMoneyInput, formatMoneyInput } from '../lib/utils';
-import { summarizeCreditContracts, canCloseCreditContract } from '../lib/creditContract';
+import { summarizeCreditContracts, canCloseCreditContract, isKunnSettled } from '../lib/creditContract';
+import { parseCollateralIds } from '../lib/creditLimit';
+import { mortgagesOfCreditContract } from '../lib/mortgageContract';
 import { hdtdListState, renewalCandidates, renewalError } from '../lib/hdtdRenewal';
 import { customerCreditCapacity } from '../lib/creditCapacity';
 import { buildCollateralUsage } from '../lib/collateralUsage';
@@ -187,6 +189,7 @@ export function useCreditContractController() {
       LoanMethod: CREDIT_CONTRACT_LOAN_METHODS[0],
       LoanTenorMonths: 12,
       IsClosed: false,
+      IsUnsecured: false,
     });
     setFormAmount('');
     setFormApprovalAmount('');
@@ -216,8 +219,15 @@ export function useCreditContractController() {
       showNotify('error', 'Nhập số HĐTD.');
       return;
     }
-    if (selectedCollateralIds.length === 0) {
+    if (form.IsUnsecured !== true && selectedCollateralIds.length === 0) {
       showNotify('error', 'Chọn ít nhất 01 tài sản bảo đảm cho HĐTD.');
+      return;
+    }
+    if (form.IsUnsecured === true && editing && (
+      mortgagesOfCreditContract(editing.Id, mortgages).length > 0 ||
+      kunns.some(k => k.CreditContractId === editing.Id && !isKunnSettled(k) && parseCollateralIds(k).length > 0)
+    )) {
+      showNotify('error', 'HĐTD còn liên kết hợp đồng thế chấp hoặc KUNN đang bảo đảm bằng tài sản.');
       return;
     }
     const renewProblem = renewalError(contracts, editing?.Id, form.ContractStartDate, form.RenewsCreditContractId);
@@ -244,7 +254,8 @@ export function useCreditContractController() {
         ContractAmount: parseMoneyInput(formAmount) || null,
         ApprovalCode: useSharedApproval ? (form.ApprovalCode || '').trim() || null : null,
         ApprovalAmount: useSharedApproval ? (parseMoneyInput(formApprovalAmount) || null) : null,
-        CollateralIds: selectedCollateralIds.join(','),
+        IsUnsecured: form.IsUnsecured === true,
+        CollateralIds: form.IsUnsecured === true ? null : selectedCollateralIds.join(','),
       };
       await saveCreditContractAPI(payload);
       reloadDirectory();
@@ -256,7 +267,7 @@ export function useCreditContractController() {
     } finally {
       setLoading(false);
     }
-  }, [customer, form, selectedCollateralIds, editing, kunns, contracts, formAmount, useSharedApproval, formApprovalAmount, showNotify, loadCustomer, reloadDirectory]);
+  }, [customer, form, selectedCollateralIds, editing, kunns, contracts, mortgages, formAmount, useSharedApproval, formApprovalAmount, showNotify, loadCustomer, reloadDirectory]);
 
   const confirm = useConfirm();
 

@@ -24,6 +24,14 @@ function renderForm(renewalOptions: CreditContract[], form: Partial<CreditContra
 }
 
 describe('CreditContractFormModal — tái tục', () => {
+  it('có ô xác nhận không có TSBĐ và ẩn phần chọn tài sản khi đã tick', () => {
+    const setForm = renderForm([], { IsUnsecured: true });
+    const checkbox = screen.getByRole('checkbox', { name: 'Không có TSBĐ' }) as HTMLInputElement;
+    expect(checkbox.checked).toBe(true);
+    expect(screen.queryByText(/Tài sản Bảo đảm Thế chấp cho HĐTD/)).toBeNull();
+    fireEvent.click(checkbox);
+    expect(setForm).toHaveBeenLastCalledWith(expect.objectContaining({ IsUnsecured: false }));
+  });
   it('chọn HĐTD cũ thì ghi RenewsCreditContractId; chọn "Không tái tục" thì về null', () => {
     const setForm = renderForm([cu]);
     const select = screen.getByLabelText('Tái tục từ HĐTD') as HTMLSelectElement;

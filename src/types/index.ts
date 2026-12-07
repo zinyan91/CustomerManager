@@ -101,6 +101,7 @@ export interface CreditContract {
   InterestRate?: number | null;
 
   CollateralIds?: string | null;
+  IsUnsecured?: boolean | null;
 
   IsClosed?: boolean;
   ClosedDate?: string | null;

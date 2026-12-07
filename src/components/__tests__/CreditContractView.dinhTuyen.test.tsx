@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router';
 
 vi.mock('../../lib/api/customerClassificationApi', () => ({
   fetchCustomerClassificationAPI: async () => new Map([[55, { HasLoan: true }], [77, { HasLoan: true }]]),
 }));
 
+const save = vi.hoisted(() => vi.fn(async () => ({})));
 vi.mock('../../lib/api', () => ({
   fetchMortgageContractsAPI: async () => [],
   fetchCustomersAPI: async () => ([
@@ -20,7 +21,7 @@ vi.mock('../../lib/api', () => ({
   fetchContractsByCustomerAPI: async () => [],
   fetchCollateralsByCustomerAPI: async () => [],
   fetchRepaymentSchedulesAPI: async () => [],
-  saveCreditContractAPI: async () => ({}),
+  saveCreditContractAPI: save,
   deleteCreditContractAPI: async () => {},
   countKunnOfCreditContractAPI: async () => 0,
 }));
@@ -46,6 +47,21 @@ function dungLenO(duongDan: string) {
 }
 
 describe('CreditContractView lấy khách từ URL', () => {
+  it('chỉ lưu HĐTD thiếu tài sản khi đã tick Không có TSBĐ', async () => {
+    save.mockClear();
+    dungLenO('/customers/55/credit-contracts');
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo hợp đồng' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.change(dialog.getByPlaceholderText('VD: HĐTD-2026/001...'), { target: { value: 'HDTD-TIN-CHAP' } });
+    const submit = dialog.getByRole('button', { name: 'Tạo mới HĐTD' });
+    fireEvent.submit(submit.closest('form')!);
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Không có TSBĐ' }));
+    fireEvent.submit(submit.closest('form')!);
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      CustomerId: 55, HdtdNumber: 'HDTD-TIN-CHAP', IsUnsecured: true, CollateralIds: null,
+    })));
+  });
   it('chỉ hiện khách vay và đổi khách trực tiếp trên HĐTD', async () => {
     dungLenO('/credit-contracts');
     const o = screen.getByRole('combobox', { name: 'KH vay' });

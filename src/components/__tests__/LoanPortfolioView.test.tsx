@@ -92,6 +92,17 @@ afterEach(() => {
 });
 
 describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
+  it('nhận cờ không có TSBĐ từ HĐTD khi mở form KUNN', async () => {
+    const api = await import('../../lib/api');
+    vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([
+      hdtd, { ...hdtd, Id: 13, HdtdNumber: 'HDTD-TIN-CHAP', IsUnsecured: true },
+    ]);
+    dungLen(1);
+    fireEvent.click(await screen.findByRole('button', { name: /HDTD-TIN-CHAP.*0 KUNN/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Giải ngân KUNN mới/i }));
+    expect(await screen.findByText('Không có TSBĐ theo HĐTD')).toBeTruthy();
+    expect(screen.queryByText('HĐTD chưa gán TSBĐ. Gán ở tab Hợp Đồng Tín Dụng.')).toBeNull();
+  });
   it('filters linked HĐTD in both the KUNN list and the selected repayment schedule', async () => {
     dungLen(1);
     await screen.findByText('KHAC/GNN-01');
@@ -179,7 +190,7 @@ describe('LoanPortfolioView — mặc định đang vay, đổi khách tại ch�
     const toggle = screen.getByRole('button', { name: 'Đang vay' });
     expect(toggle.compareDocumentPosition(screen.getByRole('button', { name: 'Tất cả' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Tất cả' }));
-    expect(screen.getByText('2002/HĐTD/9632203/GNN-00')).toBeTruthy();
+    expect(await screen.findByText('2002/HĐTD/9632203/GNN-00')).toBeTruthy();
   });
 
   it('đã chọn khách vẫn có ô chọn khách ngay đầu màn; chọn khách khác thì nạp khoản vay của khách đó', async () => {

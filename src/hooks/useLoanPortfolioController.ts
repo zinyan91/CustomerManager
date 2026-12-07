@@ -23,7 +23,7 @@ import { checkKunnAgainstContract, resolveMasterHdtdNumber, isKunnSettled, isKun
 import { checkKunnTenor, getLoanProductRule } from '../lib/loanProductRules';
 import { useSelectedCustomerId, useCustomerNavigate } from './useSelectedCustomerId';
 import { parseNumericId } from '../lib/customerRoutes';
-import { checkCollateralCapacity, computeLimitGroups, findLimitGroupFor } from '../lib/creditLimit';
+import { checkCollateralCapacity, computeLimitGroups, findLimitGroupFor, parseCollateralIds } from '../lib/creditLimit';
 import type { LoanContract, CreditContract, RateAdjustmentHistoryItem } from '../types';
 import { usePaymentModal } from './usePaymentModal';
 import { useMultiSettlement } from './useMultiSettlement';
@@ -533,7 +533,14 @@ export function useLoanPortfolioController() {
         return;
       }
 
-      if (selectedCollateralIds.length === 0) {
+      const matchedCc = creditContracts.find(
+        cc => cc.HdtdNumber && cc.HdtdNumber.trim().toLowerCase() === formHdtdNumber.trim().toLowerCase()
+      );
+      const unsecured = matchedCc?.IsUnsecured === true;
+      const collateralIds = unsecured
+        ? selectedContract && !forceInsert && isKunnSettled(selectedContract) ? parseCollateralIds(selectedContract) : []
+        : selectedCollateralIds;
+      if (!unsecured && selectedCollateralIds.length === 0) {
         showNotify('error', 'HĐTD chưa gán TSBĐ. Gán ở tab Hợp Đồng Tín Dụng.');
         setLoading(false);
         return;
@@ -583,7 +590,7 @@ export function useLoanPortfolioController() {
         conditionSurcharge: rateConditionSurcharge,
         monthlyPrincipal: formMonthlyPrincipal,
         rateHistory,
-        collateralIds: selectedCollateralIds,
+        collateralIds,
       };
 
       const payload = buildKunnPayload({
@@ -597,9 +604,6 @@ export function useLoanPortfolioController() {
         creditContracts,
       });
 
-      const matchedCc = creditContracts.find(
-        cc => cc.HdtdNumber && cc.HdtdNumber.trim().toLowerCase() === (formHdtdNumber.trim()).toLowerCase()
-      );
       if (matchedCc) {
         payload.CreditContractId = matchedCc.Id;
       }

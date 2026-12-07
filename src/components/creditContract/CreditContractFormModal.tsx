@@ -72,7 +72,7 @@ export const CreditContractFormModal: React.FC<CreditContractFormModalProps> = (
                 {editing ? 'CHỈNH SỬA HỢP ĐỒNG TÍN DỤNG' : 'TẠO MỚI HỢP ĐỒNG TÍN DỤNG'}
               </DialogTitle>
               <DialogDescription className="text-[11px] text-ink-faint">
-                {editing ? `HĐTD số: ${editing.HdtdNumber}` : 'Thiết lập hạn mức cấp và thế chấp TSBĐ'}
+                {editing ? `HĐTD số: ${editing.HdtdNumber}` : 'Thiết lập hạn mức cấp tín dụng'}
               </DialogDescription>
             </div>
           </div>
@@ -229,8 +229,14 @@ export const CreditContractFormModal: React.FC<CreditContractFormModalProps> = (
             )}
           </div>
 
-          {/* Gán TSBĐ */}
-          <div className="space-y-2 pt-2 border-t border-line/60">
+          <label className="flex items-center gap-2 border-t border-line/60 pt-3 text-xs font-semibold text-ink">
+            <input type="checkbox" checked={form.IsUnsecured === true}
+              onChange={event => setForm({ ...form, IsUnsecured: event.target.checked })}
+              className="h-4 w-4 shrink-0 accent-accent" />
+            Không có TSBĐ
+          </label>
+
+          {form.IsUnsecured !== true && <div className="space-y-2">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <label className={`block font-bold text-ink ${UI.labelStyle}`}>
                 Tài sản Bảo đảm Thế chấp cho HĐTD ({selectedCollateralIds.length} đã chọn) <span className="text-neg">*</span>
@@ -302,7 +308,7 @@ export const CreditContractFormModal: React.FC<CreditContractFormModalProps> = (
                 })
               )}
             </div>
-          </div>
+          </div>}
 
           {/* Trạng thái Tất toán / Đóng HĐTD */}
           {editing && (

@@ -22,30 +22,29 @@ describe('nạp báo cáo KQKD', () => {
   it('cộng số dư quy đổi và tách FIXDEP, FIXDEPJ khỏi CASA', () => {
     const debt = csv('du-no.csv', 'Số Tài khoản\tSODUQUYDOI\n0001\t 2,000,000 \n0002\t0');
     const deposit = csv('huy-dong.csv', 'Loai san pham,So du quy doi,Ngay bao cao\n="fixdep",2000000,06/12/2026\nfixdepj,3000000,06/12/2026\nCurrentAccount,1000000,06/12/2026');
-    const result = previewKqkdImport(defaultKqkdSheet(), '2026-12-06', [debt, deposit], null);
+    const result = previewKqkdImport(defaultKqkdSheet(), '2026-12-06', [debt, deposit]);
     expect(result.values).toEqual({ duNo: 2, huyDong: 5, casaCuoiNgay: 1 });
   });
 
   it('giữ một CIF mới và lấy mốc trước ngày nhập để nạp lại không cộng hai lần', () => {
     const newCustomers = csv('slkh.csv', 'Mã khách hàng\tOPENDDATE\n000123\t01/12/2026\n123\t01/12/2026\n00124\t19/10/2026');
     const base = defaultKqkdSheet();
-    const a = previewKqkdImport(base, '2026-12-06', [newCustomers], null);
+    const a = previewKqkdImport(base, '2026-12-06', [newCustomers]);
     expect(a.values.soKh).toBe(2683);
     const updated = applyKqkdImport(base, '2026-12-06', a.values);
-    expect(previewKqkdImport(updated, '2026-12-06', [newCustomers], null).values.soKh).toBe(2683);
+    expect(previewKqkdImport(updated, '2026-12-06', [newCustomers]).values.soKh).toBe(2683);
     expect(updated.columns.filter(c => c.label === '06/12/2026')).toHaveLength(1);
   });
 
   it('kiểm tra ngày chốt và dữ liệu tiền sai trước khi áp dụng', () => {
     const deposit = csv('huy-dong.csv', 'Loai san pham,So du quy doi,Ngay bao cao\nfixdep,2000000,06/12/2026');
-    expect(() => previewKqkdImport(defaultKqkdSheet(), '2026-12-07', [deposit], null)).toThrow('06/12/2026');
+    expect(() => previewKqkdImport(defaultKqkdSheet(), '2026-12-07', [deposit])).toThrow('06/12/2026');
     expect(() => csv('du-no.csv', 'SODUQUYDOI\nkhong-phai-so')).toThrow('dòng 2');
   });
 
   it('dùng mã tra cứu cho thẻ tín dụng và báo mã chưa phân loại', () => {
     const cards = csv('the.csv', 'CARD ID,PRODUC PLAN,APPROVED DATE\n0001,MS,01/12/2026\n0002,NPC_STAND,19/10/2026\n0003,UNKNOWN,01/12/2026');
-    expect(previewKqkdImport(defaultKqkdSheet(), '2026-12-06', [cards], 'new').values.the).toBe(86);
-    expect(previewKqkdImport(defaultKqkdSheet(), '2026-12-06', [cards], 'snapshot').values.the).toBe(2);
-    expect(previewKqkdImport(defaultKqkdSheet(), '2026-12-06', [cards], null).unknownCardPlans).toEqual(['UNKNOWN']);
+    expect(previewKqkdImport(defaultKqkdSheet(), '2026-12-06', [cards]).values.the).toBe(2);
+    expect(previewKqkdImport(defaultKqkdSheet(), '2026-12-06', [cards]).unknownCardPlans).toEqual(['UNKNOWN']);
   });
 });

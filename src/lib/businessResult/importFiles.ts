@@ -8,7 +8,7 @@ export type KqkdImportFile =
   | { kind: 'debt'; total: number }
   | { kind: 'deposit'; term: number; casa: number; day: string }
   | { kind: 'customers'; events: Event[] }
-  | { kind: 'cards'; events: Event[]; unknownPlans: string[] };
+  | { kind: 'cards'; count: number; unknownPlans: string[] };
 
 const creditPlans = new Set(CARD_FEE_PROFILES.map(profile => profile.productMan.split(' - ')[0]));
 const termProducts = new Set(['FIXDEP', 'FIXDEPJ']);
@@ -85,6 +85,7 @@ export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFil
   let casa = 0;
   const days = new Set<string>();
   const events: Event[] = [];
+  const cardIds = new Set<string>();
   const unknownPlans = new Set<string>();
 
   rows.slice(index + 1).forEach((row, offset) => {
@@ -117,7 +118,7 @@ export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFil
           }
           const id = text(get(row, 'CARD ID')) || text(get(row, 'CARD NO'));
           if (!id) throw new Error('Thiếu mã thẻ.');
-          events.push({ id, day: readDay(get(row, 'APPROVED DATE')) });
+          cardIds.add(id);
           break;
         }
       }
@@ -134,6 +135,6 @@ export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFil
       return { kind, term, casa, day: [...days][0] };
     }
     case 'customers': return { kind, events };
-    case 'cards': return { kind, events, unknownPlans: [...unknownPlans].sort() };
+    case 'cards': return { kind, count: cardIds.size, unknownPlans: [...unknownPlans].sort() };
   }
 }

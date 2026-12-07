@@ -2,7 +2,6 @@ import type { KqkdSheet } from '../../types/businessResult';
 import { importDateLabel, readImportDate, type KqkdImportFile } from './importFiles';
 import { addValueColumn, periodColumns, setCell } from './sheet';
 
-export type CardImportMode = 'new' | 'snapshot';
 export const IMPORT_METRICS = {
   duNo: 'Dư nợ',
   huyDong: 'Huy động FIXDEP/FIXDEPJ',
@@ -20,14 +19,15 @@ const datablePeriods = (sheet: KqkdSheet) =>
     return date ? [{ id: c.id, date }] : [];
   }).sort((a, b) => a.date.localeCompare(b.date));
 
-export function previewKqkdImport(sheet: KqkdSheet, day: string, files: KqkdImportFile[], cardMode: CardImportMode | null) {
+export function previewKqkdImport(sheet: KqkdSheet, day: string, files: KqkdImportFile[]) {
   if (readImportDate(day) !== day) throw new Error('Chọn ngày chốt số liệu hợp lệ.');
   if (new Set(files.map(file => file.kind)).size !== files.length) throw new Error('Chỉ chọn một file cho mỗi loại báo cáo.');
   const periods = datablePeriods(sheet);
   const values: Values = {};
   const base: Partial<Record<Metric, { day: string; old: number; newCount: number }>> = {};
   let unknownCardPlans: string[] = [];
-  const accumulate = (metric: 'soKh' | 'the', events: { id: string; day: string }[]) => {
+  const accumulateCustomers = (events: { id: string; day: string }[]) => {
+    const metric = 'soKh';
     if (periods.some(period => period.date > day)) throw new Error('Chọn mốc mới nhất hoặc thêm mốc mới để nhập số phát sinh.');
     const row = sheet.rows.find(row => row.id === metric);
     const last = periods.filter(period => period.date < day && typeof row?.values[period.id] === 'number').at(-1);
@@ -49,12 +49,11 @@ export function previewKqkdImport(sheet: KqkdSheet, day: string, files: KqkdImpo
         values.casaCuoiNgay = million(file.casa);
         break;
       case 'customers':
-        accumulate('soKh', file.events);
+        accumulateCustomers(file.events);
         break;
       case 'cards':
         unknownCardPlans = file.unknownPlans;
-        if (cardMode === 'new') accumulate('the', file.events);
-        if (cardMode === 'snapshot') values.the = new Set(file.events.filter(event => event.day <= day).map(event => event.id)).size;
+        values.the = file.count;
         break;
     }
   }

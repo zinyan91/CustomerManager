@@ -2,10 +2,10 @@ import { useState, type FormEvent } from 'react';
 import type { KqkdSheet } from '../../types/businessResult';
 import { todayIso } from '../../lib/utils';
 import { importDateLabel, parseKqkdImport, type KqkdImportFile } from '../../lib/businessResult/importFiles';
-import { applyKqkdImport, IMPORT_METRICS, previewKqkdImport, type CardImportMode } from '../../lib/businessResult/importPeriods';
+import { applyKqkdImport, IMPORT_METRICS, previewKqkdImport } from '../../lib/businessResult/importPeriods';
 import { reportErrorMessage } from '../../lib/reports/errorMessage';
 import { Button } from '../ui/Button';
-import { Input, Select } from '../ui/Field';
+import { Input } from '../ui/Field';
 
 type Preview = ReturnType<typeof previewKqkdImport>;
 type Metric = keyof typeof IMPORT_METRICS;
@@ -20,12 +20,10 @@ interface Props {
 export function BusinessResultImport({ sheet, onApply, onClose }: Props) {
   const [files, setFiles] = useState<File[]>([]);
   const [day, setDay] = useState('');
-  const [cardMode, setCardMode] = useState<CardImportMode | ''>('');
   const [parsed, setParsed] = useState<KqkdImportFile[] | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const hasCards = parsed?.some(file => file.kind === 'cards');
 
   const load = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -43,7 +41,7 @@ export function BusinessResultImport({ sheet, onApply, onClose }: Props) {
       const selectedDay = day || deposit?.day || '';
       if (!day && selectedDay) setDay(selectedDay);
       if (selectedDay > todayIso()) throw new Error('Ngày chốt số liệu không được sau hôm nay.');
-      setPreview(previewKqkdImport(sheet, selectedDay, reports, cardMode || null));
+      setPreview(previewKqkdImport(sheet, selectedDay, reports));
     } catch (error) {
       setError(reportErrorMessage(error));
     } finally {
@@ -52,9 +50,9 @@ export function BusinessResultImport({ sheet, onApply, onClose }: Props) {
   };
 
   const apply = () => {
-    if (!preview || !parsed || (hasCards && !cardMode)) return;
+    if (!preview || !parsed) return;
     onApply(current => {
-      const latest = previewKqkdImport(current, day, parsed, cardMode || null);
+      const latest = previewKqkdImport(current, day, parsed);
       return applyKqkdImport(current, day, latest.values);
     });
   };
@@ -79,19 +77,6 @@ export function BusinessResultImport({ sheet, onApply, onClose }: Props) {
             setPreview(null);
           }} />
         </label>
-        {hasCards && (
-          <label className="grid gap-1 text-xs font-medium">
-            <span>Cách đếm thẻ tín dụng</span>
-            <Select value={cardMode} disabled={busy} onChange={event => {
-              setCardMode(event.target.value as CardImportMode | '');
-              setPreview(null);
-            }}>
-              <option value="">Chọn cách đếm</option>
-              <option value="new">Số cũ + thẻ duyệt mới</option>
-              <option value="snapshot">Tổng thẻ trong file</option>
-            </Select>
-          </label>
-        )}
         <Button type="submit" size="sm" variant="secondary" loading={busy} disabled={!files.length}>Xem trước</Button>
         <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onClose}>Đóng</Button>
       </form>
@@ -128,7 +113,7 @@ export function BusinessResultImport({ sheet, onApply, onClose }: Props) {
               </table>
             </div>
           )}
-          <Button size="sm" onClick={apply} disabled={!!hasCards && !cardMode}>Áp dụng vào bảng</Button>
+          <Button size="sm" onClick={apply}>Áp dụng vào bảng</Button>
         </>
       )}
     </section>

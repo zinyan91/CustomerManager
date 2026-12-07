@@ -47,6 +47,13 @@ describe('workspace shell navigation', () => {
     const loans = credit.getByRole('link', { name: 'Quản lý khoản vay' });
     expect(loans.getAttribute('href')).toBe('/customers/55/loans');
     expect(loans.getAttribute('aria-current')).toBe('page');
+    expect(credit.getAllByRole('link').slice(0, 2).map(link => link.textContent)).toEqual([
+      'Danh sách khách hàng', 'Quản lý khoản vay',
+    ]);
+    const savings = credit.getByRole('link', { name: 'Huy động & Cầm cố' });
+    expect(savings.getAttribute('href')).toBe('/savings-pledge');
+    fireEvent.click(savings);
+    expect(screen.getByTestId('destination').textContent).toBe('/savings-pledge');
   });
 
   it('switches between loan and credit contract tabs for the same customer', () => {

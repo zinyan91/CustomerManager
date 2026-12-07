@@ -12,7 +12,7 @@ import { ADMIN_NAV } from './adminNav';
 export const WORKSPACE_SECTIONS = [
   { id: 'overview', label: 'Tổng quan', items: ['dashboard', 'team-kpi', 'kpi-forecast', 'loan-progress', 'reports'] },
   { id: 'reports', label: 'Trung tâm báo cáo', items: ['reports'] },
-  { id: 'credit', label: 'Tín dụng', items: ['customers', 'credit-contracts', 'collaterals', 'mortgage-contracts', 'savings-pledge', 'disbursement', 'loans', 'credit-cards', 'post-loan'] },
+  { id: 'credit', label: 'Tín dụng', items: ['customers', 'loans', 'credit-contracts', 'collaterals', 'mortgage-contracts', 'savings-pledge', 'disbursement', 'credit-cards', 'post-loan'] },
   { id: 'finance', label: 'Phân tích', items: ['business-plan', 'corporate-financial', 'toi'] },
   { id: 'calculators', label: 'Công cụ tính toán', items: ['calculators'] },
   { id: 'documents', label: 'Hồ sơ chứng từ', items: ['templates'] },
@@ -162,7 +162,7 @@ export function withWorkspaceSection(sections: WorkspaceSection[], section: Work
 }
 
 export function workspaceItemPath(item: WorkspaceItem, customerId: number | null): string {
-  return item.task ? item.path : screenPathFor(item.screenId, customerId);
+  return item.task || item.id === 'savings-pledge' ? item.path : screenPathFor(item.screenId, customerId);
 }
 
 export function legacyHubDestination(allowed: readonly ModuleId[], disabled: readonly string[] = []): string {

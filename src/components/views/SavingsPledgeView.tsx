@@ -81,7 +81,7 @@ export function SavingsPledgeView() {
 
           <TabsContent value="loans">
             <CustomerProductPicker directory={c.directory} label="KH tiền gửi" customer={c.customer}
-              onSelect={c.setSelectedCustomerId} />
+              onSelect={c.setSelectedCustomerId} allowShowAll={false} />
             {c.selectedCustomerId === null ? null : c.error ? (
               <div data-workspace-panel className="bg-panel p-4">
                 <ErrorState title="Không tải được khoản vay cầm cố" message={<span role="alert">{c.error}</span>} onRetry={() => void c.reload()} />

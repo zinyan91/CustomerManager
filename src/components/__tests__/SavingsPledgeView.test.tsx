@@ -70,9 +70,10 @@ describe('SavingsPledgeView', () => {
     expect(screen.queryByRole('tab', { name: /FIXDEP/ })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'KH tiền gửi' })).toBeNull();
     fireEvent.mouseDown(screen.getByRole('tab', { name: /Khoản vay cầm cố/ }));
-    expect(screen.queryByRole('option', { name: /Khách chỉ vay/ })).toBeNull();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Hiện tất cả KH' }));
-    expect(screen.getByRole('option', { name: /Khách chỉ vay/ })).toBeTruthy();
+    const customerPicker = screen.getByRole('combobox', { name: 'KH tiền gửi' });
+    expect(within(customerPicker).getByRole('option', { name: /Trần Thị Minh Hạnh/ })).toBeTruthy();
+    expect(within(customerPicker).queryByRole('option', { name: /Khách chỉ vay/ })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Hiện tất cả KH' })).toBeNull();
   });
   it('hai tab co so dem', async () => {
     await renderLoaded();

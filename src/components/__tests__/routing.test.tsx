@@ -176,6 +176,12 @@ describe('tuyến lồng theo khách hàng', () => {
     expect(await screen.findByText(`MAN:${id}`)).toBeTruthy();
   });
 
+  it('đường cầm cố theo khách không hiện khung dư nợ chung của màn tín dụng', async () => {
+    dungAppO('/customers/55/savings-pledge');
+    expect(await screen.findByText('MAN:savings-pledge')).toBeTruthy();
+    expect(screen.queryByTestId('thanh-ngu-canh')).toBeNull();
+  });
+
   it('đường lồng lạ vẫn về Tổng quan, không màn trắng', async () => {
     dungAppO('/customers/55/khong-co-man-nay');
     expect(await screen.findByText('MAN:dashboard')).toBeTruthy();

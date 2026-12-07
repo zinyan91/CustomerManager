@@ -4,15 +4,15 @@ import { CARD_TENOR_MONTHS } from '../cardContract';
 import { unarchiveCustomer } from './customerApi';
 import { applyOwnerScope, customerEmbed, type OwnerScope } from '../ownerScope';
 import { getActiveOwnerScope } from '../ownerScopeStore';
+import { allPages } from './paging';
 
 export async function fetchCardContractsStrictAPI(scope: OwnerScope = getActiveOwnerScope()): Promise<CardContract[]> {
-  const { data, error } = await applyOwnerScope(
+  const data = await allPages<CardContract>((from, to) => applyOwnerScope(
     supabase.from('CardContracts').select(`*, ${customerEmbed(scope)}` as '*'),
     scope,
     'customer.OwnerId'
-  );
-  if (error) throw new Error(error.message);
-  return (data || []).sort((a: any, b: any) =>
+  ).order('Id').range(from, to));
+  return data.sort((a, b) =>
     (a.customer?.FullName || '').localeCompare(b.customer?.FullName || '', 'vi'));
 }
 

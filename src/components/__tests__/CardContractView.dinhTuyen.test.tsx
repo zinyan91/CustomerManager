@@ -4,6 +4,13 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router';
 
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ can: () => true }) }));
+vi.mock('../../lib/api/cardDirectoryApi', () => ({
+  fetchCardDirectoryAPI: async () => [{
+    CardId: '00000000001', Cif: '900055', CustomerName: 'Khách tên cũ', ContractNumber: null,
+    ProductPlan: 'MCCR_STAND', PlasticCode: '', Status: 'U', CreditLimit: 0, PolicyCode: '',
+  }],
+}));
 vi.mock('../../lib/api', () => ({
   fetchCustomersAPI: async () => ([
     { Id: 55, FullName: 'Trần Thị B', CifKh: '900055' },
@@ -11,6 +18,7 @@ vi.mock('../../lib/api', () => ({
   ]),
   fetchCollateralsByCustomerAPI: async () => [],
   fetchCardContractsByCustomerAPI: async () => [],
+  fetchCardContractsStrictAPI: async () => [],
   fetchCardSupplementaryHoldersAPI: async () => [],
   saveCardContractAPI: async () => ({}),
   replaceCardSupplementaryHoldersAPI: async () => {},
@@ -38,6 +46,12 @@ function dungLenO(duongDan: string) {
 }
 
 describe('CardContractView lấy khách từ URL', () => {
+  it('đọc thẻ đã lưu trực tiếp bằng CIF và để trống số HĐ', async () => {
+    dungLenO('/customers/55/credit-cards');
+    const row = await screen.findByRole('row', { name: /Trần Thị B/ });
+    expect(row.textContent).toContain('Mastercard Credit Happy');
+    expect(row.querySelectorAll('td')[1]?.textContent).toBe('');
+  });
   it('chọn khách thì đường dẫn đổi sang đường lồng', async () => {
     dungLenO('/credit-cards');
     const o = await screen.findByRole('combobox');

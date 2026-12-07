@@ -9,7 +9,7 @@ import { filterActiveCustomers } from '../lib/customerStatus';
 import {
   CARD_TENOR_MONTHS, SUPPLEMENTARY_RELATIONS,
   cardPoliciesForCollateralKind, cardPolicyOf,
-  checkCardContract, isDebitCard, nextCardContractNumber,
+  checkCardContract, isDebitCard,
   totalCardGrantedLimit,
   type CardCollateralKind, type CardHolderSide,
 } from '../lib/cardContract';
@@ -57,20 +57,21 @@ export function useCardContractController() {
     setTimeout(() => setNotification(null), 6000);
   }, []);
 
-  useEffect(() => {
-    fetchCustomersAPI().then(list => {
-      const active = filterActiveCustomers(list);
-      active.sort((a, b) => (a.FullName || '').localeCompare(b.FullName || '', 'vi'));
-      setCustomers(active);
-    }).catch(() => { });
+  const reloadCustomers = useCallback(async () => {
+    const active = filterActiveCustomers(await fetchCustomersAPI());
+    active.sort((a, b) => (a.FullName || '').localeCompare(b.FullName || '', 'vi'));
+    setCustomers(active);
   }, []);
 
   useEffect(() => {
-    if (!selectedCustomerId) {
-      setContracts([]);
-      setCollaterals([]);
-      return;
-    }
+    void reloadCustomers().catch(error => notify('error', String(error)));
+  }, [reloadCustomers, notify]);
+
+  useEffect(() => {
+    setContracts([]);
+    setCollaterals([]);
+    setShowForm(false);
+    if (!selectedCustomerId) return;
     let huy = false;
     Promise.all([
       fetchCardContractsByCustomerAPI(selectedCustomerId),
@@ -79,9 +80,11 @@ export function useCardContractController() {
       if (huy) return;
       setContracts(cs);
       setCollaterals(cols);
-    }).catch(() => { });
+    }).catch(error => {
+      if (!huy) notify('error', error instanceof Error ? error.message : String(error));
+    });
     return () => { huy = true; };
-  }, [selectedCustomerId]);
+  }, [selectedCustomerId, notify]);
 
   const customer = useMemo(
     () => customers.find(c => c.Id === selectedCustomerId) ?? null,
@@ -121,8 +124,7 @@ export function useCardContractController() {
         .catch(() => setSups([]));
     } else {
       setEditingId(null);
-      const year = parseInt(todayIso().slice(0, 4), 10);
-      setFNumber(nextCardContractNumber(year, contracts));
+      setFNumber('');
       setFHolderSide('KH');
       setFHolderName(customer?.FullName || '');
       setFProducts([]);
@@ -136,7 +138,7 @@ export function useCardContractController() {
       setSups([]);
     }
     setShowForm(true);
-  }, [contracts, customer]);
+  }, [customer]);
 
   const toggleProduct = useCallback((name: string) => {
     setFProducts(prev => prev.includes(name) ? prev.filter(p => p !== name) : [...prev, name]);
@@ -234,6 +236,7 @@ export function useCardContractController() {
     selectedCustomerId,
     setSelectedCustomerId,
     customers,
+    reloadCustomers,
     contracts,
     collaterals,
     notification,

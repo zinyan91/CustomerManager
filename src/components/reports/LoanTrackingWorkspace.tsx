@@ -4,7 +4,7 @@ import { useLoanTrackingReport } from '../../hooks/useLoanTrackingReport';
 import { useReportOfficers } from '../../hooks/useReportOfficers';
 import { foldVi } from '../../lib/textFold';
 import { todayIso } from '../../lib/utils';
-import { normalizeCif } from '../../lib/loanTracking/management';
+import { displayLoanTrackingCode, normalizeCif } from '../../lib/loanTracking/management';
 import { kunnSchedulePath } from '../../lib/customerRoutes';
 import { buildLoanTrackingWorkbook, loanDateLabel as dateLabel, LOAN_HEADERS, summarizeLoansByOfficer } from '../../lib/loanTracking/exportWorkbook';
 import { downloadBytes } from '../../lib/xlsExport';
@@ -33,7 +33,7 @@ export function LoanTrackingWorkspace() {
   const filtered = useMemo(() => {
     const key = foldVi(query.trim());
     return managedRows.filter(row => (officer === null || row.officerCode === officer) &&
-      foldVi(`${row.account} ${row.customerCode} ${row.customerName} ${row.unitCode} ${row.officerCode} ${row.officerName} ${row.kunn?.number ?? ''}`).includes(key));
+      foldVi(`${row.account} ${row.customerCode} ${displayLoanTrackingCode(row.account, 'account')} ${displayLoanTrackingCode(row.customerCode, 'cif')} ${row.customerName} ${row.unitCode} ${row.officerCode} ${row.officerName} ${row.kunn?.number ?? ''}`).includes(key));
   }, [managedRows, query, officer]);
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const currentPage = Math.min(page, Math.max(totalPages - 1, 0));
@@ -125,8 +125,8 @@ export function LoanTrackingWorkspace() {
                         {visible.map(row => (
                           <tr className="border-b border-line" key={JSON.stringify([row.unitCode, row.account])}>
                             <td className="px-3 py-2">{row.unitCode}</td>
-                            <th scope="row" className="px-3 py-2 font-semibold tabular-nums">{row.account}</th>
-                            <td className="px-3 py-2 tabular-nums">{row.customerCode}</td>
+                            <th scope="row" className="px-3 py-2 font-semibold tabular-nums">{displayLoanTrackingCode(row.account, 'account')}</th>
+                            <td className="px-3 py-2 tabular-nums">{displayLoanTrackingCode(row.customerCode, 'cif')}</td>
                             <td className="px-3 py-2">{row.customerName || '—'}</td>
                             <td className="px-3 py-2 tabular-nums">{row.officerCode || '—'}</td>
                             <td className="px-3 py-2">{row.officerName}</td>

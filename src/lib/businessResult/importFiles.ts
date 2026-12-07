@@ -8,7 +8,7 @@ export type KqkdImportFile =
   | { kind: 'debt'; total: number }
   | { kind: 'deposit'; term: number; casa: number; day: string; customerCifs?: string[] }
   | { kind: 'customers'; events: Event[] }
-  | { kind: 'cards'; count: number; unknownPlans: string[]; rows: CardReportRow[] };
+  | { kind: 'cards'; count: number; unknownPlans: string[]; rows: CardReportRow[]; closedCardIds: string[]; closedCount: number };
 
 const termProducts = new Set(['FIXDEP', 'FIXDEPJ']);
 export const importDateLabel = (day: string) => day.split('-').reverse().join('/');
@@ -86,6 +86,8 @@ export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFil
   const events: Event[] = [];
   const cardIds = new Set<string>();
   const cardRows: CardReportRow[] = [];
+  const closedCardIds = new Set<string>();
+  let closedCount = 0;
   const unknownPlans = new Set<string>();
   const depositCifs = new Set<string>();
   const hasDepositCifColumn = headers.some(header => ['MA KHACH HANG', 'MA KH', 'CIF'].includes(header));
@@ -117,6 +119,12 @@ export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFil
           break;
         }
         case 'cards': {
+          if (text(get(row, 'DELIVERY METHOD')).toUpperCase() === 'C') {
+            closedCount++;
+            const id = text(get(row, 'CARD ID'));
+            if (/^[A-Za-z0-9_-]{1,15}$/.test(id)) closedCardIds.add(id);
+            break;
+          }
           const detail = readCardReportRow(key => text(get(row, key)));
           cardRows.push(detail);
           if (isDebitReportCard(detail.plasticCode)) break;
@@ -144,6 +152,9 @@ export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFil
         ...(hasDepositCifColumn ? { customerCifs: [...depositCifs].sort() } : {}) };
     }
     case 'customers': return { kind, events };
-    case 'cards': return { kind, count: cardIds.size, unknownPlans: [...unknownPlans].sort(), rows: cardRows };
+    case 'cards': return {
+      kind, count: [...cardIds].filter(id => !closedCardIds.has(id)).length, unknownPlans: [...unknownPlans].sort(),
+      rows: cardRows.filter(row => !closedCardIds.has(row.cardId)), closedCardIds: [...closedCardIds], closedCount,
+    };
   }
 }

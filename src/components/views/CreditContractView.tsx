@@ -16,6 +16,7 @@ export const CreditContractView: React.FC = () => {
   const {
     directory,
     customer,
+    loading,
     loadError,
     collaterals,
     mortgages,
@@ -78,7 +79,7 @@ export const CreditContractView: React.FC = () => {
       <WorkspacePageHeader
         title="Hợp đồng tín dụng"
         icon={FileText}
-        actions={customer && (
+        actions={customer && !loading && (
           <button type="button" onClick={openNew} className={`${BTN_PRIMARY} text-xs px-4 py-2 inline-flex items-center gap-1.5 cursor-pointer`}>
             <Plus className="w-4 h-4" />
             <span>Tạo hợp đồng</span>
@@ -86,8 +87,8 @@ export const CreditContractView: React.FC = () => {
         )}
       />
 
-      <CustomerProductPicker directory={directory} label="KH vay" customer={customer}
-        onSelect={setSelectedCustomerId} />
+      <CustomerProductPicker directory={directory} label="KH vay" customer={customer} allowShowAll={false}
+        onSelect={setSelectedCustomerId} className="sticky top-0 z-30 bg-panel" />
       {customer && (
         <>
           <CreditContractKpiStrip
@@ -126,6 +127,8 @@ export const CreditContractView: React.FC = () => {
 
             {loadError ? (
               <div className="py-10 px-4 text-xs text-neg"><span role="alert">{loadError}</span></div>
+            ) : loading ? (
+              <p role="status" className="px-4 py-8 text-center text-xs text-ink-muted">Đang tải hợp đồng tín dụng…</p>
             ) : visibleSummaries.length === 0 ? (
               <div className="text-center py-10 text-ink-faint text-xs space-y-2">
                 <p>

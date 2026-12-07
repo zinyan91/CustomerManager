@@ -1,7 +1,7 @@
 import type { LoanTrackingRow } from '../../types/loanTracking';
 import { buildMultiSheetXlsx, type XlsxCell, type XlsxStyle } from '../xlsxWriter';
 import { ST, ST_TOTAL } from '../reports/sheetStyles';
-import { dateBucket, type DateBucket } from './management';
+import { dateBucket, displayLoanTrackingCode, type DateBucket } from './management';
 
 export type ManagedLoanRow = LoanTrackingRow & { officerCode: string; officerName: string };
 
@@ -51,7 +51,8 @@ export function buildLoanTrackingWorkbook(rows: readonly ManagedLoanRow[], today
       rows: [
         header(LOAN_HEADERS),
         ...rows.map(r => [
-          cell(r.unitCode), cell(r.account), cell(r.customerCode), cell(r.customerName), cell(r.officerCode), cell(r.officerName),
+          cell(r.unitCode), cell(displayLoanTrackingCode(r.account, 'account')), cell(displayLoanTrackingCode(r.customerCode, 'cif')),
+          cell(r.customerName), cell(r.officerCode), cell(r.officerName),
           numeric(r.balance), numeric(r.convertedBalance), numeric(r.rate === null ? null : r.rate / 100, percent),
           dateCell(r.maturity, today), dateCell(r.nextRateDate, today), dateCell(r.nextDueDate, today),
           cell(r.kunn?.number ?? ''),

@@ -52,4 +52,12 @@ describe('nạp báo cáo KQKD', () => {
     expect(previewKqkdImport(defaultKqkdSheet(), '2026-12-06', [cards]).values.the).toBe(2);
     expect(previewKqkdImport(defaultKqkdSheet(), '2026-12-06', [cards]).unknownCardPlans).toEqual(['UNKNOWN']);
   });
+
+  it('bỏ dòng thẻ đóng và chỉ tính thẻ tín dụng còn mở cho KQKD', () => {
+    const cards = csv('the.csv', 'CARD ID,CIF,CUST NAME,PRODUC PLAN,APPROVED DATE,DELIVERY METHOD\n0001,000012345,Khach A,MCCR_STAND,01/12/2026,S\n0002,000012345,Khach A,MCCR_STAND,01/12/2026,c\n0003,000012345,Khach A,NP_VCCS,01/12/2026,S');
+    expect(cards).toMatchObject({
+      kind: 'cards', count: 1, closedCount: 1, closedCardIds: ['0002'],
+      rows: [{ cardId: '0001', contractNumber: null }, { cardId: '0003', contractNumber: null }],
+    });
+  });
 });

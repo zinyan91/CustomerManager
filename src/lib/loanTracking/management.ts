@@ -2,6 +2,10 @@ import { daysUntil } from '../utils';
 
 export const normalizeCif = (value: string) => value.trim().replace(/^0+(?=\d+$)/, '');
 
+export function displayLoanTrackingCode(value: string, kind: 'account' | 'cif'): string {
+  return /^\d+$/.test(value) ? value.padStart(kind === 'account' ? 12 : 9, '0') : value;
+}
+
 export function uniqueOfficerByCif(rows: readonly { customerCode: string; officerCode: string }[]) {
   const candidates = new Map<string, Set<string>>();
   for (const row of rows) {

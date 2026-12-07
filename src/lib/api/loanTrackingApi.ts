@@ -37,9 +37,13 @@ export async function fetchLoanTrackingRowsWithKunn(period: string): Promise<Loa
       .select('UnitCode, Account, CustomerCode, kunn:LoanContracts(Id, CustomerId, ContractNumber, customer:Customers(CifKh))')
       .eq('Period', period).order('UnitCode').order('Account').range(from, to)),
   ]);
-  const byAccount = new Map(links.map(link => [JSON.stringify([link.UnitCode, link.Account]), link]));
+  const byAccount = new Map<string, KunnLink | null>();
+  for (const link of links) {
+    const key = JSON.stringify([link.UnitCode, normalizeCif(link.Account)]);
+    byAccount.set(key, byAccount.has(key) ? null : link);
+  }
   return rows.map(row => {
-    const link = byAccount.get(JSON.stringify([row.unitCode, row.account]));
+    const link = byAccount.get(JSON.stringify([row.unitCode, normalizeCif(row.account)]));
     const kunn = link?.kunn;
     const cif = normalizeCif(row.customerCode);
     if (!link || !kunn?.customer || normalizeCif(link.CustomerCode) !== cif || normalizeCif(kunn.customer.CifKh) !== cif) return row;

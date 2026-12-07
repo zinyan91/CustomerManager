@@ -65,11 +65,9 @@ export function useCreditContractController() {
     setShowForm(false);
     setEditing(null);
     setLoadError(null);
-    if (!c) {
-      setContracts([]); setKunns([]); setCollaterals([]); setMortgages([]); setSchedulesMap({});
-      return;
-    }
-    setLoading(true);
+    setContracts([]); setKunns([]); setCollaterals([]); setMortgages([]); setSchedulesMap({});
+    setLoading(c !== null);
+    if (!c) return;
     try {
       const [ccs, ks, cols, mcs] = await Promise.all([
         fetchCreditContractsByCustomerAPI(c.Id),

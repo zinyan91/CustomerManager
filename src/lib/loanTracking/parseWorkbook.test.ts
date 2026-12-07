@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
 import { parseLoanTrackingWorkbook } from './parseWorkbook';
+import { buildLoanTrackingWorkbook } from './exportWorkbook';
 
 const headers = [
   'Mã đơn vị', 'Mã khách hàng', 'Tên khách hàng', 'Số Tài khoản', 'Lãi suất',
@@ -16,6 +17,14 @@ function workbook(rows: unknown[][]) {
 }
 
 describe('đọc file theo dõi khoản vay', () => {
+  it('xuất số tài khoản và CIF dạng văn bản đủ số 0 khi ô nguồn là số', () => {
+    const [loan] = parseLoanTrackingWorkbook(workbook([headers, [1, 123, 'Khách hàng', 456, ...row.slice(4)]]));
+    const bytes = buildLoanTrackingWorkbook([{ ...loan, officerCode: '', officerName: '' }], '2026-12-07');
+    const sheet = XLSX.read(bytes, { type: 'array' }).Sheets['Khoản vay'];
+    expect(sheet.B2).toMatchObject({ t: 's', v: '000000000456' });
+    expect(sheet.C2).toMatchObject({ t: 's', v: '000000123' });
+  });
+
   it('giữ số tài khoản, lãi suất 0, số dư quy đổi và ngày kiểu Excel', () => {
     expect(parseLoanTrackingWorkbook(workbook([headers, row]))).toEqual([{
       unitCode: '1', customerCode: '001', customerName: 'Khách hàng', account: '00012',

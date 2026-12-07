@@ -37,6 +37,10 @@ export function kunnSchedulePath(customerId: number, kunnId: number): string {
   return `${customerPath('loans', customerId)}/${kunnId}/schedule`;
 }
 
+export function loanSchedulePath(customerId: number | null): string {
+  return `${screenPathFor('loans', customerId)}?tab=schedule`;
+}
+
 export function screenPathFor(screen: ScreenId, customerId: number | null): string {
   if (customerId !== null && isCustomerScopedScreen(screen)) {
     return customerPath(screen, customerId);

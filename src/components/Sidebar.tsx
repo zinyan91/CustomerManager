@@ -11,10 +11,9 @@ interface SidebarProps {
   isMasterAdmin?: boolean;
   canViewDepartment?: boolean;
   overlay?: boolean;
-  onOpenReports?: () => void;
 }
 
-export const Sidebar = memo<SidebarProps>(({ isOpenMobile = false, onCloseMobile, isMasterAdmin = false, canViewDepartment = isMasterAdmin, overlay = false, onOpenReports }) => {
+export const Sidebar = memo<SidebarProps>(({ isOpenMobile = false, onCloseMobile, isMasterAdmin = false, canViewDepartment = isMasterAdmin, overlay = false }) => {
   const { t, customerId, asideRef, activeId, groups, openId, toggleSection, drawerVisible } = useSidebarNavigation({
     isOpenMobile, onCloseMobile, isMasterAdmin, canViewDepartment,
   });
@@ -33,8 +32,7 @@ export const Sidebar = memo<SidebarProps>(({ isOpenMobile = false, onCloseMobile
       </div>
       <nav className="min-h-0 flex-1 overflow-y-auto px-2.5 py-3 space-y-0.5 overscroll-contain">
         {groups.map(section => <SidebarSection key={section.id} section={section} open={openId === section.id} activeId={activeId}
-          customerId={customerId} itemLabel={itemLabel} onToggle={() => toggleSection(section.id)} onNavigate={onCloseMobile}
-          onOpenReports={onOpenReports} />)}
+          customerId={customerId} itemLabel={itemLabel} onToggle={() => toggleSection(section.id)} onNavigate={onCloseMobile} />)}
       </nav>
       <div className="border-t border-line/50 px-2.5 py-2 flex items-center gap-2 text-xs text-ink-faint">
         <span className="flex-1 px-1">{t('header.version')}</span>

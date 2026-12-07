@@ -10,10 +10,9 @@ interface Props {
   customerId: number | null;
   itemLabel: (item: WorkspaceItem) => string;
   onPick: () => void;
-  onOpenReports?: () => void;
 }
 
-export function PrimaryRailFlyout({ section, top, activeId, customerId, itemLabel, onPick, onOpenReports }: Props) {
+export function PrimaryRailFlyout({ section, top, activeId, customerId, itemLabel, onPick }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
   useLayoutEffect(() => {
@@ -50,10 +49,7 @@ export function PrimaryRailFlyout({ section, top, activeId, customerId, itemLabe
           const to = workspaceItemPath(item, customerId);
           return (
             <li key={item.id}>
-              {item.id === 'reports' && onOpenReports
-                ? <button type="button" aria-haspopup="dialog" className={`w-full text-left ${className}`}
-                  onClick={() => { onPick(); onOpenReports(); }}>{body}</button>
-                : item.newTab
+              {item.newTab
                 ? <a href={to} target="_blank" rel="noopener noreferrer" onClick={onPick} className={className}>{body}</a>
                 : <Link to={to} aria-current={active ? 'page' : undefined} onClick={onPick} className={className}>{body}</Link>}
             </li>

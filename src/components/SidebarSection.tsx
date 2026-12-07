@@ -14,10 +14,9 @@ interface SidebarLinkProps {
   active: boolean;
   customerId: number | null;
   onNavigate?: () => void;
-  onOpenReports?: () => void;
 }
 
-const SidebarLink = ({ item, label, icon: Icon, active, customerId, onNavigate, onOpenReports }: SidebarLinkProps) => {
+const SidebarLink = ({ item, label, icon: Icon, active, customerId, onNavigate }: SidebarLinkProps) => {
   const to = workspaceItemPath(item, customerId);
   const className = `${ROW} ${active ? ACTIVE : IDLE}`;
   const body = <>
@@ -25,9 +24,7 @@ const SidebarLink = ({ item, label, icon: Icon, active, customerId, onNavigate, 
     <span className="min-w-0 flex-1">{label}</span>
     {item.newTab && <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />}
   </>;
-  return item.id === 'reports' && onOpenReports
-    ? <button type="button" aria-haspopup="dialog" className={className} onClick={() => { onNavigate?.(); onOpenReports(); }}>{body}</button>
-    : item.newTab
+  return item.newTab
     ? <a href={to} target="_blank" rel="noopener noreferrer" onClick={onNavigate} className={className}>{body}</a>
     : <Link to={to} aria-current={active ? 'page' : undefined} onClick={onNavigate} className={className}>{body}</Link>;
 };
@@ -40,10 +37,9 @@ interface SidebarSectionProps {
   itemLabel: (item: WorkspaceItem) => string;
   onToggle: () => void;
   onNavigate?: () => void;
-  onOpenReports?: () => void;
 }
 
-export const SidebarSection = memo(({ section, open, activeId, customerId, itemLabel, onToggle, onNavigate, onOpenReports }: SidebarSectionProps) => {
+export const SidebarSection = memo(({ section, open, activeId, customerId, itemLabel, onToggle, onNavigate }: SidebarSectionProps) => {
   const Icon = WORKSPACE_SECTION_ICONS[section.id];
   const contentRef = useRef<HTMLDivElement>(null);
   const revealOnOpen = useRef(false);
@@ -60,7 +56,7 @@ export const SidebarSection = memo(({ section, open, activeId, customerId, itemL
   if (section.items.length === 1) {
     const [item] = section.items;
     return <SidebarLink item={item} label={section.label} icon={Icon} active={activeId === item.id} customerId={customerId}
-      onNavigate={onNavigate} onOpenReports={onOpenReports} />;
+      onNavigate={onNavigate} />;
   }
   const containsActive = section.items.some(item => item.id === activeId);
   const groupId = `sidebar-section-${section.id}`;
@@ -74,7 +70,7 @@ export const SidebarSection = memo(({ section, open, activeId, customerId, itemL
       </button>
       {open && <div ref={contentRef} id={groupId} role="group" aria-label={section.label} className="ml-5 mt-0.5 mb-1 pl-2 border-l border-line/70 space-y-0.5">
         {section.items.map(item => <SidebarLink key={item.id} item={item} label={itemLabel(item)} active={activeId === item.id}
-          customerId={customerId} onNavigate={onNavigate} onOpenReports={onOpenReports} />)}
+          customerId={customerId} onNavigate={onNavigate} />)}
       </div>}
     </div>
   );

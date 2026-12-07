@@ -7,6 +7,7 @@ import {
 } from '../lib/api';
 import { useBorrowerDirectory } from './useCustomerProductDirectory';
 import { recalculateSchedules } from '../lib/loanMath';
+import { findBorrowerByContractNumber } from '../lib/api/borrowerContractSearch';
 
 interface UseCustomerPortfolioParams {
   selectedCustomerId: number | null;
@@ -40,6 +41,7 @@ export function useCustomerPortfolio({
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [allSchedulesMap, setAllSchedulesMap] = useState<Record<number, RepaymentSchedule[]>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [customerLoading, setCustomerLoading] = useState(false);
   const [schedulesLoadError, setSchedulesLoadError] = useState<string | null>(null);
   const contractTokenRef = useRef(0);
   const cancelContractLoad = useCallback(() => { contractTokenRef.current++; }, []);
@@ -97,6 +99,7 @@ export function useCustomerPortfolio({
 
   const pickCustomer = async (c: Customer) => {
     const token = ++pickTokenRef.current;
+    setCustomerLoading(true);
     setSearchCif(c.CifKh);
     setSearchName('');
     setSearchContract('');
@@ -122,6 +125,8 @@ export function useCustomerPortfolio({
       const message = error instanceof Error ? error.message : String(error);
       setLoadError(message);
       onNotify('error', message);
+    } finally {
+      if (pickTokenRef.current === token) setCustomerLoading(false);
     }
   };
 
@@ -140,6 +145,7 @@ export function useCustomerPortfolio({
       pickCustomer(c);
     } else {
       pickTokenRef.current++;
+      setCustomerLoading(false);
       setFoundCustomer(null);
       setContracts([]);
       setCollaterals([]);
@@ -176,17 +182,7 @@ export function useCustomerPortfolio({
       let matchedCustomer = customers.find(c => options.has(c.Id)) ?? null;
 
       if (!matchedCustomer && searchContract.trim()) {
-        for (const c of directory.options) {
-          if (pickTokenRef.current !== token) return;
-          const [cons, credits] = await Promise.all([
-            fetchContractsByCustomerAPI(c.Id), fetchCreditContractsByCustomerAPI(c.Id),
-          ]);
-          if (pickTokenRef.current !== token) return;
-          const query = searchContract.trim().toLocaleLowerCase('vi-VN');
-          const found = cons.some(con => con.ContractNumber?.toLocaleLowerCase('vi-VN').includes(query))
-            || credits.some(con => con.HdtdNumber?.toLocaleLowerCase('vi-VN').includes(query));
-          if (found) { matchedCustomer = c; setContracts(cons); break; }
-        }
+        matchedCustomer = await findBorrowerByContractNumber(directory.options, searchContract, () => pickTokenRef.current === token);
       }
 
       if (pickTokenRef.current !== token) return;
@@ -219,6 +215,7 @@ export function useCustomerPortfolio({
 
   const clearSearch = () => {
     pickTokenRef.current++;
+    setCustomerLoading(false);
     setFoundCustomer(null);
     setContracts([]);
     setCollaterals([]);
@@ -231,7 +228,7 @@ export function useCustomerPortfolio({
     setSchedulesLoadError(null);
   };
 
-  const reloadContractSchedules = async (c: LoanContract) => {
+  const reloadContractSchedules = useCallback(async (c: LoanContract) => {
     const token = ++contractTokenRef.current;
     setSelectedContract(c);
     setSchedules([]);
@@ -248,7 +245,7 @@ export function useCustomerPortfolio({
     } finally {
       if (token === contractTokenRef.current) setScheduleLoading(false);
     }
-  };
+  }, []);
 
   const openContract = async (c: LoanContract) => {
     const loading = reloadContractSchedules(c);
@@ -283,7 +280,7 @@ export function useCustomerPortfolio({
     schedules, setSchedules,
     scheduleLoading, scheduleError,
     allSchedulesMap, setAllSchedulesMap,
-    loadError, schedulesLoadError,
+    loadError, schedulesLoadError, customerLoading,
     loadAllSchedulesForContracts,
     pickCustomer,
     search,

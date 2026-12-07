@@ -100,7 +100,7 @@ const dictionary = {
     'schedule.statusPending': 'Chờ thu',
     'schedule.total': 'Tổng cộng',
     'schedule.emptyNoContract': 'Chọn một hợp đồng để xem lịch thu nợ',
-    'schedule.emptyNoSchedule': 'Chưa có lịch thu nợ. Nhấn “Tạo lịch thu nợ tự động” để tính toán.',
+    'schedule.emptyNoSchedule': 'KUNN này chưa có lịch trả nợ.',
     'schedule.viewPeriod': 'Xem chi tiết kỳ',
 
     'period.empty': 'Chọn một kỳ ở bảng trên để xem phân rã khoản trả',
@@ -205,7 +205,7 @@ const dictionary = {
     'schedule.statusPending': 'Waiting',
     'schedule.total': 'Total',
     'schedule.emptyNoContract': 'Select a contract to view its repayment schedule',
-    'schedule.emptyNoSchedule': 'No schedule yet. Use “Generate schedule” to build one.',
+    'schedule.emptyNoSchedule': 'This loan has no repayment schedule yet.',
     'schedule.viewPeriod': 'View repayment details for',
 
     'period.empty': 'Select a repayment above to see its breakdown',

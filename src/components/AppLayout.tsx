@@ -3,7 +3,6 @@ import { Outlet, useLocation } from 'react-router';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useUserScope } from '../context/UserScopeContext';
-import { useModules } from '../context/ModulesContext';
 import { SidebarCollapseProvider, useSidebarCollapse } from '../context/SidebarCollapseContext';
 import { LoginView } from './LoginView';
 import { Header } from './Header';
@@ -15,20 +14,15 @@ import { CustomerContextBar } from './CustomerContextBar';
 import { ModuleGate } from './ModuleGate';
 import { AiChatDialog, FloatingAiAssistantButton } from './ai/AiChatDialog';
 import { workspaceItemOfPath, workspaceSectionOfPath } from '../lib/workspaceNavigation';
-import { canOpenPath } from '../lib/modules';
-import { ReportCenterDialog } from './reports/ReportCenterDialog';
 
 function AppLayoutContent() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isAiDialogOpen, setIsAiDialogOpen] = useState(false);
-  const [reportsOpen, setReportsOpen] = useState(false);
   const { session, loading, can } = useAuth();
   const isMasterAdmin = can('role.manage');
   const canViewDepartment = can('department.dashboard');
   const { ready, scopeKey } = useUserScope();
-  const modules = useModules();
-  const canOpenReports = modules.ready && !modules.error && canOpenPath(modules.allowed, '/hub/reports', modules.disabledFeatures);
   const location = useLocation();
   const section = workspaceSectionOfPath(location.pathname, canViewDepartment);
   const screenId = workspaceItemOfPath(location.pathname)?.screenId;
@@ -47,7 +41,6 @@ function AppLayoutContent() {
   useEffect(() => {
     setIsMobileMenuOpen(false);
     setIsAiDialogOpen(false);
-    setReportsOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -75,8 +68,6 @@ function AppLayoutContent() {
   const handleOpenCommandPalette = useCallback(() => setIsCommandPaletteOpen(true), []);
   const handleCloseMobileMenu = useCallback(() => setIsMobileMenuOpen(false), []);
   const handleCloseCommandPalette = useCallback(() => setIsCommandPaletteOpen(false), []);
-  const handleOpenReports = useCallback(() => setReportsOpen(true), []);
-  const handleCloseReports = useCallback(() => setReportsOpen(false), []);
 
   if (loading) {
     return (
@@ -104,14 +95,13 @@ function AppLayoutContent() {
         onOpenCommandPalette={handleOpenCommandPalette}
       />
 
-      <PrimaryRail isMasterAdmin={isMasterAdmin} canViewDepartment={canViewDepartment} onOpenReports={handleOpenReports} />
+      <PrimaryRail isMasterAdmin={isMasterAdmin} canViewDepartment={canViewDepartment} />
 
       <Sidebar
         isOpenMobile={isMobileMenuOpen}
         onCloseMobile={handleCloseMobileMenu}
         isMasterAdmin={isMasterAdmin}
         canViewDepartment={canViewDepartment}
-        onOpenReports={handleOpenReports}
       />
 
       <div className="flex flex-1 pt-[56px] relative w-full">
@@ -142,7 +132,6 @@ function AppLayoutContent() {
         canViewDepartment={canViewDepartment}
       />
 
-      {ready && reportsOpen && canOpenReports && <ReportCenterDialog key={scopeKey} onClose={handleCloseReports} />}
       {!hasContextualAi && (
         <>
           {!isAiDialogOpen && <FloatingAiAssistantButton onClick={() => setIsAiDialogOpen(true)} />}

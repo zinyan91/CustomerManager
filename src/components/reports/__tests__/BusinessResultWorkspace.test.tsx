@@ -254,19 +254,16 @@ describe('BusinessResultWorkspace', () => {
   });
 
   it('Tổng quan áp dụng cột đã ẩn ở Trung tâm báo cáo và không có nút chỉnh hiển thị', async () => {
-    const reportCenter = render(<Harness />);
-    await screen.findByText('331.682');
-    fireEvent.click(screen.getByRole('button', { name: 'Hiển thị bảng' }));
+    const { getByTestId } = render(<><div data-testid="report-center"><Harness /></div><div data-testid="dashboard"><Harness dashboard /></div></>);
+    const dashboard = within(getByTestId('dashboard'));
+    await dashboard.findByRole('columnheader', { name: '31/10/2026' });
+    fireEvent.click(within(getByTestId('report-center')).getByRole('button', { name: 'Hiển thị bảng' }));
     const picker = await screen.findByRole('dialog', { name: 'Hiển thị bảng' });
     fireEvent.click(within(picker).getByRole('checkbox', { name: '31/10/2026' }));
-    reportCenter.unmount();
-
-    render(<Harness dashboard />);
-    await screen.findByText('331.682');
-    expect(screen.queryByRole('columnheader', { name: '31/10/2026' })).toBeNull();
-    expect(screen.getByRole('columnheader', { name: '25/11/2026' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Hiển thị bảng' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Quyền sửa' })).toBeNull();
+    expect(dashboard.queryByText('31/10/2026')).toBeNull();
+    expect(dashboard.getByText('25/11/2026')).toBeTruthy();
+    expect(dashboard.queryByText('Hiển thị bảng')).toBeNull();
+    expect(dashboard.queryByText('Quyền sửa')).toBeNull();
   });
 
   it('chặn lưu và báo lỗi nếu còn ô số liệu sai định dạng', async () => {

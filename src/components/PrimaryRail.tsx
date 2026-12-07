@@ -14,8 +14,8 @@ import { APP_VERSION } from '../lib/appVersion';
 const RAIL_OPEN = 'bg-panel-muted text-ink font-semibold border-line';
 const RAIL_IDLE = 'text-ink-muted border-transparent hover:bg-panel-muted hover:text-ink hover:font-semibold hover:border-line';
 
-export const PrimaryRail = memo(({ isMasterAdmin = false, canViewDepartment = isMasterAdmin, onOpenReports }: {
-  isMasterAdmin?: boolean; canViewDepartment?: boolean; onOpenReports?: () => void;
+export const PrimaryRail = memo(({ isMasterAdmin = false, canViewDepartment = isMasterAdmin }: {
+  isMasterAdmin?: boolean; canViewDepartment?: boolean;
 }) => {
   const { pathname } = useLocation();
   const customerId = useNavigationCustomerId();
@@ -48,13 +48,11 @@ export const PrimaryRail = memo(({ isMasterAdmin = false, canViewDepartment = is
             onBlur={hasTabs ? e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) flyout.close(); } : undefined}
             onKeyDown={e => { if (e.key === 'Escape') flyout.close(); }}
           >
-            {section.items[0].id === 'reports' && onOpenReports
-              ? <button type="button" aria-haspopup="dialog" className={className} onClick={onOpenReports}>{label}</button>
-              : <Link to={workspaceItemPath(section.items[0], customerId)} aria-current={active ? 'page' : undefined}
+            <Link to={workspaceItemPath(section.items[0], customerId)} aria-current={active ? 'page' : undefined}
               aria-haspopup={hasTabs ? 'true' : undefined}
               aria-expanded={hasTabs ? flyout.openId === section.id : undefined}
               onClick={flyout.close}
-              className={className}>{label}</Link>}
+              className={className}>{label}</Link>
             {openSection?.id === section.id && (
               <div onMouseEnter={flyout.cancelClose}>
                 <PrimaryRailFlyout
@@ -64,7 +62,6 @@ export const PrimaryRail = memo(({ isMasterAdmin = false, canViewDepartment = is
                   customerId={customerId}
                   itemLabel={itemLabel}
                   onPick={flyout.close}
-                  onOpenReports={onOpenReports}
                 />
               </div>
             )}

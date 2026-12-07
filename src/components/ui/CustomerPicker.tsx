@@ -22,6 +22,7 @@ export interface CustomerPickerProps {
   className?: string;
   disabled?: boolean;
   ariaLabel?: string;
+  showCifInTrigger?: boolean;
 }
 
 export const CustomerPicker: React.FC<CustomerPickerProps> = ({
@@ -32,6 +33,7 @@ export const CustomerPicker: React.FC<CustomerPickerProps> = ({
   className = '',
   disabled = false,
   ariaLabel = 'Chọn Khách hàng',
+  showCifInTrigger = true,
 }) => {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -73,7 +75,7 @@ export const CustomerPicker: React.FC<CustomerPickerProps> = ({
             <User className="w-3.5 h-3.5 text-accent shrink-0" />
             <span className="truncate">
               {selectedCustomer
-                ? `${selectedCustomer.FullName} (${selectedCustomer.CifKh})`
+                ? selectedCustomer.FullName + (showCifInTrigger ? ` (${selectedCustomer.CifKh})` : '')
                 : placeholder}
             </span>
           </div>

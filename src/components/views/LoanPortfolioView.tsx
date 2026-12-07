@@ -13,6 +13,7 @@ import { useLoanPortfolioController } from '../../hooks/useLoanPortfolioControll
 import type { LoanContract } from '../../types';
 import { useLoanWorkspaceDirectory } from '../../hooks/useCustomerProductDirectory';
 import { CustomerProductPicker } from '../customers/CustomerProductPicker';
+import { RADIUS_CONTROL, SECTION_LABEL, UI } from '../../lib/uiClasses';
 
 const PaymentModal = lazy(() => import('../portfolio/PaymentModal').then(m => ({ default: m.PaymentModal })));
 const KunnForm = lazy(() => import('../portfolio/KunnForm').then(m => ({ default: m.KunnForm })));
@@ -35,6 +36,12 @@ export const LoanPortfolioView: React.FC = () => {
     loading,
     mainTab,
     setMainTab,
+    scheduleRoute,
+    selectSchedule,
+    deepKunnId,
+    selectedCustomerId,
+    scheduleCustomerReady,
+    scheduleContract,
     showForm,
     setShowForm,
     selectedMasterFilter,
@@ -120,6 +127,7 @@ export const LoanPortfolioView: React.FC = () => {
   } = useLoanPortfolioController();
 
   const selectedCollaterals = collaterals.filter(c => selectedCollateralIds.includes(c.Id));
+  const routeKunn = scheduleCustomerReady ? contracts.find(c => c.Id === deepKunnId) : undefined;
 
   const totalExistingKunnBal = activeGroupForForm?.outstanding || activeGroupForForm?.used || 0;
   const availBeforeThisKunn = activeGroupForForm?.available || Math.max(0, matchedHdtdAmount - totalExistingKunnBal);
@@ -131,7 +139,7 @@ export const LoanPortfolioView: React.FC = () => {
 
       {!sharedPicker && <CustomerProductPicker directory={customerDirectory} label="KH vay" customer={foundCustomer}
         onSelect={setSelectedCustomerId} />}
-      <CustomerSearchBar
+      {!sharedPicker && <CustomerSearchBar
         searchCif={searchCif}
         setSearchCif={setSearchCif}
         searchName={searchName}
@@ -147,10 +155,10 @@ export const LoanPortfolioView: React.FC = () => {
           setSearchContract('');
           setSelectedCustomerId(null);
         }}
-      />
+      />}
 
       {/* Summary Header & Navigation Cockpit */}
-      {foundCustomer && (
+      {foundCustomer && !scheduleRoute && (
         <CustomerSummaryHeader
           selectedMasterFilter={selectedMasterFilter}
           totalCreditLimit={customerLimitTotals.granted}
@@ -159,7 +167,7 @@ export const LoanPortfolioView: React.FC = () => {
           handleNewContract={handleNewContract}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex p-1 rounded-xl bg-surface/80 border border-line/60 gap-1.5 shadow-2xs">
+            {!sharedPicker && <div className="inline-flex p-1 rounded-xl bg-surface/80 border border-line/60 gap-1.5 shadow-2xs">
               <button
                 type="button"
                 onClick={() => setMainTab('kunn')}
@@ -181,7 +189,7 @@ export const LoanPortfolioView: React.FC = () => {
               >
                 Lịch trả nợ KUNN {selectedContract ? `(#${selectedContract.ContractNumber})` : ''}
               </button>
-            </div>
+            </div>}
 
             <MasterHdtdFilterTabs
               masterHdtdGroups={masterHdtdGroups}
@@ -213,17 +221,36 @@ export const LoanPortfolioView: React.FC = () => {
         />
       )}
 
-      {/* Tab Content 2: Schedule & Repayment Details */}
-      {foundCustomer && mainTab === 'schedule' && selectedContract && (
+      {scheduleRoute && (
+        <div data-workspace-panel className="workspace-toolbar flex flex-wrap items-end gap-3 border-b border-line bg-panel px-4 py-3">
+          <label className="block w-full min-w-0 sm:max-w-sm">
+            <span className={`${SECTION_LABEL} mb-1 block`}>KUNN</span>
+            <select className={`${UI.inputStyle} ${RADIUS_CONTROL} h-9 w-full border px-3 text-xs`} value={routeKunn?.Id ?? ''}
+              disabled={!scheduleCustomerReady || portfolio.customerLoading || contracts.length === 0}
+              onChange={event => selectSchedule(event.target.value ? Number(event.target.value) : null)}>
+              <option value="">Chọn KUNN</option>
+              {scheduleCustomerReady && contracts.map(c => <option key={c.Id} value={c.Id}>{c.ContractNumber}</option>)}
+            </select>
+          </label>
+          {selectedCustomerId === null && <p className="text-xs text-ink-muted">Chọn khách hàng vay để xem lịch trả nợ.</p>}
+          {(portfolio.customerLoading || (selectedCustomerId !== null && customerDirectory.loading)) && <p role="status" className="text-xs text-ink-muted">Đang tải danh sách KUNN…</p>}
+          {portfolio.loadError && <p role="alert" className="text-xs text-neg">{portfolio.loadError}</p>}
+          {scheduleCustomerReady && !portfolio.customerLoading && !portfolio.loadError && deepKunnId !== null && !routeKunn &&
+            <p className="text-xs text-ink-muted">Không tìm thấy KUNN cho khách hàng này.</p>}
+          {scheduleCustomerReady && !portfolio.customerLoading && !portfolio.loadError && deepKunnId === null && contracts.length === 0 &&
+            <p className="text-xs text-ink-muted">Khách hàng chưa có KUNN.</p>}
+        </div>
+      )}
+      {mainTab === 'schedule' && scheduleContract && (
         <Suspense fallback={<ComponentFallback />}>
           <ScheduleTab
             loading={portfolio.scheduleLoading}
             error={portfolio.scheduleError}
-            selectedContract={selectedContract}
+            selectedContract={scheduleContract}
             schedules={schedules}
             openPaymentModal={paymentModalProps.open}
             onQuickSettleAll={paymentModalProps.quickSettleAllDue}
-            onOpenEarlySettlement={() => multiSettlementProps.open(selectedContract?.Id)}
+            onOpenEarlySettlement={() => multiSettlementProps.open(scheduleContract.Id)}
           />
         </Suspense>
       )}

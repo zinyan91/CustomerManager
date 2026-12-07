@@ -18,6 +18,8 @@ vi.mock('../../lib/api', () => ({
     { Id: 56, FullName: 'Khách gửi mẫu', CifKh: '000000056' },
     { Id: 57, FullName: 'Khách vay thứ hai', CifKh: '000000057' },
   ],
+  fetchContractsByCustomerAPI: async () => [],
+  fetchCreditContractsByCustomerAPI: async (id: number) => id === 55 ? [{ HdtdNumber: 'HDTD-MAU-55' }] : [],
 }));
 vi.mock('../../lib/api/customerClassificationApi', () => ({
   fetchCustomerClassificationAPI: async () => new Map([[55, { HasLoan: true }], [56, { HasDeposit: true }], [57, { HasLoan: true }]]),
@@ -94,23 +96,31 @@ describe('workspace shell navigation', () => {
       </MemoryRouter>,
     );
     const loans = screen.getByRole('tab', { name: 'Quản lý khoản vay' });
-    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Hợp đồng tín dụng', 'Quản lý khoản vay']);
+    const schedule = screen.getByRole('tab', { name: 'Lịch trả nợ KUNN' });
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Hợp đồng tín dụng', 'Quản lý khoản vay', 'Lịch trả nợ KUNN']);
     const contracts = screen.getByRole('tab', { name: 'Hợp đồng tín dụng' });
     const picker = await within(screen.getByTestId('thanh-ngu-canh')).findByRole('button', { name: 'Chọn KH vay' });
-    expect(picker.textContent).toContain('Khách vay mẫu');
+    expect(picker.textContent).toBe('Khách vay mẫu');
+    const cif = screen.getByRole<HTMLInputElement>('textbox', { name: 'CIF KH' });
+    expect(cif.value).toBe('000000055');
+    expect(cif.readOnly).toBe(true);
+    expect(schedule.getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('tabpanel').textContent).toBe('Lịch trả nợ');
-    fireEvent.keyDown(loans, { key: 'ArrowRight' });
+    fireEvent.keyDown(schedule, { key: 'ArrowRight' });
     expect(contracts.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(contracts);
     expect(screen.getByRole('tabpanel').textContent).toBe('Danh sách hợp đồng');
     fireEvent.click(loans);
     expect(screen.getByRole('tabpanel').textContent).toBe('Danh sách khoản vay');
-    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn KH vay' }));
     expect(await screen.findByRole('button', { name: /Khách vay thứ hai/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Khách gửi mẫu/ })).toBeNull();
     expect(screen.queryByText('Hiện tất cả KH')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Khách vay thứ hai/ }));
-    expect(picker.textContent).toContain('Khách vay thứ hai');
+    expect(screen.getByRole('button', { name: 'Chọn KH vay' }).textContent).toBe('Khách vay thứ hai');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Số HĐTD' }), { target: { value: 'HDTD-MAU-55' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tìm kiếm' }));
+    expect(await screen.findByDisplayValue('000000055')).toBeTruthy();
   });
 
   it('excludes administration and settings from rail/sidebar while CommandPalette keeps admin search', () => {

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const STORAGE_KEY = 'cm_kqkd_hidden_columns';
+const CHANGE_EVENT = 'business-result-columns-changed';
 
 function readHiddenColumns(): Set<string> {
   try {
@@ -15,6 +16,19 @@ function readHiddenColumns(): Set<string> {
 export function useBusinessResultColumnVisibility() {
   const [hiddenColumns, setHiddenColumns] = useState(readHiddenColumns);
 
+  useEffect(() => {
+    const onChange = (event: Event) => setHiddenColumns((event as CustomEvent<Set<string>>).detail);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY || event.key === null) setHiddenColumns(readHiddenColumns());
+    };
+    window.addEventListener(CHANGE_EVENT, onChange);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(CHANGE_EVENT, onChange);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
   const save = (next: Set<string>) => {
     setHiddenColumns(next);
     try {
@@ -22,6 +36,7 @@ export function useBusinessResultColumnVisibility() {
     } catch {
       // Giữ lựa chọn trong phiên khi trình duyệt chặn bộ nhớ.
     }
+    window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: next }));
   };
 
   return {

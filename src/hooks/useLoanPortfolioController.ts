@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { useSearchParams, useParams } from 'react-router';
+import { useSearchParams, useParams, useNavigate } from 'react-router';
 import {
   saveContractAPI, deleteContractAPI,
   bulkSaveRepaymentSchedulesAPI, deleteRepaymentSchedulesByContractAPI,
@@ -22,7 +22,7 @@ import { useConfirm } from '../context/ConfirmContext';
 import { checkKunnAgainstContract, resolveMasterHdtdNumber, isKunnSettled, isKunnOfClosedHdtd, hdtdEffectiveDatesOf, summarizeCreditContracts, totalsOfCreditContracts, computeRemainingTenorMonths } from '../lib/creditContract';
 import { checkKunnTenor, getLoanProductRule } from '../lib/loanProductRules';
 import { useSelectedCustomerId, useCustomerNavigate } from './useSelectedCustomerId';
-import { parseNumericId } from '../lib/customerRoutes';
+import { kunnSchedulePath, loanSchedulePath, parseNumericId } from '../lib/customerRoutes';
 import { checkCollateralCapacity, computeLimitGroups, findLimitGroupFor, parseCollateralIds } from '../lib/creditLimit';
 import type { LoanContract, CreditContract, RateAdjustmentHistoryItem } from '../types';
 import { usePaymentModal } from './usePaymentModal';
@@ -38,6 +38,7 @@ import { contractsForHdtd, masterHdtdFilterKey } from '../lib/portfolioFilters';
 export function useLoanPortfolioController() {
   const selectedCustomerId = useSelectedCustomerId();
   const setSelectedCustomerId = useCustomerNavigate();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawDisburse = searchParams.get('disburse');
   const disburseCreditContractId = parseNumericId(rawDisburse);
@@ -51,7 +52,9 @@ export function useLoanPortfolioController() {
     setTimeout(() => setNotification(null), 5000);
   }, []);
 
-  const [mainTab, setMainTab] = useState<'kunn' | 'schedule'>('kunn');
+  const [localTab, setMainTab] = useState<'kunn' | 'schedule'>('kunn');
+  const scheduleRoute = deepKunnId !== null || searchParams.get('tab') === 'schedule';
+  const mainTab = scheduleRoute ? 'schedule' : localTab;
   const [daApDeepKunnFor, setDaApDeepKunnFor] = useState<number | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [selectedMasterFilter, setSelectedMasterFilter] = useState<string>('ALL');
@@ -132,21 +135,29 @@ export function useLoanPortfolioController() {
     foundCustomer, creditContracts, contracts, setContracts, collaterals, cards,
     selectedContract, setSelectedContract, schedules, setSchedules,
     allSchedulesMap, setAllSchedulesMap,
-    search: handleSearch, selectContract: handleSelectContract,
+    search: handleSearch, selectContract: handleSelectContract, reloadContractSchedules,
   } = portfolio;
 
   useEffect(() => {
-    if (deepKunnId === null) {
+    if (deepKunnId === null || foundCustomer?.Id !== selectedCustomerId) {
       if (daApDeepKunnFor !== null) setDaApDeepKunnFor(null);
       return;
     }
     if (daApDeepKunnFor === deepKunnId) return;
-    const k = portfolio.contracts.find(c => c.Id === deepKunnId);
+    const k = contracts.find(c => c.Id === deepKunnId);
     if (!k) return;
     setDaApDeepKunnFor(deepKunnId);
-    portfolio.openContract(k);
-    setMainTab('schedule');
-  }, [deepKunnId, daApDeepKunnFor, portfolio.contracts, portfolio.openContract]);
+    void reloadContractSchedules(k);
+  }, [deepKunnId, daApDeepKunnFor, selectedCustomerId, foundCustomer, contracts, reloadContractSchedules]);
+
+  const selectSchedule = (id: number | null) => {
+    if (selectedCustomerId === null) return;
+    navigate(id === null ? loanSchedulePath(selectedCustomerId) : kunnSchedulePath(selectedCustomerId, id));
+  };
+  const scheduleCustomerReady = selectedCustomerId !== null && foundCustomer?.Id === selectedCustomerId;
+  const scheduleContract = scheduleRoute
+    ? scheduleCustomerReady && selectedContract?.Id === deepKunnId ? selectedContract : null
+    : selectedContract;
 
   const paymentModalProps = usePaymentModal({
     selectedContract,
@@ -874,6 +885,11 @@ export function useLoanPortfolioController() {
     loading,
     mainTab,
     setMainTab,
+    scheduleRoute,
+    selectSchedule,
+    deepKunnId,
+    scheduleCustomerReady,
+    scheduleContract,
     showForm,
     setShowForm,
     selectedMasterFilter,

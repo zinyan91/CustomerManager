@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
-import type { Customer, LoanContract, CreditContract } from '../../types';
+import type { Customer, LoanContract, CreditContract, RepaymentSchedule } from '../../types';
 
 vi.mock('../../lib/api/customerClassificationApi', () => ({
   fetchCustomerClassificationAPI: async (ids: number[]) => new Map(ids.map(id => [id, { HasLoan: true }])),
@@ -50,7 +50,7 @@ vi.mock('../../lib/api', () => ({
   fetchCollateralsByCustomerAPI: vi.fn(async () => []),
   fetchCreditContractsByCustomerAPI: vi.fn(async () => [hdtd, { ...hdtd, Id: 11, HdtdNumber: 'HDTD-B' }, { ...hdtd, Id: 12, HdtdNumber: 'HDTD-EMPTY' }]),
   fetchCardContractsByCustomerAPI: vi.fn(async () => []),
-  fetchRepaymentSchedulesAPI: vi.fn(async () => []),
+  fetchRepaymentSchedulesAPI: vi.fn(async (): Promise<RepaymentSchedule[]> => []),
   saveContractAPI: vi.fn(),
   deleteContractAPI: vi.fn(),
   bulkSaveRepaymentSchedulesAPI: vi.fn(),
@@ -60,6 +60,10 @@ vi.mock('../../lib/api', () => ({
 import { LoanPortfolioView } from '../views/LoanPortfolioView';
 import { ThemeProvider } from '../../context/ThemeContext';
 import { LanguageProvider } from '../../context/LanguageContext';
+import { LoanWorkspaceLayout } from '../views/LoanWorkspaceLayout';
+
+vi.mock('../../context/ModulesContext', () => ({ useModules: () => ({ allowed: ['credit'] }) }));
+vi.mock('../../hooks/useCustomerContext', () => ({ useCustomerContext: () => ({ customer: null, summary: null, loading: false, error: null }) }));
 
 function dungLen(customerId?: number) {
   const duongDan = customerId ? `/customers/${customerId}/loans` : '/loans';
@@ -92,6 +96,28 @@ afterEach(() => {
 });
 
 describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
+  it('mở tab lịch trước khi chọn KUNN và đổi giữa KUNN có lịch và chưa có lịch', async () => {
+    const api = await import('../../lib/api');
+    vi.mocked(api.fetchRepaymentSchedulesAPI).mockImplementation(async id => id === 1047 ? [{
+      Id: 80, ContractId: 1047, PeriodNumber: 1, DueDate: '2026-06-15',
+      PrincipalAmount: 10_000_000, InterestAmount: 500_000, IsPaid: false,
+    } as RepaymentSchedule] : []);
+    onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockImplementation(async () => []); });
+    render(<MemoryRouter initialEntries={['/customers/1/loans']}>
+      <ThemeProvider><LanguageProvider><Routes><Route element={<LoanWorkspaceLayout />}>
+        <Route path="/customers/:customerId/loans" element={<LoanPortfolioView />} />
+        <Route path="/customers/:customerId/loans/:kunnId/schedule" element={<LoanPortfolioView />} />
+      </Route></Routes></LanguageProvider></ThemeProvider>
+    </MemoryRouter>);
+    fireEvent.click(screen.getByRole('tab', { name: 'Lịch trả nợ KUNN' }));
+    await screen.findByRole('option', { name: '2002/HĐTD/9632203/GNN-01' });
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'KUNN' }).value).toBe('');
+    fireEvent.change(screen.getByRole('combobox', { name: 'KUNN' }), { target: { value: '1047' } });
+    expect(await screen.findByText('15/06/2026')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'KUNN' }), { target: { value: '1048' } });
+    expect(screen.queryByText('15/06/2026')).toBeNull();
+    expect(await screen.findByText('KUNN này chưa có lịch trả nợ.')).toBeTruthy();
+  });
   it('nhận cờ không có TSBĐ từ HĐTD khi mở form KUNN', async () => {
     const api = await import('../../lib/api');
     vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([

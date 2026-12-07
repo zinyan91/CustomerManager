@@ -18,12 +18,13 @@ import { DisbursementReportWorkspace } from '../reports/DisbursementReportWorksp
 import { useAuth } from '../../context/AuthContext';
 import { can } from '../../lib/permissions';
 import { LoadingState } from '../ui/FeedbackStates';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../ui/Dialog';
 
 const LoanTrackingWorkspace = lazy(() => import('../reports/LoanTrackingWorkspace').then(module => ({ default: module.LoanTrackingWorkspace })));
 
-type ReportTab = 'alerts' | 'portfolio' | 'summary' | 'debt' | 'disbursement' | 'kqkd' | 'loan-tracking';
+type ReportTab = 'alerts' | 'portfolio' | 'debt' | 'disbursement' | 'kqkd' | 'loan-tracking';
 
-type MainTab = Exclude<ReportTab, 'portfolio' | 'summary'>;
+type MainTab = Exclude<ReportTab, 'portfolio'>;
 
 const TABS: WorkspaceTab<MainTab>[] = [
   { id: 'kqkd', label: 'Báo cáo nhanh kinh doanh' },
@@ -39,45 +40,55 @@ function BusinessResultTab() {
   return <BusinessResultWorkspace ctrl={ctrl} />;
 }
 
-export function ReportCenterView({ contextual = false }: { contextual?: boolean }) {
+export function ReportCenterView() {
   const { role } = useAuth();
   const tabs = can(role, 'report.editAll') ? TABS : TABS.filter(item => item.id !== 'loan-tracking');
   const [params, setParams] = useSearchParams();
-  const [current, setCurrent] = useState<ReportTab>('kqkd');
   const requested = params.get('tab');
-  const tab = contextual ? current : requested === 'portfolio' || requested === 'summary'
-    ? requested : tabs.find(t => t.id === requested)?.id ?? 'kqkd';
-  const activeTab = tab === 'summary' || tab === 'portfolio' ? 'debt' : tab;
-  const idPrefix = contextual ? 'report-dialog' : 'report';
+  const tab = requested === 'portfolio' ? 'portfolio' : requested === 'summary' ? 'debt'
+    : tabs.find(t => t.id === requested)?.id ?? 'kqkd';
+  const activeTab = tab === 'portfolio' ? 'debt' : tab;
+  const summaryOpen = activeTab === 'debt' && (requested === 'summary' || params.get('summary') === '1');
+  const idPrefix = 'report';
   const [kqkdOpened, setKqkdOpened] = useState(tab === 'kqkd');
   const selectTab = (next: ReportTab) => {
     if (next === 'kqkd') setKqkdOpened(true);
-    if (contextual) setCurrent(next);
-    else setParams({ tab: next }, { replace: true });
+    setParams({ tab: next }, { replace: true });
   };
-  const requestedAlert = contextual ? null : params.get('alert');
+  const toggleSummary = (open: boolean) => {
+    const next = new URLSearchParams(params);
+    if (open) next.set('summary', '1');
+    else {
+      next.delete('summary');
+      if (requested === 'summary') next.set('tab', 'debt');
+    }
+    setParams(next, { replace: true });
+  };
+  const requestedAlert = params.get('alert');
   const alerts = useAlertReports(requestedAlert === 'credit' || requestedAlert === 'kunn' || requestedAlert === 'collateral' ? requestedAlert : 'due');
   const summary = useReportCenterController();
   const portfolio = useLoanPortfolio(alerts);
   const debt = useDebtReport();
   const disbursement = useDisbursementReport();
   return (
+    <Dialog open={summaryOpen} onOpenChange={toggleSummary}>
     <div data-workspace-page className="text-xs min-w-0 bg-panel font-app pb-8">
-      {!contextual && <WorkspacePageHeader title="Trung tâm báo cáo" icon={BarChart3} />}
+      <WorkspacePageHeader title="Trung tâm báo cáo" icon={BarChart3} />
       <WorkspaceTabs tabs={tabs} active={activeTab} onSelect={selectTab} label="Nhóm báo cáo" idPrefix={idPrefix} />
       {tab !== 'kqkd' && (
         <div role="tabpanel" id={`${idPrefix}-panel-${activeTab}`} aria-labelledby={`${idPrefix}-tab-${activeTab}`}>
           {activeTab === 'debt' && <div className="flex flex-wrap gap-2 border-b border-line px-4 py-2">
-            {([{ id: 'debt', label: 'Báo cáo nợ' }, { id: 'portfolio', label: 'Danh mục đang vay' },
-              { id: 'summary', label: 'Danh mục & tổng hợp' }] as const).map(item =>
+            {([{ id: 'debt', label: 'Báo cáo nợ' }, { id: 'portfolio', label: 'Danh mục đang vay' }] as const).map(item =>
               <button key={item.id} type="button" aria-pressed={tab === item.id}
                 className="rounded-md border border-line px-3 py-1.5 aria-pressed:bg-accent-soft aria-pressed:text-accent"
                 onClick={() => selectTab(item.id)}>{item.label}</button>)}
+            <DialogTrigger asChild>
+              <button type="button" className="rounded-md border border-line px-3 py-1.5 hover:bg-surface">Danh mục &amp; tổng hợp</button>
+            </DialogTrigger>
           </div>}
           {tab === 'alerts' && <AlertReportWorkspace ctrl={alerts} />}
           {tab === 'portfolio' && <LoanPortfolioWorkspace ctrl={portfolio} />}
-          {tab === 'summary' && <ReportSummaryWorkspace ctrl={summary} />}
-          {tab === 'debt' && <DebtReportWorkspace ctrl={debt} requestedPeriod={contextual ? null : params.get('period')} />}
+          {tab === 'debt' && <DebtReportWorkspace ctrl={debt} requestedPeriod={params.get('period')} />}
           {tab === 'disbursement' && <DisbursementReportWorkspace ctrl={disbursement} />}
           {tab === 'loan-tracking' && <Suspense fallback={<LoadingState />}><LoanTrackingWorkspace /></Suspense>}
         </div>
@@ -88,5 +99,10 @@ export function ReportCenterView({ contextual = false }: { contextual?: boolean 
         </div>
       )}
     </div>
+    <DialogContent size="full" aria-describedby={undefined} className="max-h-[90dvh] w-[calc(100%-1rem)] sm:max-w-4xl">
+      <DialogHeader className="pr-12"><DialogTitle>Danh mục &amp; tổng hợp</DialogTitle></DialogHeader>
+      <div className="min-h-0 overflow-auto overscroll-contain"><ReportSummaryWorkspace ctrl={summary} /></div>
+    </DialogContent>
+    </Dialog>
   );
 }

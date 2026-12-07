@@ -1,27 +1,27 @@
 import { TABLE_CELL, TABLE_HEAD } from '../../lib/uiClasses';
 import { fmtDate, fmtNumber, fmtRate } from '../../lib/utils';
-import type { Customer, SavingsBook } from '../../types';
-import type { SavingsPortfolioRow } from '../../lib/savingsPortfolio';
+import type { SavingsBook } from '../../types';
+import type { SavingsReportRow } from '../../lib/savingsPortfolioReport';
 
 interface Props {
-  rows: SavingsPortfolioRow[];
-  customers: Customer[];
+  rows: SavingsReportRow[];
+  total: number;
   period: string | null;
   selectedId: number | null;
   onSelect: (book: SavingsBook) => void;
 }
 
-export function SavingsBookTable({ rows, customers, period, selectedId, onSelect }: Props) {
-  const names = new Map(customers.map(customer => [customer.Id, customer.FullName]));
-  const total = rows.reduce((sum, row) => row.manualBook?.IsClosed ? sum : sum + (row.balanceVnd ?? 0), 0);
+export function SavingsBookTable({ rows, total, period, selectedId, onSelect }: Props) {
   return (
     <div className="min-w-0 overflow-x-auto">
-      <table aria-label="Sổ tiết kiệm" className="w-full min-w-[620px] whitespace-nowrap text-xs">
+      <table aria-label="Sổ tiết kiệm" className="w-full min-w-[790px] whitespace-nowrap text-xs">
         {period && <caption className="border-b border-line px-4 py-2 text-left text-ink-muted">Kỳ số dư {fmtDate(period)}</caption>}
         <thead>
           <tr className={TABLE_HEAD}>
             <th scope="col" className={`${TABLE_CELL} text-left`}>Số sổ / Số tài khoản</th>
+            <th scope="col" className={`${TABLE_CELL} text-left`}>CIF KH</th>
             <th scope="col" className={`${TABLE_CELL} text-left`}>Khách hàng</th>
+            <th scope="col" className={`${TABLE_CELL} text-left`}>Cán bộ quản lý</th>
             <th scope="col" className={`${TABLE_CELL} text-left`}>Ngày mở</th>
             <th scope="col" className={`${TABLE_CELL} text-left`}>Ngày đáo hạn</th>
             <th scope="col" className={`${TABLE_CELL} text-right`}>Lãi suất</th>
@@ -39,7 +39,12 @@ export function SavingsBookTable({ rows, customers, period, selectedId, onSelect
                 {row.coreNumber && row.coreNumber !== row.number && <div className="text-ink-muted">TCBS {row.coreNumber}</div>}
                 {book?.IsClosed && <div className="text-ink-muted">Đã tất toán</div>}
               </th>
-              <td className={TABLE_CELL}>{names.get(row.customerId) ?? '—'}</td>
+              <td className={`${TABLE_CELL} tabular-nums`}>{row.cif || '—'}</td>
+              <td className={TABLE_CELL}>{row.customerName || '—'}</td>
+              <td className={TABLE_CELL}>
+                {row.officerName}
+                {row.officerCode && <div className="text-ink-muted tabular-nums">{row.officerCode}</div>}
+              </td>
               <td className={TABLE_CELL}>{fmtDate(row.openDate)}</td>
               <td className={TABLE_CELL}>{fmtDate(row.maturityDate)}</td>
               <td className={`${TABLE_CELL} text-right tabular-nums`}>{row.rate === null ? '—' : fmtRate(row.rate)}</td>
@@ -48,7 +53,7 @@ export function SavingsBookTable({ rows, customers, period, selectedId, onSelect
             </tr>;
           })}
           <tr className="border-t border-line font-semibold">
-            <th scope="row" colSpan={5} className={`${TABLE_CELL} text-left`}>Tổng còn hiệu lực</th>
+            <th scope="row" colSpan={7} className={`${TABLE_CELL} text-left`}>Tổng còn hiệu lực</th>
             <td className={`${TABLE_CELL} text-right tabular-nums`}>{fmtNumber(total)}</td>
           </tr>
         </tbody>

@@ -2,8 +2,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import { SAMPLE } from '../../lib/__tests__/fixtures/savingsPledgeSample';
+import * as XLSX from 'xlsx';
 
 const m = vi.hoisted(() => ({ customerId: 1 as number | null, books: vi.fn(), loans: vi.fn(), record: vi.fn(), deposits: vi.fn() }));
+const download = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/xlsExport', () => ({ downloadBytes: download }));
+vi.mock('../../lib/api/loanOfficerApi', () => ({ fetchLoanOfficersAPI: async () => ({ 123: 'Cán bộ A', 456: 'Cán bộ B' }) }));
 
 vi.mock('../../lib/api/customerClassificationApi', () => ({
   fetchCustomerClassificationAPI: async () => new Map([[1, { HasDeposit: true }]]),
@@ -17,8 +21,8 @@ vi.mock('../../hooks/useSelectedCustomerId', () => ({
 vi.mock('../../hooks/useCurrentDate', () => ({ useCurrentDate: () => '2026-10-27' }));
 vi.mock('../../lib/api', () => ({
   fetchCustomersAPI: async () => [
-    { Id: 1, FullName: 'Trần Thị Minh Hạnh', CifKh: '1002345678' },
-    { Id: 2, FullName: 'Khách chỉ vay', CifKh: '2003456789' },
+    { Id: 1, FullName: 'Trần Thị Minh Hạnh', CifKh: '001234567', ManagerCif: '000000123', OfficerCode: '456' },
+    { Id: 2, FullName: 'Khách chỉ vay', CifKh: '2003456789', ManagerCif: '456' },
   ],
   fetchSavingsBooksByCustomerAPI: m.books,
   fetchAllSavingsBooksAPI: m.books,
@@ -34,6 +38,7 @@ afterEach(cleanup);
 
 beforeEach(() => {
   m.customerId = 1;
+  download.mockClear();
   m.books.mockReset().mockResolvedValue(SAMPLE.books);
   m.loans.mockReset().mockResolvedValue({ loans: SAMPLE.loans, links: SAMPLE.links, repayments: [] });
   m.record.mockReset().mockResolvedValue(1);
@@ -73,6 +78,42 @@ describe('SavingsPledgeView', () => {
     await renderLoaded();
     expect(screen.getByRole('tab', { name: 'Sổ tiết kiệm (3)' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Khoản vay cầm cố (2)' })).toBeTruthy();
+  });
+
+  it('tìm theo tên, CIF, số TCBS và xuất mọi dòng của cán bộ đã chọn', async () => {
+    m.customerId = null;
+    m.books.mockResolvedValue([]);
+    const reportRow = { CustomerId: 1, Account: '', CoreAccount: '', BalanceVnd: 200,
+      InterestPercent: 5.5, OpenDate: '2026-11-06', MaturityDate: '2027-01-06' };
+    m.deposits.mockResolvedValue({ period: '2026-12-06', accounts: [
+      ...Array.from({ length: 51 }, (_, i) => ({ ...reportRow, Account: `000000001${String(i).padStart(3, '0')}`, CoreAccount: `000091${i}` })),
+      { ...reportRow, CustomerId: 2, Account: '000000000001', CoreAccount: '000000000001' },
+    ] });
+    render(<SavingsPledgeView />);
+    const search = await screen.findByRole('searchbox', { name: 'Tìm tên KH, CIF hoặc số tài khoản' });
+    const manager = screen.getByRole('combobox', { name: 'Cán bộ quản lý' });
+    await screen.findByRole('option', { name: /Cán bộ A.*51/ });
+    fireEvent.change(search, { target: { value: 'tran thi minh hanh' } });
+    expect(screen.queryByText('000000000001')).toBeNull();
+    fireEvent.change(search, { target: { value: '1234567' } });
+    expect(screen.getByText('1–50 / 51')).toBeTruthy();
+    fireEvent.change(search, { target: { value: '00009150' } });
+    expect(screen.getByText('000000001050')).toBeTruthy();
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.change(manager, { target: { value: '123' } });
+    expect(screen.queryByText('000000000001')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Xuất Excel' }));
+    expect(download).toHaveBeenCalledOnce();
+    const [bytes, filename] = download.mock.calls[0];
+    expect(filename).toBe('So-tiet-kiem-2026-12-06.xlsx');
+    const workbook = XLSX.read(bytes, { type: 'array' });
+    const detail = workbook.Sheets['Sổ tiết kiệm'];
+    expect(detail.A2).toMatchObject({ t: 's', v: '000000001000' });
+    expect(detail.C2).toMatchObject({ t: 's', v: '001234567' });
+    expect(detail.A52).toMatchObject({ t: 's', v: '000000001050' });
+    expect(detail.I2.v).toBe(0.055);
+    expect(detail.J53.v).toBe(10_200);
+    expect(workbook.Sheets['Theo cán bộ'].C2.v).toBe(51);
   });
 
   it('bam dong thi khung chi tiet doi theo', async () => {
@@ -117,7 +158,7 @@ describe('SavingsPledgeView', () => {
   it('hiện các cột ngày mở, đáo hạn, lãi suất và số tiền VNĐ', async () => {
     await renderLoaded();
     expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual([
-      'Số sổ / Số tài khoản', 'Khách hàng', 'Ngày mở', 'Ngày đáo hạn', 'Lãi suất', 'Số tiền (VNĐ)',
+      'Số sổ / Số tài khoản', 'CIF KH', 'Khách hàng', 'Cán bộ quản lý', 'Ngày mở', 'Ngày đáo hạn', 'Lãi suất', 'Số tiền (VNĐ)',
     ]);
   });
 

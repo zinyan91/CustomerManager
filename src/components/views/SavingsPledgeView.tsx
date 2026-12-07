@@ -7,7 +7,7 @@ import { Toast } from '../Toast';
 import { fmtDate, fmtNumber } from '../../lib/utils';
 import { useSavingsPledgeController, type SavingsPledgeTab } from '../../hooks/useSavingsPledgeController';
 import { SavingsPledgeKpis, type KpiItem } from '../savingsPledge/SavingsPledgeKpis';
-import { SavingsBookTable } from '../savingsPledge/SavingsBookTable';
+import { SavingsPortfolioWorkspace } from '../savingsPledge/SavingsPortfolioWorkspace';
 import { SavingsBookDetail } from '../savingsPledge/SavingsBookDetail';
 import { PledgeLoanTable } from '../savingsPledge/PledgeLoanTable';
 import { PledgeLoanDetail } from '../savingsPledge/PledgeLoanDetail';
@@ -63,7 +63,7 @@ export function SavingsPledgeView() {
               </div>
             ) : (
               <div data-workspace-panel className={`bg-panel grid grid-cols-1 ${c.bookDetail ? 'xl:grid-cols-[minmax(0,1fr)_380px]' : ''}`}>
-                <SavingsBookTable rows={c.portfolio.rows} customers={c.directory.customers} period={c.portfolio.period}
+                <SavingsPortfolioWorkspace rows={c.portfolio.rows} customers={c.directory.customers} period={c.portfolio.period}
                   selectedId={c.bookDetail?.book.Id ?? null} onSelect={c.selectBook} />
                 {c.bookDetail && !c.loading && (
                   <div className="border-t xl:border-t-0 xl:border-l border-line">

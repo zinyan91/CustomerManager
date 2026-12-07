@@ -1,0 +1,139 @@
+import * as XLSX from 'xlsx';
+import { normalizeHeader, toIsoDate } from '../debtReport/parseWorkbook';
+import { normalizeCif } from '../loanTracking/management';
+import { CARD_FEE_PROFILES } from '../cardFeeProfiles';
+
+type Event = { id: string; day: string };
+export type KqkdImportFile =
+  | { kind: 'debt'; total: number }
+  | { kind: 'deposit'; term: number; casa: number; day: string }
+  | { kind: 'customers'; events: Event[] }
+  | { kind: 'cards'; events: Event[]; unknownPlans: string[] };
+
+const creditPlans = new Set(CARD_FEE_PROFILES.map(profile => profile.productMan.split(' - ')[0]));
+const termProducts = new Set(['FIXDEP', 'FIXDEPJ']);
+export const importDateLabel = (day: string) => day.split('-').reverse().join('/');
+
+export function readImportDate(value: unknown): string | null {
+  const compact = /^(20\d{2})(\d{2})(\d{2})$/.exec(String(value ?? '').trim());
+  const iso = compact ? compact.slice(1).join('-') : toIsoDate(value);
+  if (!iso || !/^20\d{2}-\d{2}-\d{2}$/.test(iso)) return null;
+  const day = new Date(`${iso}T00:00:00Z`);
+  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === iso ? iso : null;
+}
+
+function text(value: unknown): string {
+  return String(value ?? '').trim().replace(/^="([^"]*)"$/, '$1').trim();
+}
+
+function readMoney(value: unknown): number {
+  const raw = text(value);
+  if (raw === '' || raw === '-') return 0;
+  if (!/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(raw)) {
+    throw new Error('Số dư không hợp lệ.');
+  }
+  const amount = Number(raw.replaceAll(',', ''));
+  if (!Number.isFinite(amount)) throw new Error('Số dư không hợp lệ.');
+  return amount;
+}
+
+function readDay(value: unknown) {
+  const result = readImportDate(typeof value === 'number' ? value : text(value));
+  if (!result) throw new Error('Thiếu ngày hoặc ngày không hợp lệ.');
+  return result;
+}
+
+function csvText(buffer: Uint8Array): string {
+  if (buffer[0] === 0xff && buffer[1] === 0xfe) return new TextDecoder('utf-16le').decode(buffer);
+  if (buffer[0] === 0xfe && buffer[1] === 0xff) return new TextDecoder('utf-16be').decode(buffer);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch {
+    return new TextDecoder('windows-1258').decode(buffer);
+  }
+}
+
+function typedBook(buffer: Uint8Array, name: string) {
+  if (!/\.csv$/i.test(name)) return XLSX.read(buffer, { type: 'array' });
+  const csv = csvText(buffer);
+  const first = csv.split(/\r?\n/, 1)[0];
+  const FS = first.includes('\t') ? '\t' : first.includes(';') ? ';' : ',';
+  return XLSX.read(csv, { type: 'string', raw: true, FS });
+}
+
+function getKind(headers: string[]) {
+  if (headers.includes('PRODUC PLAN') && headers.includes('APPROVED DATE')) return 'cards';
+  if (headers.includes('OPENDDATE') && headers.some(h => /^MA KHACH HANG$|^MA KH$|^CIF$/.test(h))) return 'customers';
+  if (headers.includes('LOAI SAN PHAM') && headers.includes('SO DU QUY DOI') && headers.includes('NGAY BAO CAO')) return 'deposit';
+  if (headers.includes('SODUQUYDOI')) return 'debt';
+  return null;
+}
+
+export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFile {
+  const book = typedBook(buffer, name);
+  const recognized = book.SheetNames.flatMap(sheet => {
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[sheet], { header: 1, raw: true, defval: '', blankrows: true });
+    const index = rows.slice(0, 15).findIndex(row => getKind(row.map(normalizeHeader)));
+    return index < 0 ? [] : [{ index, rows, headers: rows[index].map(normalizeHeader) }];
+  });
+  if (recognized.length !== 1) throw new Error(`${name}: cần đúng một bảng Dư nợ, Huy động, SLKH hoặc Thẻ.`);
+  const [{ index, rows, headers }] = recognized;
+  const kind = getKind(headers)!;
+  const get = (row: unknown[], ...keys: string[]) => row[headers.findIndex(header => keys.includes(header))];
+  let total = 0;
+  let term = 0;
+  let casa = 0;
+  const days = new Set<string>();
+  const events: Event[] = [];
+  const unknownPlans = new Set<string>();
+
+  rows.slice(index + 1).forEach((row, offset) => {
+    if (!row.some(value => text(value))) return;
+    try {
+      switch (kind) {
+        case 'debt':
+          total += readMoney(get(row, 'SODUQUYDOI'));
+          break;
+        case 'deposit': {
+          const product = text(get(row, 'LOAI SAN PHAM')).toUpperCase();
+          if (!product) throw new Error('Thiếu loại sản phẩm.');
+          const balance = readMoney(get(row, 'SO DU QUY DOI'));
+          days.add(readDay(get(row, 'NGAY BAO CAO')));
+          if (termProducts.has(product)) term += balance;
+          else casa += balance;
+          break;
+        }
+        case 'customers': {
+          const id = normalizeCif(text(get(row, 'MA KHACH HANG', 'MA KH', 'CIF')));
+          if (!id) throw new Error('Thiếu CIF.');
+          events.push({ id, day: readDay(get(row, 'OPENDDATE')) });
+          break;
+        }
+        case 'cards': {
+          const plan = text(get(row, 'PRODUC PLAN')).toUpperCase();
+          if (!creditPlans.has(plan)) {
+            unknownPlans.add(plan || '(trống)');
+            break;
+          }
+          const id = text(get(row, 'CARD ID')) || text(get(row, 'CARD NO'));
+          if (!id) throw new Error('Thiếu mã thẻ.');
+          events.push({ id, day: readDay(get(row, 'APPROVED DATE')) });
+          break;
+        }
+      }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`${name}, dòng ${index + offset + 2}: ${detail}`);
+    }
+  });
+
+  switch (kind) {
+    case 'debt': return { kind, total };
+    case 'deposit': {
+      if (days.size !== 1) throw new Error(`${name}: cần đúng một ngày báo cáo huy động.`);
+      return { kind, term, casa, day: [...days][0] };
+    }
+    case 'customers': return { kind, events };
+    case 'cards': return { kind, events, unknownPlans: [...unknownPlans].sort() };
+  }
+}

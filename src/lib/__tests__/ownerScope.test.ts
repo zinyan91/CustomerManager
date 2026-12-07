@@ -4,7 +4,6 @@ import {
   SCOPE_UNASSIGNED,
   scopeFromId,
   scopeToId,
-  scopeStorageKey,
   resolveScopeId,
   applyOwnerScope,
   customerEmbed,
@@ -26,10 +25,6 @@ describe('scopeFromId / scopeToId', () => {
     expect(scopeToId({ kind: 'user', userId: 'u-1' })).toBe('u-1');
   });
 
-  it('khóa lưu trữ theo từng user', () => {
-    expect(scopeStorageKey('abc')).toBe('cm_scope_v2:abc');
-    expect(scopeStorageKey('abc')).not.toBe(scopeStorageKey('xyz'));
-  });
 });
 
 describe('resolveScopeId', () => {
@@ -41,8 +36,8 @@ describe('resolveScopeId', () => {
     expect(resolveScopeId({ ...base, canSwitch: false, requestedId: 'all' })).toBe('me');
   });
 
-  it('admin chưa chọn gì: mặc định là tài khoản của chính mình', () => {
-    expect(resolveScopeId({ ...base, requestedId: null })).toBe('me');
+  it('admin chưa chọn gì thì thấy tất cả', () => {
+    expect(resolveScopeId({ ...base, requestedId: null })).toBe('all');
   });
 
   it('admin chọn tài khoản hợp lệ thì giữ nguyên', () => {
@@ -55,8 +50,8 @@ describe('resolveScopeId', () => {
     expect(resolveScopeId({ ...base, requestedId: 'unassigned' })).toBe('unassigned');
   });
 
-  it('id đã lưu nhưng tài khoản không còn: rơi về chính mình', () => {
-    expect(resolveScopeId({ ...base, requestedId: 'da-bi-xoa' })).toBe('me');
+  it('tài khoản đã chọn không còn thì trở về tất cả', () => {
+    expect(resolveScopeId({ ...base, requestedId: 'da-bi-xoa' })).toBe('all');
   });
 
   it('thiếu ownUserId thì rơi về all thay vì ném lỗi', () => {

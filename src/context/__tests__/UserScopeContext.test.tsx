@@ -52,7 +52,6 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 );
 
 beforeEach(() => {
-  localStorage.clear();
   state.userId = 'admin-uuid-001';
   state.role = 'master_admin';
   state.rpc.mockReset();
@@ -67,13 +66,13 @@ beforeEach(() => {
 });
 
 describe('UserScopeContext - admin', () => {
-  it('mặc định là tài khoản của chính admin, không phải Tất cả', async () => {
+  it('mặc định thấy tất cả khách hàng', async () => {
     const { result } = renderHook(() => useUserScope(), { wrapper });
     await waitFor(() => expect(result.current.ready).toBe(true));
 
-    expect(result.current.selectedUserId).toBe('admin-uuid-001');
-    expect(result.current.ownerScope).toEqual({ kind: 'user', userId: 'admin-uuid-001' });
-    expect(getActiveOwnerScope()).toEqual({ kind: 'user', userId: 'admin-uuid-001' });
+    expect(result.current.selectedUserId).toBe('all');
+    expect(result.current.ownerScope).toEqual({ kind: 'all' });
+    expect(getActiveOwnerScope()).toEqual({ kind: 'all' });
   });
 
   it('chưa sẵn sàng khi chưa tra xong danh sách tài khoản', async () => {
@@ -99,7 +98,7 @@ describe('UserScopeContext - admin', () => {
     expect(result.current.managedUsers[0].userId).toBe('admin-uuid-001');
   });
 
-  it('chọn tài khoản khác: đổi phạm vi, đổi scopeKey và nhớ theo user', async () => {
+  it('chọn tài khoản khác đổi phạm vi trong phiên', async () => {
     const { result } = renderHook(() => useUserScope(), { wrapper });
     await waitFor(() => expect(result.current.ready).toBe(true));
     const keyBefore = result.current.scopeKey;
@@ -110,43 +109,44 @@ describe('UserScopeContext - admin', () => {
     expect(result.current.selectedUser?.fullName).toBe('Nguyễn Văn A');
     expect(result.current.scopeKey).not.toBe(keyBefore);
     expect(getActiveOwnerScope()).toEqual({ kind: 'user', userId: 'user-uuid-002' });
-    expect(localStorage.getItem('cm_scope_v2:admin-uuid-001')).toBe('user-uuid-002');
   });
 
-  it('Tất cả tài khoản có hiệu lực trong phiên nhưng không được nhớ', async () => {
-    localStorage.setItem('cm_scope_v2:admin-uuid-001', 'user-uuid-002');
+  it('Admin có thể trở lại tất cả sau khi chọn một tài khoản', async () => {
     const { result } = renderHook(() => useUserScope(), { wrapper });
     await waitFor(() => expect(result.current.ready).toBe(true));
-    expect(result.current.selectedUserId).toBe('user-uuid-002');
+    act(() => result.current.setSelectedUserId('user-uuid-002'));
 
     act(() => result.current.setSelectedUserId('all'));
 
     expect(result.current.selectedUserId).toBe('all');
     expect(getActiveOwnerScope()).toEqual({ kind: 'all' });
-    expect(localStorage.getItem('cm_scope_v2:admin-uuid-001')).toBeNull();
   });
 
-  it('khôi phục lựa chọn đã lưu nếu tài khoản còn tồn tại', async () => {
-    localStorage.setItem('cm_scope_v2:admin-uuid-001', 'user-uuid-003');
+  it('phiên mới mở tất cả sau khi phiên trước chọn tài khoản cá nhân', async () => {
+    const previous = renderHook(() => useUserScope(), { wrapper });
+    await waitFor(() => expect(previous.result.current.ready).toBe(true));
+    act(() => previous.result.current.setSelectedUserId('admin-uuid-001'));
+    expect(previous.result.current.selectedUserId).toBe('admin-uuid-001');
+    previous.unmount();
+    const next = renderHook(() => useUserScope(), { wrapper });
+    await waitFor(() => expect(next.result.current.ready).toBe(true));
+    expect(next.result.current.selectedUserId).toBe('all');
+  });
+
+  it('chọn tài khoản không còn thì trở về tất cả', async () => {
     const { result } = renderHook(() => useUserScope(), { wrapper });
     await waitFor(() => expect(result.current.ready).toBe(true));
-    expect(result.current.selectedUserId).toBe('user-uuid-003');
+    act(() => result.current.setSelectedUserId('da-bi-xoa'));
+    expect(result.current.selectedUserId).toBe('all');
   });
 
-  it('lựa chọn đã lưu trỏ tới tài khoản không còn: rơi về chính mình', async () => {
-    localStorage.setItem('cm_scope_v2:admin-uuid-001', 'da-bi-xoa');
-    const { result } = renderHook(() => useUserScope(), { wrapper });
-    await waitFor(() => expect(result.current.ready).toBe(true));
-    expect(result.current.selectedUserId).toBe('admin-uuid-001');
-  });
-
-  it('lỗi RPC: vẫn sẵn sàng với tài khoản của mình và báo lỗi, không im lặng', async () => {
+  it('lỗi RPC vẫn mở danh sách tổng và báo lỗi nạp tài khoản', async () => {
     state.rpc.mockResolvedValue({ data: null, error: { message: 'function does not exist' } });
     const { result } = renderHook(() => useUserScope(), { wrapper });
     await waitFor(() => expect(result.current.ready).toBe(true));
 
     expect(result.current.error).toMatch(/does not exist/);
-    expect(result.current.selectedUserId).toBe('admin-uuid-001');
+    expect(result.current.selectedUserId).toBe('all');
   });
 });
 
@@ -174,6 +174,5 @@ describe('UserScopeContext - user thường', () => {
     act(() => result.current.setSelectedUserId('admin-uuid-001'));
 
     expect(result.current.selectedUserId).toBe('user-uuid-002');
-    expect(localStorage.getItem('cm_scope_v2:user-uuid-002')).toBeNull();
   });
 });

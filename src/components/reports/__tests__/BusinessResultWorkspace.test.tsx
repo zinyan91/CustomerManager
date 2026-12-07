@@ -60,7 +60,12 @@ function Harness({ dashboard = false }: { dashboard?: boolean }) {
 }
 
 beforeEach(() => {
-  localStorage.clear();
+  const entries = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => entries.get(key) ?? null,
+    setItem: (key: string, value: string) => { entries.set(key, value); },
+    removeItem: (key: string) => { entries.delete(key); },
+  });
   const initial: KqkdRecord = {
     sheet: makeSheet(),
     version: 3,
@@ -75,7 +80,10 @@ beforeEach(() => {
   h.fetchIsEditor.mockReset().mockResolvedValue(true);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('BusinessResultWorkspace', () => {
   it('nhớ cột ẩn khi mở lại, vẫn tính chênh lệch và cho bật lại cột để sửa', async () => {

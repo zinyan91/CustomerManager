@@ -5,6 +5,10 @@ import { render, screen, cleanup, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route, useNavigate, useLocation } from 'react-router';
 
+vi.mock('../../lib/api/customerClassificationApi', () => ({
+  fetchCustomerClassificationAPI: async () => new Map(),
+}));
+
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({
     session: { user: { id: 'test' } },

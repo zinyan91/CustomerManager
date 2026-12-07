@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { can } from '../lib/permissions';
-import type { KqkdRecord, KqkdSheet } from '../types/businessResult';
+import type { DepositClassificationReport, KqkdRecord, KqkdSheet } from '../types/businessResult';
 import type { AdminUser } from '../lib/userAdmin';
 import {
   KqkdConflictError,
@@ -26,6 +26,7 @@ export function useBusinessResultSheet() {
 
   const [saved, setSaved] = useState<KqkdRecord | null>(null);
   const [draft, setDraft] = useState<KqkdSheet | null>(null);
+  const [depositReports, setDepositReports] = useState<DepositClassificationReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -52,6 +53,7 @@ export function useBusinessResultSheet() {
       setSaved(record);
       draftRef.current = record.sheet;
       setDraft(record.sheet);
+      setDepositReports([]);
       setIsEditor(editor);
     } catch (err) {
       if (current === seq.current) setError(reportErrorMessage(err));
@@ -67,8 +69,8 @@ export function useBusinessResultSheet() {
 
   const canEdit = isAdmin || can(role, 'report.editAll') || isEditor;
   const dirty = useMemo(
-    () => Boolean(saved && draft && JSON.stringify(saved.sheet) !== JSON.stringify(draft)),
-    [saved, draft]
+    () => Boolean(depositReports.length || (saved && draft && JSON.stringify(saved.sheet) !== JSON.stringify(draft))),
+    [saved, draft, depositReports]
   );
   const dirtyRef = useRef(dirty);
   const savingRef = useRef(saving);
@@ -90,12 +92,15 @@ export function useBusinessResultSheet() {
   }, [reload]);
 
   /** Áp một thao tác sửa; thao tác báo lỗi (ví dụ xóa cột đang được tính) thì giữ nguyên bảng và hiện lỗi. */
-  const edit = useCallback((fn: (s: KqkdSheet) => KqkdSheet) => {
+  const edit = useCallback((fn: (s: KqkdSheet) => KqkdSheet, deposits?: DepositClassificationReport) => {
     if (!canEdit || !draftRef.current) return;
     try {
       const next = fn(draftRef.current);
       draftRef.current = next;
       setDraft(next);
+      if (deposits) {
+        setDepositReports(previous => [...previous.filter(report => report.day !== deposits.day), deposits]);
+      }
       setActionError(null);
     } catch (err) {
       setActionError(reportErrorMessage(err));
@@ -106,17 +111,20 @@ export function useBusinessResultSheet() {
     const currentDraft = draftRef.current;
     if (!canEdit || !currentDraft || !saved || saving) return false;
     const hasChanges = JSON.stringify(saved.sheet) !== JSON.stringify(currentDraft);
-    if (!hasChanges && saved.version !== null) {
+    if (!hasChanges && !depositReports.length && saved.version !== null) {
       setActionError(null);
       return true;
     }
     setSaving(true);
     setActionError(null);
     try {
-      const next = await saveKqkdSheetAPI(currentDraft, saved.version);
+      const next = depositReports.length
+        ? await saveKqkdSheetAPI(currentDraft, saved.version, depositReports)
+        : await saveKqkdSheetAPI(currentDraft, saved.version);
       setSaved(next);
       draftRef.current = next.sheet;
       setDraft(next.sheet);
+      setDepositReports([]);
       return true;
     } catch (err) {
       if (err instanceof KqkdConflictError) setConflict(true);
@@ -125,7 +133,7 @@ export function useBusinessResultSheet() {
     } finally {
       setSaving(false);
     }
-  }, [canEdit, saved, saving]);
+  }, [canEdit, saved, saving, depositReports]);
 
   const discard = useCallback(() => {
     if (saved) {
@@ -133,6 +141,7 @@ export function useBusinessResultSheet() {
       setDraft(saved.sheet);
     }
     setActionError(null);
+    setDepositReports([]);
   }, [saved]);
 
   const reportValidationError = useCallback((message: string) => {

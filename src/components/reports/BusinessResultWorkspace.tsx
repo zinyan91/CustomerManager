@@ -175,8 +175,8 @@ export function BusinessResultWorkspace({ ctrl, dashboard = false }: Props) {
 
       {showEditors && ctrl.isAdmin && <BusinessResultEditorsPanel editors={ctrl.editors} />}
       {showImport && ctrl.canEdit && (
-        <BusinessResultImport sheet={sheet} onClose={() => setShowImport(false)} onApply={transform => {
-          ctrl.edit(transform);
+        <BusinessResultImport sheet={sheet} onClose={() => setShowImport(false)} onApply={(transform, deposits) => {
+          ctrl.edit(transform, deposits);
           setEditing(true);
           setAdding(null);
           setShowImport(false);

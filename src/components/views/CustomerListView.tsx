@@ -11,7 +11,7 @@ import { Toast } from '../Toast';
 import { DataTable, type ColumnDef } from '../ui/DataTable';
 import { CustomerProgressCell } from '../customers/CustomerProgressCell';
 import { useCustomerProgress } from '../../hooks/useCustomerProgress';
-import { useCustomerListController } from '../../hooks/useCustomerListController';
+import { useCustomerListController, type CustomerPortfolioTab } from '../../hooks/useCustomerListController';
 import { CustomerDrawerForm } from '../customer/CustomerDrawerForm';
 import { customerProfilePath } from '../../lib/customerRoutes';
 import { useSelectedCustomerId } from '../../hooks/useSelectedCustomerId';
@@ -22,6 +22,13 @@ import { BTN_PRIMARY } from '../../lib/uiClasses';
 import { WorkspacePageHeader } from '../ui/WorkspacePageHeader';
 import { Select } from '../ui/Field';
 import { CustomerListSummaryStrip } from '../customers/CustomerListSummaryStrip';
+import { WorkspaceTabs } from '../ui/WorkspaceTabs';
+
+const PORTFOLIO_TABS = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'loan', label: 'KH vay' },
+  { id: 'deposit', label: 'KH tiền gửi' },
+] as const;
 
 export const CustomerListView: React.FC = () => {
   const { can, user } = useAuth();
@@ -32,6 +39,9 @@ export const CustomerListView: React.FC = () => {
   const {
     loading,
     loadError,
+    classification,
+    portfolioTab,
+    setPortfolioTab,
     managerCif,
     managerCifs,
     setManagerCif,
@@ -137,6 +147,10 @@ export const CustomerListView: React.FC = () => {
         </div>
       )}
 
+      <WorkspaceTabs<CustomerPortfolioTab> tabs={PORTFOLIO_TABS} active={portfolioTab} onSelect={setPortfolioTab}
+        label="Danh mục khách hàng" idPrefix="customer-portfolio" />
+      <div role="tabpanel" id={`customer-portfolio-panel-${portfolioTab}`}
+        aria-labelledby={`customer-portfolio-tab-${portfolioTab}`}>
       <CustomerListSummaryStrip
         counts={statusCounts}
         status={statusFilter}
@@ -335,6 +349,21 @@ export const CustomerListView: React.FC = () => {
                   render: c => <span className="font-mono tabular-nums">{c.ManagerCif || '—'}</span>,
                 },
                 {
+                  key: 'debt-group',
+                  label: 'Nhóm nợ báo cáo',
+                  priority: 1,
+                  render: c => {
+                    const info = classification.get(c.Id);
+                    if (!info?.DebtGroup) return '—';
+                    return <div className="whitespace-nowrap">
+                      <span className={info.DebtGroup >= 3 ? 'font-semibold text-neg' : info.DebtGroup === 2 ? 'font-semibold text-warn' : ''}>
+                        Nhóm {info.DebtGroup}
+                      </span>
+                      {info.DebtPeriod && <div className="text-xs text-ink-muted">{fmtDate(info.DebtPeriod)}</div>}
+                    </div>;
+                  },
+                },
+                {
                   key: 'sdt',
                   label: 'Số điện thoại',
                   priority: 2,
@@ -389,10 +418,14 @@ export const CustomerListView: React.FC = () => {
                     <span className="text-ink-faint">–</span>
                   )
                 },
-              ] as ColumnDef<Customer>[]).filter(col => !(statusFilter === 'active' && col.key === 'luuTru'))}
+              ] as ColumnDef<Customer>[]).filter(col =>
+                !(statusFilter === 'active' && col.key === 'luuTru')
+                && !(portfolioTab === 'deposit' && col.key === 'debt-group'),
+              )}
             />
           )}
         </div>
+      </div>
       </div>
 
       {/* Customer Modal Form Component */}

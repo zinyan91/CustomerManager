@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import type { KqkdSheet } from '../../types/businessResult';
+import type { DepositClassificationReport, KqkdSheet } from '../../types/businessResult';
 import { todayIso } from '../../lib/utils';
 import { importDateLabel, parseKqkdImport, type KqkdImportFile } from '../../lib/businessResult/importFiles';
 import { applyKqkdImport, IMPORT_METRICS, previewKqkdImport } from '../../lib/businessResult/importPeriods';
 import { reportErrorMessage } from '../../lib/reports/errorMessage';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Field';
+import { useAuth } from '../../context/AuthContext';
 
 type Preview = ReturnType<typeof previewKqkdImport>;
 type Metric = keyof typeof IMPORT_METRICS;
@@ -13,11 +14,12 @@ const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 });
 
 interface Props {
   sheet: KqkdSheet;
-  onApply: (transform: (current: KqkdSheet) => KqkdSheet) => void;
+  onApply: (transform: (current: KqkdSheet) => KqkdSheet, deposits?: DepositClassificationReport) => void;
   onClose: () => void;
 }
 
 export function BusinessResultImport({ sheet, onApply, onClose }: Props) {
+  const { can } = useAuth();
   const [files, setFiles] = useState<File[]>([]);
   const [day, setDay] = useState('');
   const [parsed, setParsed] = useState<KqkdImportFile[] | null>(null);
@@ -51,10 +53,14 @@ export function BusinessResultImport({ sheet, onApply, onClose }: Props) {
 
   const apply = () => {
     if (!preview || !parsed) return;
+    const deposits = parsed.find(file => file.kind === 'deposit');
+    const report = deposits?.customerCifs && can('report.editAll')
+      ? { day: deposits.day, cifs: deposits.customerCifs }
+      : undefined;
     onApply(current => {
       const latest = previewKqkdImport(current, day, parsed);
       return applyKqkdImport(current, day, latest.values);
-    });
+    }, report);
   };
 
   return (

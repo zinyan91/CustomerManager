@@ -26,6 +26,11 @@ describe('nạp báo cáo KQKD', () => {
     expect(result.values).toEqual({ duNo: 2, huyDong: 5, casaCuoiNgay: 1 });
   });
 
+  it('lấy CIF FIXDEP có số dư dương cho danh sách khách tiền gửi', () => {
+    const deposit = csv('huy-dong.csv', 'Mã khách hàng,Loại sản phẩm,Số dư quy đổi,Ngày báo cáo\n="000321",FIXDEP,2000000,06/12/2026\n321,fixdep,10,06/12/2026\n00456,FIXDEP,0,06/12/2026\n000789,CurrentAccount,25,06/12/2026\n00123,FIXDEPJ,70,06/12/2026');
+    expect(deposit).toMatchObject({ customerCifs: ['321'], term: 2_000_080, casa: 25 });
+  });
+
   it('giữ một CIF mới và lấy mốc trước ngày nhập để nạp lại không cộng hai lần', () => {
     const newCustomers = csv('slkh.csv', 'Mã khách hàng\tOPENDDATE\n000123\t01/12/2026\n123\t01/12/2026\n00124\t19/10/2026');
     const base = defaultKqkdSheet();

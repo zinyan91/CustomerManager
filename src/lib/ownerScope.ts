@@ -26,14 +26,9 @@ export function scopeToId(scope: OwnerScope): string {
   return scope.kind === 'unassigned' ? SCOPE_UNASSIGNED : SCOPE_ALL;
 }
 
-export function scopeStorageKey(userId: string): string {
-  return `cm_scope_v2:${userId}`;
-}
-
 interface ResolveScopeInput {
   canSwitch: boolean;
   ownUserId: string | null;
-  /** Lựa chọn cần kiểm tra: chọn trong phiên hoặc đọc từ bộ nhớ trình duyệt. */
   requestedId: string | null;
   knownUserIds: readonly string[];
 }
@@ -41,11 +36,10 @@ interface ResolveScopeInput {
 // Leader được RLS cho đọc team nên scope cá nhân phải lọc OwnerId độc lập.
 export function resolveScopeId({ canSwitch, ownUserId, requestedId, knownUserIds }: ResolveScopeInput): string {
   if (!canSwitch) return ownUserId ?? SCOPE_ALL;
-  const own = ownUserId ?? SCOPE_ALL;
-  if (!requestedId) return own;
+  if (!requestedId) return SCOPE_ALL;
   if (requestedId === SCOPE_ALL || requestedId === SCOPE_UNASSIGNED) return requestedId;
   if (requestedId === ownUserId || knownUserIds.includes(requestedId)) return requestedId;
-  return own;
+  return SCOPE_ALL;
 }
 
 interface ScopableQuery {

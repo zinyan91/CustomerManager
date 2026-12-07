@@ -6,7 +6,7 @@ import { isDebitReportCard, readCardReportRow, type CardReportRow } from '../car
 type Event = { id: string; day: string };
 export type KqkdImportFile =
   | { kind: 'debt'; total: number }
-  | { kind: 'deposit'; term: number; casa: number; day: string }
+  | { kind: 'deposit'; term: number; casa: number; day: string; customerCifs?: string[] }
   | { kind: 'customers'; events: Event[] }
   | { kind: 'cards'; count: number; unknownPlans: string[]; rows: CardReportRow[] };
 
@@ -87,6 +87,8 @@ export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFil
   const cardIds = new Set<string>();
   const cardRows: CardReportRow[] = [];
   const unknownPlans = new Set<string>();
+  const depositCifs = new Set<string>();
+  const hasDepositCifColumn = headers.some(header => ['MA KHACH HANG', 'MA KH', 'CIF'].includes(header));
 
   rows.slice(index + 1).forEach((row, offset) => {
     if (!row.some(value => text(value))) return;
@@ -100,6 +102,10 @@ export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFil
           if (!product) throw new Error('Thiếu loại sản phẩm.');
           const balance = readMoney(get(row, 'SO DU QUY DOI'));
           days.add(readDay(get(row, 'NGAY BAO CAO')));
+          if (hasDepositCifColumn && product === 'FIXDEP' && balance > 0) {
+            const cif = normalizeCif(text(get(row, 'MA KHACH HANG', 'MA KH', 'CIF')));
+            if (/^[1-9]\d*$/.test(cif)) depositCifs.add(cif);
+          }
           if (termProducts.has(product)) term += balance;
           else casa += balance;
           break;
@@ -134,7 +140,8 @@ export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFil
     case 'debt': return { kind, total };
     case 'deposit': {
       if (days.size !== 1) throw new Error(`${name}: cần đúng một ngày báo cáo huy động.`);
-      return { kind, term, casa, day: [...days][0] };
+      return { kind, term, casa, day: [...days][0],
+        ...(hasDepositCifColumn ? { customerCifs: [...depositCifs].sort() } : {}) };
     }
     case 'customers': return { kind, events };
     case 'cards': return { kind, count: cardIds.size, unknownPlans: [...unknownPlans].sort(), rows: cardRows };

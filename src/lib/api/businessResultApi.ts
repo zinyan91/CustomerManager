@@ -1,5 +1,5 @@
 import { supabase } from '../supabase';
-import type { KqkdRecord, KqkdSheet } from '../../types/businessResult';
+import type { DepositClassificationReport, KqkdRecord, KqkdSheet } from '../../types/businessResult';
 import { applyDefaultHidden, assertKqkdSheet } from '../businessResult/sheet';
 import { defaultKqkdSheet } from '../businessResult/seed';
 
@@ -29,7 +29,18 @@ export async function fetchKqkdSheetAPI(): Promise<KqkdRecord> {
  * Lưu bảng. version là số phiên bản lúc mở; null nghĩa là bảng chưa từng được lưu.
  * Trả phiên bản mới. Ném KqkdConflictError nếu người khác đã lưu trước.
  */
-export async function saveKqkdSheetAPI(sheet: KqkdSheet, version: number | null): Promise<KqkdRecord> {
+export async function saveKqkdSheetAPI(
+  sheet: KqkdSheet, version: number | null, depositReports: DepositClassificationReport[] = [],
+): Promise<KqkdRecord> {
+  if (depositReports.length) {
+    const { data, error } = await supabase.rpc('save_kqkd_with_deposit_reports', {
+      sheet_data: sheet, expected_version: version, deposit_reports: depositReports,
+    }).single();
+    if (error?.code === '40001') throw new KqkdConflictError();
+    if (error) throw new Error(error.message);
+    const saved = data as { Version: number; UpdatedAt: string };
+    return { sheet, version: Number(saved.Version), updatedAt: saved.UpdatedAt };
+  }
   if (version === null) {
     const { data, error } = await supabase
       .from('BusinessResultSheets')

@@ -11,6 +11,9 @@ import { validateCustomerForm, NATIONAL_ID_CCCD_LENGTH, PHONE_LENGTH,
 import { useConfirm } from '../context/ConfirmContext';
 import { useUserScope } from '../context/UserScopeContext';
 import { useAuth } from '../context/AuthContext';
+import { fetchCustomerClassificationAPI, type CustomerClassification } from '../lib/api/customerClassificationApi';
+
+export type CustomerPortfolioTab = 'all' | 'loan' | 'deposit';
 
 export function useCustomerListController() {
   const { can } = useAuth();
@@ -23,6 +26,8 @@ export function useCustomerListController() {
     [managedUsers]
   );
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [classification, setClassification] = useState(new Map<number, CustomerClassification>());
+  const [portfolioTab, setPortfolioTab] = useState<CustomerPortfolioTab>('all');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const requestRef = useRef(0);
@@ -71,7 +76,12 @@ export function useCustomerListController() {
     setLoadError(null);
     try {
       const data = await fetchCustomersStrictAPI({ includeArchived: true }, ownerScope);
-      if (request === requestRef.current) setCustomers(data);
+      if (request !== requestRef.current) return;
+      const groups = await fetchCustomerClassificationAPI(data.map(customer => customer.Id));
+      if (request === requestRef.current) {
+        setCustomers(data);
+        setClassification(groups);
+      }
     } catch (err) {
       if (request === requestRef.current) {
         setLoadError(err && typeof err === 'object' && 'message' in err ? String(err.message) : String(err));
@@ -95,12 +105,13 @@ export function useCustomerListController() {
     const name = searchName.trim().toLocaleLowerCase('vi');
     const cif = searchCif.trim();
     return customers.filter(c =>
-      (!cif || c.CifKh?.includes(cif))
+      (portfolioTab === 'all' || (portfolioTab === 'loan' ? classification.get(c.Id)?.HasLoan : classification.get(c.Id)?.HasDeposit))
+      && (!cif || c.CifKh?.includes(cif))
       && (!name || c.FullName?.toLocaleLowerCase('vi').includes(name))
       && (!searchNationalId || c.NationalId?.includes(searchNationalId))
       && (!managerCif || (managerCif === 'none' ? !c.ManagerCif : c.ManagerCif === managerCif)),
     );
-  }, [customers, searchCif, searchName, searchNationalId, managerCif]);
+  }, [customers, classification, portfolioTab, searchCif, searchName, searchNationalId, managerCif]);
   const statusCounts = useMemo(() => countCustomersByStatus(filteredCustomers), [filteredCustomers]);
   const visibleCustomers = useMemo(
     () => filterCustomersByStatus(filteredCustomers, statusFilter),
@@ -295,6 +306,9 @@ export function useCustomerListController() {
 
   return {
     customers,
+    classification,
+    portfolioTab,
+    setPortfolioTab,
     loading,
     loadError,
     managerCif,

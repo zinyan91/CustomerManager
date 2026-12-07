@@ -7,6 +7,14 @@ import { MemoryRouter } from 'react-router';
 
 const mockDownload = vi.fn();
 
+vi.mock('../../lib/api/customerClassificationApi', () => ({
+  fetchCustomerClassificationAPI: async () => new Map([
+    [1, { HasLoan: true, HasDeposit: true, DebtGroup: 4, DebtPeriod: '2026-11-30' }],
+    [2, { HasLoan: true, HasDeposit: false, DebtGroup: 1, DebtPeriod: '2026-11-30' }],
+    [3, { HasLoan: false, HasDeposit: true, DebtGroup: null, DebtPeriod: null }],
+  ]),
+}));
+
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({
     session: { user: { id: 'test' } },
@@ -54,6 +62,20 @@ import { ReportCenterView } from '../views/ReportCenterView';
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+it('mở tất cả hồ sơ, tách KH vay và KH tiền gửi, hiện nhóm nợ từ báo cáo', async () => {
+  const user = userEvent.setup();
+  render(<MemoryRouter><CustomerListView /></MemoryRouter>);
+  expect(screen.getByRole('tab', { name: 'Tất cả' }).getAttribute('aria-selected')).toBe('true');
+  await screen.findAllByText('Lê Văn C');
+  await user.click(screen.getByRole('tab', { name: 'KH vay' }));
+  expect(screen.queryAllByText('Lê Văn C')).toHaveLength(0);
+  expect(screen.getAllByText('Nhóm 4').length).toBeGreaterThan(0);
+  await user.click(screen.getByRole('tab', { name: 'KH tiền gửi' }));
+  expect(screen.getAllByText('Nguyễn Văn A').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Lê Văn C').length).toBeGreaterThan(0);
+  expect(screen.queryAllByText('Trần Văn B')).toHaveLength(0);
 });
 
 it('giữ các lựa chọn CIF quản lý khi tìm theo CIF khách hàng', async () => {

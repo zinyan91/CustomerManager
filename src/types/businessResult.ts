@@ -59,3 +59,7 @@ export interface KqkdRecord {
   version: number | null;
   updatedAt: string | null;
 }
+export interface DepositClassificationReport {
+  day: string;
+  cifs: string[];
+}

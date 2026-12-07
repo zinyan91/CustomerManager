@@ -6,7 +6,6 @@ import {
   buildManagedUsers,
   resolveScopeId,
   scopeFromId,
-  scopeStorageKey,
   type ManagedUserItem,
   type OwnerScope,
 } from '../lib/ownerScope';
@@ -31,26 +30,6 @@ interface UserScopeContextType {
 }
 
 const UserScopeContext = createContext<UserScopeContextType | undefined>(undefined);
-
-function readSavedScope(userId: string | null): string | null {
-  if (!userId) return null;
-  try {
-    return localStorage.getItem(scopeStorageKey(userId));
-  } catch {
-    // localStorage bị chặn: không nhớ được lựa chọn, dùng mặc định.
-    return null;
-  }
-}
-
-function writeSavedScope(userId: string, id: string): void {
-  try {
-    // "Tất cả tài khoản" là lựa chọn nhất thời, không được nhớ qua lần đăng nhập sau.
-    if (id === SCOPE_ALL) localStorage.removeItem(scopeStorageKey(userId));
-    else localStorage.setItem(scopeStorageKey(userId), id);
-  } catch {
-    // Không lưu được thì thôi; lựa chọn vẫn có hiệu lực trong phiên này.
-  }
-}
 
 export const UserScopeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, role, can, roleLoading, loading: authLoading } = useAuth();
@@ -94,7 +73,7 @@ export const UserScopeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, [canSwitch, refreshUsers]);
 
-  const requestedId = override && override.userId === userId ? override.id : readSavedScope(userId);
+  const requestedId = override?.userId === userId ? override.id : null;
 
   const effectiveId = useMemo(
     () =>
@@ -120,7 +99,6 @@ export const UserScopeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     (id: string) => {
       if (!canSwitch || !userId) return;
       setOverride({ userId, id });
-      writeSavedScope(userId, id);
     },
     [canSwitch, userId]
   );

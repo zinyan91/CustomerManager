@@ -105,6 +105,7 @@ export function collateralToSave(customerId: number, c: ExtractedCollateral): Pa
     AssetCode: c.assetCode.trim() || null,
     AssetType: c.assetType,
     Address: c.address.trim() || null,
+    ...(c.newAddress?.trim() ? { NewAddress: c.newAddress.trim() } : {}),
     AppraisedValue: c.appraisedValue ?? 0,
     Value: c.appraisedValue ?? 0,
     LtvPercent: c.ltvPercent,

@@ -33,6 +33,7 @@ export function useCollateralController() {
   const [inputAssetCode, setInputAssetCode] = useState('');
   const [inputAssetType, setInputAssetType] = useState('BĐS - Loại 1');
   const [inputAddress, setInputAddress] = useState('');
+  const [inputNewAddress, setInputNewAddress] = useState('');
   const [inputAppraisedValue, setInputAppraisedValue] = useState('');
   const [inputLtvPercent, setInputLtvPercent] = useState('80');
   const [inputAppraisalDate, setInputAppraisalDate] = useState('');
@@ -125,6 +126,7 @@ export function useCollateralController() {
     setInputAssetCode(c.AssetCode || '');
     setInputAssetType(c.AssetType || 'Loại 1');
     setInputAddress(c.Address || '');
+    setInputNewAddress(c.NewAddress ?? '');
     const val = collateralValue(c);
     setInputAppraisedValue(val ? formatMoneyInput(String(val)) : '');
     setInputLtvPercent(String(getEffectiveLtv(c)));
@@ -139,6 +141,7 @@ export function useCollateralController() {
     setInputAssetCode('');
     setInputAssetType('Loại 1');
     setInputAddress('');
+    setInputNewAddress('');
     setInputAppraisedValue('');
     setInputLtvPercent('80');
     setInputAppraisalDate('');
@@ -212,6 +215,7 @@ export function useCollateralController() {
         AssetCode: inputAssetCode.trim() || null,
         AssetType: inputAssetType,
         Address: inputAddress.trim() || null,
+        ...(inputNewAddress.trim() || selectedCollateral?.NewAddress ? { NewAddress: inputNewAddress.trim() || null } : {}),
         AppraisedValue: valNum,
         Value: valNum,
         LtvPercent: ltvNum,
@@ -232,7 +236,7 @@ export function useCollateralController() {
   }, [
     formCustomers, inputCustomerId, inputAppraisedValue, inputLtvPercent, inputAssetType,
     inputAppraisalDate, inputAppraisalTenorMonths, selectedCollateral,
-    inputAssetCode, inputAddress, showNotify, handleResetForm, fetchData, confirm,
+    inputAssetCode, inputAddress, inputNewAddress, showNotify, handleResetForm, fetchData, confirm,
   ]);
 
   const usageOf = useMemo(
@@ -325,6 +329,8 @@ export function useCollateralController() {
     setInputAssetType,
     inputAddress,
     setInputAddress,
+    inputNewAddress,
+    setInputNewAddress,
     inputAppraisedValue,
     setInputAppraisedValue,
     inputLtvPercent,

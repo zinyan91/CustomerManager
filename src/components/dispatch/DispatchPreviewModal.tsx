@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
-import { X, Download, FileText, MessageSquare, ExternalLink, Loader2 } from 'lucide-react';
+import { X, Download, FileText, MessageSquare, ExternalLink, Loader2, ScanSearch } from 'lucide-react';
 import type { DispatchDocument } from '../../types/dispatch';
 import { resolveFileDownloadUrl } from '../../lib/dispatch/dispatchStorage';
 import { fileKindOf, isReadableByAi } from '../../lib/fileKinds';
 import { formatBytes } from '../../lib/formatBytes';
+import { isSupportedAiAttachmentFile } from '../../lib/ai/fileToAttachment';
+import { useArchiveCustomerRecognition } from '../../hooks/useArchiveCustomerRecognition';
+import { ArchiveCustomerResult } from './ArchiveCustomerResult';
 
 interface DispatchPreviewModalProps {
   document: DispatchDocument | null;
@@ -11,6 +14,7 @@ interface DispatchPreviewModalProps {
   onClose: () => void;
   /** Không truyền thì ẩn nút Hỏi đáp AI (màn không có trợ lý AI). */
   onOpenAiChat?: (doc: DispatchDocument) => void;
+  canRecognizeCustomer?: boolean;
 }
 
 function previewSubtitle(doc: Pick<DispatchDocument, 'documentNumber' | 'fileName' | 'fileSize'>): string {
@@ -21,10 +25,11 @@ function previewSubtitle(doc: Pick<DispatchDocument, 'documentNumber' | 'fileNam
   ].filter(Boolean).join(' • ');
 }
 
-export function DispatchPreviewModal({ document: doc, isOpen, onClose, onOpenAiChat }: DispatchPreviewModalProps) {
+export function DispatchPreviewModal({ document: doc, isOpen, onClose, onOpenAiChat, canRecognizeCustomer }: DispatchPreviewModalProps) {
   const [fileUrl, setFileUrl] = useState<string>('');
   const [isLoadingUrl, setIsLoadingUrl] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { state: recognition, recognize } = useArchiveCustomerRecognition();
 
   useEffect(() => {
     setErrorMsg(null);
@@ -67,6 +72,7 @@ export function DispatchPreviewModal({ document: doc, isOpen, onClose, onOpenAiC
   const isPdf = kind === 'pdf';
   const isImage = kind === 'image';
   const aiReadable = isReadableByAi(kind);
+  const showRecognition = canRecognizeCustomer && isSupportedAiAttachmentFile({ name: doc.fileName, type: doc.fileType });
 
   const handleDownload = () => {
     if (!fileUrl) return;
@@ -87,7 +93,7 @@ export function DispatchPreviewModal({ document: doc, isOpen, onClose, onOpenAiC
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-[1600px] h-[96dvh] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden"
       >
-        <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-900">
+        <div className={`px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-900 ${showRecognition ? 'max-sm:flex-col max-sm:items-stretch max-sm:gap-2' : ''}`}>
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="p-1.5 rounded-lg bg-teal-500/10 text-teal-700 dark:text-teal-400 shrink-0">
               <FileText className="w-4 h-4" />
@@ -98,7 +104,7 @@ export function DispatchPreviewModal({ document: doc, isOpen, onClose, onOpenAiC
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center justify-end gap-2 shrink-0">
             {fileUrl && (
               <a
                 href={fileUrl}
@@ -119,6 +125,19 @@ export function DispatchPreviewModal({ document: doc, isOpen, onClose, onOpenAiC
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Tải về</span>
             </button>
+            {showRecognition && (
+              <button
+                type="button"
+                aria-label="AI nhận diện khách hàng"
+                disabled={!fileUrl || isLoadingUrl || recognition.status === 'reading'}
+                onClick={() => void recognize(doc, fileUrl)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-teal-700 hover:bg-teal-600 text-white transition-colors disabled:opacity-50"
+              >
+                <ScanSearch aria-hidden="true" className="w-3.5 h-3.5" />
+                <span className="sm:hidden">AI nhận diện</span>
+                <span className="hidden sm:inline">AI nhận diện khách hàng</span>
+              </button>
+            )}
             {onOpenAiChat && aiReadable && (
               <button
                 type="button"
@@ -143,6 +162,17 @@ export function DispatchPreviewModal({ document: doc, isOpen, onClose, onOpenAiC
         {errorMsg && (
           <div role="alert" className="px-4 py-2 text-xs bg-rose-50 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300 border-b border-rose-200 dark:border-rose-800">
             {errorMsg}
+          </div>
+        )}
+
+        {showRecognition && recognition.status === 'error' && (
+          <div role="alert" className="shrink-0 px-4 py-2 text-sm bg-rose-50 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300">
+            {recognition.message}
+          </div>
+        )}
+        {showRecognition && (recognition.status === 'reading' || recognition.status === 'done') && (
+          <div role="status" className="shrink-0 border-b border-line px-4 py-2 text-sm text-ink wrap-break-word">
+            {recognition.status === 'reading' ? 'AI đang đọc tệp và tra cứu khách hàng…' : <ArchiveCustomerResult result={recognition.result} />}
           </div>
         )}
 

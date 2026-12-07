@@ -34,6 +34,7 @@ export interface Collateral {
   CustomerId: number;
   AssetCode?: string | null;
   Address?: string | null;
+  NewAddress?: string | null;
   AppraisedValue?: number;
   Value?: number;
   AssetType?: string;

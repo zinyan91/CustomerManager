@@ -5,6 +5,8 @@ import {
   Sparkles, AlertCircle, Loader2, X, Copy, ClipboardPaste, MoreHorizontal, Pencil, FolderPlus, FolderInput,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useOptionalModules } from '../../context/ModulesContext';
+import { canOpenScreen } from '../../lib/modules';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useUserScope } from '../../context/UserScopeContext';
 import { formatBytes } from '../../lib/formatBytes';
@@ -63,6 +65,8 @@ interface StorageManagementViewProps {
 
 export function StorageManagementView({ scope = 'storage', embedded = false }: StorageManagementViewProps = {}) {
   const { role, user, can } = useAuth();
+  const modules = useOptionalModules();
+  const canRecognizeCustomer = !embedded && Boolean(modules?.ready && canOpenScreen(modules.allowed, 'customers', modules.disabledFeatures));
   const userId = user?.id ?? null;
   const { managedUsers } = useUserScope();
   const [selectedFolder, setSelectedFolder] = useState('');
@@ -1142,8 +1146,10 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
       )}
 
       <DispatchPreviewModal
+        key={previewDoc?.id}
         document={previewDoc}
         isOpen={Boolean(previewDoc)}
+        canRecognizeCustomer={canRecognizeCustomer}
         onClose={() => setPreviewDoc(null)}
         onOpenAiChat={embedded ? undefined : (d) => {
           setAiAttachedDoc(d);

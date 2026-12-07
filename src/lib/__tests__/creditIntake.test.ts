@@ -83,6 +83,12 @@ describe('validateCreditIntake', () => {
 });
 
 describe('collateralToSave', () => {
+  it('lưu địa chỉ mới riêng và giữ địa chỉ đã lưu khi kết quả quét thiếu trường này', () => {
+    expect(collateralToSave(7, col({ newAddress: ' Phường An Phú ' }))).toMatchObject({
+      Address: 'Thửa 12', NewAddress: 'Phường An Phú',
+    });
+    expect(collateralToSave(7, col())).not.toHaveProperty('NewAddress');
+  });
   it('đúng các trường form định giá TSĐB, giá trị và giá trị định giá bằng nhau', () => {
     const p = collateralToSave(7, col());
     expect(p).toMatchObject({

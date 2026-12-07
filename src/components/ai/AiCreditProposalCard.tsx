@@ -3,7 +3,7 @@ import type { CreditProposal } from '../../hooks/useAiCreditProposals';
 import type { ExtractedCollateral, ExtractedCustomer } from '../../lib/ai/creditExtract';
 import { COLLATERAL_ASSET_TYPES, defaultLtvForAssetType } from '../../lib/collateralMath';
 import { ownerDiffers, validateCreditIntake } from '../../lib/creditIntake';
-import { fmtMoney } from '../../lib/utils';
+import { fmtMoney, formatMoneyInput } from '../../lib/utils';
 import { DateInput } from '../DateInput';
 
 interface AiCreditProposalCardProps {
@@ -150,13 +150,17 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
                         <label className={lbl} htmlFor={`${id}-t${i}-addr`}>Địa chỉ / mô tả</label>
                         <input id={`${id}-t${i}-addr`} disabled={off} value={c.address} onChange={(e) => onEditCollateral(id, i, { address: e.target.value })} className={input} />
                       </div>
+                      <div className="col-span-2">
+                        <label className={lbl} htmlFor={`${id}-t${i}-new-addr`}>Địa chỉ mới</label>
+                        <input id={`${id}-t${i}-new-addr`} disabled={off} value={c.newAddress ?? ''} onChange={(e) => onEditCollateral(id, i, { newAddress: e.target.value })} className={input} />
+                      </div>
                       <div>
                         <label className={lbl} htmlFor={`${id}-t${i}-value`}>Giá trị định giá (VNĐ)</label>
                         <input
                           id={`${id}-t${i}-value`}
                           inputMode="numeric"
                           disabled={off}
-                          value={c.appraisedValue === null ? '' : String(c.appraisedValue)}
+                          value={c.appraisedValue === null ? '' : formatMoneyInput(String(c.appraisedValue))}
                           onChange={(e) => {
                             const digits = e.target.value.replace(/\D/g, '');
                             onEditCollateral(id, i, { appraisedValue: digits ? Number(digits) : null });

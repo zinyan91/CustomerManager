@@ -4,6 +4,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import { CollateralView } from '../views/CollateralView';
+import { loadFormatSettings, saveFormatSettings } from '../../lib/formatSettings';
 vi.mock('../../lib/api/customerClassificationApi', () => ({ fetchCustomerClassificationAPI: async () => new Map() }));
 
 vi.mock('../../lib/api', () => ({
@@ -48,6 +49,22 @@ function coDong(text: string): boolean {
 }
 
 describe('CollateralView tổng hợp theo khách', () => {
+  it('nhóm giá trị định giá khi nhập theo kiểu số đã chọn và có ô địa chỉ mới', async () => {
+    const settings = loadFormatSettings();
+    saveFormatSettings({ numberStyle: 'en', autoGroupMoneyInput: true });
+    try {
+      dungLenO('/collaterals');
+      await waitFor(() => expect(coDong('2 tài sản')).toBe(true));
+      const value = screen.getByLabelText(/Giá trị định giá \(VNĐ\)/) as HTMLInputElement;
+      fireEvent.change(value, { target: { value: '5067000000' } });
+      expect(value.value).toBe('5,067,000,000');
+      const address = screen.getByLabelText('Địa chỉ mới') as HTMLInputElement;
+      fireEvent.change(address, { target: { value: 'Phường An Phú' } });
+      expect(address.value).toBe('Phường An Phú');
+    } finally {
+      saveFormatSettings(settings);
+    }
+  });
   it('đường phẳng: tổng hợp là của toàn bộ danh mục', async () => {
     dungLenO('/collaterals');
     await waitFor(() => expect(coDong('2 tài sản')).toBe(true));

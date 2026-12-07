@@ -6,7 +6,7 @@ import {
 import type { Collateral, Customer } from '../../types';
 import { UI } from '../../lib/uiClasses';
 import { DateInput } from '../DateInput';
-import { fmtMoney, parseMoneyInput } from '../../lib/utils';
+import { fmtMoney, formatMoneyInput, parseMoneyInput } from '../../lib/utils';
 import { defaultLtvForAssetType, maxLoanFromCollateral, COLLATERAL_ASSET_TYPES } from '../../lib/collateralMath';
 
 interface CollateralFormProps {
@@ -22,6 +22,8 @@ interface CollateralFormProps {
   setInputAssetType: (val: string) => void;
   inputAddress: string;
   setInputAddress: (val: string) => void;
+  inputNewAddress: string;
+  setInputNewAddress: (val: string) => void;
   inputAppraisedValue: string;
   setInputAppraisedValue: (val: string) => void;
   inputLtvPercent: string;
@@ -49,6 +51,8 @@ export const CollateralForm: React.FC<CollateralFormProps> = ({
   setInputAssetType,
   inputAddress,
   setInputAddress,
+  inputNewAddress,
+  setInputNewAddress,
   inputAppraisedValue,
   setInputAppraisedValue,
   inputLtvPercent,
@@ -190,17 +194,29 @@ export const CollateralForm: React.FC<CollateralFormProps> = ({
                   placeholder="123 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP.HCM..."
                   className={`w-full rounded-[var(--r-control)] p-2.5 border border-line/70 bg-surface/80 focus:border-accent ${UI.inputStyle}`}
                 />
+                <label htmlFor="collateral-new-address" className={`block mt-3 mb-1 text-[11px] font-semibold text-ink-muted ${UI.labelStyle}`}>
+                  Địa chỉ mới
+                </label>
+                <input
+                  id="collateral-new-address"
+                  type="text"
+                  value={inputNewAddress}
+                  onChange={e => setInputNewAddress(e.target.value)}
+                  className={`w-full rounded-[var(--r-control)] p-2.5 border border-line/70 bg-surface/80 focus:border-accent ${UI.inputStyle}`}
+                />
               </div>
               <div>
-                <label className={`block mb-1 text-[11px] font-semibold text-ink-muted ${UI.labelStyle}`}>
+                <label htmlFor="collateral-appraised-value" className={`block mb-1 text-[11px] font-semibold text-ink-muted ${UI.labelStyle}`}>
                   Giá trị định giá (VNĐ) *
                 </label>
                 <input
+                  id="collateral-appraised-value"
                   type="text"
+                  inputMode="numeric"
                   required
                   value={inputAppraisedValue}
-                  onChange={e => setInputAppraisedValue(e.target.value)}
-                  placeholder="3.000.000.000..."
+                  onChange={e => setInputAppraisedValue(formatMoneyInput(e.target.value))}
+                  placeholder={formatMoneyInput('3000000000')}
                   className={`w-full rounded-[var(--r-control)] p-2.5 font-mono font-bold text-pos border border-line/70 bg-surface/80 focus:border-accent ${UI.inputStyle}`}
                 />
               </div>

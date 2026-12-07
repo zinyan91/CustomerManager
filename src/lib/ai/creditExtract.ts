@@ -27,6 +27,7 @@ export interface ExtractedCollateral {
   assetCode: string;
   assetType: string;
   address: string;
+  newAddress?: string;
   /** Chủ sở hữu ghi trong hồ sơ; khác người vay thì được ghi vào ghi chú, tài sản vẫn gắn với người vay. */
   ownerName: string;
   appraisedValue: number | null;
@@ -69,6 +70,7 @@ export function buildCreditExtractionPrompt(): string {
       "assetCode": "số hoặc mã chứng thư định giá / mã tài sản nếu có",
       "assetType": "một trong: ${assetTypes}",
       "address": "địa chỉ hoặc mô tả tài sản (số thửa, tờ bản đồ, biển số xe, số sổ tiết kiệm...)",
+      "newAddress": "địa chỉ mới của tài sản nếu ghi rõ, kể cả dòng Ghi chú: Địa chỉ mới; giữ địa chỉ gốc ở address",
       "ownerName": "chủ sở hữu tài sản ghi trong hồ sơ",
       "appraisedValue": giá trị định giá, VNĐ, số nguyên (không dấu chấm, không chữ), hoặc null,
       "appraisalDate": "ngày định giá, YYYY-MM-DD",
@@ -128,6 +130,7 @@ export function normalizeCollateral(raw: Record<string, unknown>): ExtractedColl
     assetCode: text(raw.assetCode),
     assetType,
     address: text(raw.address),
+    newAddress: text(raw.newAddress),
     ownerName: text(raw.ownerName),
     appraisedValue: toVnd(raw.appraisedValue),
     appraisalDate: isoOrEmpty(raw.appraisalDate),

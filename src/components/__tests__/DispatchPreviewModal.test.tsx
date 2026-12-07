@@ -7,10 +7,19 @@ import type { DispatchDocument } from '../../types/dispatch';
 vi.mock('../../lib/dispatch/dispatchStorage', () => ({
   resolveFileDownloadUrl: vi.fn(async () => 'blob:tep-gia'),
 }));
+const ai = vi.hoisted(() => vi.fn());
+const customers = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/ai/geminiJson', () => ({ generateJsonFromAttachment: ai }));
+vi.mock('../../lib/api/customerApi', () => ({ fetchCustomersStrictAPI: customers }));
 
 import { DispatchPreviewModal } from '../dispatch/DispatchPreviewModal';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  ai.mockReset();
+  customers.mockReset();
+});
 
 const doc = (fileName: string, fileType: string): DispatchDocument => ({
   id: 'd1', documentNumber: 'X', title: fileName, documentType: 'khac', issuer: 'Kho lưu trữ', documentDate: '', receivedDate: '',
@@ -22,6 +31,36 @@ function mo(d: DispatchDocument) {
 }
 
 describe('DispatchPreviewModal theo loại tệp', () => {
+  it.each([
+    ['khớp tên không dấu', [{ FullName: 'Phạm Minh An', CifKh: '000001' }], {}, /Khách hàng gợi ý/],
+    ['trùng họ tên', [{ FullName: 'Phạm Minh An' }, { FullName: 'Phạm Minh Ân' }], {}, /Chưa xác định được một hồ sơ duy nhất/],
+    ['CIF không khớp số giấy tờ', [{ FullName: 'Phạm Minh An', CifKh: '000001', NationalId: '012345678901' }], { cif: '000001', nationalId: '012345678902' }, /không khớp/],
+  ])('AI đọc tệp đang mở và báo %s', async (_label, rows, identifiers, outcome) => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true, blob: async () => new Blob(['%PDF-1.7'], { type: 'application/pdf' }),
+    })));
+    ai.mockResolvedValue(JSON.stringify({ fullName: 'PHAM MINH AN', multipleCustomers: false, newAddresses: ['Phường An Phú'], ...identifiers }));
+    customers.mockResolvedValue(rows);
+    render(<DispatchPreviewModal document={doc('dinh-gia.pdf', 'application/pdf')} isOpen onClose={() => {}} canRecognizeCustomer />);
+    await screen.findByTitle('Bản xem trước PDF');
+    fireEvent.click(screen.getByRole('button', { name: 'AI nhận diện khách hàng' }));
+    expect(await screen.findByText(outcome, {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByText('Phường An Phú')).toBeTruthy();
+    expect(ai).toHaveBeenCalledWith(expect.objectContaining({
+      attachment: expect.objectContaining({ name: 'dinh-gia.pdf', mimeType: 'application/pdf' }),
+      prompt: expect.stringContaining('Khách hàng vay'),
+    }));
+  });
+
+  it('báo lỗi đọc tệp trong bản xem trước', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 403 })));
+    render(<DispatchPreviewModal document={doc('dinh-gia.pdf', 'application/pdf')} isOpen onClose={() => {}} canRecognizeCustomer />);
+    await screen.findByTitle('Bản xem trước PDF');
+    fireEvent.click(screen.getByRole('button', { name: 'AI nhận diện khách hàng' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Không đọc được tệp (403).');
+    expect(ai).not.toHaveBeenCalled();
+  });
+
   it('ảnh gif hiện như ảnh', async () => {
     mo(doc('chup.gif', 'image/gif'));
     expect(await screen.findByRole('img')).toBeTruthy();

@@ -29,6 +29,8 @@ export const CollateralView: React.FC = () => {
     setInputAssetType,
     inputAddress,
     setInputAddress,
+    inputNewAddress,
+    setInputNewAddress,
     inputAppraisedValue,
     setInputAppraisedValue,
     inputLtvPercent,
@@ -121,6 +123,8 @@ export const CollateralView: React.FC = () => {
         setInputAssetType={setInputAssetType}
         inputAddress={inputAddress}
         setInputAddress={setInputAddress}
+        inputNewAddress={inputNewAddress}
+        setInputNewAddress={setInputNewAddress}
         inputAppraisedValue={inputAppraisedValue}
         setInputAppraisedValue={setInputAppraisedValue}
         inputLtvPercent={inputLtvPercent}

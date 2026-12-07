@@ -1,16 +1,15 @@
 import * as XLSX from 'xlsx';
 import { normalizeHeader, toIsoDate } from '../debtReport/parseWorkbook';
 import { normalizeCif } from '../loanTracking/management';
-import { CARD_FEE_PROFILES } from '../cardFeeProfiles';
+import { isDebitReportCard, readCardReportRow, type CardReportRow } from '../cardReport';
 
 type Event = { id: string; day: string };
 export type KqkdImportFile =
   | { kind: 'debt'; total: number }
   | { kind: 'deposit'; term: number; casa: number; day: string }
   | { kind: 'customers'; events: Event[] }
-  | { kind: 'cards'; count: number; unknownPlans: string[] };
+  | { kind: 'cards'; count: number; unknownPlans: string[]; rows: CardReportRow[] };
 
-const creditPlans = new Set(CARD_FEE_PROFILES.map(profile => profile.productMan.split(' - ')[0]));
 const termProducts = new Set(['FIXDEP', 'FIXDEPJ']);
 export const importDateLabel = (day: string) => day.split('-').reverse().join('/');
 
@@ -86,6 +85,7 @@ export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFil
   const days = new Set<string>();
   const events: Event[] = [];
   const cardIds = new Set<string>();
+  const cardRows: CardReportRow[] = [];
   const unknownPlans = new Set<string>();
 
   rows.slice(index + 1).forEach((row, offset) => {
@@ -111,9 +111,11 @@ export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFil
           break;
         }
         case 'cards': {
-          const plan = text(get(row, 'PRODUC PLAN')).toUpperCase();
-          if (!creditPlans.has(plan)) {
-            unknownPlans.add(plan || '(trống)');
+          const detail = readCardReportRow(key => text(get(row, key)));
+          cardRows.push(detail);
+          if (isDebitReportCard(detail.plasticCode)) break;
+          if (!detail.productName) {
+            unknownPlans.add(detail.productPlan || '(trống)');
             break;
           }
           const id = text(get(row, 'CARD ID')) || text(get(row, 'CARD NO'));
@@ -135,6 +137,6 @@ export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFil
       return { kind, term, casa, day: [...days][0] };
     }
     case 'customers': return { kind, events };
-    case 'cards': return { kind, count: cardIds.size, unknownPlans: [...unknownPlans].sort() };
+    case 'cards': return { kind, count: cardIds.size, unknownPlans: [...unknownPlans].sort(), rows: cardRows };
   }
 }

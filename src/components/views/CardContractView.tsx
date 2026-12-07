@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSearchParams } from 'react-router';
 import { UI, PANEL, BTN_PRIMARY, HEADING_SCREEN, SECTION_LABEL } from '../../lib/uiClasses';
 import { CARD_POLICY_SOURCE } from '../../lib/cardContract';
 import { fmtMoney } from '../../lib/utils';
@@ -7,8 +8,36 @@ import { CreditCard, Plus } from 'lucide-react';
 import { useCardContractController } from '../../hooks/useCardContractController';
 import { CardContractModal } from '../card/CardContractModal';
 import { CardContractCard } from '../card/CardContractCard';
+import { CardReportWorkspace } from '../card/CardReportWorkspace';
+import { WorkspaceTabs } from '../ui/WorkspaceTabs';
+
+const CARD_TABS = [
+  { id: 'contracts', label: 'Hợp đồng thẻ' },
+  { id: 'file', label: 'Danh sách thẻ từ file' },
+] as const;
 
 export const CardContractView: React.FC = () => {
+  const [params, setParams] = useSearchParams();
+  const active = params.get('tab') === 'file' ? 'file' : 'contracts';
+  return (
+    <div className="min-w-0 space-y-4">
+      <WorkspaceTabs tabs={CARD_TABS} active={active} label="Thẻ tín dụng" idPrefix="credit-card"
+        onSelect={id => setParams(previous => {
+          const next = new URLSearchParams(previous);
+          if (id === 'file') next.set('tab', id);
+          else next.delete('tab');
+          return next;
+        }, { replace: true })} />
+      {CARD_TABS.map(({ id }) => (
+        <div key={id} role="tabpanel" id={`credit-card-panel-${id}`} aria-labelledby={`credit-card-tab-${id}`} hidden={active !== id}>
+          {active === id && (id === 'file' ? <CardReportWorkspace /> : <CardContracts />)}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+function CardContracts() {
   const {
     selectedCustomerId,
     setSelectedCustomerId,
@@ -184,4 +213,4 @@ export const CardContractView: React.FC = () => {
       )}
     </div>
   );
-};
+}

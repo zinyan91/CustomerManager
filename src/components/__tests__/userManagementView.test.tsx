@@ -215,9 +215,11 @@ describe('AdminPeopleView', () => {
     expect(screen.queryByRole('columnheader', { name: 'Module' })).toBeNull();
     expect(screen.queryByRole('link', { name: /Quyền chức năng/ })).toBeNull();
     expect(h.api.modules).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('tab', { name: 'Cán bộ quản lý' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Nhân viên kinh doanh' }));
     expect(await screen.findByRole('table', { name: 'Danh mục cán bộ quản lý' })).toBeTruthy();
     expect(screen.queryByText('Nhân viên Một')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Bộ phận giao dịch' }));
+    expect(await screen.findByRole('heading', { name: 'Bộ phận giao dịch' })).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Người dùng' }));
     expect(await screen.findByText('Nhân viên Một')).toBeTruthy();
   });

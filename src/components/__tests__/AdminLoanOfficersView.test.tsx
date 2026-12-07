@@ -6,7 +6,7 @@ import type { LoanOfficer } from '../../lib/disbursementReport/officers';
 const api = vi.hoisted(() => ({
   listLoanOfficersAPI: vi.fn(),
   addLoanOfficerAPI: vi.fn(),
-  renameLoanOfficerAPI: vi.fn(),
+  updateLoanOfficerAPI: vi.fn(),
   deleteLoanOfficerAPI: vi.fn(),
   fetchLoanOfficersAPI: vi.fn(),
 }));
@@ -19,7 +19,9 @@ const officer = (code: string, name: string): LoanOfficer => ({ code, name, upda
 beforeEach(() => {
   api.listLoanOfficersAPI.mockReset().mockResolvedValue([officer('005331002', 'NGUYỄN CHÍ CƯỜNG')]);
   api.addLoanOfficerAPI.mockReset().mockImplementation(async (code: string, name: string) => officer(code, name));
-  api.renameLoanOfficerAPI.mockReset().mockImplementation(async (code: string, name: string) => officer(code, name));
+  api.updateLoanOfficerAPI.mockReset().mockImplementation(async (code: string, name: string, details: LoanOfficer) => ({
+    ...officer(code, name), employeeCode: details.employeeCode, position: details.position,
+  }));
   api.deleteLoanOfficerAPI.mockReset().mockResolvedValue(undefined);
 });
 afterEach(cleanup);
@@ -33,7 +35,9 @@ describe('AdminLoanOfficersView', () => {
     fireEvent.change(screen.getByLabelText('Mã cán bộ'), { target: { value: ' 005247611 ' } });
     fireEvent.change(screen.getByLabelText('Họ tên'), { target: { value: ' LẠI  DƯƠNG CÔNG BẰNG ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
-    await waitFor(() => expect(api.addLoanOfficerAPI).toHaveBeenCalledWith('005247611', 'LẠI DƯƠNG CÔNG BẰNG'));
+    await waitFor(() => expect(api.addLoanOfficerAPI).toHaveBeenCalledWith('005247611', 'LẠI DƯƠNG CÔNG BẰNG', {
+      employeeCode: null, position: null,
+    }));
     const rows = within(table()).getAllByRole('row');
     expect(rows[1].textContent).toContain('005247611');
     expect(rows[2].textContent).toContain('005331002');
@@ -56,16 +60,33 @@ describe('AdminLoanOfficersView', () => {
   it('sửa tên và xóa sau khi xác nhận', async () => {
     render(<AdminLoanOfficersView />);
     await screen.findByText('NGUYỄN CHÍ CƯỜNG');
-    fireEvent.click(screen.getByRole('button', { name: 'Sửa tên cán bộ 005331002' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa cán bộ 005331002' }));
     fireEvent.change(screen.getByLabelText('Họ tên cán bộ 005331002'), { target: { value: 'NGUYỄN CHÍ CƯỜNG B' } });
+    fireEvent.change(screen.getByLabelText('Sửa mã nhân sự'), { target: { value: 'HSO-00-001' } });
+    fireEvent.change(screen.getByLabelText('Sửa chức danh'), { target: { value: 'pfc' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(await screen.findByText('NGUYỄN CHÍ CƯỜNG B')).toBeTruthy();
-    expect(api.renameLoanOfficerAPI).toHaveBeenCalledWith('005331002', 'NGUYỄN CHÍ CƯỜNG B');
+    expect(api.updateLoanOfficerAPI).toHaveBeenCalledWith('005331002', 'NGUYỄN CHÍ CƯỜNG B', {
+      employeeCode: 'HSO-00-001', position: 'pfc',
+    });
+    expect(screen.getByText('Chuyên viên tư vấn tài chính cá nhân (PFC)', { selector: 'td' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Xóa cán bộ 005331002' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xóa' }));
     expect(await screen.findByText('Chưa có cán bộ nào.')).toBeTruthy();
     expect(api.deleteLoanOfficerAPI).toHaveBeenCalledWith('005331002');
+  });
+
+  it('chỉ hiện chức danh thuộc bộ phận giao dịch khi mở nhóm giao dịch', async () => {
+    api.listLoanOfficersAPI.mockResolvedValueOnce([
+      { ...officer('1001', 'Người phụ trách giao dịch mẫu'), position: 'controller', employeeCode: 'HSO-00-001' },
+      { ...officer('1002', 'Nhân viên kinh doanh mẫu'), position: 'pfc' },
+    ]);
+    render(<AdminLoanOfficersView group="transactions" />);
+    const list = await screen.findByRole('table', { name: 'Danh mục cán bộ quản lý' });
+    expect(within(list).getByText('Người phụ trách giao dịch mẫu')).toBeTruthy();
+    expect(within(list).queryByText('Nhân viên kinh doanh mẫu')).toBeNull();
+    expect(within(list).getByText('HSO-00-001')).toBeTruthy();
   });
 
   it('máy chủ từ chối thì hiện lỗi, giữ nguyên danh sách', async () => {

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  addLoanOfficerAPI, deleteLoanOfficerAPI, listLoanOfficersAPI, renameLoanOfficerAPI,
+  addLoanOfficerAPI, deleteLoanOfficerAPI, listLoanOfficersAPI, updateLoanOfficerAPI,
 } from '../lib/api/loanOfficerApi';
-import { normalizeOfficerInput, officerInputError, type LoanOfficer } from '../lib/disbursementReport/officers';
+import { normalizeOfficerInput, officerInputError, type LoanOfficer, type StaffDetails } from '../lib/disbursementReport/officers';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
 
 const byCode = (a: LoanOfficer, b: LoanOfficer) => a.code.localeCompare(b.code);
@@ -44,9 +44,9 @@ export function useLoanOfficerAdmin() {
     }
   };
 
-  const add = (rawCode: string, rawName: string) => {
+  const add = (rawCode: string, rawName: string, details: StaffDetails) => {
     const { code, name } = normalizeOfficerInput(rawCode, rawName);
-    const invalid = officerInputError(code, name);
+    const invalid = officerInputError(code, name, details.employeeCode);
     if (invalid) {
       setError(invalid);
       return Promise.resolve(false);
@@ -56,20 +56,20 @@ export function useLoanOfficerAdmin() {
       return Promise.resolve(false);
     }
     return run('add', async () => {
-      const saved = await addLoanOfficerAPI(code, name);
+      const saved = await addLoanOfficerAPI(code, name, details);
       setOfficers(list => [...list, saved].sort(byCode));
     });
   };
 
-  const rename = (code: string, rawName: string) => {
+  const update = (code: string, rawName: string, details: StaffDetails) => {
     const { name } = normalizeOfficerInput(code, rawName);
-    const invalid = officerInputError(code, name);
+    const invalid = officerInputError(code, name, details.employeeCode);
     if (invalid) {
       setError(invalid);
       return Promise.resolve(false);
     }
     return run(code, async () => {
-      const saved = await renameLoanOfficerAPI(code, name);
+      const saved = await updateLoanOfficerAPI(code, name, details);
       setOfficers(list => list.map(o => (o.code === code ? saved : o)));
     });
   };
@@ -79,5 +79,5 @@ export function useLoanOfficerAdmin() {
     setOfficers(list => list.filter(o => o.code !== code));
   });
 
-  return { officers, loading, error, busy, reload, add, rename, remove };
+  return { officers, loading, error, busy, reload, add, update, remove };
 }

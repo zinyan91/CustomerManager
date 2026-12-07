@@ -1,35 +1,44 @@
 import { supabase } from '../supabase';
-import type { LoanOfficer, OfficerNames } from '../disbursementReport/officers';
+import { buildOfficerNames, type LoanOfficer, type OfficerNames, type StaffDetails } from '../disbursementReport/officers';
+import { allPages } from './paging';
+
+const fields = 'Code, Name, UpdatedAt, EmployeeCode, Position';
+type OfficerRow = { Code: string; Name: string; UpdatedAt: string; EmployeeCode: LoanOfficer['employeeCode']; Position: LoanOfficer['position'] };
 
 /** Danh mục cán bộ quản lý (bảng "LoanOfficers"): mã nhân viên → họ tên. */
 export async function fetchLoanOfficersAPI(): Promise<OfficerNames> {
-  const list = await listLoanOfficersAPI();
-  return Object.fromEntries(list.map(o => [o.code, o.name]));
+  const rows = await allPages<Pick<OfficerRow, 'Code' | 'Name'>>((from, to) =>
+    supabase.from('LoanOfficers').select('Code, Name').order('Code').range(from, to));
+  return buildOfficerNames(rows.map(r => ({ code: r.Code, name: r.Name })));
 }
 
 /** Danh sách cán bộ theo mã, cho trang quản trị. */
 export async function listLoanOfficersAPI(): Promise<LoanOfficer[]> {
-  const { data, error } = await supabase.from('LoanOfficers').select('Code, Name, UpdatedAt').order('Code');
-  if (error) throw new Error(error.message);
-  return (data ?? []).map(r => ({ code: r.Code as string, name: r.Name as string, updatedAt: r.UpdatedAt as string }));
+  const rows = await allPages<OfficerRow>((from, to) =>
+    supabase.from('LoanOfficers').select(fields).order('Code').range(from, to));
+  return rows.map(toOfficer);
 }
 
-const toOfficer = (r: { Code: unknown; Name: unknown; UpdatedAt: unknown }): LoanOfficer =>
-  ({ code: r.Code as string, name: r.Name as string, updatedAt: r.UpdatedAt as string });
+const toOfficer = (r: OfficerRow): LoanOfficer =>
+  ({ code: r.Code, name: r.Name, updatedAt: r.UpdatedAt, employeeCode: r.EmployeeCode, position: r.Position });
+const staffFields = (details: StaffDetails | undefined) =>
+  details ? { EmployeeCode: details.employeeCode, Position: details.position } : {};
 
 /** Thêm cán bộ. Trùng mã thì báo rõ. RLS chỉ cho admin. */
-export async function addLoanOfficerAPI(code: string, name: string): Promise<LoanOfficer> {
-  const { data, error } = await supabase.from('LoanOfficers').insert({ Code: code, Name: name }).select('Code, Name, UpdatedAt').single();
-  if (error) throw new Error(error.code === '23505' ? `Mã ${code} đã có trong danh mục.` : error.message);
-  return toOfficer(data);
+export async function addLoanOfficerAPI(code: string, name: string, details?: StaffDetails): Promise<LoanOfficer> {
+  const { data, error } = await supabase.from('LoanOfficers')
+    .insert({ Code: code, Name: name, ...staffFields(details) }).select(fields).single();
+  if (error) throw new Error(error.code === '23505' ? 'Mã cán bộ hoặc mã nhân sự đã có trong danh mục.' : error.message);
+  return toOfficer(data as OfficerRow);
 }
 
 /** Sửa tên cán bộ. Không có quyền thì RLS không trả dòng nào: báo rõ thay vì im lặng. */
-export async function renameLoanOfficerAPI(code: string, name: string): Promise<LoanOfficer> {
-  const { data, error } = await supabase.from('LoanOfficers').update({ Name: name }).eq('Code', code).select('Code, Name, UpdatedAt');
-  if (error) throw new Error(error.message);
+export async function updateLoanOfficerAPI(code: string, name: string, details?: StaffDetails): Promise<LoanOfficer> {
+  const { data, error } = await supabase.from('LoanOfficers')
+    .update({ Name: name, ...staffFields(details) }).eq('Code', code).select(fields);
+  if (error) throw new Error(error.code === '23505' ? 'Mã nhân sự đã có trong danh mục.' : error.message);
   if (!data || data.length === 0) throw new Error('Chỉ quản trị mới sửa được danh mục cán bộ.');
-  return toOfficer(data[0]);
+  return toOfficer(data[0] as OfficerRow);
 }
 
 /** Xóa cán bộ khỏi danh mục; báo cáo đã nạp sẽ hiện mã thay tên. */

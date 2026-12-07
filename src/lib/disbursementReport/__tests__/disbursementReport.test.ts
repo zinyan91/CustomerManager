@@ -7,6 +7,19 @@ import {
   summarizeByOfficer, type DisbursementFilter,
 } from '../summary';
 import { assertDisbursementRows } from '../validate';
+import { buildOfficerNames, officerName } from '../officers';
+
+it('tra được tên cán bộ theo CIF có hoặc không có số 0 đầu, giữ đúng mã khi có trùng', () => {
+  const names = buildOfficerNames([
+    { code: '000123', name: 'Người A' },
+    { code: '000456', name: 'Người B' },
+    { code: '00456', name: 'Người C' },
+  ]);
+  expect(officerName('000123', names)).toBe('Người A');
+  expect(officerName('123', names)).toBe('Người A');
+  expect(officerName('00456', names)).toBe('Người C');
+  expect(officerName('456', names)).toBe('456');
+});
 
 const HEADER = [
   'Mã TTKD', 'Tên TTKD', 'Mã khách hàng', 'Loại khách hàng', 'CIF_NO_OLD', 'Tên khách hàng', 'MJPRD_CODE', 'Mã sản phẩm',

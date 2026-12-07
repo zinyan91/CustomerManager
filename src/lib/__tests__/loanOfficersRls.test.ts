@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const M89 = readFileSync('supabase/migrations/89_can_bo_quan_ly.sql', 'utf8');
+const staffPositionMigration = readFileSync('supabase/migrations/20261207173000_loan_officer_staff_positions.sql', 'utf8');
 const db = new PGlite();
 const admin = '00000000-0000-0000-0000-000000000001';
 const staff = '00000000-0000-0000-0000-000000000002';
@@ -33,6 +34,7 @@ beforeAll(async () => {
       $$ SELECT coalesce(current_setting('test.admin',true),'no')='yes' $$;
   `);
   await db.exec(M89);
+  await db.exec(staffPositionMigration);
   // Chạy lại không lỗi và không ghi đè tên đã sửa.
   await db.exec(`UPDATE public."LoanOfficers" SET "Name"='TEN DA SUA' WHERE "Code"='005331002'`);
   await db.exec(M89);
@@ -77,5 +79,16 @@ describe.sequential('migration 89 — LoanOfficers', () => {
        WHERE table_schema='public' AND table_name='LoanOfficers' ORDER BY grantee`,
     );
     expect(grants.rows.map(g => g.grantee)).not.toContain('anon');
+  });
+
+  it('mã cán bộ giữ riêng với mã nhân sự và chỉ admin sửa được chức danh', async () => {
+    expect((await asUser(staff, `UPDATE public."LoanOfficers" SET "Position"='controller' RETURNING "Code"`)).rows).toEqual([]);
+    await setFlag('test.admin', 'yes');
+    const r = await asUser(admin, `UPDATE public."LoanOfficers" SET "Position"='controller', "EmployeeCode"='HSO-00-001'
+      WHERE "Code"='005331002' RETURNING "Code","Position","EmployeeCode"`);
+    expect(r.rows).toEqual([{ Code: '005331002', Position: 'controller', EmployeeCode: 'HSO-00-001' }]);
+    await expect(asUser(admin, `UPDATE public."LoanOfficers" SET "Position"='invalid' WHERE "Code"='005331002'`))
+      .rejects.toThrow(/check constraint/);
+    await setFlag('test.admin', 'no');
   });
 });

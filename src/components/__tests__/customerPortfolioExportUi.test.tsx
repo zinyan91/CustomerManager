@@ -1,11 +1,24 @@
 // @vitest-environment jsdom
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 
 const mockDownload = vi.fn();
+const savedCustomer = vi.hoisted(() => vi.fn());
+
+vi.mock('../../context/UserScopeContext', async importOriginal => {
+  const original = await importOriginal<typeof import('../../context/UserScopeContext')>();
+  return { ...original, useUserScope: () => ({
+    ...original.useUserScope(),
+    managedUsers: [{ userId: 'rbo', fullName: 'Cán bộ mẫu', role: 'user' }],
+  }) };
+});
+
+vi.mock('../../lib/api/loanOfficerApi', () => ({
+  listLoanOfficersAPI: async () => [{ userId: 'rbo', code: '003133930' }],
+}));
 
 vi.mock('../../lib/api/customerClassificationApi', () => ({
   fetchCustomerClassificationAPI: async () => new Map([
@@ -51,7 +64,7 @@ vi.mock('../../lib/api', () => {
   return {
   fetchCustomersAPI: async ({ cif = '' } = {}) => customers.filter(c => c.CifKh.includes(cif)),
   fetchCustomersStrictAPI: async () => customers,
-  saveCustomerAPI: async (c: unknown) => c,
+  saveCustomerAPI: savedCustomer,
   deleteCustomerAPI: async () => {},
   setCustomerArchivedAPI: async () => ({ Id: 1 }),
   };
@@ -63,6 +76,17 @@ import { ReportCenterView } from '../views/ReportCenterView';
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+it('lưu mã CBQL cùng tài khoản phụ trách mới', async () => {
+  const user = userEvent.setup();
+  render(<MemoryRouter><CustomerListView /></MemoryRouter>);
+  await user.click((await screen.findAllByText('Nguyễn Văn A'))[0]);
+  await user.selectOptions(screen.getByLabelText('Người phụ trách (tài khoản)'), 'rbo');
+  await user.click(screen.getByRole('button', { name: /lưu thay đổi|cập nhật/i }));
+  await waitFor(() => expect(savedCustomer).toHaveBeenCalledWith(expect.objectContaining({
+    Id: 1, OwnerId: 'rbo', OfficerCode: '003133930', ManagerCif: '003133930',
+  })));
 });
 
 it('tách KH vay, KH tiền gửi và hồ sơ chưa phân loại', async () => {

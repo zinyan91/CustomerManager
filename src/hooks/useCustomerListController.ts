@@ -12,6 +12,7 @@ import { useConfirm } from '../context/ConfirmContext';
 import { useUserScope } from '../context/UserScopeContext';
 import { useAuth } from '../context/AuthContext';
 import { fetchCustomerClassificationAPI, type CustomerClassification } from '../lib/api/customerClassificationApi';
+import { listLoanOfficersAPI } from '../lib/api/loanOfficerApi';
 
 export type CustomerPortfolioTab = 'loan' | 'deposit' | 'unclassified';
 
@@ -59,6 +60,7 @@ export function useCustomerListController() {
   const [inputSpouseAccountNumber, setInputSpouseAccountNumber] = useState('');
   const [inputKhlqAddress, setInputKhlqAddress] = useState('');
   const [inputOwnerId, setInputOwnerId] = useState('');
+  const [inputOfficerCode, setInputOfficerCode] = useState('');
 
   const [statusFilter, setStatusFilter] = useState<CustomerStatusFilter>('active');
   const [archiving, setArchiving] = useState<number | null>(null);
@@ -158,6 +160,7 @@ export function useCustomerListController() {
     setInputSpouseAccountNumber('');
     setInputKhlqAddress('');
     setInputOwnerId('');
+    setInputOfficerCode('');
   }, []);
 
   const openDrawerForCreate = useCallback(() => {
@@ -188,6 +191,7 @@ export function useCustomerListController() {
     setInputSpouseAccountNumber(cus.SpouseAccountNumber || '');
     setInputKhlqAddress(cus.KhlqAddress || '');
     setInputOwnerId(cus.OwnerId || '');
+    setInputOfficerCode(cus.OfficerCode ?? '');
     setDrawerTab('basic');
     setIsDrawerOpen(true);
   }, []);
@@ -259,6 +263,21 @@ export function useCustomerListController() {
     };
 
     try {
+      if (canAssignOwner) {
+        const code = inputOfficerCode.trim() || null;
+        const ownerChanged = Boolean(inputOwnerId && inputOwnerId !== selectedCustomer?.OwnerId);
+        if (code !== (selectedCustomer?.OfficerCode ?? null)) payload.OfficerCode = code;
+        if (inputOwnerId && (ownerChanged || (!code && !selectedCustomer?.OfficerCode))) {
+          const officer = (await listLoanOfficersAPI()).find(entry => entry.userId === inputOwnerId);
+          if (officer) {
+            payload.OfficerCode = code ?? officer.code;
+            if (/^\d{1,9}$/.test(officer.code)) payload.ManagerCif = officer.code;
+            else if (ownerChanged) payload.ManagerCif = null;
+          } else if (ownerChanged) {
+            payload.ManagerCif = null;
+          }
+        }
+      }
       await saveCustomerAPI(payload);
       showNotify('success', selectedCustomer ? 'Đã CẬP NHẬT thành công hồ sơ!' : 'Đã TẠO MỚI thành công hồ sơ KH!');
       if (options?.continueAdding) {
@@ -276,7 +295,7 @@ export function useCustomerListController() {
     inputCif, inputFullName, inputMaritalStatus, inputKhlqRelationship, inputSpouseName,
     inputNationalId, inputIdCardIssueDate, inputIdCardIssuePlace, inputPhone, inputSpouseNationalId, inputSpousePhone, selectedCustomer,
     inputEmail, inputAddress, inputAccountNumber, inputCifKhlq, inputSpouseAccountNumber, inputKhlqAddress,
-    inputOwnerId, canAssignOwner, defaultOwnerId,
+    inputOwnerId, inputOfficerCode, canAssignOwner, defaultOwnerId,
     showNotify, clearForm, fetchCustomers,
   ]);
 
@@ -352,7 +371,12 @@ export function useCustomerListController() {
       inputSpousePhone, setInputSpousePhone: (v: string) => setInputSpousePhone(capNumberList(v, PHONE_LENGTH)),
       inputSpouseAccountNumber, setInputSpouseAccountNumber: (v: string) => setInputSpouseAccountNumber(normalizeNumberList(v)),
       inputKhlqAddress, setInputKhlqAddress,
-      inputOwnerId, setInputOwnerId,
+      inputOwnerId,
+      setInputOwnerId: (value: string) => {
+        setInputOwnerId(value);
+        setInputOfficerCode(!value || value === selectedCustomer?.OwnerId ? selectedCustomer?.OfficerCode ?? '' : '');
+      },
+      inputOfficerCode, setInputOfficerCode,
       canAssignOwner,
       ownerOptions,
     },

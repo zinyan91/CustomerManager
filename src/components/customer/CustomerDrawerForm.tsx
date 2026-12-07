@@ -32,6 +32,7 @@ interface CustomerDrawerFormProps {
     inputSpouseAccountNumber: string; setInputSpouseAccountNumber: (v: string) => void;
     inputKhlqAddress: string; setInputKhlqAddress: (v: string) => void;
     inputOwnerId: string; setInputOwnerId: (v: string) => void;
+    inputOfficerCode: string; setInputOfficerCode: (v: string) => void;
     canAssignOwner: boolean;
     ownerOptions: { userId: string; fullName: string }[];
   };
@@ -310,18 +311,30 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
             </div>
 
             {formState.canAssignOwner && (
-              <div>
-                <label className="block font-semibold mb-1 text-ink">Người phụ trách (tài khoản)</label>
-                <select
-                  value={formState.inputOwnerId}
-                  onChange={(e) => formState.setInputOwnerId(e.target.value)}
-                  className={`w-full rounded-lg p-2.5 ${UI.inputStyle}`}
-                >
-                  <option value="">Mặc định (giữ nguyên hoặc tài khoản của tôi)</option>
-                  {formState.ownerOptions.map((o) => (
-                    <option key={o.userId} value={o.userId}>{o.fullName}</option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="customer-owner" className="block font-semibold mb-1 text-ink">Người phụ trách (tài khoản)</label>
+                  <select
+                    id="customer-owner"
+                    value={formState.inputOwnerId}
+                    onChange={(e) => formState.setInputOwnerId(e.target.value)}
+                    className={`w-full rounded-lg p-2.5 ${UI.inputStyle}`}
+                  >
+                    <option value="">Mặc định (giữ nguyên hoặc tài khoản của tôi)</option>
+                    {formState.ownerOptions.map((o) => (
+                      <option key={o.userId} value={o.userId}>{o.fullName}</option>
+                    ))}
+                  </select>
+                </div>
+                <label className="block font-semibold text-ink">
+                  Mã CBQL
+                  <input
+                    type="text"
+                    value={formState.inputOfficerCode}
+                    onChange={e => formState.setInputOfficerCode(e.target.value)}
+                    className={`mt-1 w-full rounded-lg p-2.5 ${UI.inputStyle}`}
+                  />
+                </label>
               </div>
             )}
           </div>

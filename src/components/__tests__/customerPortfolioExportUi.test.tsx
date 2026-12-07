@@ -33,12 +33,20 @@ vi.mock('../../lib/reports/alertLoader',()=>({loadAlertSnapshot:async()=>({
   today:'2026-10-20',customers:[],contracts:[],collaterals:[],creditContracts:[],periods:[],paidPrincipalMap:{},
 })}));
 
-vi.mock('../../lib/api', () => ({
-  fetchCustomersAPI: async () => [{ Id: 1, FullName: 'Nguyễn Văn A', CifKh: '123456' }],
+vi.mock('../../lib/api', () => {
+  const customers = [
+    { Id: 1, FullName: 'Nguyễn Văn A', CifKh: '123456', ManagerCif: '001234' },
+    { Id: 2, FullName: 'Trần Văn B', CifKh: '234567', ManagerCif: '004567' },
+    { Id: 3, FullName: 'Lê Văn C', CifKh: '345678' },
+  ];
+  return {
+  fetchCustomersAPI: async ({ cif = '' } = {}) => customers.filter(c => c.CifKh.includes(cif)),
+  fetchCustomersStrictAPI: async () => customers,
   saveCustomerAPI: async (c: unknown) => c,
   deleteCustomerAPI: async () => {},
   setCustomerArchivedAPI: async () => ({ Id: 1 }),
-}));
+  };
+});
 
 import { CustomerListView } from '../views/CustomerListView';
 import { ReportCenterView } from '../views/ReportCenterView';
@@ -46,6 +54,28 @@ import { ReportCenterView } from '../views/ReportCenterView';
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+it('giữ các lựa chọn CIF quản lý khi tìm theo CIF khách hàng', async () => {
+  const user = userEvent.setup();
+  render(<MemoryRouter><CustomerListView /></MemoryRouter>);
+  const managerFilter = screen.getByRole('combobox', { name: 'CIF quản lý' });
+  await screen.findByRole('option', { name: '001234' });
+  await user.selectOptions(managerFilter, '001234');
+  expect(screen.queryAllByText('Trần Văn B')).toHaveLength(0);
+
+  const customerSearch = screen.getByPlaceholderText('Mã CIF...');
+  await user.type(customerSearch, '234567');
+  await screen.findByText('Không tìm thấy khách hàng nào.');
+  await user.selectOptions(managerFilter, '004567');
+  expect((await screen.findAllByText('Trần Văn B')).length).toBeGreaterThan(0);
+  expect(screen.getByRole('option', { name: '001234' })).toBeTruthy();
+
+  await user.clear(customerSearch);
+  await user.selectOptions(managerFilter, 'none');
+  expect((await screen.findAllByText('Lê Văn C')).length).toBeGreaterThan(0);
+  await user.selectOptions(managerFilter, '');
+  expect((await screen.findAllByText('Nguyễn Văn A')).length).toBeGreaterThan(0);
 });
 
 describe('Nút xuất danh mục đang vay chuyển về báo cáo', () => {

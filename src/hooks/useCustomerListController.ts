@@ -1,6 +1,6 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import type { Customer } from '../types';
-import { fetchCustomersAPI, saveCustomerAPI, deleteCustomerAPI, setCustomerArchivedAPI } from '../lib/api';
+import { fetchCustomersStrictAPI, saveCustomerAPI, deleteCustomerAPI, setCustomerArchivedAPI } from '../lib/api';
 import {
   filterCustomersByStatus, countCustomersByStatus, isCustomerArchived,
   type CustomerStatusFilter,
@@ -24,6 +24,8 @@ export function useCustomerListController() {
   );
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const requestRef = useRef(0);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<'basic' | 'khlq'>('basic');
@@ -31,6 +33,7 @@ export function useCustomerListController() {
   const [searchCif, setSearchCif] = useState('');
   const [searchName, setSearchName] = useState('');
   const [searchNationalId, setSearchNationalId] = useState('');
+  const [managerCif, setManagerCif] = useState('');
 
   const [inputCif, setInputCif] = useState('');
   const [inputFullName, setInputFullName] = useState('');
@@ -63,32 +66,45 @@ export function useCustomerListController() {
   }, []);
 
   const fetchCustomers = useCallback(async () => {
+    const request = ++requestRef.current;
     setLoading(true);
+    setLoadError(null);
     try {
-      const data = await fetchCustomersAPI({
-        cif: searchCif,
-        name: searchName,
-        nationalId: searchNationalId,
-        includeArchived: true,
-      });
-      data.sort((a, b) => (a.FullName || '').localeCompare(b.FullName || '', 'vi'));
-      setCustomers(data);
-    } catch (err: any) {
-      showNotify('error', `Lỗi nạp danh sách khách hàng: ${err.message}`);
+      const data = await fetchCustomersStrictAPI({ includeArchived: true }, ownerScope);
+      if (request === requestRef.current) setCustomers(data);
+    } catch (err) {
+      if (request === requestRef.current) {
+        setLoadError(err && typeof err === 'object' && 'message' in err ? String(err.message) : String(err));
+      }
     } finally {
-      setLoading(false);
+      if (request === requestRef.current) setLoading(false);
     }
-  }, [searchCif, searchName, searchNationalId, showNotify]);
+  }, [ownerScope]);
 
   useEffect(() => {
-    fetchCustomers();
+    const requestVersion = requestRef;
+    void fetchCustomers();
+    return () => { requestVersion.current++; };
   }, [fetchCustomers]);
 
-  // Phạm vi tài khoản đã được lọc ở server (lib/api đọc ownerScopeStore)
-  const statusCounts = useMemo(() => countCustomersByStatus(customers), [customers]);
+  const managerCifs = useMemo(
+    () => [...new Set(customers.flatMap(c => c.ManagerCif ? [c.ManagerCif] : []))].sort(),
+    [customers],
+  );
+  const filteredCustomers = useMemo(() => {
+    const name = searchName.trim().toLocaleLowerCase('vi');
+    const cif = searchCif.trim();
+    return customers.filter(c =>
+      (!cif || c.CifKh?.includes(cif))
+      && (!name || c.FullName?.toLocaleLowerCase('vi').includes(name))
+      && (!searchNationalId || c.NationalId?.includes(searchNationalId))
+      && (!managerCif || (managerCif === 'none' ? !c.ManagerCif : c.ManagerCif === managerCif)),
+    );
+  }, [customers, searchCif, searchName, searchNationalId, managerCif]);
+  const statusCounts = useMemo(() => countCustomersByStatus(filteredCustomers), [filteredCustomers]);
   const visibleCustomers = useMemo(
-    () => filterCustomersByStatus(customers, statusFilter),
-    [customers, statusFilter]
+    () => filterCustomersByStatus(filteredCustomers, statusFilter),
+    [filteredCustomers, statusFilter],
   );
 
   const toggleArchived = useCallback(async (cus: Customer) => {
@@ -280,6 +296,10 @@ export function useCustomerListController() {
   return {
     customers,
     loading,
+    loadError,
+    managerCif,
+    managerCifs,
+    setManagerCif,
     selectedCustomer,
     isDrawerOpen,
     setIsDrawerOpen,

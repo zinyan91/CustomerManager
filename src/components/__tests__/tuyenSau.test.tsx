@@ -23,11 +23,14 @@ vi.mock('../../context/AuthContext', () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-vi.mock('../../lib/api', () => ({
-  fetchCustomersAPI: async () => ([
+vi.mock('../../lib/api', () => {
+  const customers = [
     { Id: 55, FullName: 'Trần Thị B', CifKh: '900055' },
     { Id: 56, FullName: 'Khách đã lưu trữ', CifKh: '900056', ArchivedAt: '2026-10-20T08:00:00Z' },
-  ]),
+  ];
+  return {
+  fetchCustomersAPI: async () => customers,
+  fetchCustomersStrictAPI: async () => customers,
   fetchCreditContractsByCustomerAPI: async () => [],
   fetchPledgeLoanBundleByCustomerAPI: async () => ({ loans: [], links: [], repayments: [] }),
   fetchContractsByCustomerAPI: async () => ([
@@ -54,7 +57,8 @@ vi.mock('../../lib/api', () => ({
   deleteCustomerAPI: async () => {},
   setCustomerArchivedAPI: vi.fn(async (id: number, archived: boolean) =>
     ({ Id: id, ArchivedAt: archived ? '2026-10-21T08:00:00Z' : null })),
-}));
+  };
+});
 
 import { useLoanPortfolioController } from '../../hooks/useLoanPortfolioController';
 import { CustomerListView } from '../views/CustomerListView';

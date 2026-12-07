@@ -31,6 +31,10 @@ export const CustomerListView: React.FC = () => {
     selectedUserId === 'all' ? 'Tất cả tài khoản' : selectedUserId === 'unassigned' ? 'Chưa phân công' : selectedUser?.fullName || 'Tài khoản đã chọn';
   const {
     loading,
+    loadError,
+    managerCif,
+    managerCifs,
+    setManagerCif,
     selectedCustomer,
     isDrawerOpen,
     setIsDrawerOpen,
@@ -46,7 +50,7 @@ export const CustomerListView: React.FC = () => {
     statusFilter,
     setStatusFilter,
     statusCounts,
-    visibleCustomers: customersByStatus,
+    visibleCustomers,
     customers,
     archiving,
     notification,
@@ -60,12 +64,6 @@ export const CustomerListView: React.FC = () => {
     parseAndApplySnippet,
   } = useCustomerListController();
 
-  const [managerCif, setManagerCif] = useState('');
-  const managerCifs = useMemo(() => [...new Set(customers.flatMap(c => c.ManagerCif ? [c.ManagerCif] : []))].sort(), [customers]);
-  const visibleCustomers = useMemo(
-    () => customersByStatus.filter(c => !managerCif || (managerCif === 'none' ? !c.ManagerCif : c.ManagerCif === managerCif)),
-    [customersByStatus, managerCif],
-  );
   const customerIds = useMemo(() => visibleCustomers.map(c => c.Id), [visibleCustomers]);
   const { progress: progressMap, error: progressError } = useCustomerProgress(customerIds);
 
@@ -226,12 +224,14 @@ export const CustomerListView: React.FC = () => {
             </div>
           </form>
 
-          <Select aria-label="CIF quản lý" value={managerCif} onChange={event => setManagerCif(event.target.value)}>
-            <option value="">Tất cả CIF quản lý</option>
-            <option value="none">Chưa có CIF quản lý</option>
-            {managerCif && managerCif !== 'none' && !managerCifs.includes(managerCif) && <option value={managerCif}>{managerCif}</option>}
-            {managerCifs.map(cif => <option key={cif} value={cif}>{cif}</option>)}
-          </Select>
+          <div className="xl:w-48 xl:shrink-0">
+            <Select aria-label="CIF quản lý" className="scheme-light dark:scheme-dark" value={managerCif} onChange={event => setManagerCif(event.target.value)}>
+              <option value="">Tất cả CIF quản lý</option>
+              <option value="none">Chưa có CIF quản lý</option>
+              {managerCif && managerCif !== 'none' && !managerCifs.includes(managerCif) && <option value={managerCif}>{managerCif}</option>}
+              {managerCifs.map(cif => <option key={cif} value={cif}>{cif}</option>)}
+            </Select>
+          </div>
           {/* Phải: Bộ Lọc Trạng Thái Switcher */}
           <div className="flex items-center bg-surface/80 p-0.5 rounded-xl border border-line/50 shrink-0">
             {(['active', 'archived', 'ALL'] as CustomerStatusFilter[]).map(s => (
@@ -258,6 +258,8 @@ export const CustomerListView: React.FC = () => {
               <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-accent mr-3"></div>
               <span>Đang tải dữ liệu khách hàng...</span>
             </div>
+          ) : loadError ? (
+            <p role="alert" className="p-4 text-sm text-neg">{loadError}</p>
           ) : (
             <DataTable
               rows={visibleCustomers}

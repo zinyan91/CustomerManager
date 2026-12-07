@@ -39,12 +39,12 @@ afterEach(cleanup);
 describe('M1: lỗi trong CustomerContextBar không làm trắng cả ứng dụng', () => {
   it('sidebar và header vẫn còn, chỉ vùng nội dung báo lỗi', () => {
     render(
-      <MemoryRouter initialEntries={['/customers/55/loans']}>
+      <MemoryRouter initialEntries={['/customers/55/collaterals']}>
         <ThemeProvider>
           <LanguageProvider>
             <Routes>
               <Route element={<AppLayoutDuoiTest />}>
-                <Route path="/customers/:customerId/loans" element={<div>NOI DUNG MAN</div>} />
+                <Route path="/customers/:customerId/collaterals" element={<div>NOI DUNG MAN</div>} />
               </Route>
             </Routes>
           </LanguageProvider>

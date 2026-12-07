@@ -115,7 +115,7 @@ describe('Sidebar giữ ngữ cảnh khách hàng', () => {
     const { container } = dungLen('/customers/55/loans');
     const dangMo = container.querySelectorAll('[aria-current="page"]');
     expect(dangMo.length).toBe(1);
-    expect(dangMo[0].getAttribute('href')).toBe('/customers/55/loans');
+    expect(dangMo[0].getAttribute('href')).toBe('/customers/55/credit-contracts');
   });
 
   it('ở /customers thì mục Khách hàng sáng', () => {

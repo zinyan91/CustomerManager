@@ -121,7 +121,8 @@ function AppLayoutContent() {
               // key = phạm vi tài khoản: đổi tài khoản thì remount để mọi màn nạp lại đúng dữ liệu
               <Fragment key={scopeKey}>
                 <ModuleGate>
-                  {section !== 'admin' && !departmentOverview && screenId !== 'savings-pledge' && <CustomerContextBar />}
+                  {section !== 'admin' && !departmentOverview && screenId !== 'savings-pledge' &&
+                    screenId !== 'loans' && screenId !== 'credit-contracts' && <CustomerContextBar />}
                   <Outlet />
                 </ModuleGate>
               </Fragment>

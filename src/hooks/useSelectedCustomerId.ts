@@ -15,6 +15,12 @@ export function useSelectedCustomerId(): number | null {
   return parseCustomerPath(pathname)?.customerId ?? null;
 }
 
+export function useNavigationCustomerId(): number | null {
+  const customerId = useSelectedCustomerId();
+  const { pathname } = useLocation();
+  return parseCustomerPath(pathname)?.screen === 'savings-pledge' ? null : customerId;
+}
+
 function screenOfLocation(pathname: string): CustomerScopedScreen | null {
   const long = parseCustomerPath(pathname);
   if (long && long.screen !== 'profile') return long.screen;

@@ -1,6 +1,6 @@
 import { memo, useCallback } from 'react';
 import { Link, useLocation } from 'react-router';
-import { useSelectedCustomerId } from '../hooks/useSelectedCustomerId';
+import { useNavigationCustomerId } from '../hooks/useSelectedCustomerId';
 import { useModules } from '../context/ModulesContext';
 import { useLang } from '../context/LanguageContext';
 import { useRailFlyout } from '../hooks/useRailFlyout';
@@ -18,7 +18,7 @@ export const PrimaryRail = memo(({ isMasterAdmin = false, canViewDepartment = is
   isMasterAdmin?: boolean; canViewDepartment?: boolean; onOpenReports?: () => void;
 }) => {
   const { pathname } = useLocation();
-  const customerId = useSelectedCustomerId();
+  const customerId = useNavigationCustomerId();
   const { allowed, disabledFeatures } = useModules();
   const { t } = useLang();
   const flyout = useRailFlyout<WorkspaceSectionId>();

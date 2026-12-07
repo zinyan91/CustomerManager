@@ -128,11 +128,11 @@ export function useLoanPortfolioController() {
 
   const {
     searchCif, setSearchCif, searchName, setSearchName, searchContract, setSearchContract,
-    isSearching, allCustomers, dropdownQuery, setDropdownQuery, showDropdown, setShowDropdown,
+    isSearching, allCustomers,
     foundCustomer, creditContracts, contracts, setContracts, collaterals, cards,
     selectedContract, setSelectedContract, schedules, setSchedules,
     allSchedulesMap, setAllSchedulesMap,
-    pickCustomer: handlePickCustomer, search: handleSearch, selectContract: handleSelectContract,
+    search: handleSearch, selectContract: handleSelectContract,
   } = portfolio;
 
   useEffect(() => {
@@ -303,14 +303,6 @@ export function useLoanPortfolioController() {
       );
 
   const effectiveFormHdtdNo = (formHdtdNumber ? formHdtdNumber.trim() : (selectedContract ? String(resolveMasterHdtdNumber(selectedContract, creditContracts) || '') : '')) || '';
-  const directoryOptions = portfolio.directory.options;
-  const dropdownFiltered = useMemo(() => dropdownQuery.trim().length < 1
-    ? directoryOptions
-    : directoryOptions.filter(c =>
-      c.FullName.toLowerCase().includes(dropdownQuery.toLowerCase()) ||
-      c.CifKh.toLowerCase().includes(dropdownQuery.toLowerCase()) ||
-      (c.NationalId || '').includes(dropdownQuery)
-    ), [directoryOptions, dropdownQuery]);
 
   const masterHdtdInfo = useMemo(() => {
     const rawNo = (formHdtdNumber || '').trim();
@@ -937,10 +929,6 @@ export function useLoanPortfolioController() {
     setSearchContract,
     isSearching,
     customerDirectory: portfolio.directory,
-    dropdownQuery,
-    setDropdownQuery,
-    showDropdown,
-    setShowDropdown,
     foundCustomer,
     creditContracts,
     contracts,
@@ -953,7 +941,6 @@ export function useLoanPortfolioController() {
     setSchedules,
     allSchedulesMap,
     setAllSchedulesMap,
-    handlePickCustomer,
     handleSearch,
     handleSelectContract,
     paymentModalProps,
@@ -973,7 +960,6 @@ export function useLoanPortfolioController() {
     formTotalPeriods,
     suggestedMonthlyPrincipal,
     effectiveFormHdtdNo,
-    dropdownFiltered,
     masterHdtdInfo,
     isFormMasterHdtdClosed,
     selectableCreditContracts,

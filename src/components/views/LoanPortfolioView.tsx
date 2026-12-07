@@ -11,6 +11,8 @@ import { KunnTable } from '../portfolio/KunnTable';
 import { Toast } from '../Toast';
 import { useLoanPortfolioController } from '../../hooks/useLoanPortfolioController';
 import type { LoanContract } from '../../types';
+import { useLoanWorkspaceDirectory } from '../../hooks/useCustomerProductDirectory';
+import { CustomerProductPicker } from '../customers/CustomerProductPicker';
 
 const PaymentModal = lazy(() => import('../portfolio/PaymentModal').then(m => ({ default: m.PaymentModal })));
 const KunnForm = lazy(() => import('../portfolio/KunnForm').then(m => ({ default: m.KunnForm })));
@@ -25,6 +27,7 @@ const ComponentFallback = () => (
 );
 
 export const LoanPortfolioView: React.FC = () => {
+  const sharedPicker = useLoanWorkspaceDirectory();
   const {
     notification,
     portfolio,
@@ -79,10 +82,6 @@ export const LoanPortfolioView: React.FC = () => {
     setSearchContract,
     isSearching,
     customerDirectory,
-    dropdownQuery,
-    setDropdownQuery,
-    showDropdown,
-    setShowDropdown,
     foundCustomer,
     creditContracts,
     contracts,
@@ -90,7 +89,6 @@ export const LoanPortfolioView: React.FC = () => {
     selectedContract,
     schedules,
     allSchedulesMap,
-    handlePickCustomer,
     handleSearch,
     handleSelectContract,
     paymentModalProps,
@@ -102,7 +100,6 @@ export const LoanPortfolioView: React.FC = () => {
     customerLimitTotals,
     kunnLoanAmountNum,
     suggestedMonthlyPrincipal,
-    dropdownFiltered,
     masterHdtdInfo,
     selectableCreditContracts,
     masterHdtdGroups,
@@ -132,16 +129,9 @@ export const LoanPortfolioView: React.FC = () => {
     <div data-workspace-page className="space-y-0 font-app">
       <Toast toast={notification} onDismiss={() => setNotification(null)} />
 
-      {/* Customer Search Section */}
+      {!sharedPicker && <CustomerProductPicker directory={customerDirectory} label="KH vay" customer={foundCustomer}
+        onSelect={setSelectedCustomerId} />}
       <CustomerSearchBar
-        compact={Boolean(foundCustomer)}
-        customerDirectory={customerDirectory}
-        dropdownQuery={dropdownQuery}
-        setDropdownQuery={setDropdownQuery}
-        showDropdown={showDropdown}
-        setShowDropdown={setShowDropdown}
-        dropdownFiltered={dropdownFiltered}
-        handlePickCustomer={handlePickCustomer}
         searchCif={searchCif}
         setSearchCif={setSearchCif}
         searchName={searchName}

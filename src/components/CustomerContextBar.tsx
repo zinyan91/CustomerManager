@@ -1,17 +1,18 @@
 import { useLocation } from 'react-router';
+import type { ReactNode } from 'react';
 import { UserCheck } from 'lucide-react';
 import { useSelectedCustomerId } from '../hooks/useSelectedCustomerId';
 import { useCustomerContext } from '../hooks/useCustomerContext';
 import { fmtMoney } from '../lib/utils';
 import { DEBT_GROUP_COLOR, RADIUS_PILL, SECTION_LABEL } from '../lib/uiClasses';
 
-export function CustomerContextBar() {
+export function CustomerContextBar({ picker }: { picker?: ReactNode } = {}) {
   const customerId = useSelectedCustomerId();
   const { customer, summary, loading, error } = useCustomerContext(customerId);
   const { pathname } = useLocation();
-  const isLoanPage = /^\/customers\/\d+\/loans(?:\/|$)/.test(pathname);
+  const isLoanPage = picker || /^\/customers\/\d+\/loans(?:\/|$)/.test(pathname);
 
-  if (customerId === null) return null;
+  if (customerId === null && !picker) return null;
 
   const khach = loading ? null : customer;
   const tomTat = loading ? null : summary;
@@ -23,7 +24,7 @@ export function CustomerContextBar() {
       data-workspace-panel
       className="glass-floating-panel specular-card rounded-2xl p-3 sm:px-4 sm:py-2.5 mb-5 workspace-customer-context flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 shadow-lg shadow-black/10 animate-in fade-in duration-150"
     >
-      <div className="flex items-center gap-3 min-w-0">
+      {picker ?? <div className="flex items-center gap-3 min-w-0">
         <div className="w-8 h-8 rounded-xl bg-accent-soft border border-accent/30 text-accent font-bold flex items-center justify-center text-xs shrink-0 shadow-2xs">
           <UserCheck className="w-4 h-4" />
         </div>
@@ -36,7 +37,7 @@ export function CustomerContextBar() {
             </span>
           </div>
         </div>
-      </div>
+      </div>}
 
       <div className="flex flex-wrap items-center gap-3.5 sm:gap-5">
         {!isLoanPage && (

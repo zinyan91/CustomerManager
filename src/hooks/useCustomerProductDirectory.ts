@@ -1,18 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Customer } from '../types';
 import { fetchCustomersAPI } from '../lib/api';
 import { fetchCustomerClassificationAPI } from '../lib/api/customerClassificationApi';
 import { filterActiveCustomers } from '../lib/customerStatus';
+import { useOutletContext } from 'react-router';
 
-export function useCustomerProductDirectory(product: 'loan' | 'deposit') {
+export function useCustomerProductDirectory(product: 'loan' | 'deposit', enabled = true) {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [classified, setClassified] = useState(new Set<number>());
-  const [showAll, setShowAll] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
+  const reload = useCallback(() => setRevision(value => value + 1), []);
 
   useEffect(() => {
+    if (!enabled) return;
     let canceled = false;
+    setLoading(true);
+    setError(null);
     async function load() {
       try {
         const active = filterActiveCustomers(await fetchCustomersAPI());
@@ -30,10 +35,20 @@ export function useCustomerProductDirectory(product: 'loan' | 'deposit') {
     }
     void load();
     return () => { canceled = true; };
-  }, [product]);
+  }, [product, enabled, revision]);
 
-  const options = useMemo(() => showAll ? customers : customers.filter(c => classified.has(c.Id)), [showAll, customers, classified]);
-  return { customers, options, showAll, setShowAll, loading, error };
+  const options = useMemo(() => customers.filter(c => classified.has(c.Id)), [customers, classified]);
+  return { customers, options, loading, error, reload };
 }
 
 export type CustomerProductDirectory = ReturnType<typeof useCustomerProductDirectory>;
+
+export function useLoanWorkspaceDirectory() {
+  return useOutletContext<{ borrowers?: CustomerProductDirectory } | null>()?.borrowers;
+}
+
+export function useBorrowerDirectory() {
+  const shared = useLoanWorkspaceDirectory();
+  const local = useCustomerProductDirectory('loan', !shared);
+  return shared ?? local;
+}

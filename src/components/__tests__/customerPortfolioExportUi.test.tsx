@@ -46,6 +46,7 @@ vi.mock('../../lib/api', () => {
     { Id: 1, FullName: 'Nguyễn Văn A', CifKh: '123456', ManagerCif: '3189694' },
     { Id: 2, FullName: 'Trần Văn B', CifKh: '234567', ManagerCif: '004567' },
     { Id: 3, FullName: 'Lê Văn C', CifKh: '345678' },
+    { Id: 4, FullName: 'Hồ sơ mới', CifKh: '456789' },
   ];
   return {
   fetchCustomersAPI: async ({ cif = '' } = {}) => customers.filter(c => c.CifKh.includes(cif)),
@@ -64,12 +65,12 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it('mở tất cả hồ sơ, tách KH vay và KH tiền gửi, hiện nhóm nợ từ báo cáo', async () => {
+it('tách KH vay, KH tiền gửi và hồ sơ chưa phân loại', async () => {
   const user = userEvent.setup();
   render(<MemoryRouter><CustomerListView /></MemoryRouter>);
-  expect(screen.getByRole('tab', { name: 'Tất cả' }).getAttribute('aria-selected')).toBe('true');
-  await screen.findAllByText('Lê Văn C');
-  await user.click(screen.getByRole('tab', { name: 'KH vay' }));
+  expect(screen.queryByRole('tab', { name: 'Tất cả' })).toBeNull();
+  expect(screen.getByRole('tab', { name: 'KH vay' }).getAttribute('aria-selected')).toBe('true');
+  await screen.findAllByText('Nguyễn Văn A');
   expect(screen.queryAllByText('Lê Văn C')).toHaveLength(0);
   expect(screen.getAllByText('Nhóm 4').length).toBeGreaterThan(0);
   await user.click(screen.getByRole('tab', { name: 'KH tiền gửi' }));
@@ -79,6 +80,9 @@ it('mở tất cả hồ sơ, tách KH vay và KH tiền gửi, hiện nhóm n�
   expect(screen.getAllByText('Nguyễn Văn A').length).toBeGreaterThan(0);
   expect(screen.getAllByText('Lê Văn C').length).toBeGreaterThan(0);
   expect(screen.queryAllByText('Trần Văn B')).toHaveLength(0);
+  await user.click(screen.getByRole('tab', { name: 'KH chưa phân loại' }));
+  expect(screen.getAllByText('Hồ sơ mới').length).toBeGreaterThan(0);
+  expect(screen.queryAllByText('Lê Văn C')).toHaveLength(0);
 });
 
 it('giữ các lựa chọn CIF quản lý khi tìm theo CIF khách hàng', async () => {
@@ -97,6 +101,7 @@ it('giữ các lựa chọn CIF quản lý khi tìm theo CIF khách hàng', asyn
   expect(screen.getByRole('option', { name: '003189694' })).toBeTruthy();
 
   await user.clear(customerSearch);
+  await user.click(screen.getByRole('tab', { name: 'KH tiền gửi' }));
   await user.selectOptions(managerFilter, 'none');
   expect((await screen.findAllByText('Lê Văn C')).length).toBeGreaterThan(0);
   await user.selectOptions(managerFilter, '');

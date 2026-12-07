@@ -11,8 +11,10 @@ import { CreditContractKpiStrip } from '../creditContract/CreditContractKpiStrip
 import { WorkspacePageHeader } from '../ui/WorkspacePageHeader';
 import { hdtdListState } from '../../lib/hdtdRenewal';
 import { CustomerProductPicker } from '../customers/CustomerProductPicker';
+import { useLoanWorkspaceDirectory } from '../../hooks/useCustomerProductDirectory';
 
 export const CreditContractView: React.FC = () => {
+  const sharedPicker = useLoanWorkspaceDirectory();
   const {
     directory,
     customer,
@@ -87,8 +89,8 @@ export const CreditContractView: React.FC = () => {
         )}
       />
 
-      <CustomerProductPicker directory={directory} label="KH vay" customer={customer} allowShowAll={false}
-        onSelect={setSelectedCustomerId} className="sticky top-0 z-30 bg-panel" />
+      {!sharedPicker && <CustomerProductPicker directory={directory} label="KH vay" customer={customer}
+        onSelect={setSelectedCustomerId} className="sticky top-0 z-30 bg-panel" />}
       {customer && (
         <>
           <CreditContractKpiStrip

@@ -25,9 +25,9 @@ import { CustomerListSummaryStrip } from '../customers/CustomerListSummaryStrip'
 import { WorkspaceTabs } from '../ui/WorkspaceTabs';
 
 const PORTFOLIO_TABS = [
-  { id: 'all', label: 'Tất cả' },
   { id: 'loan', label: 'KH vay' },
   { id: 'deposit', label: 'KH tiền gửi' },
+  { id: 'unclassified', label: 'KH chưa phân loại' },
 ] as const;
 
 export const CustomerListView: React.FC = () => {

@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route, useNavigate, useLocation } from 'react-router';
 
 vi.mock('../../lib/api/customerClassificationApi', () => ({
-  fetchCustomerClassificationAPI: async () => new Map(),
+  fetchCustomerClassificationAPI: async () => new Map([[55, { HasLoan: true }], [56, { HasLoan: true }]]),
 }));
 
 vi.mock('../../context/AuthContext', () => ({

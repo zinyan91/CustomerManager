@@ -85,6 +85,7 @@ export function useSavingsPledgeController() {
       try {
         const saved = await data.saveBook(values);
         portfolio.reload();
+        directory.reload();
         setBookOpen(false);
         goToBook(saved.Id);
         setNotification({ type: 'success', message: `Đã lưu sổ ${saved.BookNumber}.` });
@@ -157,6 +158,7 @@ export function useSavingsPledgeController() {
     record: async (req: RepaymentRequest) => {
       await data.recordRepayment(req);
       portfolio.reload();
+      directory.reload();
       setRepayLoanId(null);
       setNotification({ type: 'success', message: `Đã ghi nhận trả nợ ${repayLoan?.ContractNumber ?? ''}.` });
     },

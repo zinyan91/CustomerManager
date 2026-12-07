@@ -12,6 +12,20 @@ import { CommandPalette } from '../CommandPalette';
 import { DedicatedWorkspaceHeader } from '../hub/DedicatedWorkspaceHeader';
 import { LoanWorkspaceLayout } from '../views/LoanWorkspaceLayout';
 
+vi.mock('../../lib/api', () => ({
+  fetchCustomersAPI: async () => [
+    { Id: 55, FullName: 'Khách vay mẫu', CifKh: '000000055' },
+    { Id: 56, FullName: 'Khách gửi mẫu', CifKh: '000000056' },
+    { Id: 57, FullName: 'Khách vay thứ hai', CifKh: '000000057' },
+  ],
+}));
+vi.mock('../../lib/api/customerClassificationApi', () => ({
+  fetchCustomerClassificationAPI: async () => new Map([[55, { HasLoan: true }], [56, { HasDeposit: true }], [57, { HasLoan: true }]]),
+}));
+vi.mock('../../hooks/useCustomerContext', () => ({
+  useCustomerContext: () => ({ customer: null, summary: null, loading: false, error: null }),
+}));
+
 const state = vi.hoisted(() => ({ allowed: null as ModuleId[] | null, role: 'master_admin' as AppRole }));
 vi.mock('../../context/ModulesContext', async () => {
   const { MODULE_IDS } = await import('../../lib/modules');
@@ -45,7 +59,7 @@ describe('workspace shell navigation', () => {
     const credit = within(screen.getByRole('group', { name: 'Tín dụng' }));
     expect(credit.queryByRole('link', { name: 'Hợp đồng tín dụng' })).toBeNull();
     const loans = credit.getByRole('link', { name: 'Quản lý khoản vay' });
-    expect(loans.getAttribute('href')).toBe('/customers/55/loans');
+    expect(loans.getAttribute('href')).toBe('/customers/55/credit-contracts');
     expect(loans.getAttribute('aria-current')).toBe('page');
     expect(credit.getAllByRole('link').slice(0, 2).map(link => link.textContent)).toEqual([
       'Danh sách khách hàng', 'Quản lý khoản vay',
@@ -56,7 +70,16 @@ describe('workspace shell navigation', () => {
     expect(screen.getByTestId('destination').textContent).toBe('/savings-pledge');
   });
 
-  it('switches between loan and credit contract tabs for the same customer', () => {
+  it('mở HĐTD từ màn tiền gửi theo khách mà không mang CIF tiền gửi sang', () => {
+    mount('/customers/56/savings-pledge');
+    const credit = within(screen.getByRole('group', { name: 'Tín dụng' }));
+    const loans = credit.getByRole('link', { name: 'Quản lý khoản vay' });
+    expect(loans.getAttribute('href')).toBe('/credit-contracts');
+    fireEvent.click(loans);
+    expect(screen.getByTestId('destination').textContent).toBe('/credit-contracts');
+  });
+
+  it('dùng một bộ chọn ở khung trên, không trộn KH gửi và giữ khách khi đổi tab', async () => {
     render(
       <MemoryRouter initialEntries={['/customers/55/loans/12/schedule']}>
         <LanguageProvider>
@@ -71,7 +94,10 @@ describe('workspace shell navigation', () => {
       </MemoryRouter>,
     );
     const loans = screen.getByRole('tab', { name: 'Quản lý khoản vay' });
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Hợp đồng tín dụng', 'Quản lý khoản vay']);
     const contracts = screen.getByRole('tab', { name: 'Hợp đồng tín dụng' });
+    const picker = await within(screen.getByTestId('thanh-ngu-canh')).findByRole('button', { name: 'Chọn KH vay' });
+    expect(picker.textContent).toContain('Khách vay mẫu');
     expect(screen.getByRole('tabpanel').textContent).toBe('Lịch trả nợ');
     fireEvent.keyDown(loans, { key: 'ArrowRight' });
     expect(contracts.getAttribute('aria-selected')).toBe('true');
@@ -79,6 +105,12 @@ describe('workspace shell navigation', () => {
     expect(screen.getByRole('tabpanel').textContent).toBe('Danh sách hợp đồng');
     fireEvent.click(loans);
     expect(screen.getByRole('tabpanel').textContent).toBe('Danh sách khoản vay');
+    fireEvent.click(picker);
+    expect(await screen.findByRole('button', { name: /Khách vay thứ hai/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Khách gửi mẫu/ })).toBeNull();
+    expect(screen.queryByText('Hiện tất cả KH')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Khách vay thứ hai/ }));
+    expect(picker.textContent).toContain('Khách vay thứ hai');
   });
 
   it('excludes administration and settings from rail/sidebar while CommandPalette keeps admin search', () => {

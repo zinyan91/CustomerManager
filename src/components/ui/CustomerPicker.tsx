@@ -3,12 +3,15 @@ import * as Popover from '@radix-ui/react-popover';
 import { Search, ChevronDown, Check, User, X } from 'lucide-react';
 
 import { formatPhoneNumber } from '../../lib/utils';
+import { foldVi } from '../../lib/textFold';
+import { normalizeCif } from '../../lib/loanTracking/management';
 
 export interface CustomerSummaryItem {
   Id: number;
   FullName: string;
   CifKh: string;
   Phone?: string | null;
+  NationalId?: string | null;
 }
 
 export interface CustomerPickerProps {
@@ -18,6 +21,7 @@ export interface CustomerPickerProps {
   placeholder?: string;
   className?: string;
   disabled?: boolean;
+  ariaLabel?: string;
 }
 
 export const CustomerPicker: React.FC<CustomerPickerProps> = ({
@@ -27,6 +31,7 @@ export const CustomerPicker: React.FC<CustomerPickerProps> = ({
   placeholder = '— Chọn Khách hàng —',
   className = '',
   disabled = false,
+  ariaLabel = 'Chọn Khách hàng',
 }) => {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -38,11 +43,13 @@ export const CustomerPicker: React.FC<CustomerPickerProps> = ({
 
   const filteredCustomers = useMemo(() => {
     if (!search.trim()) return customers;
-    const q = search.toLowerCase().trim();
+    const q = foldVi(search.trim());
     return customers.filter(
       (c) =>
-        c.FullName.toLowerCase().includes(q) ||
+        foldVi(c.FullName).includes(q) ||
+        normalizeCif(c.CifKh).toLowerCase().includes(normalizeCif(q) || q) ||
         c.CifKh.toLowerCase().includes(q) ||
+        (c.NationalId && c.NationalId.includes(q)) ||
         (c.Phone && c.Phone.includes(q))
     );
   }, [customers, search]);
@@ -59,7 +66,7 @@ export const CustomerPicker: React.FC<CustomerPickerProps> = ({
         <button
           type="button"
           aria-expanded={open}
-          aria-label="Chọn Khách hàng"
+          aria-label={ariaLabel}
           className={`flex items-center justify-between gap-2 w-full rounded-[var(--r-control)] px-3 py-2 text-xs font-semibold border border-line/70 bg-surface/80 hover:bg-surface text-ink transition-colors shadow-2xs focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${className}`}
         >
           <div className="flex items-center gap-2 truncate">
@@ -78,7 +85,7 @@ export const CustomerPicker: React.FC<CustomerPickerProps> = ({
         <Popover.Content
           align="start"
           sideOffset={4}
-          className="z-50 w-72 sm:w-80 rounded-[var(--r-panel)] border border-line/80 bg-panel/95 backdrop-blur-xl p-2 shadow-2xl space-y-2 outline-none font-app data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
+          className="z-50 w-72 sm:w-80 max-w-[var(--radix-popover-content-available-width)] rounded-[var(--r-panel)] border border-line/80 bg-panel p-2 shadow-2xl space-y-2 outline-none font-app data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
         >
           {/* Search Box */}
           <div className="relative">
@@ -88,6 +95,7 @@ export const CustomerPicker: React.FC<CustomerPickerProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm theo tên, CIF, SĐT..."
+              aria-label="Tìm khách hàng"
               autoFocus
               className="w-full rounded-[var(--r-control)] pl-8 pr-7 py-1.5 text-xs font-semibold text-ink bg-surface/80 border border-line/70 focus:outline-none focus:border-accent"
             />

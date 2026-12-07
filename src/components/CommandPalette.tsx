@@ -4,7 +4,7 @@ import { useNavigate, useLocation } from 'react-router';
 import { useLang } from '../context/LanguageContext';
 import { visibleWorkspaceSections, workspaceItemPath, type WorkspaceItem } from '../lib/workspaceNavigation';
 import { useModules } from '../context/ModulesContext';
-import { useSelectedCustomerId } from '../hooks/useSelectedCustomerId';
+import { useNavigationCustomerId } from '../hooks/useSelectedCustomerId';
 
 interface CommandPaletteProps {
   isOpen: boolean;
@@ -22,7 +22,7 @@ export const CommandPalette = memo<CommandPaletteProps>(({ isOpen, onClose, isMa
   const inputRef = useRef<HTMLInputElement>(null);
 
   const { allowed, disabledFeatures } = useModules();
-  const customerId = useSelectedCustomerId();
+  const customerId = useNavigationCustomerId();
 
   const allItems = useMemo(() => visibleWorkspaceSections(allowed, isMasterAdmin, canViewDepartment, disabledFeatures)
     .flatMap(section => section.items.map(item => ({ ...item, groupLabel: section.label }))),

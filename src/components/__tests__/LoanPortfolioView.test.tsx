@@ -190,10 +190,9 @@ describe('LoanPortfolioView — mặc định đang vay, đổi khách tại ch�
       id === 2 ? [{ ...kunn(2001, 'BA/GNN-01', 50_000_000), CustomerId: 2, CreditContractId: null }] as LoanContract[] : danhSachKunn);
     dungLen(1);
     await screen.findByText('2002/HĐTD/9632203/GNN-01');
-    const picker = screen.getByLabelText(/^KH vay/) as HTMLInputElement;
-    expect(picker.value || picker.placeholder).toContain('NGÔ NHỊ ĐẠT');
-    fireEvent.click(picker);
-    fireEvent.mouseDown(await screen.findByText('TRẦN THỊ BA'));
+    const picker = screen.getByRole('combobox', { name: 'KH vay' }) as HTMLSelectElement;
+    expect(picker.selectedOptions[0].textContent).toContain('NGÔ NHỊ ĐẠT');
+    fireEvent.change(picker, { target: { value: '2' } });
     await screen.findByText('BA/GNN-01');
     expect(screen.queryByText('2002/HĐTD/9632203/GNN-01')).toBeNull();
     vi.mocked(api.fetchCustomersAPI).mockResolvedValue([khach]);

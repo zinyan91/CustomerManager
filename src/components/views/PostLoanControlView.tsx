@@ -146,7 +146,7 @@ export const PostLoanControlView: React.FC = () => {
             onChange={e => setSelectedCustomerId(e.target.value ? parseInt(e.target.value, 10) : null)}
             className={`flex-1 rounded-lg p-2.5 text-xs font-semibold border border-line ${inputStyle}`}
           >
-            <option value="">— Tất cả khách hàng —</option>
+            <option value="">Toàn bộ đợt kiểm soát</option>
             {customerOptions.map(o => (
               <option key={o.id} value={o.id}>{o.label}</option>
             ))}

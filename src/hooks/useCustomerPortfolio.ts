@@ -5,7 +5,7 @@ import {
   fetchCardContractsByCustomerAPI,
   fetchCustomersAPI, fetchRepaymentSchedulesAPI,
 } from '../lib/api';
-import { useCustomerProductDirectory } from './useCustomerProductDirectory';
+import { useBorrowerDirectory } from './useCustomerProductDirectory';
 import { recalculateSchedules } from '../lib/loanMath';
 
 interface UseCustomerPortfolioParams {
@@ -26,10 +26,8 @@ export function useCustomerPortfolio({
   const [searchContract, setSearchContract] = useState('');
   const [isSearching, setIsSearching] = useState(false);
 
-  const directory = useCustomerProductDirectory('loan');
+  const directory = useBorrowerDirectory();
   const allCustomers = directory.customers;
-  const [dropdownQuery, setDropdownQuery] = useState('');
-  const [showDropdown, setShowDropdown] = useState(false);
 
   const [foundCustomer, setFoundCustomer] = useState<Customer | null>(null);
   const [creditContracts, setCreditContracts] = useState<CreditContract[]>([]);
@@ -99,8 +97,6 @@ export function useCustomerPortfolio({
 
   const pickCustomer = async (c: Customer) => {
     const token = ++pickTokenRef.current;
-    setShowDropdown(false);
-    setDropdownQuery(c.FullName);
     setSearchCif(c.CifKh);
     setSearchName('');
     setSearchContract('');
@@ -129,8 +125,15 @@ export function useCustomerPortfolio({
     }
   };
 
+  const previousCustomerId = useRef(selectedCustomerId);
   useEffect(() => {
-    if (allCustomers.length === 0 || !selectedCustomerId) return;
+    const previous = previousCustomerId.current;
+    previousCustomerId.current = selectedCustomerId;
+    if (selectedCustomerId === null) {
+      if (previous !== null) clearSearch();
+      return;
+    }
+    if (allCustomers.length === 0) return;
     if (foundCustomer?.Id === selectedCustomerId) return;
     const c = allCustomers.find(x => x.Id === selectedCustomerId);
     if (c) {
@@ -192,7 +195,6 @@ export function useCustomerPortfolio({
         onNotify('error', 'Không tìm thấy khách hàng phù hợp.');
       } else {
         setFoundCustomer(matchedCustomer);
-        setDropdownQuery(matchedCustomer.FullName);
         setSearchCif(matchedCustomer.CifKh);
         setSearchName('');
         const [cons, cols, crds] = await Promise.all([
@@ -225,7 +227,6 @@ export function useCustomerPortfolio({
     setSearchCif('');
     setSearchName('');
     setSearchContract('');
-    setDropdownQuery('');
     setLoadError(null);
     setSchedulesLoadError(null);
   };
@@ -273,8 +274,6 @@ export function useCustomerPortfolio({
     isSearching,
     allCustomers,
     directory,
-    dropdownQuery, setDropdownQuery,
-    showDropdown, setShowDropdown,
     foundCustomer, setFoundCustomer,
     creditContracts, setCreditContracts,
     contracts, setContracts,

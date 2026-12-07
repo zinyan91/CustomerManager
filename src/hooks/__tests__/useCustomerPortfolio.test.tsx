@@ -39,6 +39,22 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('portfolio retrieval', () => {
+  it('không tìm khách chỉ có tiền gửi từ tên, CIF hoặc số HĐTD', async () => {
+    const depositOnly = { Id: 2, CifKh: '002', FullName: 'Khách chỉ gửi' };
+    state.customers.mockImplementation(async (filter?: { cif?: string }) => filter?.cif ? [depositOnly] : [depositOnly, customer]);
+    const { result, notify } = mount();
+    await waitFor(() => expect(result.current.directory.options).toHaveLength(1));
+    state.loans.mockResolvedValue([]);
+    act(() => {
+      result.current.setSearchCif('002');
+      result.current.setSearchContract('HDTD-002');
+    });
+    await act(() => result.current.search({ preventDefault() {} } as React.FormEvent));
+    expect(result.current.foundCustomer).toBeNull();
+    expect(state.credits).not.toHaveBeenCalledWith(2);
+    expect(state.loans).not.toHaveBeenCalledWith(2);
+    expect(notify).toHaveBeenCalledWith('error', 'Không tìm thấy khách hàng phù hợp.');
+  });
   it('finds a customer through the real HĐTD number when KUNN numbering is different', async () => {
     const { result } = mount();
     await waitFor(() => expect(result.current.directory.options).toHaveLength(1));

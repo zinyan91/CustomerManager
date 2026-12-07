@@ -147,10 +147,11 @@ export function sidebarWorkspaceSections(
   ).map(section => {
     if (section.id !== 'credit') return section;
     const loans = WORKSPACE_ITEMS.find(item => item.id === 'loans')!;
-    const hasLoans = section.items.some(item => item.id === 'loans');
+    const contracts = section.items.find(item => item.id === 'credit-contracts');
     return { ...section, items: section.items.flatMap(item => {
-      if (item.id !== 'credit-contracts') return [item];
-      return hasLoans ? [] : [{ ...loans, screenId: item.screenId, path: item.path }];
+      if (item.id === 'loans' && contracts) return [];
+      if (item.id === 'credit-contracts') return [{ ...loans, screenId: item.screenId, path: item.path }];
+      return [item];
     }) };
   });
 }

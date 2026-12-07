@@ -13,7 +13,7 @@ import { useUserScope } from '../context/UserScopeContext';
 import { useAuth } from '../context/AuthContext';
 import { fetchCustomerClassificationAPI, type CustomerClassification } from '../lib/api/customerClassificationApi';
 
-export type CustomerPortfolioTab = 'all' | 'loan' | 'deposit';
+export type CustomerPortfolioTab = 'loan' | 'deposit' | 'unclassified';
 
 export function useCustomerListController() {
   const { can } = useAuth();
@@ -27,7 +27,7 @@ export function useCustomerListController() {
   );
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [classification, setClassification] = useState(new Map<number, CustomerClassification>());
-  const [portfolioTab, setPortfolioTab] = useState<CustomerPortfolioTab>('all');
+  const [portfolioTab, setPortfolioTab] = useState<CustomerPortfolioTab>('loan');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const requestRef = useRef(0);
@@ -104,13 +104,15 @@ export function useCustomerListController() {
   const filteredCustomers = useMemo(() => {
     const name = searchName.trim().toLocaleLowerCase('vi');
     const cif = searchCif.trim();
-    return customers.filter(c =>
-      (portfolioTab === 'all' || (portfolioTab === 'loan' ? classification.get(c.Id)?.HasLoan : classification.get(c.Id)?.HasDeposit))
-      && (!cif || c.CifKh?.includes(cif))
+    return customers.filter(c => {
+      const info = classification.get(c.Id);
+      const inPortfolio = portfolioTab === 'loan' ? info?.HasLoan
+        : portfolioTab === 'deposit' ? info?.HasDeposit : !info?.HasLoan && !info?.HasDeposit;
+      return inPortfolio && (!cif || c.CifKh?.includes(cif))
       && (!name || c.FullName?.toLocaleLowerCase('vi').includes(name))
       && (!searchNationalId || c.NationalId?.includes(searchNationalId))
-      && (!managerCif || (managerCif === 'none' ? !c.ManagerCif : displayManagerCif(c.ManagerCif) === managerCif)),
-    );
+      && (!managerCif || (managerCif === 'none' ? !c.ManagerCif : displayManagerCif(c.ManagerCif) === managerCif));
+    });
   }, [customers, classification, portfolioTab, searchCif, searchName, searchNationalId, managerCif]);
   const statusCounts = useMemo(() => countCustomersByStatus(filteredCustomers), [filteredCustomers]);
   const visibleCustomers = useMemo(

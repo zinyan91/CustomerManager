@@ -14,6 +14,9 @@ vi.mock('../../context/AuthContext', () => ({
 vi.mock('../../context/UserScopeContext', () => ({
   useUserScope: () => ({ ready: true, scopeKey: 'fixture', managedUsers: [] }),
 }));
+vi.mock('../../context/ModulesContext', () => ({
+  useModules: () => ({ ready: true, error: null, allowed: [], disabledFeatures: [] }),
+}));
 vi.mock('../CustomerContextBar', () => ({ CustomerContextBar: () => null }));
 vi.mock('../Sidebar', () => ({ Sidebar: () => null }));
 vi.mock('../PrimaryRail', () => ({ PrimaryRail: () => null }));

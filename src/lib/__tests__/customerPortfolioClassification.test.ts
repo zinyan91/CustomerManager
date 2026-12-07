@@ -28,6 +28,7 @@ beforeAll(async () => {
     CREATE TABLE "DebtGroupReports" ("Period" date PRIMARY KEY, "Rows" jsonb);
     CREATE TABLE "LoanTrackingReports" ("Period" date PRIMARY KEY, "Rows" jsonb);
     CREATE TABLE "LoanContracts" ("CustomerId" bigint, "IsSettled" boolean, "MovedToPledgeLoanId" bigint);
+    CREATE TABLE "CreditContracts" ("CustomerId" bigint, "IsClosed" boolean, "MovedToPledgeLoanId" bigint);
     CREATE TABLE "PledgeLoans" ("CustomerId" bigint, "IsClosed" boolean);
     CREATE TABLE "SavingsBooks" ("CustomerId" bigint, "IsClosed" boolean);
     CREATE TABLE "BusinessResultSheets" (
@@ -46,12 +47,14 @@ beforeAll(async () => {
     INSERT INTO "LoanTrackingReports" VALUES
       ('2026-12-07', '[{"customerCode":"345","convertedBalance":12},{"customerCode":"456","convertedBalance":0}]');
     INSERT INTO "LoanContracts" VALUES (4,true,NULL), (5,false,1);
+    INSERT INTO "CreditContracts" VALUES (4,false,NULL), (5,true,NULL), (5,false,1);
     INSERT INTO "PledgeLoans" VALUES (3,false), (5,true);
     INSERT INTO "SavingsBooks" VALUES (3,false), (4,true);
   `);
   await db.exec(readFileSync('supabase/migrations/20261207163000_customer_portfolio_classification.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/20261207163100_save_kqkd_deposit_classification.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/20261207170000_customer_deposit_report_accounts.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261207183000_classify_customers_with_open_credit_contracts.sql', 'utf8'));
   await db.exec(`INSERT INTO "CustomerDepositReports" VALUES ('2026-12-05',ARRAY['234']), ('2026-12-06',ARRAY['123']);`);
   await db.exec(`INSERT INTO "CustomerDepositReportAccounts" ("Period","CustomerId","Account","CoreAccount","BalanceVnd")
     VALUES ('2026-12-06',1,'111','111',100), ('2026-12-06',2,'222','222',200);`);
@@ -71,7 +74,7 @@ it('dùng kỳ mới nhất, ưu tiên CIC, gộp CIF và giữ khách có cả 
       { CustomerId: 1, HasLoan: true, HasDeposit: true, DebtGroup: 4, DebtPeriod: '2026-11-30' },
       { CustomerId: 2, HasLoan: true, HasDeposit: false, DebtGroup: 2, DebtPeriod: '2026-11-30' },
       { CustomerId: 3, HasLoan: true, HasDeposit: true, DebtGroup: null, DebtPeriod: null },
-      { CustomerId: 4, HasLoan: false, HasDeposit: false, DebtGroup: null, DebtPeriod: null },
+      { CustomerId: 4, HasLoan: true, HasDeposit: false, DebtGroup: null, DebtPeriod: null },
       { CustomerId: 5, HasLoan: false, HasDeposit: false, DebtGroup: null, DebtPeriod: null },
       { CustomerId: 6, HasLoan: true, HasDeposit: false, DebtGroup: 1, DebtPeriod: '2026-11-30' },
     ]);

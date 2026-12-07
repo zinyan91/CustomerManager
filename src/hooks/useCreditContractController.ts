@@ -7,7 +7,7 @@ import {
   deleteCreditContractAPI, countKunnOfCreditContractAPI,
   fetchCollateralsByCustomerAPI, fetchRepaymentSchedulesAPI, fetchMortgageContractsAPI,
 } from '../lib/api';
-import { useCustomerProductDirectory } from './useCustomerProductDirectory';
+import { useBorrowerDirectory } from './useCustomerProductDirectory';
 import { customerPath } from '../lib/customerRoutes';
 import { useSelectedCustomerId, useCustomerNavigate } from './useSelectedCustomerId';
 import { todayIso, parseMoneyInput, formatMoneyInput } from '../lib/utils';
@@ -26,7 +26,8 @@ export function useCreditContractController() {
   const selectedCustomerId = useSelectedCustomerId();
   const setSelectedCustomerId = useCustomerNavigate();
 
-  const directory = useCustomerProductDirectory('loan');
+  const directory = useBorrowerDirectory();
+  const reloadDirectory = directory.reload;
   const allCustomers = directory.customers;
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [contracts, setContracts] = useState<CreditContract[]>([]);
@@ -246,6 +247,7 @@ export function useCreditContractController() {
         CollateralIds: selectedCollateralIds.join(','),
       };
       await saveCreditContractAPI(payload);
+      reloadDirectory();
       showNotify('success', editing ? 'Đã cập nhật HĐTD.' : 'Đã tạo HĐTD mới.');
       setShowForm(false);
       await loadCustomer(customer);
@@ -254,7 +256,7 @@ export function useCreditContractController() {
     } finally {
       setLoading(false);
     }
-  }, [customer, form, selectedCollateralIds, editing, kunns, contracts, formAmount, useSharedApproval, formApprovalAmount, showNotify, loadCustomer]);
+  }, [customer, form, selectedCollateralIds, editing, kunns, contracts, formAmount, useSharedApproval, formApprovalAmount, showNotify, loadCustomer, reloadDirectory]);
 
   const confirm = useConfirm();
 
@@ -274,6 +276,7 @@ export function useCreditContractController() {
     setLoading(true);
     try {
       await deleteCreditContractAPI(cc.Id);
+      reloadDirectory();
       showNotify('success', `Đã xoá HĐTD ${cc.HdtdNumber}`);
       await loadCustomer(customer);
     } catch (err: any) {
@@ -281,7 +284,7 @@ export function useCreditContractController() {
     } finally {
       setLoading(false);
     }
-  }, [confirm, showNotify, customer, loadCustomer]);
+  }, [confirm, showNotify, customer, loadCustomer, reloadDirectory]);
 
   const handleToggleCloseContract = useCallback(async (cc: CreditContract) => {
     if (!customer) return;
@@ -315,6 +318,7 @@ export function useCreditContractController() {
         ...cc,
         IsClosed: isClosing,
       });
+      reloadDirectory();
       showNotify('success', isClosing ? `Đã tất toán HĐTD ${cc.HdtdNumber}` : `Đã mở lại HĐTD ${cc.HdtdNumber}`);
       await loadCustomer(customer);
     } catch (err: any) {
@@ -322,7 +326,7 @@ export function useCreditContractController() {
     } finally {
       setLoading(false);
     }
-  }, [customer, kunns, confirm, showNotify, loadCustomer]);
+  }, [customer, kunns, confirm, showNotify, loadCustomer, reloadDirectory]);
 
   const purposeOptions = useMemo(() => allowedPurposes(form.LoanMethod), [form.LoanMethod]);
 

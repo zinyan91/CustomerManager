@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { useLang } from '../context/LanguageContext';
 import { useModules } from '../context/ModulesContext';
-import { useSelectedCustomerId } from './useSelectedCustomerId';
+import { useNavigationCustomerId } from './useSelectedCustomerId';
 import {
   sidebarWorkspaceSections, workspaceItemOfPath, workspaceSectionOfPath,
   type WorkspaceSectionId,
@@ -18,7 +18,7 @@ interface SidebarNavigationOptions {
 export function useSidebarNavigation({ isOpenMobile, onCloseMobile, isMasterAdmin, canViewDepartment }: SidebarNavigationOptions) {
   const { t } = useLang();
   const { pathname } = useLocation();
-  const customerId = useSelectedCustomerId();
+  const customerId = useNavigationCustomerId();
   const { allowed, disabledFeatures } = useModules();
   const asideRef = useRef<HTMLElement>(null);
   const groups = useMemo(() => sidebarWorkspaceSections(allowed, isMasterAdmin, canViewDepartment, disabledFeatures),

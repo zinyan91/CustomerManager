@@ -25,7 +25,8 @@ export function useReportOfficers() {
       const reported = new Set(latest.filter(row => row.officerCode.trim()).map(row => normalizeCif(row.customerCode)));
       for (const customer of customers) {
         const cif = normalizeCif(customer.CifKh);
-        if (customer.OfficerCode && !reported.has(cif)) codes.set(cif, customer.OfficerCode);
+        if (customer.ManagerCif) codes.set(cif, customer.ManagerCif);
+        else if (customer.OfficerCode && !reported.has(cif)) codes.set(cif, customer.OfficerCode);
       }
       if (active) setOfficers({ codes, names });
     }).catch(error => { if (active) setError(reportErrorMessage(error)); })

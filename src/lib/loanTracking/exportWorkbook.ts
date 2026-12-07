@@ -10,6 +10,7 @@ export const loanDateLabel = (iso: string | null) => iso ? iso.split('-').revers
 export const LOAN_HEADERS = [
   'Đơn vị', 'Số tài khoản', 'Mã KH', 'Khách hàng', 'Mã CBQL', 'Cán bộ quản lý',
   'Dư nợ TCBS', 'Dư nợ quy đổi', 'Lãi suất', 'Ngày đáo hạn', 'Ngày điều chỉnh lãi', 'Ngày đến hạn kỳ sau',
+  'Số giấy nhận nợ',
 ];
 
 const colors: Record<DateBucket, string> = { due: 'FECACA', five: 'FED7AA', fifteen: 'FEF3C7', thirty: 'DBEAFE' };
@@ -44,7 +45,7 @@ export function buildLoanTrackingWorkbook(rows: readonly ManagedLoanRow[], today
   return buildMultiSheetXlsx([
     {
       name: 'Khoản vay',
-      colWidths: [12, 22, 16, 34, 14, 27, 19, 19, 12, 16, 18, 18],
+      colWidths: [12, 22, 16, 34, 14, 27, 19, 19, 12, 16, 18, 18, 27],
       rowHeights: { 1: 32 },
       merges: [`A${rows.length + 2}:F${rows.length + 2}`],
       rows: [
@@ -53,11 +54,12 @@ export function buildLoanTrackingWorkbook(rows: readonly ManagedLoanRow[], today
           cell(r.unitCode), cell(r.account), cell(r.customerCode), cell(r.customerName), cell(r.officerCode), cell(r.officerName),
           numeric(r.balance), numeric(r.convertedBalance), numeric(r.rate === null ? null : r.rate / 100, percent),
           dateCell(r.maturity, today), dateCell(r.nextRateDate, today), dateCell(r.nextDueDate, today),
+          cell(r.kunn?.number ?? ''),
         ]),
         [
           cell('TỔNG CỘNG', ST_TOTAL.label), ...Array.from({ length: 5 }, () => cell('', ST_TOTAL.blank)),
           numeric(balance, ST_TOTAL.money), numeric(convertedBalance, ST_TOTAL.money),
-          ...Array.from({ length: 4 }, () => cell('', ST_TOTAL.blank)),
+          ...Array.from({ length: 5 }, () => cell('', ST_TOTAL.blank)),
         ],
       ],
     },

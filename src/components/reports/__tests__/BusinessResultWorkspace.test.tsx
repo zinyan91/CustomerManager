@@ -245,9 +245,18 @@ describe('BusinessResultWorkspace', () => {
     expect(screen.queryByText(/Hiện dòng đang ẩn/)).toBeNull();
   });
 
-  it('màn Tổng quan không có bộ chọn hiển thị và quyền sửa', async () => {
+  it('Tổng quan áp dụng cột đã ẩn ở Trung tâm báo cáo và không có nút chỉnh hiển thị', async () => {
+    const reportCenter = render(<Harness />);
+    await screen.findByText('331.682');
+    fireEvent.click(screen.getByRole('button', { name: 'Hiển thị bảng' }));
+    const picker = await screen.findByRole('dialog', { name: 'Hiển thị bảng' });
+    fireEvent.click(within(picker).getByRole('checkbox', { name: '31/10/2026' }));
+    reportCenter.unmount();
+
     render(<Harness dashboard />);
     await screen.findByText('331.682');
+    expect(screen.queryByRole('columnheader', { name: '31/10/2026' })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: '25/11/2026' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Hiển thị bảng' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Quyền sửa' })).toBeNull();
   });

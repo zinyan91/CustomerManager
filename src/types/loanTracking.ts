@@ -9,6 +9,7 @@ export interface LoanTrackingRow {
   maturity: string | null;
   nextRateDate: string | null;
   nextDueDate: string | null;
+  kunn?: { id: number; customerId: number; number: string };
 }
 
 export interface LoanTrackingPeriod {

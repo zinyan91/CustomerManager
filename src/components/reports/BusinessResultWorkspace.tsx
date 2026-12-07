@@ -242,7 +242,7 @@ export function BusinessResultWorkspace({ ctrl, dashboard = false }: Props) {
       )}
 
       <BusinessResultTable sheet={sheet} editing={isEditing} showHidden={!dashboard && ctrl.showHidden && hiddenCount > 0}
-        hiddenColumns={dashboard ? undefined : columns.hiddenColumns} allowRowVisibility={!dashboard} onEdit={ctrl.edit} />
+        hiddenColumns={columns.hiddenColumns} allowRowVisibility={!dashboard} onEdit={ctrl.edit} />
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchLoanTrackingPeriods, fetchLoanTrackingRows, saveLoanTrackingReport } from '../lib/api/loanTrackingApi';
+import { fetchLoanTrackingPeriods, fetchLoanTrackingRowsWithKunn, saveLoanTrackingReport } from '../lib/api/loanTrackingApi';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
 import { todayIso } from '../lib/utils';
 import type { LoanTrackingPeriod, LoanTrackingRow } from '../types/loanTracking';
@@ -40,7 +40,7 @@ export function useLoanTrackingReport() {
     setLoaded(null);
     setRowError('');
     if (selectedPeriod) {
-      void fetchLoanTrackingRows(selectedPeriod).then(result => {
+      void fetchLoanTrackingRowsWithKunn(selectedPeriod).then(result => {
         if (active) setLoaded({ period: selectedPeriod, rows: result });
       }).catch(error => {
         if (active) setRowError(reportErrorMessage(error));

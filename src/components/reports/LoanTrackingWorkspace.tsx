@@ -1,9 +1,11 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { useLoanTrackingReport } from '../../hooks/useLoanTrackingReport';
 import { useReportOfficers } from '../../hooks/useReportOfficers';
 import { foldVi } from '../../lib/textFold';
 import { todayIso } from '../../lib/utils';
 import { normalizeCif } from '../../lib/loanTracking/management';
+import { kunnSchedulePath } from '../../lib/customerRoutes';
 import { buildLoanTrackingWorkbook, loanDateLabel as dateLabel, LOAN_HEADERS, summarizeLoansByOfficer } from '../../lib/loanTracking/exportWorkbook';
 import { downloadBytes } from '../../lib/xlsExport';
 import { MIME_XLSX } from '../../lib/xlsxWriter';
@@ -31,7 +33,7 @@ export function LoanTrackingWorkspace() {
   const filtered = useMemo(() => {
     const key = foldVi(query.trim());
     return managedRows.filter(row => (officer === null || row.officerCode === officer) &&
-      foldVi(`${row.account} ${row.customerCode} ${row.customerName} ${row.unitCode} ${row.officerCode} ${row.officerName}`).includes(key));
+      foldVi(`${row.account} ${row.customerCode} ${row.customerName} ${row.unitCode} ${row.officerCode} ${row.officerName} ${row.kunn?.number ?? ''}`).includes(key));
   }, [managedRows, query, officer]);
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const currentPage = Math.min(page, Math.max(totalPages - 1, 0));
@@ -80,7 +82,7 @@ export function LoanTrackingWorkspace() {
                 </select>
               </label>
               <label className="grid gap-1">
-                <span>Tìm theo số tài khoản hoặc khách hàng</span>
+                <span>Tìm tài khoản, khách hàng hoặc KUNN</span>
                 <input type="search" className={control} value={query} onChange={event => {
                   setQuery(event.target.value);
                   setPage(0);
@@ -134,6 +136,11 @@ export function LoanTrackingWorkspace() {
                             <LoanTrackingDateCell date={row.maturity} today={today} />
                             <LoanTrackingDateCell date={row.nextRateDate} today={today} />
                             <LoanTrackingDateCell date={row.nextDueDate} today={today} />
+                            <td className="px-3 py-2">
+                              {row.kunn ? <Link className="font-medium text-accent hover:underline" to={kunnSchedulePath(row.kunn.customerId, row.kunn.id)}>
+                                {row.kunn.number}
+                              </Link> : '—'}
+                            </td>
                           </tr>
                         ))}
                       </tbody>

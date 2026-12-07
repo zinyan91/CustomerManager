@@ -20,6 +20,7 @@ import { useUserScope } from '../../context/UserScopeContext';
 import { useAuth } from '../../context/AuthContext';
 import { BTN_PRIMARY } from '../../lib/uiClasses';
 import { WorkspacePageHeader } from '../ui/WorkspacePageHeader';
+import { Select } from '../ui/Field';
 import { CustomerListSummaryStrip } from '../customers/CustomerListSummaryStrip';
 
 export const CustomerListView: React.FC = () => {
@@ -45,7 +46,7 @@ export const CustomerListView: React.FC = () => {
     statusFilter,
     setStatusFilter,
     statusCounts,
-    visibleCustomers,
+    visibleCustomers: customersByStatus,
     customers,
     archiving,
     notification,
@@ -59,6 +60,12 @@ export const CustomerListView: React.FC = () => {
     parseAndApplySnippet,
   } = useCustomerListController();
 
+  const [managerCif, setManagerCif] = useState('');
+  const managerCifs = useMemo(() => [...new Set(customers.flatMap(c => c.ManagerCif ? [c.ManagerCif] : []))].sort(), [customers]);
+  const visibleCustomers = useMemo(
+    () => customersByStatus.filter(c => !managerCif || (managerCif === 'none' ? !c.ManagerCif : c.ManagerCif === managerCif)),
+    [customersByStatus, managerCif],
+  );
   const customerIds = useMemo(() => visibleCustomers.map(c => c.Id), [visibleCustomers]);
   const { progress: progressMap, error: progressError } = useCustomerProgress(customerIds);
 
@@ -219,6 +226,12 @@ export const CustomerListView: React.FC = () => {
             </div>
           </form>
 
+          <Select aria-label="CIF quản lý" value={managerCif} onChange={event => setManagerCif(event.target.value)}>
+            <option value="">Tất cả CIF quản lý</option>
+            <option value="none">Chưa có CIF quản lý</option>
+            {managerCif && managerCif !== 'none' && !managerCifs.includes(managerCif) && <option value={managerCif}>{managerCif}</option>}
+            {managerCifs.map(cif => <option key={cif} value={cif}>{cif}</option>)}
+          </Select>
           {/* Phải: Bộ Lọc Trạng Thái Switcher */}
           <div className="flex items-center bg-surface/80 p-0.5 rounded-xl border border-line/50 shrink-0">
             {(['active', 'archived', 'ALL'] as CustomerStatusFilter[]).map(s => (
@@ -312,6 +325,12 @@ export const CustomerListView: React.FC = () => {
                   label: 'Mã CBQL',
                   priority: 2,
                   render: c => <span className="font-mono tabular-nums">{c.OfficerCode || '—'}</span>,
+                },
+                {
+                  key: 'manager-cif',
+                  label: 'CIF quản lý',
+                  priority: 2,
+                  render: c => <span className="font-mono tabular-nums">{c.ManagerCif || '—'}</span>,
                 },
                 {
                   key: 'sdt',

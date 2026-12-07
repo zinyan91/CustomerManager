@@ -17,7 +17,7 @@ export interface RepaymentRequest {
 }
 
 export function useSavingsPledgeData(customerId: number | null) {
-  const [bundle, setBundle] = useState<PledgeBundle>(EMPTY);
+  const [loaded, setLoaded] = useState<{ customerId: number; bundle: PledgeBundle } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
@@ -25,8 +25,9 @@ export function useSavingsPledgeData(customerId: number | null) {
   const reload = useCallback(async () => {
     const request = ++requestRef.current;
     if (customerId === null) {
-      setBundle(EMPTY);
+      setLoaded(null);
       setError(null);
+      setLoading(false);
       return;
     }
     setLoading(true);
@@ -36,11 +37,11 @@ export function useSavingsPledgeData(customerId: number | null) {
         fetchPledgeLoanBundleByCustomerAPI(customerId),
       ]);
       if (request !== requestRef.current) return;
-      setBundle({ ...loans, books });
+      setLoaded({ customerId, bundle: { ...loans, books } });
       setError(null);
     } catch (err) {
       if (request !== requestRef.current) return;
-      setBundle(EMPTY);
+      setLoaded(null);
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       if (request === requestRef.current) setLoading(false);
@@ -81,5 +82,6 @@ export function useSavingsPledgeData(customerId: number | null) {
     await reload();
   }, [reload]);
 
+  const bundle = loaded?.customerId === customerId ? loaded?.bundle ?? EMPTY : EMPTY;
   return { bundle, loading, error, reload, saveBook, saveLoan, recordRepayment };
 }

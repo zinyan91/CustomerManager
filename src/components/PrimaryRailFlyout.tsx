@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { workspaceItemPath, type WorkspaceItem, type WorkspaceSection } from '../lib/workspaceNavigation';
 
@@ -9,14 +10,28 @@ interface Props {
   customerId: number | null;
   itemLabel: (item: WorkspaceItem) => string;
   onPick: () => void;
+  onOpenReports?: () => void;
 }
 
-export function PrimaryRailFlyout({ section, top, activeId, customerId, itemLabel, onPick }: Props) {
+export function PrimaryRailFlyout({ section, top, activeId, customerId, itemLabel, onPick, onOpenReports }: Props) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    const panel = ref.current;
+    if (!panel) return;
+    const measure = () => setHeight(panel.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [section.id]);
   return (
     <div
+      ref={ref}
       role="region"
       aria-label={`Tab phụ ${section.label}`}
-      style={{ top, maxHeight: `calc(100vh - ${top}px - 8px)` }}
+      style={{ top: `clamp(64px, ${top}px, calc(100dvh - ${height + 8}px))`, maxHeight: 'calc(100dvh - 72px)' }}
       className="fixed left-[88px] z-50 w-60 overflow-y-auto rounded-r-xl border border-l-0 border-line/70 bg-panel shadow-xl py-2"
     >
       <div className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-faint">{section.label}</div>
@@ -35,7 +50,10 @@ export function PrimaryRailFlyout({ section, top, activeId, customerId, itemLabe
           const to = workspaceItemPath(item, customerId);
           return (
             <li key={item.id}>
-              {item.newTab
+              {item.id === 'reports' && onOpenReports
+                ? <button type="button" aria-haspopup="dialog" className={`w-full text-left ${className}`}
+                  onClick={() => { onPick(); onOpenReports(); }}>{body}</button>
+                : item.newTab
                 ? <a href={to} target="_blank" rel="noopener noreferrer" onClick={onPick} className={className}>{body}</a>
                 : <Link to={to} aria-current={active ? 'page' : undefined} onClick={onPick} className={className}>{body}</Link>}
             </li>

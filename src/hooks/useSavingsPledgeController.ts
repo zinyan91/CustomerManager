@@ -8,9 +8,9 @@ import {
 import { useCurrentDate } from './useCurrentDate';
 import { useCustomerNavigate, useSelectedCustomerId } from './useSelectedCustomerId';
 import { useSavingsPledgeData, type RepaymentRequest } from './useSavingsPledgeData';
-import { useCustomerDepositAccountReport } from './useCustomerDepositAccountReport';
+import { useSavingsPortfolio } from './useSavingsPortfolio';
 
-export type SavingsPledgeTab = 'report' | 'savings' | 'loans';
+export type SavingsPledgeTab = 'savings' | 'loans';
 type Notice = { type: 'success' | 'error'; message: string } | null;
 
 const NEW_BOOK: Partial<SavingsBook> = {
@@ -28,17 +28,13 @@ export function useSavingsPledgeController() {
   const setSelectedCustomerId = useCustomerNavigate();
   const today = useCurrentDate();
   const data = useSavingsPledgeData(selectedCustomerId);
-  const depositReport = useCustomerDepositAccountReport(selectedCustomerId);
+  const portfolio = useSavingsPortfolio();
   const { bundle } = data;
 
   const directory = useCustomerProductDirectory('deposit');
   const customers = directory.customers;
   const [notification, setNotification] = useState<Notice>(null);
-  const [tabSelection, setTabSelection] = useState<{ id: number | null; tab: SavingsPledgeTab } | null>(null);
-  const tab = tabSelection?.id === selectedCustomerId ? tabSelection.tab : depositReport.report ? 'report' : 'savings';
-  const setTab = useCallback((value: SavingsPledgeTab) => {
-    setTabSelection({ id: selectedCustomerId, tab: value });
-  }, [selectedCustomerId]);
+  const [tab, setTab] = useState<SavingsPledgeTab>('savings');
   const [selectedBookId, setSelectedBookId] = useState<number | null>(null);
   const [selectedLoanId, setSelectedLoanId] = useState<number | null>(null);
   const [formKey, setFormKey] = useState(0);
@@ -50,11 +46,15 @@ export function useSavingsPledgeController() {
   const bookKpiValues = useMemo(() => bookKpis(bookRows, today), [bookRows, today]);
   const loanKpiValues = useMemo(() => loanKpis(loanRows, today), [loanRows, today]);
 
-  const bookDetail = bookRows.find((r) => r.book.Id === selectedBookId) ?? bookRows[0] ?? null;
+  const bookDetail = (selectedBookId === null ? bookRows[0] : bookRows.find(r => r.book.Id === selectedBookId)) ?? null;
   const loanDetail = loanRows.find((r) => r.loan.Id === selectedLoanId) ?? loanRows[0] ?? null;
 
   const goToBook = useCallback((id: number) => { setSelectedBookId(id); setTab('savings'); }, [setTab]);
   const goToLoan = useCallback((id: number) => { setSelectedLoanId(id); setTab('loans'); }, [setTab]);
+  const selectBook = (book: SavingsBook) => {
+    goToBook(book.Id);
+    if (book.CustomerId !== selectedCustomerId) setSelectedCustomerId(book.CustomerId);
+  };
 
   // ───── Form sổ: giá trị đang nhập nằm trong useBookFormState của form ─────
   const [bookOpen, setBookOpen] = useState(false);
@@ -84,6 +84,7 @@ export function useSavingsPledgeController() {
       setBookSaving(true);
       try {
         const saved = await data.saveBook(values);
+        portfolio.reload();
         setBookOpen(false);
         goToBook(saved.Id);
         setNotification({ type: 'success', message: `Đã lưu sổ ${saved.BookNumber}.` });
@@ -155,6 +156,7 @@ export function useSavingsPledgeController() {
     close: () => setRepayLoanId(null),
     record: async (req: RepaymentRequest) => {
       await data.recordRepayment(req);
+      portfolio.reload();
       setRepayLoanId(null);
       setNotification({ type: 'success', message: `Đã ghi nhận trả nợ ${repayLoan?.ContractNumber ?? ''}.` });
     },
@@ -167,7 +169,7 @@ export function useSavingsPledgeController() {
     customer,
     today,
     bundle,
-    depositReport,
+    portfolio,
     tab,
     setTab,
     bookRows,
@@ -176,7 +178,7 @@ export function useSavingsPledgeController() {
     loanKpis: loanKpiValues,
     bookDetail,
     loanDetail,
-    selectBook: setSelectedBookId,
+    selectBook,
     selectLoan: setSelectedLoanId,
     goToBook,
     goToLoan,

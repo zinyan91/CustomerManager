@@ -1,26 +1,48 @@
 ﻿// @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { ReportCenterView as View } from '../ReportCenterView';
+import { ReportCenterDialog } from '../../reports/ReportCenterDialog';
 import { loadAlertSnapshot } from '../../../lib/reports/alertLoader';
 
 const ReportCenterView = () => <MemoryRouter><View /></MemoryRouter>;
 vi.mock('../../../lib/reports/alertLoader',()=>({loadAlertSnapshot:vi.fn()}));
-vi.mock('../../../context/AuthContext',()=>({useAuth:()=>({user:{id:'u1'},role:'user',isAdmin:false,can:()=>true})}));
+const actor = vi.hoisted(() => ({ role: 'user' }));
+vi.mock('../../../context/AuthContext',()=>({useAuth:()=>({user:{id:'u1'},role:actor.role,isAdmin:false,can:()=>true})}));
 const fixture={today:'2026-10-20',customers:[],contracts:[],creditContracts:[],collaterals:[],paidPrincipalMap:{},periods:[]};
-beforeEach(()=>{vi.mocked(loadAlertSnapshot).mockReset().mockResolvedValue(fixture);});
+beforeEach(()=>{actor.role = 'user'; vi.mocked(loadAlertSnapshot).mockReset().mockResolvedValue(fixture);});
 afterEach(cleanup);
 
 describe('ReportCenterView', () => {
+  it('mở popup với năm báo cáo đúng thứ tự, đổi tab mà giữ URL trang đang xem', async () => {
+    actor.role = 'master_admin';
+    const close = vi.fn();
+    function CurrentPath() { const location = useLocation(); return <span data-testid="path">{location.pathname}{location.search}</span>; }
+    render(<MemoryRouter initialEntries={['/customers?tab=loans']}>
+      <CurrentPath /><ReportCenterDialog onClose={close} />
+    </MemoryRouter>);
+    expect(await screen.findByRole('dialog', { name: 'Trung tâm báo cáo' })).toBeTruthy();
+    await screen.findByRole('tab', { name: 'Báo cáo nhanh kinh doanh' });
+    expect(screen.getAllByRole('tab').map(item => item.textContent)).toEqual([
+      'Báo cáo nhanh kinh doanh', 'Báo cáo nợ', 'Thu nợ giải ngân',
+      'Theo dõi khoản vay và lãi suất', 'Theo dõi đến hạn',
+    ]);
+    fireEvent.click(screen.getByRole('tab', { name: 'Thu nợ giải ngân' }));
+    expect(screen.getByTestId('path').textContent).toBe('/customers?tab=loans');
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+    expect(close).toHaveBeenCalledOnce();
+  });
   it('mở thẳng tab theo ?tab= (dashboard trưởng team bấm Xem chi tiết)', () => {
     render(<MemoryRouter initialEntries={['/tools/reports?tab=disbursement']}><View /></MemoryRouter>);
     expect(screen.getByRole('tab',{name:'Thu nợ giải ngân'}).getAttribute('aria-selected')).toBe('true');
   });
   it('có hai nhóm ngang, bốn cảnh báo và không có sidebar báo cáo lặp', async () => {
     const {container}=render(<ReportCenterView />);
-    expect(screen.getByRole('tab',{name:'Theo dõi đến hạn'}).getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('tab',{name:'Danh mục & tổng hợp'})).toBeTruthy();
+    expect(screen.getAllByRole('tab').map(item => item.textContent)).toEqual([
+      'Báo cáo nhanh kinh doanh', 'Báo cáo nợ', 'Thu nợ giải ngân', 'Theo dõi đến hạn',
+    ]);
+    fireEvent.click(screen.getByRole('tab',{name:'Theo dõi đến hạn'}));
     for(const label of ['Kỳ due','KUNN đến hạn','HĐTD đến hạn','Định giá TSBĐ']) expect(screen.getByRole('button',{name:new RegExp(label)})).toBeTruthy();
     expect(container.querySelector('nav,aside')).toBeNull();
     await waitFor(()=>expect(screen.queryByRole('status')).toBeNull());
@@ -29,7 +51,8 @@ describe('ReportCenterView', () => {
   });
   it('tab Danh mục & tổng hợp chỉ còn năm lựa chọn xuất tổng hợp, không còn nút xuất danh mục riêng', () => {
     render(<ReportCenterView />);
-    fireEvent.click(screen.getByRole('tab',{name:'Danh mục & tổng hợp'}));
+    fireEvent.click(screen.getByRole('tab',{name:'Báo cáo nợ'}));
+    fireEvent.click(screen.getByRole('button',{name:'Danh mục & tổng hợp'}));
     expect(screen.getAllByRole('checkbox')).toHaveLength(5);
     fireEvent.click(screen.getByRole('checkbox',{name:'Danh mục đang vay'}));
     expect(screen.getByRole('button',{name:'Xuất Excel tổng hợp'}).hasAttribute('disabled')).toBe(true);
@@ -37,7 +60,8 @@ describe('ReportCenterView', () => {
   });
   it('tab Danh mục đang vay có bảng cố định ba cột đầu, lọc nhóm nợ và các sheet; lọc nhóm thì ẩn Huy động', async () => {
     render(<ReportCenterView />);
-    fireEvent.click(screen.getByRole('tab',{name:'Danh mục đang vay'}));
+    fireEvent.click(screen.getByRole('tab',{name:'Báo cáo nợ'}));
+    fireEvent.click(screen.getByRole('button',{name:'Danh mục đang vay'}));
     const sheets = await screen.findByRole('tablist',{name:'Sheet'});
     expect(sheets.textContent).toContain('Huy động');
     const headers = screen.getAllByRole('columnheader');
@@ -52,6 +76,7 @@ describe('ReportCenterView', () => {
   it('lỗi nạp hiện nguyên văn và không lẫn với trạng thái rỗng',async()=>{
     vi.mocked(loadAlertSnapshot).mockRejectedValueOnce(new Error('Không nạp được lịch trả nợ: permission denied'));
     render(<ReportCenterView />);
+    fireEvent.click(screen.getByRole('tab',{name:'Theo dõi đến hạn'}));
     expect(await screen.findByRole('alert')).toHaveProperty('textContent','Không nạp được lịch trả nợ: permission denied');
     expect(screen.queryByText('Không có hồ sơ phù hợp bộ lọc.')).toBeNull();
     fireEvent.click(screen.getByRole('button',{name:'Làm mới'}));

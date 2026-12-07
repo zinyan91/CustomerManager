@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import { SAMPLE } from '../../lib/__tests__/fixtures/savingsPledgeSample';
 
-const m = vi.hoisted(() => ({ books: vi.fn(), loans: vi.fn(), record: vi.fn(), deposits: vi.fn() }));
+const m = vi.hoisted(() => ({ customerId: 1 as number | null, books: vi.fn(), loans: vi.fn(), record: vi.fn(), deposits: vi.fn() }));
 
 vi.mock('../../lib/api/customerClassificationApi', () => ({
   fetchCustomerClassificationAPI: async () => new Map([[1, { HasDeposit: true }]]),
@@ -11,7 +11,7 @@ vi.mock('../../lib/api/customerClassificationApi', () => ({
 vi.mock('../../lib/api/depositReportAccountsApi', () => ({ fetchDepositReportAccounts: m.deposits }));
 
 vi.mock('../../hooks/useSelectedCustomerId', () => ({
-  useSelectedCustomerId: () => 1,
+  useSelectedCustomerId: () => m.customerId,
   useCustomerNavigate: () => vi.fn(),
 }));
 vi.mock('../../hooks/useCurrentDate', () => ({ useCurrentDate: () => '2026-10-27' }));
@@ -21,6 +21,7 @@ vi.mock('../../lib/api', () => ({
     { Id: 2, FullName: 'Khách chỉ vay', CifKh: '2003456789' },
   ],
   fetchSavingsBooksByCustomerAPI: m.books,
+  fetchAllSavingsBooksAPI: m.books,
   fetchPledgeLoanBundleByCustomerAPI: m.loans,
   saveSavingsBookAPI: vi.fn(),
   savePledgeLoanAPI: vi.fn(),
@@ -32,6 +33,7 @@ import { SavingsPledgeView } from '../views/SavingsPledgeView';
 afterEach(cleanup);
 
 beforeEach(() => {
+  m.customerId = 1;
   m.books.mockReset().mockResolvedValue(SAMPLE.books);
   m.loans.mockReset().mockResolvedValue({ loans: SAMPLE.loans, links: SAMPLE.links, repayments: [] });
   m.record.mockReset().mockResolvedValue(1);
@@ -44,17 +46,25 @@ async function renderLoaded() {
 }
 
 describe('SavingsPledgeView', () => {
-  it('mặc định chọn KH tiền gửi và hiển thị tài khoản FIXDEP của khách theo kỳ báo cáo', async () => {
+  it('hiển thị sổ tiết kiệm và FIXDEP toàn danh mục trước khi chọn khách', async () => {
+    m.customerId = null;
     m.deposits.mockResolvedValue({
       period: '2026-12-06',
-      accounts: [{ Account: '00123', CoreAccount: '00456', BalanceVnd: 100_000_000,
-        InterestPercent: 5.5, OpenDate: '2026-06-06', MaturityDate: '2026-12-06' }],
+      accounts: [{ CustomerId: 1, Account: '00123', CoreAccount: '00456', BalanceVnd: 100_000_000,
+        InterestPercent: 5.5, OpenDate: '2026-06-06', MaturityDate: '2026-12-06' },
+        { CustomerId: 2, Account: '00099', CoreAccount: '00099', BalanceVnd: 200_000_000,
+          InterestPercent: 5, OpenDate: '2026-06-06', MaturityDate: '2026-12-06' }],
     });
     render(<SavingsPledgeView />);
-    const table = await screen.findByRole('table', { name: 'Tài khoản FIXDEP ngày 06/12/2026' });
+    const table = await screen.findByRole('table', { name: 'Sổ tiết kiệm' });
     expect(within(table).getByText('00123')).toBeTruthy();
     expect(within(table).getByText('TCBS 00456')).toBeTruthy();
-    expect(within(table).getAllByText('100.000.000')).toHaveLength(2);
+    expect(within(table).getByText('100.000.000')).toBeTruthy();
+    expect(within(table).getByText('00099')).toBeTruthy();
+    expect(within(table).getByRole('button', { name: 'STK-0123-001' })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: /FIXDEP/ })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'KH tiền gửi' })).toBeNull();
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /Khoản vay cầm cố/ }));
     expect(screen.queryByRole('option', { name: /Khách chỉ vay/ })).toBeNull();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Hiện tất cả KH' }));
     expect(screen.getByRole('option', { name: /Khách chỉ vay/ })).toBeTruthy();
@@ -67,7 +77,7 @@ describe('SavingsPledgeView', () => {
 
   it('bam dong thi khung chi tiet doi theo', async () => {
     await renderLoaded();
-    fireEvent.click(screen.getByRole('row', { name: /^STK-0123-002/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'STK-0123-002' }));
     expect(screen.getByRole('complementary', { name: 'Chi tiết sổ STK-0123-002' })).toBeTruthy();
   });
 
@@ -104,11 +114,11 @@ describe('SavingsPledgeView', () => {
     expect(dd('Số tiền gửi').className).toContain('font-mono');
   });
 
-  it('don vi tien la VNĐ va 3 the KPI xep 3 cot', async () => {
+  it('hiện các cột ngày mở, đáo hạn, lãi suất và số tiền VNĐ', async () => {
     await renderLoaded();
-    const cards = [...document.querySelectorAll('.workspace-kpi-card')];
-    expect(cards[0].textContent).toContain('VNĐ');
-    expect(cards[0].parentElement!.className).toContain('sm:grid-cols-3');
+    expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual([
+      'Số sổ / Số tài khoản', 'Khách hàng', 'Ngày mở', 'Ngày đáo hạn', 'Lãi suất', 'Số tiền (VNĐ)',
+    ]);
   });
 
   it('bang khoan vay co cot thoi han, ngay giai ngan, ngay den han rieng', async () => {
@@ -133,24 +143,7 @@ describe('SavingsPledgeView', () => {
     m.books.mockRejectedValue(new Error('relation "SavingsBooks" does not exist'));
     render(<SavingsPledgeView />);
     expect((await screen.findByRole('alert')).textContent).toContain('relation "SavingsBooks" does not exist');
-    expect(screen.queryByText('Khách hàng chưa có sổ tiết kiệm nào.')).toBeNull();
-  });
-
-  it('the KPI tien gui va cot lai hang thang', async () => {
-    m.books.mockResolvedValue([{ ...SAMPLE.books[0], InterestPaymentMethod: 'periodic' }, SAMPLE.books[1], SAMPLE.books[2]]);
-    await renderLoaded();
-    const kpis = [...document.querySelectorAll('.workspace-kpi-card')].map((k) => k.textContent);
-    expect(kpis).toEqual([
-      expect.stringContaining('Tổng tiền gửi'), expect.stringContaining('Tổng lãi nhận'), expect.stringContaining('Tổng nhận cuối kỳ'),
-    ]);
-    expect(kpis[1]).toContain('35.174.794');
-    expect(screen.getByRole('columnheader', { name: 'Lãi hàng tháng' })).toBeTruthy();
-    expect(screen.getByRole('row', { name: /^STK-0123-001/ }).textContent).toContain('2.166.667');
-  });
-
-  it('khong co so lanh lai hang thang thi khong co cot lai hang thang', async () => {
-    await renderLoaded();
-    expect(screen.queryByRole('columnheader', { name: 'Lãi hàng tháng' })).toBeNull();
+    expect(screen.queryByText('Chưa có sổ tiết kiệm.')).toBeNull();
   });
 
   it('o ngay trong form so cung kieu dang voi cac o nhap khac', async () => {
@@ -176,6 +169,6 @@ describe('SavingsPledgeView', () => {
     m.books.mockResolvedValue([]);
     m.loans.mockResolvedValue({ loans: [], links: [], repayments: [] });
     render(<SavingsPledgeView />);
-    expect(await screen.findByText('Khách hàng chưa có sổ tiết kiệm nào.')).toBeTruthy();
+    expect(await screen.findByText('Chưa có sổ tiết kiệm.')).toBeTruthy();
   });
 });

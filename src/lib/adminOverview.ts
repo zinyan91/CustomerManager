@@ -1,4 +1,4 @@
-import { MODULE_IDS, MODULE_LABELS, resolveModules, sameModules, type ModuleId } from './modules';
+import { MODULE_IDS, resolveModules, sameModules, type ModuleId } from './modules';
 import { userStatus, type AdminUser } from './userAdmin';
 import { isAdminRole } from './permissions';
 
@@ -13,13 +13,6 @@ export function canEditModules(actorRole: string | null | undefined, targetRole:
 /** Module hiệu lực của một tài khoản trong danh sách; stored = dòng cờ đọc được, undefined = chưa có dòng. */
 export function effectiveModules(user: Pick<AdminUser, 'role'>, stored: readonly ModuleId[] | undefined): ModuleId[] {
   return resolveModules(stored ?? null, !isModuleRestrictable(user.role));
-}
-
-export function modulesSummary(modules: readonly ModuleId[]): string {
-  if (sameModules(modules, MODULE_IDS)) return 'Đầy đủ';
-  if (modules.length === 0) return 'Không có';
-  if (modules.length <= 2) return modules.map((m) => MODULE_LABELS[m]).join(', ');
-  return `${modules.length}/${MODULE_IDS.length} module`;
 }
 
 export interface AdminOverview {

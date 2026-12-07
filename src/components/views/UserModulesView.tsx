@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router';
-import { AlertCircle, ArrowLeft, Check, Loader2 } from 'lucide-react';
+import { useSearchParams } from 'react-router';
+import { AlertCircle, Check, Loader2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import { useLang } from '../../context/LanguageContext';
 import { useAdminUsers } from '../../hooks/useAdminUsers';
 import { useUserModules } from '../../hooks/useUserModules';
@@ -10,19 +11,55 @@ import {
   MODULE_PRESETS, moduleFeatures, normalizeModules, sameModules, sameDisabledFeatures, toggleModule, type ModuleId,
 } from '../../lib/modules';
 import { roleLabel } from '../../lib/permissions';
-import { displayName } from '../../lib/userAdmin';
+import { displayName, type AdminUser } from '../../lib/userAdmin';
 import { panel, primaryBtn, secondaryBtn } from '../admin/tableStyles';
 import { AdminPageHeader } from '../admin/AdminPageHeader';
 import { ModuleAccessRows } from '../admin/ModuleAccessRows';
+import { Select } from '../ui/Field';
 
-/** Chọn module cho một tài khoản. Lưu xong có hiệu lực ngay ở CSDL (RLS), không cần người đó đăng nhập lại. */
 export function UserModulesView() {
-  const { userId } = useParams();
+  const [params, setParams] = useSearchParams();
   const { user: me, role } = useAuth();
-  const { t } = useLang();
   const { users, loading: usersLoading, error: usersError } = useAdminUsers(true);
-  const { byUser, access, loading: modulesLoading, error: modulesError, save } = useUserModules(true, me?.id ?? null);
+  const config = useUserModules(true, me?.id ?? null);
+  const requestedId = params.get('userId');
+  const target = requestedId === null
+    ? users.find(user => canEditModules(role, user.role)) ?? users[0]
+    : users.find(user => user.id === requestedId);
 
+  return (
+    <div className="min-w-0 space-y-4">
+      <AdminPageHeader title="Cài đặt chức năng" />
+      {usersError ? <p role="alert" className="text-sm text-neg">{usersError}</p>
+        : usersLoading ? <LoadingModules />
+        : users.length === 0 ? <p className="text-sm text-ink-muted">Chưa có tài khoản nào.</p>
+        : <UserModulesEditor key={target?.id ?? ''} users={users} target={target}
+            editable={!!target && canEditModules(role, target.role)} config={config}
+            onSelect={id => setParams({ userId: id }, { replace: true })} />}
+    </div>
+  );
+}
+
+function LoadingModules() {
+  return (
+    <div className="flex justify-center py-16" role="status" aria-label="Đang tải">
+      <Loader2 className="h-6 w-6 animate-spin text-accent" />
+    </div>
+  );
+}
+
+interface EditorProps {
+  users: AdminUser[];
+  target: AdminUser | undefined;
+  editable: boolean;
+  config: ReturnType<typeof useUserModules>;
+  onSelect: (id: string) => void;
+}
+
+function UserModulesEditor({ users, target, editable, config, onSelect }: EditorProps) {
+  const { t } = useLang();
+  const confirm = useConfirm();
+  const { byUser, access, loading, error, save } = config;
   const [draft, setDraft] = useState<ModuleId[] | null>(null);
   const [featureDraft, setFeatureDraft] = useState<string[] | null>(null);
   const [expanded, setExpanded] = useState<ModuleId | null>(null);
@@ -31,15 +68,23 @@ export function UserModulesView() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const features = useMemo(() => moduleFeatures(t), [t]);
-  const target = users.find((u) => u.id === userId) ?? null;
   const stored = target ? effectiveModules(target, byUser[target.id]) : [];
   const current = draft ?? stored;
-  const savedFeatures = target ? access?.[target.id]?.disabledFeatures ?? [] : [];
+  const savedFeatures = target && editable ? access?.[target.id]?.disabledFeatures ?? [] : [];
   const disabledFeatures = featureDraft ?? savedFeatures;
   const featuresChanged = !sameDisabledFeatures(disabledFeatures, savedFeatures);
   const dirty = !sameModules(current, stored) || featuresChanged;
-  const editable = target ? canEditModules(role, target.role) : false;
-  const loadError = usersError ?? modulesError;
+
+  const selectUser = async (id: string) => {
+    if (dirty && !(await confirm({
+      title: 'Đổi tài khoản',
+      message: 'Quyền chức năng đang sửa chưa được lưu.',
+      confirmText: 'Bỏ thay đổi',
+      cancelText: 'Ở lại',
+      tone: 'danger',
+    }))) return;
+    onSelect(id);
+  };
 
   const edit = (next: ModuleId[]) => {
     setNotice(null);
@@ -70,90 +115,64 @@ export function UserModulesView() {
     }
   };
 
-  const back = (
-    <Link to="/admin/users" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink hover:underline">
-      <ArrowLeft className="w-4 h-4" />
-      <span>Người dùng</span>
-    </Link>
-  );
-
-  if (loadError) {
-    return (
-      <div className="space-y-3">
-        {back}
-        <div role="alert" className="flex items-start gap-2 text-sm text-neg">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{loadError}</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (usersLoading || modulesLoading) {
-    return (
-      <div className="flex justify-center py-16" role="status" aria-label="Đang tải">
-        <Loader2 className="w-6 h-6 animate-spin text-slate-500" />
-      </div>
-    );
-  }
-
-  if (!target) {
-    return (
-      <div className="space-y-3">
-        {back}
-        <p role="alert" className="text-sm text-ink">Không tìm thấy tài khoản này.</p>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-3">
-      {back}
-      <AdminPageHeader title={displayName(target)}>
-          {editable && (
-            <div className="flex flex-wrap items-center gap-2">
-              {MODULE_PRESETS.map((p) => (
-                <button key={p.id} type="button" disabled={saving} onClick={() => {
-                  edit(normalizeModules(p.modules));
-                  changeFeatures([]);
-                }} className={secondaryBtn}>
-                  {p.label}
-                </button>
-              ))}
-              <button type="button" disabled={!dirty || saving} onClick={() => void submit()} className={`${primaryBtn} flex items-center gap-2`}>
-                {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>Lưu thay đổi</span>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <label className="grid w-full gap-1 text-sm font-medium sm:w-80">
+          <span>Tài khoản</span>
+          <Select aria-label="Tài khoản" value={target?.id ?? ''} disabled={saving} onChange={e => void selectUser(e.target.value)}>
+            {!target && <option value="" disabled>Chọn tài khoản</option>}
+            {users.map(user => (
+              <option key={user.id} value={user.id}>
+                {displayName(user)}{user.username ? ` (${user.username})` : ''}
+              </option>
+            ))}
+          </Select>
+        </label>
+        {target && editable && !error && (
+          <div className="flex flex-wrap items-center gap-2">
+            {MODULE_PRESETS.map(preset => (
+              <button key={preset.id} type="button" disabled={saving || loading} onClick={() => {
+                edit(normalizeModules(preset.modules));
+                changeFeatures([]);
+              }} className={secondaryBtn}>
+                {preset.label}
               </button>
-            </div>
-          )}
-      </AdminPageHeader>
-      <div className="text-sm text-ink-muted">
-        {target.email ?? 'Không có email'} · {roleLabel(target.role)}
-      </div>
-      <div className={panel}>
-
-        {notice && (
-          <div role="status" className="px-4 py-2.5 flex items-center gap-2 text-sm text-pos">
-            <Check className="w-4 h-4 shrink-0" />
-            <span>{notice}</span>
+            ))}
+            <button type="button" disabled={!dirty || saving || loading} onClick={() => void submit()} className={`${primaryBtn} flex items-center gap-2`}>
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>Lưu thay đổi</span>
+            </button>
           </div>
         )}
-        {saveError && (
-          <div role="alert" className="px-4 py-2.5 flex items-start gap-2 text-sm text-neg">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{saveError}</span>
+      </div>
+      {error ? <p role="alert" className="text-sm text-neg">{error}</p>
+        : loading ? <LoadingModules />
+        : !target ? <p role="alert" className="text-sm text-neg">Không tìm thấy tài khoản này.</p>
+        : (
+          <div className={panel}>
+            {notice && (
+              <div role="status" className="flex items-center gap-2 px-4 py-2.5 text-sm text-pos">
+                <Check className="h-4 w-4 shrink-0" />
+                <span>{notice}</span>
+              </div>
+            )}
+            {saveError && (
+              <div role="alert" className="flex items-start gap-2 px-4 py-2.5 text-sm text-neg">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{saveError}</span>
+              </div>
+            )}
+            {!editable && (
+              <div className="px-4 py-2.5 text-sm text-ink">{roleLabel(target.role)} luôn dùng được mọi module.</div>
+            )}
+            <ModuleAccessRows features={features} allowed={current} disabledFeatures={disabledFeatures} editable={editable && !saving}
+              expanded={expanded} onExpand={setExpanded}
+              onModuleChange={id => edit(toggleModule(current, id))}
+              onFeatureChange={id => changeFeatures(disabledFeatures.includes(id)
+                ? disabledFeatures.filter(feature => feature !== id) : [...disabledFeatures, id])} />
           </div>
         )}
-        {!editable && (
-          <div className="px-4 py-2.5 text-sm text-ink">{roleLabel(target.role)} luôn dùng được mọi module.</div>
-        )}
-
-        <ModuleAccessRows features={features} allowed={current} disabledFeatures={disabledFeatures} editable={editable && !saving}
-          expanded={expanded} onExpand={setExpanded}
-          onModuleChange={id => edit(toggleModule(current, id))}
-          onFeatureChange={id => changeFeatures(disabledFeatures.includes(id)
-            ? disabledFeatures.filter(feature => feature !== id) : [...disabledFeatures, id])} />
-      </div>
     </div>
   );
 }

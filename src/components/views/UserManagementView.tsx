@@ -1,11 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
-import { Plus, Pencil, Lock, Unlock, Trash2, RefreshCw, AlertCircle, Check, X, Loader2, ShieldAlert, SlidersHorizontal } from 'lucide-react';
+import { Plus, Pencil, Lock, Unlock, Trash2, RefreshCw, AlertCircle, Check, X, Loader2, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useUserScope } from '../../context/UserScopeContext';
 import { useAdminUsers } from '../../hooks/useAdminUsers';
-import { useUserModules } from '../../hooks/useUserModules';
-import { canEditModules, effectiveModules, modulesSummary } from '../../lib/adminOverview';
 import { roleLabel } from '../../lib/permissions';
 import {
   canEditUser,
@@ -37,7 +34,6 @@ export function UserManagementView() {
   const { can, role, user: me } = useAuth();
   const allowed = can('user.manage');
   const { users, loading, error, reload, create, update, remove } = useAdminUsers(allowed);
-  const { byUser: modulesByUser, access, error: modulesError } = useUserModules(allowed, me?.id ?? null);
   const { managedUsers } = useUserScope();
 
   const [form, setForm] = useState<FormState>(null);
@@ -113,7 +109,7 @@ export function UserManagementView() {
     void run(u, () => remove(u.id), `Đã xóa ${displayName(u)}.`);
   };
 
-  const shownError = actionError ?? error ?? modulesError;
+  const shownError = actionError ?? error;
 
   return (
     <div className="space-y-4">
@@ -163,7 +159,6 @@ export function UserManagementView() {
               <th className={th}>Tên đăng nhập</th>
               <th className={th}>Mã nhân sự</th>
               <th className={th}>Vai trò</th>
-              <th className={th}>Module</th>
               <th className={`${th} text-right`}>KH phụ trách</th>
               <th className={`${th} text-center`}>Trạng thái</th>
               <th className={`${th} text-center`}>Đăng nhập cuối</th>
@@ -173,7 +168,7 @@ export function UserManagementView() {
           <tbody className="divide-y divide-line">
             {users.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-10 text-center text-ink-muted">
+                <td colSpan={8} className="py-10 text-center text-ink-muted">
                   {loading ? (
                     <span className="inline-flex items-center gap-2">
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -189,8 +184,6 @@ export function UserManagementView() {
                 const status = userStatus(u);
                 const busy = busyId === u.id;
                 const isSelf = u.id === actor.id;
-                const editableAccess = canEditModules(actor.role, u.role);
-                const hiddenCount = editableAccess ? access[u.id]?.disabledFeatures.length ?? 0 : 0;
                 return (
                   <tr key={u.id} className="hover:bg-surface">
                     <td className={`${td} font-semibold text-ink`}>
@@ -200,10 +193,6 @@ export function UserManagementView() {
                     <td className={`${td} text-ink-muted break-all`}>{u.username ?? u.email?.split('@')[0] ?? '—'}</td>
                     <td className={`${td} text-ink-muted`}>{u.employeeCode ?? '—'}</td>
                     <td className={`${td} text-ink-muted`}>{u.role === 'user' && u.rboLevel ? `RBO ${u.rboLevel}` : u.role ? roleLabel(u.role) : '—'}</td>
-                    <td className={`${td} text-ink-muted`}>
-                      {modulesError ? '—' : modulesSummary(effectiveModules(u, modulesByUser[u.id]))}
-                      {!modulesError && hiddenCount > 0 && <div className="mt-0.5 text-xs">{hiddenCount} chức năng đã tắt</div>}
-                    </td>
                     <td className={`${td} text-right tabular-nums`}>{counts.get(u.id) ?? 0}</td>
                     <td className={`${td} text-center`}>
                       <span className={`inline-block px-2 py-0.5 rounded border text-xs font-medium whitespace-nowrap ${STATUS_STYLES[status]}`}>{STATUS_LABELS[status]}</span>
@@ -215,11 +204,6 @@ export function UserManagementView() {
                           <Loader2 className="w-4 h-4 animate-spin text-slate-500" aria-label="Đang xử lý" />
                         ) : (
                           <>
-                            {editableAccess && (
-                              <Link to={`/admin/users/${u.id}`} title="Quyền chức năng" aria-label={`Quyền chức năng của ${displayName(u)}`} className={iconBtn}>
-                                <SlidersHorizontal className="w-4 h-4" />
-                              </Link>
-                            )}
                             {canEditUser(actor.role, u) && (
                               <button type="button" onClick={() => setForm({ user: u })} title="Sửa" aria-label={`Sửa ${displayName(u)}`} className={iconBtn}>
                                 <Pencil className="w-4 h-4" />

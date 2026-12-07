@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MODULE_IDS } from '../modules';
-import { canEditModules, effectiveModules, isModuleRestrictable, moduleAccessCounts, modulesSummary, summarizeAdmin } from '../adminOverview';
+import { canEditModules, effectiveModules, isModuleRestrictable, moduleAccessCounts, summarizeAdmin } from '../adminOverview';
 import type { AdminUser } from '../userAdmin';
 
 const user = (id: string, role: AdminUser['role'], extra: Partial<AdminUser> = {}): AdminUser => ({
@@ -41,16 +41,6 @@ describe('effectiveModules', () => {
   });
   it('quản trị luôn đủ dù có dòng cờ rỗng', () => {
     expect(effectiveModules({ role: 'user_admin' }, [])).toEqual([...MODULE_IDS]);
-  });
-});
-
-describe('modulesSummary', () => {
-  it('đủ, không có, một đến hai module gọi tên, nhiều hơn thì đếm', () => {
-    expect(modulesSummary([...MODULE_IDS])).toBe('Đầy đủ');
-    expect(modulesSummary([])).toBe('Không có');
-    expect(modulesSummary(['dispatch'])).toBe('Văn thư');
-    expect(modulesSummary(['credit', 'dispatch'])).toBe('Hồ sơ tín dụng, Văn thư');
-    expect(modulesSummary(['credit', 'dispatch', 'quiz'])).toBe('3/7 module');
   });
 });
 

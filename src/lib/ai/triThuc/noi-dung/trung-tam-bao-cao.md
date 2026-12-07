@@ -4,7 +4,7 @@ tieuDe: Trung tâm báo cáo (/reports)
 moTa: Theo dõi đến hạn, danh mục đang vay, danh mục & tổng hợp, báo cáo nợ, thu nợ giải ngân, KQKD
 nhom: Báo cáo và Theo dõi
 tuKhoa: [trung tâm báo cáo, báo cáo, reports, /reports, /tools/reports, /hub/reports, đến hạn, kỳ due, kunn đến hạn, hdtd đến hạn, danh mục đang vay, danh mục tổng hợp, kết quả kinh doanh, kqkd, dư nợ đơn vị, nợ nhóm, chuyển nhóm nợ, giải ngân, thu nợ]
-trang: [/tools/reports, /admin/officers]
+trang: [/tools/reports]
 nguon: [src/components/views/ReportCenterView.tsx, src/lib/reports/alertData.ts, src/lib/reports/loanPortfolioTables.ts, src/lib/reports/registry.ts, src/lib/businessResult/sheet.ts, src/lib/debtReport/transitions.ts, src/lib/disbursementReport/summary.ts]
 ---
 # Trung tâm báo cáo (/tools/reports và /hub/reports)
@@ -26,7 +26,7 @@ Số liệu thật và báo cáo vận hành tín dụng của đơn vị, khác
    - Lọc nhóm nợ (Toàn bộ / Nhóm 1 / Nhóm 2–5), xuất Excel nhiều sheet.
 3. **Danh mục & tổng hợp**: Chọn một hoặc nhiều mẫu báo cáo (Danh mục đang vay, Nợ due, KUNN, HĐTD, TSBĐ) và xuất chung vào một tệp Excel.
 4. **Báo cáo nợ**: Nạp file nợ nhóm hằng tháng (tên file tùy ý), lưu CSDL (`DebtGroupReports`). Tab Danh sách nợ, Nợ nhóm 2–5 (hiện hữu/mới vào nhóm, theo CIC), Chuyển nhóm nợ (so 2 kỳ). AI đọc qua phanMuc `bao-cao-no`.
-5. **Thu nợ giải ngân**: Nạp file biến động dư nợ từng khoản vay, lưu CSDL (`DisbursementReports`); kỳ = tháng mở các khoản giải ngân. Danh sách và Tổng hợp lọc theo cán bộ (tên ở Quản trị → Cán bộ quản lý). AI đọc qua phanMuc `thu-no-giai-ngan`.
+5. **Thu nợ giải ngân**: Nạp file biến động dư nợ từng khoản vay theo tháng và lưu vào `DisbursementReports`. Danh sách và Tổng hợp lọc theo cán bộ. Tên lấy từ tab Cán bộ quản lý trong mục Người dùng và Cán bộ quản lý. AI đọc qua phanMuc `thu-no-giai-ngan`.
 6. **Kết quả kinh doanh (KQKD)**: Bảng chỉ tiêu kinh doanh lưu CSDL (`BusinessResultSheets`): Dư nợ, Huy động, Thẻ, BHNT/PNT, Số KH, CASA, TOI, LNTT, Lợi nhuận theo mốc ngày. Thu phí, Thu nhập lãi/dịch vụ đang ẩn.
    - Cột chênh lệch (`+/- tuần`, `+/- ...`) chọn theo chiều `Từ mốc → Đến mốc` và tính `Đến mốc − Từ mốc`.
    - Cột `GAP 2026` tính bằng `KH 2026 − Thực hiện` (dòng lũy kế cộng các mốc; dòng số dư lấy mốc cuối).

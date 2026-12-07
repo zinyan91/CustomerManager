@@ -20,7 +20,7 @@ const CHUA_VIET: string[] = [
   '/tools/purchase-statement', '/tools/retail-invoice', '/tools/rate-quote', '/tools/cost-of-funds',
   '/reference/loan-purpose', '/reference/card-policies',
   '/reference/templates', '/reference/quiz', '/admin', '/settings',
-  '/admin/users', '/admin/transfer',
+  '/admin/transfer',
 ];
 
 const GIONG_BI_MAT: [string, RegExp][] = [

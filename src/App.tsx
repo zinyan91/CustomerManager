@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate } from 'react-router';
+import { Routes, Route, Navigate, useParams } from 'react-router';
 import { AppLayout } from './components/AppLayout';
 import { LegacyHubRedirect } from './components/hub/LegacyHubRedirect';
 import { ViewSkeleton } from './components/SkeletonLoader';
@@ -25,9 +25,8 @@ const CustomerTransferView = lazy(() => import('./components/views/CustomerTrans
 const StorageConfigView = lazy(() => import('./components/views/StorageConfigView').then(m => ({ default: m.StorageConfigView })));
 const AiConfigView = lazy(() => import('./components/views/AiConfigView').then(m => ({ default: m.AiConfigView })));
 const UserModulesView = lazy(() => import('./components/views/UserModulesView').then(m => ({ default: m.UserModulesView })));
-const UserManagementView = lazy(() => import('./components/views/UserManagementView').then(m => ({ default: m.UserManagementView })));
+const AdminPeopleView = lazy(() => import('./components/views/AdminPeopleView').then(m => ({ default: m.AdminPeopleView })));
 const AdminTeamsView = lazy(() => import('./components/views/AdminTeamsView').then(m => ({ default: m.AdminTeamsView })));
-const AdminLoanOfficersView = lazy(() => import('./components/views/AdminLoanOfficersView').then(m => ({ default: m.AdminLoanOfficersView })));
 const AdminKpiDataView = lazy(() => import('./components/views/AdminKpiDataView').then(m => ({ default: m.AdminKpiDataView })));
 const DispatchManagementView = lazy(() => import('./components/views/DispatchManagementView').then(m => ({ default: m.DispatchManagementView })));
 const CardPolicyLookupView = lazy(() => import('./components/views/CardPolicyLookupView').then(m => ({ default: m.CardPolicyLookupView })));
@@ -61,6 +60,11 @@ function DashboardRoute() {
   return can('department.dashboard') ? <DepartmentDashboardView /> : <DashboardView />;
 }
 
+function LegacyUserModulesRoute() {
+  const { userId } = useParams();
+  return <Navigate to={userId ? `/admin/modules?userId=${encodeURIComponent(userId)}` : '/admin/modules'} replace />;
+}
+
 export function App() {
   return (
     <Routes>
@@ -68,11 +72,12 @@ export function App() {
       <Route element={<AppLayout />}>
         <Route path={ROUTE_OF.admin} element={<Suspense fallback={<ViewSkeleton />}><AdminLayout /></Suspense>}>
           <Route index element={<Suspense fallback={<ViewSkeleton />}><AdminOverviewView /></Suspense>} />
-          <Route path="users" element={<Suspense fallback={<ViewSkeleton />}><UserManagementView /></Suspense>} />
+          <Route path="users" element={<Suspense fallback={<ViewSkeleton />}><AdminPeopleView /></Suspense>} />
           <Route path="teams" element={<Suspense fallback={<ViewSkeleton />}><AdminTeamsView /></Suspense>} />
           <Route path="kpi" element={<Suspense fallback={<ViewSkeleton />}><AdminKpiDataView /></Suspense>} />
-          <Route path="users/:userId" element={<Suspense fallback={<ViewSkeleton />}><UserModulesView /></Suspense>} />
-          <Route path="officers" element={<Suspense fallback={<ViewSkeleton />}><AdminLoanOfficersView /></Suspense>} />
+          <Route path="modules" element={<Suspense fallback={<ViewSkeleton />}><UserModulesView /></Suspense>} />
+          <Route path="users/:userId" element={<LegacyUserModulesRoute />} />
+          <Route path="officers" element={<Navigate to="/admin/users?tab=officers" replace />} />
           <Route path="transfer" element={<Suspense fallback={<ViewSkeleton />}><CustomerTransferView /></Suspense>} />
           <Route path="storage" element={<Suspense fallback={<ViewSkeleton />}><StorageConfigView /></Suspense>} />
           <Route path="ai" element={<Suspense fallback={<ViewSkeleton />}><AiConfigView /></Suspense>} />

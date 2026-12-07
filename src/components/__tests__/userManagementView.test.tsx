@@ -38,6 +38,11 @@ vi.mock('../../lib/api/userAdminApi', () => ({
   deleteAdminUser: h.api.remove,
 }));
 
+vi.mock('../../hooks/useLoanOfficerAdmin', () => ({
+  useLoanOfficerAdmin: () => ({ officers: [{ code: 'CB01', name: 'Cán bộ mẫu' }], loading: false }),
+}));
+
+import { AdminPeopleView } from '../views/AdminPeopleView';
 import { UserManagementView } from '../views/UserManagementView';
 
 const render = (ui: ReactElement) => renderRaw(<MemoryRouter>{ui}</MemoryRouter>);
@@ -203,40 +208,17 @@ describe('UserManagementView', () => {
   });
 });
 
-describe('UserManagementView: module của từng tài khoản', () => {
-  it('cột Module: chưa có dòng cờ và quản trị ghi Đầy đủ, có dòng cờ thì gọi tên module', async () => {
-    h.api.modules.mockResolvedValue({ u1: ['dispatch'], u2: ['credit', 'dispatch', 'quiz'], u3: [] });
-    render(<UserManagementView />);
+describe('AdminPeopleView', () => {
+  it('mở danh mục cán bộ trong cùng mục quản trị với người dùng', async () => {
+    render(<AdminPeopleView />);
     await screen.findByText('Nhân viên Một');
-    await waitFor(() => expect(within(screen.getByText('Nhân viên Một').closest('tr')!).getByText('Văn thư')).toBeTruthy());
-    expect(within(screen.getByText('Nhân viên Hai').closest('tr')!).getByText('3/7 module')).toBeTruthy();
-    expect(within(screen.getByText('Chưa gán').closest('tr')!).getByText('Không có')).toBeTruthy();
-    expect(within(screen.getByText('Quản trị viên').closest('tr')!).getByText('Đầy đủ')).toBeTruthy();
-  });
-
-  it('quản trị có dòng cờ rỗng vẫn ghi Đầy đủ vì luôn đủ module', async () => {
-    h.api.modules.mockResolvedValue({ ua: [] });
-    render(<UserManagementView />);
-    await screen.findByText('Quản trị viên');
-    await waitFor(() => expect(h.api.modules).toHaveBeenCalled());
-    expect(within(screen.getByText('Quản trị viên').closest('tr')!).getByText('Đầy đủ')).toBeTruthy();
-  });
-
-  it('chỉ RBO và tài khoản chưa phân quyền có nút quyền chức năng, trỏ đúng đường dẫn', async () => {
-    render(<UserManagementView />);
-    await screen.findByText('Nhân viên Một');
-    const link = within(screen.getByText('Nhân viên Một').closest('tr')!).getByRole('link', { name: /Quyền chức năng/ });
-    expect(link.getAttribute('href')).toBe('/admin/users/u1');
-    expect(within(screen.getByText('Chưa gán').closest('tr')!).getByRole('link', { name: /Quyền chức năng/ })).toBeTruthy();
-    expect(within(screen.getByText('Quản trị viên').closest('tr')!).queryByRole('link', { name: /Quyền chức năng/ })).toBeNull();
-    expect(within(screen.getByText(/Tôi/).closest('tr')!).queryByRole('link', { name: /Quyền chức năng/ })).toBeNull();
-  });
-
-  it('lỗi nạp cờ module hiện nguyên thông điệp và cột Module không giả vờ là Đầy đủ', async () => {
-    h.api.modules.mockRejectedValue(new Error('Chưa áp migration 65_user_modules.sql trên Supabase.'));
-    render(<UserManagementView />);
-    expect((await screen.findByText(/Chưa áp migration 65_user_modules\.sql/)).textContent).toContain('migration 65');
-    const row = (await screen.findByText('Nhân viên Một')).closest('tr')!;
-    expect(within(row).queryByText('Đầy đủ')).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Module' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Quyền chức năng/ })).toBeNull();
+    expect(h.api.modules).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('tab', { name: 'Cán bộ quản lý' }));
+    expect(await screen.findByRole('table', { name: 'Danh mục cán bộ quản lý' })).toBeTruthy();
+    expect(screen.queryByText('Nhân viên Một')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Người dùng' }));
+    expect(await screen.findByText('Nhân viên Một')).toBeTruthy();
   });
 });

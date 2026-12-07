@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { can, type Capability } from '../../lib/permissions';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { LanguageProvider } from '../../context/LanguageContext';
+import { ConfirmProvider } from '../../context/ConfirmContext';
 import type { AdminUser } from '../../lib/userAdmin';
 
 const h = vi.hoisted(() => ({
@@ -53,14 +54,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function dung(userId: string) {
+function dung(userId?: string) {
   return render(
-    <MemoryRouter initialEntries={[`/admin/users/${userId}`]}>
+    <MemoryRouter initialEntries={[userId ? `/admin/modules?userId=${userId}` : '/admin/modules']}>
       <LanguageProvider>
-        <Routes>
-          <Route path="/admin/users/:userId" element={<UserModulesView />} />
-          <Route path="/admin/users" element={<div>DANH-SACH</div>} />
-        </Routes>
+        <ConfirmProvider>
+          <Routes><Route path="/admin/modules" element={<UserModulesView />} /></Routes>
+        </ConfirmProvider>
       </LanguageProvider>
     </MemoryRouter>,
   );
@@ -69,6 +69,24 @@ function dung(userId: string) {
 const hop = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement;
 
 describe('UserModulesView', () => {
+  it('mở tài khoản chỉnh được đầu tiên và đổi tài khoản ngay trên màn cài đặt', async () => {
+    h.users = [...h.users, user('u2', 'user', 'Nguyễn Văn Bình')];
+    h.byUser = { u2: ['dispatch'] };
+    dung();
+    const select = screen.getByRole('combobox', { name: 'Tài khoản' }) as HTMLSelectElement;
+    expect(select.value).toBe('u1');
+    fireEvent.click(hop('Kho lưu trữ'));
+    fireEvent.change(select, { target: { value: 'u2' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Ở lại' }));
+    expect(select.value).toBe('u1');
+    expect(hop('Kho lưu trữ').checked).toBe(false);
+    fireEvent.change(select, { target: { value: 'u2' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Bỏ thay đổi' }));
+    await waitFor(() => expect((screen.getByRole('combobox', { name: 'Tài khoản' }) as HTMLSelectElement).value).toBe('u2'));
+    expect(hop('Văn thư').checked).toBe(true);
+    expect(hop('Hồ sơ tín dụng').checked).toBe(false);
+    expect(h.save).not.toHaveBeenCalled();
+  });
   it('tài khoản chưa có dòng cờ hiện đủ bảy module được tích', () => {
     dung('u1');
     expect(screen.getAllByRole('checkbox')).toHaveLength(7);
@@ -196,7 +214,7 @@ describe('AdminLayout', () => {
   }
 
   it.each([
-    ['master_admin', ['Tổng quan', 'Người dùng', 'Team', 'Dữ liệu KPI', 'Cán bộ quản lý', 'Chuyển giao khách hàng', 'Cấu hình kho lưu trữ', 'Trợ lý AI']],
+    ['master_admin', ['Tổng quan', 'Người dùng và Cán bộ quản lý', 'Cài đặt chức năng', 'Team', 'Dữ liệu KPI', 'Chuyển giao khách hàng', 'Cấu hình kho lưu trữ', 'Trợ lý AI']],
   ])('%s thấy nội dung và thanh điều hướng quản trị theo quyền', (role, items) => {
     h.role = role;
     dungLayout();

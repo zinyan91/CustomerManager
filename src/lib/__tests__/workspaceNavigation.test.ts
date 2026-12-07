@@ -64,7 +64,7 @@ describe('workspace navigation', () => {
     const sections = visibleWorkspaceSections(MODULE_IDS, true);
     expect(sections.find(section => section.id === 'system')?.items.map(item => item.id)).toEqual(['settings']);
     expect(sections.find(section => section.id === 'admin')?.items.map(item => workspaceItemPath(item, 55)))
-      .toEqual(['/admin', '/admin/users', '/admin/teams', '/admin/kpi', '/admin/officers', '/admin/transfer', '/admin/storage', '/admin/ai']);
+      .toEqual(['/admin', '/admin/users', '/admin/modules', '/admin/teams', '/admin/kpi', '/admin/transfer', '/admin/storage', '/admin/ai']);
     expect(visibleWorkspaceSections(MODULE_IDS, false).some(section => section.id === 'admin')).toBe(false);
     expect(sidebarWorkspaceSections(MODULE_IDS, true).some(section => section.id === 'admin' || section.id === 'system')).toBe(false);
     expect(workspaceItemOfPath('/admin/users/u1')?.id).toBe('admin-users');

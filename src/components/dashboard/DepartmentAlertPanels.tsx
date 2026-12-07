@@ -7,6 +7,17 @@ import { normalizeCif } from '../../lib/loanTracking/management';
 import { reportCenterTabPath } from '../../lib/routes';
 import { fmtDate } from '../../lib/utils';
 import { PANEL } from '../../lib/uiClasses';
+import { WorkspaceTabs } from '../ui/WorkspaceTabs';
+
+const ALERT_TABS = [
+  { id: 'rate', label: 'Điều chỉnh lãi suất', title: 'Đến hạn điều chỉnh lãi suất' },
+  { id: 'kunn', label: 'KUNN đến hạn', title: 'Giấy nhận nợ đến hạn' },
+  { id: 'credit', label: 'HMTD hết hạn', title: 'Hạn mức tín dụng đến hạn' },
+  { id: 'collateral', label: 'Định giá TSBĐ', title: 'Định giá tài sản bảo đảm' },
+] as const;
+const ALERT_ID = 'department-alert';
+type AlertTab = (typeof ALERT_TABS)[number]['id'];
+type AlertFilter = 'all' | 'expired' | 'upcoming';
 
 interface PanelProps {
   title: string;
@@ -17,14 +28,15 @@ interface PanelProps {
   path: string;
   showReportLink: boolean;
   managerName: (code: string) => string;
+  filter: AlertFilter;
+  onFilterChange: (filter: AlertFilter) => void;
 }
 
-function DepartmentAlertPanel({ title, rows, error, unavailable, period, path, showReportLink, managerName }: PanelProps) {
-  const [filter, setFilter] = useState<'all' | 'expired' | 'upcoming'>('all');
+function DepartmentAlertPanel({ title, rows, error, unavailable, period, path, showReportLink, managerName, filter, onFilterChange }: PanelProps) {
   const expired = rows?.filter(row => row.daysLeft < 0).length ?? 0;
   const visible = rows?.filter(row => filter === 'all' || (filter === 'expired' ? row.daysLeft < 0 : row.daysLeft >= 0));
   return (
-    <section className={`${PANEL} min-w-0 overflow-hidden`}>
+    <>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
         <h3 className="text-sm font-semibold">{title}</h3>
         {period && <span className="text-xs tabular-nums text-ink-muted">{fmtDate(period)}</span>}
@@ -39,7 +51,7 @@ function DepartmentAlertPanel({ title, rows, error, unavailable, period, path, s
                 ['all', 'Tất cả', rows.length], ['expired', 'Quá hạn', expired],
                 ['upcoming', 'Sắp đến hạn', rows.length - expired],
               ] as const).map(([id, label, count]) => (
-                <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}
+                <button key={id} type="button" aria-pressed={filter === id} onClick={() => onFilterChange(id)}
                   className="rounded-md border border-line px-2 py-1 aria-pressed:border-accent aria-pressed:text-accent">
                   {label} ({count})
                 </button>
@@ -69,25 +81,37 @@ function DepartmentAlertPanel({ title, rows, error, unavailable, period, path, s
               </div>}
           </>
         )}
-    </section>
+    </>
   );
 }
 
 export function DepartmentAlertPanels({ showReportLink }: { showReportLink: boolean }) {
   const { alerts, rate, alertError, rateError } = useDepartmentAlerts();
   const officers = useReportOfficers();
+  const [active, selectTab] = useState<AlertTab>('rate');
+  const [filters, setFilters] = useState<Partial<Record<AlertTab, AlertFilter>>>({});
+  const tabs = ALERT_TABS.map(tab => {
+    const rows = tab.id === 'rate' ? rate?.rows : alerts?.[tab.id];
+    return { ...tab, rows, label: rows ? `${tab.label} (${rows.length})` : tab.label };
+  });
   const managerName = (cif: string) => officers.names[officers.codes.get(normalizeCif(cif)) ?? ''] ?? '—';
   return (
-    <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-      {officers.error && <p role="alert" className="text-sm text-neg xl:col-span-2">{officers.error}</p>}
-      <DepartmentAlertPanel title="Đến hạn điều chỉnh lãi suất" rows={rate?.rows} error={rateError} unavailable={rate === null}
-        period={rate?.period} path={reportCenterTabPath('loan-tracking')} showReportLink={showReportLink} managerName={managerName} />
-      {([
-        ['credit', 'Hạn mức tín dụng đến hạn'], ['kunn', 'Giấy nhận nợ đến hạn'], ['collateral', 'Định giá tài sản bảo đảm'],
-      ] as const).map(([id, title]) => (
-        <DepartmentAlertPanel key={id} title={title} rows={alerts?.[id]} error={alertError}
-          path={`${reportCenterTabPath('alerts')}&alert=${id}`} showReportLink={showReportLink} managerName={managerName} />
+    <section aria-labelledby={`${ALERT_ID}-title`} className={`${PANEL} min-w-0 overflow-hidden`}>
+      <h2 id={`${ALERT_ID}-title`} className="border-b border-line px-4 py-3 text-sm font-semibold">Cảnh báo đến hạn</h2>
+      <WorkspaceTabs tabs={tabs} active={active} onSelect={selectTab} label="Nhóm cảnh báo đến hạn" idPrefix={ALERT_ID} />
+      {officers.error && <p role="alert" className="px-4 py-2 text-sm text-neg">{officers.error}</p>}
+      {tabs.map(({ id, title, rows }) => (
+        <div key={id} role="tabpanel" id={`${ALERT_ID}-panel-${id}`} aria-labelledby={`${ALERT_ID}-tab-${id}`} hidden={id !== active}>
+          {id === active && (
+            <DepartmentAlertPanel title={title} rows={rows}
+              error={id === 'rate' ? rateError : alertError} unavailable={id === 'rate' && rate === null}
+              period={id === 'rate' ? rate?.period : undefined}
+              path={id === 'rate' ? reportCenterTabPath('loan-tracking') : `${reportCenterTabPath('alerts')}&alert=${id}`}
+              showReportLink={showReportLink} managerName={managerName} filter={filters[id] ?? 'all'}
+              onFilterChange={filter => setFilters(current => ({ ...current, [id]: filter }))} />
+          )}
+        </div>
       ))}
-    </div>
+    </section>
   );
 }

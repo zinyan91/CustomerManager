@@ -10,9 +10,8 @@ export function BusinessResultGapChart({ sheet }: { sheet: KqkdSheet }) {
   const gaps = sheet.columns.filter(column => column.kind === 'gap');
   const gap = gaps.find(column => column.id === selected) ?? gaps.at(-1);
   const points = gap ? gapCompletion(sheet, gap.id) : [];
-  const lower = Math.min(0, ...points.map(point => point.percent));
   const upper = Math.max(100, ...points.map(point => point.percent));
-  const position = (value: number) => (value - lower) / (upper - lower) * 100;
+  const position = (value: number) => Math.max(0, value) / upper * 100;
   const target = position(100);
 
   return (
@@ -29,7 +28,8 @@ export function BusinessResultGapChart({ sheet }: { sheet: KqkdSheet }) {
       </div>
       {!points.length ? <p className="py-4 text-sm text-ink-muted">Chưa có chỉ tiêu đủ số liệu thực hiện và kế hoạch.</p> : (
         <>
-          <div className="relative mx-1 mt-3 h-5 text-xs tabular-nums text-ink-muted" aria-label="Mốc kế hoạch 100%">
+          <div className="relative mx-1 mt-3 h-5 text-xs tabular-nums text-ink-muted">
+            <span className="absolute left-0">0%</span>
             <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: `${target}%` }}>100%</span>
           </div>
           <ul className="space-y-2">
@@ -37,11 +37,11 @@ export function BusinessResultGapChart({ sheet }: { sheet: KqkdSheet }) {
               <li key={point.id} className="space-y-1">
                 <div className="flex items-baseline justify-between gap-3 text-xs">
                   <span className="font-medium">{point.label}</span>
-                  <span className="shrink-0 font-mono tabular-nums">{formatPercent(point.percent)}</span>
+                  <span className={`shrink-0 font-mono tabular-nums ${point.percent < 0 ? 'text-neg' : ''}`}>{formatPercent(point.percent)}</span>
                 </div>
                 <div aria-hidden="true" className="relative mx-1 h-2 rounded bg-panel-muted">
-                  <span className={`absolute inset-y-0 rounded ${point.percent < 0 ? 'bg-neg' : point.percent >= 100 ? 'bg-pos' : 'bg-accent'}`}
-                    style={{ left: `${position(Math.min(0, point.percent))}%`, width: `${Math.abs(position(point.percent) - position(0))}%` }} />
+                  <span className={`absolute inset-y-0 left-0 rounded ${point.percent >= 100 ? 'bg-pos' : 'bg-accent'}`}
+                    style={{ width: `${position(point.percent)}%` }} />
                   <span className="absolute inset-y-0 border-l border-dashed border-ink-muted" style={{ left: `${target}%` }} />
                 </div>
               </li>

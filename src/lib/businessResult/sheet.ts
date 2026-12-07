@@ -18,19 +18,34 @@ function rawValue(row: KqkdRow, colId: string): number | null {
   return isNum(v) ? v : null;
 }
 
+const INTEREST_INCOME_CHILDREN = new Set(['thuLaiChoVay', 'thuLaiHuyDong']);
+
+export function isComputedKqkdCell(sheet: KqkdSheet, row: KqkdRow, col: KqkdColumn): boolean {
+  return col.kind !== 'value' || (row.id === 'thuNhapLai' && !planColumnIds(sheet).has(col.id));
+}
+
+function inputValue(sheet: KqkdSheet, row: KqkdRow, colId: string): number | null {
+  if (row.id !== 'thuNhapLai' || planColumnIds(sheet).has(colId)) return rawValue(row, colId);
+  const children = sheet.rows
+    .filter(child => INTEREST_INCOME_CHILDREN.has(child.id))
+    .map(child => rawValue(child, colId))
+    .filter(isNum);
+  return children.length ? roundTiny(children.reduce((total, value) => total + value, 0)) : null;
+}
+
 /** Thực hiện của một dòng để so với kế hoạch. */
 export function actualOf(sheet: KqkdSheet, row: KqkdRow): number | null {
-  const values = periodColumns(sheet).map(c => rawValue(row, c.id)).filter(isNum);
+  const values = periodColumns(sheet).map(c => inputValue(sheet, row, c.id)).filter(isNum);
   if (values.length === 0) return null;
   return row.cumulative ? values.reduce((a, b) => a + b, 0) : values[values.length - 1];
 }
 
 /** Giá trị hiển thị của một ô: số nhập, hoặc số tự tính với cột chênh lệch và GAP. */
 export function cellValue(sheet: KqkdSheet, row: KqkdRow, col: KqkdColumn): number | null {
-  if (col.kind === 'value') return rawValue(row, col.id);
+  if (col.kind === 'value') return inputValue(sheet, row, col.id);
   if (col.kind === 'diff') {
-    const a = rawValue(row, col.minuend);
-    const b = rawValue(row, col.subtrahend);
+    const a = inputValue(sheet, row, col.minuend);
+    const b = inputValue(sheet, row, col.subtrahend);
     return a === null || b === null ? null : roundTiny(a - b);
   }
   const plan = rawValue(row, col.plan);

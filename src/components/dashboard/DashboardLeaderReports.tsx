@@ -71,7 +71,7 @@ export function DashboardBusinessResultPanel({ chart = false, showReportLink }: 
   const ctrl = useBusinessResultSheet();
   return (
     <ReportFrame title="Kết quả kinh doanh" period={null} tab="kqkd" showReportLink={showReportLink}>
-      <BusinessResultWorkspace ctrl={ctrl} />
+      <BusinessResultWorkspace ctrl={ctrl} dashboard />
       {chart && ctrl.sheet && (
         <div className="grid min-w-0 border-t border-line lg:grid-cols-2 lg:divide-x lg:divide-line">
           <BusinessResultGapChart sheet={ctrl.sheet} />

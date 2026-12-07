@@ -10,11 +10,12 @@ import { Input, Select, controlClass } from '../ui/Field';
 import { BusinessResultTable } from './BusinessResultTable';
 import { BusinessResultEditorsPanel } from './BusinessResultEditorsPanel';
 import { BusinessResultImport } from './BusinessResultImport';
-import { BusinessResultColumnPicker } from './BusinessResultColumnPicker';
+import { BusinessResultVisibilityPicker } from './BusinessResultVisibilityPicker';
 import { useBusinessResultColumnVisibility } from '../../hooks/useBusinessResultColumnVisibility';
 
 interface Props {
   ctrl: BusinessResultController;
+  dashboard?: boolean;
 }
 
 type Adding = null | 'value' | 'diff';
@@ -24,7 +25,7 @@ const savedAtText = (iso: string) =>
     timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric',
   });
 
-export function BusinessResultWorkspace({ ctrl }: Props) {
+export function BusinessResultWorkspace({ ctrl, dashboard = false }: Props) {
   const columns = useBusinessResultColumnVisibility();
   const sectionRef = useRef<HTMLElement>(null);
   const confirm = useConfirm();
@@ -126,21 +127,15 @@ export function BusinessResultWorkspace({ ctrl }: Props) {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <BusinessResultColumnPicker columns={sheet.columns} hidden={columns.hiddenColumns}
-            onToggle={columns.toggleColumn} onShowAll={columns.showAllColumns} />
-          {hiddenCount > 0 && (
-            <label
-              className="inline-flex items-center gap-1.5 text-xs text-ink-muted cursor-pointer select-none"
-              title="Hiện các dòng đã đánh dấu Ẩn trên bảng và trong bản xuất Excel. Không đổi dữ liệu đã lưu."
-            >
-              <input type="checkbox" checked={ctrl.showHidden} onChange={e => ctrl.setShowHidden(e.target.checked)} className="accent-accent" />
-              Hiện dòng đang ẩn ({hiddenCount})
-            </label>
+          {!dashboard && (
+            <BusinessResultVisibilityPicker columns={sheet.columns} hidden={columns.hiddenColumns}
+              onToggle={columns.toggleColumn} onShowAll={columns.showAllColumns}
+              hiddenRowCount={hiddenCount} showHiddenRows={ctrl.showHidden} onShowHiddenRows={ctrl.setShowHidden} />
           )}
           {!ctrl.canEdit && (
             <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted"><Eye className="w-3.5 h-3.5" /> Chỉ xem</span>
           )}
-          {ctrl.isAdmin && (
+          {!dashboard && ctrl.isAdmin && (
             <Button variant="ghost" size="sm" onClick={() => setShowEditors(v => !v)} leftIcon={<Users className="w-3.5 h-3.5" />} aria-expanded={showEditors}>
               Quyền sửa
             </Button>
@@ -246,8 +241,8 @@ export function BusinessResultWorkspace({ ctrl }: Props) {
         </div>
       )}
 
-      <BusinessResultTable sheet={sheet} editing={isEditing} showHidden={ctrl.showHidden && hiddenCount > 0}
-        hiddenColumns={columns.hiddenColumns} onEdit={ctrl.edit} />
+      <BusinessResultTable sheet={sheet} editing={isEditing} showHidden={!dashboard && ctrl.showHidden && hiddenCount > 0}
+        hiddenColumns={dashboard ? undefined : columns.hiddenColumns} allowRowVisibility={!dashboard} onEdit={ctrl.edit} />
     </section>
   );
 }

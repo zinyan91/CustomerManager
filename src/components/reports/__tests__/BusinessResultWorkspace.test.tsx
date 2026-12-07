@@ -54,9 +54,9 @@ function makeSheet(): KqkdSheet {
   };
 }
 
-function Harness() {
+function Harness({ dashboard = false }: { dashboard?: boolean }) {
   const ctrl = useBusinessResultSheet();
-  return <BusinessResultWorkspace ctrl={ctrl} />;
+  return <BusinessResultWorkspace ctrl={ctrl} dashboard={dashboard} />;
 }
 
 beforeEach(() => {
@@ -81,8 +81,8 @@ describe('BusinessResultWorkspace', () => {
   it('nhớ cột ẩn khi mở lại, vẫn tính chênh lệch và cho bật lại cột để sửa', async () => {
     const screenView = render(<Harness />);
     await screen.findByText('331.682');
-    fireEvent.click(screen.getByRole('button', { name: 'Hiện/ẩn cột' }));
-    const picker = await screen.findByRole('dialog', { name: 'Cột hiển thị' });
+    fireEvent.click(screen.getByRole('button', { name: 'Hiển thị bảng' }));
+    const picker = await screen.findByRole('dialog', { name: 'Hiển thị bảng' });
     fireEvent.click(within(picker).getByRole('checkbox', { name: '31/10/2026' }));
     expect(screen.queryByRole('columnheader', { name: '31/10/2026' })).toBeNull();
     expect(screen.getByText('(18.217)')).toBeTruthy();
@@ -93,8 +93,8 @@ describe('BusinessResultWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sửa bảng' }));
     expect(screen.queryByLabelText('Dư nợ – 31/10/2026')).toBeNull();
     expect(screen.getByLabelText('Dư nợ – 25/11/2026')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Hiện\/ẩn cột/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Hiện tất cả' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hiển thị bảng' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Hiện tất cả cột' }));
     expect(screen.getByLabelText('Dư nợ – 31/10/2026')).toBeTruthy();
     expect(h.saveSheet).not.toHaveBeenCalled();
   });
@@ -223,22 +223,33 @@ describe('BusinessResultWorkspace', () => {
     await screen.findByText('331.682');
 
     expect(screen.queryByText('Thu phí')).toBeNull();
-    const toggle = screen.getByLabelText('Hiện dòng đang ẩn (1)') as HTMLInputElement;
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa bảng' }));
+    expect(screen.queryByDisplayValue('Thu phí')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Hiển thị bảng' }));
+    const toggle = await screen.findByRole('checkbox', { name: 'Hiện dòng đang ẩn (1)' }) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
 
     fireEvent.click(toggle);
-    expect(screen.getByText('Thu phí').closest('tr')?.className).toContain('opacity-45');
-    expect(screen.getByText('+ Phí tại quầy')).toBeTruthy();
+    expect(screen.getByDisplayValue('Thu phí')).toBeTruthy();
+    expect(screen.getByDisplayValue('Phí tại quầy')).toBeTruthy();
 
     fireEvent.click(toggle);
-    expect(screen.queryByText('Thu phí')).toBeNull();
+    expect(screen.queryByDisplayValue('Thu phí')).toBeNull();
     expect(h.saveSheet).not.toHaveBeenCalled();
   });
 
   it('không có dòng ẩn thì không hiện ô "Hiện dòng đang ẩn"', async () => {
     render(<Harness />);
     await screen.findByText('331.682');
+    fireEvent.click(screen.getByRole('button', { name: 'Hiển thị bảng' }));
     expect(screen.queryByText(/Hiện dòng đang ẩn/)).toBeNull();
+  });
+
+  it('màn Tổng quan không có bộ chọn hiển thị và quyền sửa', async () => {
+    render(<Harness dashboard />);
+    await screen.findByText('331.682');
+    expect(screen.queryByRole('button', { name: 'Hiển thị bảng' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Quyền sửa' })).toBeNull();
   });
 
   it('chặn lưu và báo lỗi nếu còn ô số liệu sai định dạng', async () => {

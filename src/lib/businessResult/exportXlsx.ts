@@ -1,7 +1,7 @@
 import type { KqkdSheet } from '../../types/businessResult';
 import { buildXlsx, columnLetter, type XlsxCell, type XlsxStyle } from '../xlsxWriter';
 import { NUM_FMT_ACCOUNTING, ST } from '../reports/sheetStyles';
-import { cellValue, rowNumbers, visibleRows, type KqkdViewOptions } from './sheet';
+import { cellValue, isComputedKqkdCell, rowNumbers, visibleRows, type KqkdViewOptions } from './sheet';
 
 const NUM_FMT_1 = '#,##0.0;(#,##0.0);"-"';
 const NUM_FMT_2 = '#,##0.00;(#,##0.00);"-"';
@@ -44,7 +44,7 @@ export function buildKqkdWorkbook(sheet: KqkdSheet, view: KqkdViewOptions = {}):
     { value: nums.get(r.id) ?? '', numeric: nums.get(r.id) !== null, style: { ...ST.center, bold: !r.sub } },
     { value: r.sub ? `+ ${r.label}` : r.label, style: { ...ST.left, bold: !r.sub, italic: r.sub } },
     { value: r.unit, style: { ...ST.center, italic: r.sub } },
-    ...sheet.columns.map(c => numberCell(cellValue(sheet, r, c), c.kind !== 'value', r.sub)),
+    ...sheet.columns.map(c => numberCell(cellValue(sheet, r, c), isComputedKqkdCell(sheet, r, c), r.sub)),
   ]);
 
   const rows = [titleRow, infoRow, header, ...body];

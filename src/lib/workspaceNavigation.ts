@@ -4,13 +4,14 @@ import { canOpenPath, type ModuleId } from './modules';
 import { parseCustomerPath, screenPathFor } from './customerRoutes';
 import { DEPARTMENT_DASHBOARD_PATH, screenIdOfPath } from './routes';
 import {
-  BarChart3, Boxes, Calculator, ClipboardList, Database, FileSignature, FolderArchive, Landmark, LayoutDashboard,
+  BarChart3, Boxes, Building2, Calculator, ClipboardList, Database, FileSignature, FolderArchive, Landmark, LayoutDashboard,
   Newspaper, Receipt, Settings, ShieldCheck, TrendingUp, Users, UsersRound,
 } from 'lucide-react';
 import { ADMIN_NAV } from './adminNav';
 
 export const WORKSPACE_SECTIONS = [
-  { id: 'overview', label: 'Tổng quan', items: ['dashboard', 'department-dashboard', 'team-kpi', 'kpi-forecast', 'loan-progress', 'reports'] },
+  { id: 'overview', label: 'Tổng quan', items: ['dashboard', 'team-kpi', 'kpi-forecast', 'loan-progress', 'reports'] },
+  { id: 'department', label: 'Tổng quan phòng', items: ['department-dashboard'] },
   { id: 'reports', label: 'Trung tâm báo cáo', items: ['reports'] },
   { id: 'credit', label: 'Tín dụng', items: ['customers', 'credit-contracts', 'collaterals', 'mortgage-contracts', 'savings-pledge', 'disbursement', 'loans', 'credit-cards', 'post-loan'] },
   { id: 'finance', label: 'Phân tích', items: ['business-plan', 'corporate-financial', 'toi'] },
@@ -27,7 +28,7 @@ export const WORKSPACE_SECTIONS = [
 export type WorkspaceSectionId = typeof WORKSPACE_SECTIONS[number]['id'];
 
 export const WORKSPACE_SECTION_ICONS: Record<WorkspaceSectionId, NavItem['icon']> = {
-  overview: LayoutDashboard, reports: BarChart3, credit: Users, finance: TrendingUp, documents: FileSignature, dispatch: FolderArchive,
+  overview: LayoutDashboard, department: Building2, reports: BarChart3, credit: Users, finance: TrendingUp, documents: FileSignature, dispatch: FolderArchive,
   calculators: Calculator,
   storage: Database, retail: Boxes, reference: Landmark, admin: ShieldCheck, system: Settings,
 };
@@ -50,7 +51,7 @@ export interface WorkspaceItem {
 const WORKSPACE_ITEMS: WorkspaceItem[] = [
   {
     id: 'department-dashboard', screenId: 'dashboard', path: DEPARTMENT_DASHBOARD_PATH,
-    icon: TrendingUp, label: 'Tổng quan phòng', keywords: ['báo cáo', 'phòng', 'SRBO'],
+    icon: Building2, label: 'Tổng quan phòng', keywords: ['báo cáo', 'phòng', 'SRBO'],
     task: true, departmentDashboard: true,
   },
   {

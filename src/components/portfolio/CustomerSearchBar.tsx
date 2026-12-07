@@ -3,10 +3,12 @@ import { Search, ChevronDown, X } from 'lucide-react';
 import type { Customer } from '../../types';
 import { UI } from '../../lib/uiClasses';
 import { formatPhoneNumber } from '../../lib/utils';
+import type { CustomerProductDirectory } from '../../hooks/useCustomerProductDirectory';
+import { CustomerProductFilter } from '../customers/CustomerProductPicker';
 
 interface CustomerSearchBarProps {
   compact?: boolean;
-  allCustomers: Customer[];
+  customerDirectory: CustomerProductDirectory;
   dropdownQuery: string;
   setDropdownQuery: (q: string) => void;
   showDropdown: boolean;
@@ -27,7 +29,7 @@ interface CustomerSearchBarProps {
 
 export const CustomerSearchBar: React.FC<CustomerSearchBarProps> = ({
   compact = false,
-  allCustomers,
+  customerDirectory,
   dropdownQuery,
   setDropdownQuery,
   showDropdown,
@@ -48,9 +50,12 @@ export const CustomerSearchBar: React.FC<CustomerSearchBarProps> = ({
   return (
     <div data-workspace-panel className="workspace-toolbar relative z-30 border-b border-line bg-panel">
       <div className="relative px-4 pt-3 pb-2">
-        <label htmlFor="loan-customer-picker" className="block mb-1 text-[10px] uppercase tracking-wider text-ink-muted font-bold">
-          {foundCustomer ? 'KHÁCH HÀNG ĐANG XEM' : 'CHỌN KHÁCH HÀNG TỪ DANH SÁCH'}
-        </label>
+        <div className="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <label htmlFor="loan-customer-picker" className="text-xs font-semibold text-ink-muted">
+            {customerDirectory.showAll ? 'Tất cả KH' : 'KH vay'} ({customerDirectory.options.length})
+          </label>
+          <CustomerProductFilter {...customerDirectory} />
+        </div>
         <div className="relative">
           <input
             id="loan-customer-picker"
@@ -62,7 +67,7 @@ export const CustomerSearchBar: React.FC<CustomerSearchBarProps> = ({
             onBlur={() => setTimeout(() => setShowDropdown(false), 350)}
             placeholder={foundCustomer
               ? `${foundCustomer.FullName} · CIF ${foundCustomer.CifKh || '—'}`
-              : `Nhấp vào đây hoặc gõ tên / Mã CIF để chọn Khách hàng... (${allCustomers.length} KH)`}
+              : customerDirectory.loading ? 'Đang tải khách hàng…' : 'Tên hoặc CIF'}
             className={`w-full rounded-xl pl-3.5 pr-10 py-2.5 text-xs transition-colors cursor-pointer border border-line/70 bg-surface/80 focus:border-accent ${foundCustomer ? 'placeholder:text-ink placeholder:font-semibold' : ''} ${UI.inputStyle}`}
           />
           <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-faint pointer-events-none" />

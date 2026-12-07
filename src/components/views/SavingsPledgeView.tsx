@@ -4,7 +4,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/Tabs';
 import { Button } from '../ui/Button';
 import { ErrorState, LoadingState } from '../ui/FeedbackStates';
 import { Toast } from '../Toast';
-import { RADIUS_CONTROL, UI } from '../../lib/uiClasses';
 import { fmtDate, fmtNumber } from '../../lib/utils';
 import { useSavingsPledgeController, type SavingsPledgeTab } from '../../hooks/useSavingsPledgeController';
 import { SavingsPledgeKpis, type KpiItem } from '../savingsPledge/SavingsPledgeKpis';
@@ -15,6 +14,8 @@ import { PledgeLoanDetail } from '../savingsPledge/PledgeLoanDetail';
 import { SavingsBookForm } from '../savingsPledge/SavingsBookForm';
 import { PledgeLoanForm } from '../savingsPledge/PledgeLoanForm';
 import { RepaymentDialog } from '../savingsPledge/RepaymentDialog';
+import { CustomerProductPicker } from '../customers/CustomerProductPicker';
+import { DepositReportAccountsTable } from '../savingsPledge/DepositReportAccountsTable';
 
 const money = (v: number) => <>{fmtNumber(v)} <span className="text-[11px] font-normal text-ink-muted">VNĐ</span></>;
 const missingNote = (n: number) => (n > 0 ? `Chưa tính ${n} sổ thiếu thông tin` : undefined);
@@ -53,22 +54,9 @@ export function SavingsPledgeView() {
         )}
       />
 
-      {c.selectedCustomerId === null ? (
-        <div data-workspace-panel className="workspace-toolbar px-4 py-3 border-b border-line">
-          <div className="max-w-md space-y-2">
-            <label htmlFor="sp-customer" className="block text-[11px] font-semibold text-ink-muted">Khách hàng</label>
-            <select
-              id="sp-customer"
-              value=""
-              onChange={(e) => c.setSelectedCustomerId(e.target.value ? Number(e.target.value) : null)}
-              className={`w-full ${RADIUS_CONTROL} px-3 py-2 text-xs border cursor-pointer ${UI.inputStyle}`}
-            >
-              <option value="">— Chọn khách hàng ({c.customers.length}) —</option>
-              {c.customers.map((k) => <option key={k.Id} value={k.Id}>{k.FullName} (CIF: {k.CifKh})</option>)}
-            </select>
-          </div>
-        </div>
-      ) : c.error ? (
+      <CustomerProductPicker directory={c.directory} label="KH tiền gửi" customer={c.customer}
+        onSelect={c.setSelectedCustomerId} />
+      {c.selectedCustomerId === null ? null : c.error ? (
         <div data-workspace-panel className="bg-panel p-4">
           <ErrorState title="Không tải được dữ liệu huy động và cầm cố" message={<span role="alert">{c.error}</span>} onRetry={() => void c.reload()} />
         </div>
@@ -78,10 +66,16 @@ export function SavingsPledgeView() {
         <Tabs value={c.tab} onValueChange={(v) => c.setTab(v as SavingsPledgeTab)}>
           <div data-workspace-panel className="workspace-toolbar px-4 py-2 border-b border-line">
             <TabsList>
+              {c.depositReport.report && <TabsTrigger value="report">FIXDEP · {fmtDate(c.depositReport.report.period)}</TabsTrigger>}
               <TabsTrigger value="savings">Sổ tiết kiệm ({openBookCount})</TabsTrigger>
               <TabsTrigger value="loans">Khoản vay cầm cố ({openLoanCount})</TabsTrigger>
             </TabsList>
           </div>
+
+          {c.depositReport.error && <p role="alert" className="px-4 py-3 text-xs text-neg">{c.depositReport.error}</p>}
+          {c.depositReport.report && <TabsContent value="report">
+            <DepositReportAccountsTable report={c.depositReport.report} />
+          </TabsContent>}
 
           <TabsContent value="savings">
             <SavingsPledgeKpis items={savingsKpis} />

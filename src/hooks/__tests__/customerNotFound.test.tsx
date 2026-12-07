@@ -3,6 +3,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useNavigate } from 'react-router';
+import { useEffect } from 'react';
 
 function taoTriHoan<T>() {
   let phatDong!: (gia: T) => void;
@@ -29,6 +30,10 @@ vi.mock('../../lib/api', () => ({
   saveCreditContractAPI: async () => ({}),
   deleteCreditContractAPI: async () => {},
   countKunnOfCreditContractAPI: async () => 0,
+}));
+
+vi.mock('../../lib/api/customerClassificationApi', () => ({
+  fetchCustomerClassificationAPI: async () => new Map(),
 }));
 
 import { useCreditContractController } from '../useCreditContractController';
@@ -189,7 +194,9 @@ let soLanBaoLoi = 0;
 function ProbeThongBaoTrungLap() {
   const { customer, notify } = useCreditContractController();
   const navigate = useNavigate();
-  if (notify?.message?.includes('Không tìm thấy khách hàng')) soLanBaoLoi++;
+  useEffect(() => {
+    if (notify?.message.includes('Không tìm thấy khách hàng')) soLanBaoLoi++;
+  }, [notify]);
   return (
     <div>
       <span data-testid="ten">{customer?.FullName ?? '—'}</span>

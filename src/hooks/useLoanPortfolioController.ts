@@ -303,13 +303,14 @@ export function useLoanPortfolioController() {
       );
 
   const effectiveFormHdtdNo = (formHdtdNumber ? formHdtdNumber.trim() : (selectedContract ? String(resolveMasterHdtdNumber(selectedContract, creditContracts) || '') : '')) || '';
+  const directoryOptions = portfolio.directory.options;
   const dropdownFiltered = useMemo(() => dropdownQuery.trim().length < 1
-    ? allCustomers
-    : allCustomers.filter(c =>
+    ? directoryOptions
+    : directoryOptions.filter(c =>
       c.FullName.toLowerCase().includes(dropdownQuery.toLowerCase()) ||
       c.CifKh.toLowerCase().includes(dropdownQuery.toLowerCase()) ||
       (c.NationalId || '').includes(dropdownQuery)
-    ), [allCustomers, dropdownQuery]);
+    ), [directoryOptions, dropdownQuery]);
 
   const masterHdtdInfo = useMemo(() => {
     const rawNo = (formHdtdNumber || '').trim();
@@ -935,7 +936,7 @@ export function useLoanPortfolioController() {
     searchContract,
     setSearchContract,
     isSearching,
-    allCustomers,
+    customerDirectory: portfolio.directory,
     dropdownQuery,
     setDropdownQuery,
     showDropdown,

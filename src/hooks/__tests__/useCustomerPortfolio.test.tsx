@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCustomerPortfolio } from '../useCustomerPortfolio';
 import type { CreditContract, Customer, LoanContract, RepaymentSchedule } from '../../types';
 
+vi.mock('../../lib/api/customerClassificationApi', () => ({
+  fetchCustomerClassificationAPI: async () => new Map([[1, { HasLoan: true }]]),
+}));
+
 const state = vi.hoisted(() => ({
   customers: vi.fn(), loans: vi.fn(), credits: vi.fn(), schedules: vi.fn(),
 }));
@@ -37,6 +41,7 @@ afterEach(cleanup);
 describe('portfolio retrieval', () => {
   it('finds a customer through the real HĐTD number when KUNN numbering is different', async () => {
     const { result } = mount();
+    await waitFor(() => expect(result.current.directory.options).toHaveLength(1));
     act(() => result.current.setSearchContract('HDTD-UNRELATED'));
     await act(() => result.current.search({ preventDefault() {} } as React.FormEvent));
     expect(result.current.foundCustomer?.Id).toBe(1);

@@ -3,7 +3,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import { SAMPLE } from '../../lib/__tests__/fixtures/savingsPledgeSample';
 
-const m = vi.hoisted(() => ({ books: vi.fn(), loans: vi.fn(), record: vi.fn() }));
+const m = vi.hoisted(() => ({ books: vi.fn(), loans: vi.fn(), record: vi.fn(), deposits: vi.fn() }));
+
+vi.mock('../../lib/api/customerClassificationApi', () => ({
+  fetchCustomerClassificationAPI: async () => new Map([[1, { HasDeposit: true }]]),
+}));
+vi.mock('../../lib/api/depositReportAccountsApi', () => ({ fetchDepositReportAccounts: m.deposits }));
 
 vi.mock('../../hooks/useSelectedCustomerId', () => ({
   useSelectedCustomerId: () => 1,
@@ -11,7 +16,10 @@ vi.mock('../../hooks/useSelectedCustomerId', () => ({
 }));
 vi.mock('../../hooks/useCurrentDate', () => ({ useCurrentDate: () => '2026-10-27' }));
 vi.mock('../../lib/api', () => ({
-  fetchCustomersAPI: async () => [{ Id: 1, FullName: 'Trần Thị Minh Hạnh', CifKh: '1002345678' }],
+  fetchCustomersAPI: async () => [
+    { Id: 1, FullName: 'Trần Thị Minh Hạnh', CifKh: '1002345678' },
+    { Id: 2, FullName: 'Khách chỉ vay', CifKh: '2003456789' },
+  ],
   fetchSavingsBooksByCustomerAPI: m.books,
   fetchPledgeLoanBundleByCustomerAPI: m.loans,
   saveSavingsBookAPI: vi.fn(),
@@ -27,6 +35,7 @@ beforeEach(() => {
   m.books.mockReset().mockResolvedValue(SAMPLE.books);
   m.loans.mockReset().mockResolvedValue({ loans: SAMPLE.loans, links: SAMPLE.links, repayments: [] });
   m.record.mockReset().mockResolvedValue(1);
+  m.deposits.mockReset().mockResolvedValue(null);
 });
 
 async function renderLoaded() {
@@ -35,6 +44,21 @@ async function renderLoaded() {
 }
 
 describe('SavingsPledgeView', () => {
+  it('mặc định chọn KH tiền gửi và hiển thị tài khoản FIXDEP của khách theo kỳ báo cáo', async () => {
+    m.deposits.mockResolvedValue({
+      period: '2026-12-06',
+      accounts: [{ Account: '00123', CoreAccount: '00456', BalanceVnd: 100_000_000,
+        InterestPercent: 5.5, OpenDate: '2026-06-06', MaturityDate: '2026-12-06' }],
+    });
+    render(<SavingsPledgeView />);
+    const table = await screen.findByRole('table', { name: 'Tài khoản FIXDEP ngày 06/12/2026' });
+    expect(within(table).getByText('00123')).toBeTruthy();
+    expect(within(table).getByText('TCBS 00456')).toBeTruthy();
+    expect(within(table).getAllByText('100.000.000')).toHaveLength(2);
+    expect(screen.queryByRole('option', { name: /Khách chỉ vay/ })).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Hiện tất cả KH' }));
+    expect(screen.getByRole('option', { name: /Khách chỉ vay/ })).toBeTruthy();
+  });
   it('hai tab co so dem', async () => {
     await renderLoaded();
     expect(screen.getByRole('tab', { name: 'Sổ tiết kiệm (3)' })).toBeTruthy();

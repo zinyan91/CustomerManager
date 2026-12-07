@@ -4,6 +4,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router';
 
+vi.mock('../../lib/api/customerClassificationApi', () => ({
+  fetchCustomerClassificationAPI: async () => new Map([[77, { HasLoan: true }]]),
+}));
+
 vi.mock('../../lib/api', () => ({
   fetchMortgageContractsAPI: async () => [],
   fetchCustomersAPI: async () => ([
@@ -43,7 +47,11 @@ function dungLenO(duongDan: string) {
 describe('CreditContractView lấy khách từ URL', () => {
   it('chọn khách thì đường dẫn đổi sang đường lồng', async () => {
     dungLenO('/credit-contracts');
-    const o = await screen.findByRole('combobox');
+    const o = screen.getByRole('combobox', { name: 'KH vay' });
+    await screen.findByRole('option', { name: /Lê Văn C/ });
+    expect(screen.queryByRole('option', { name: /Trần Thị B/ })).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Hiện tất cả KH' }));
+    expect(screen.getByRole('option', { name: /Trần Thị B/ })).toBeTruthy();
     fireEvent.change(o, { target: { value: '77' } });
     await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/customers/77/credit-contracts'));
   });

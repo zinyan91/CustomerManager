@@ -34,6 +34,9 @@ beforeAll(async () => {
       "Id" text PRIMARY KEY, "Data" jsonb, "Version" bigint, "UpdatedAt" timestamptz DEFAULT now()
     );
     GRANT SELECT ON "Customers" TO authenticated;
+    ALTER TABLE "Customers" ENABLE ROW LEVEL SECURITY;
+    CREATE POLICY customer_read ON "Customers" FOR SELECT TO authenticated
+      USING (public.can_read_department_reports() OR "OwnerId"=auth.uid());
     GRANT SELECT, INSERT, UPDATE ON "BusinessResultSheets" TO authenticated;
     INSERT INTO "Customers" VALUES (1,'00123','${rbo}'), (2,'00234',NULL), (3,'00345',NULL),
       (4,'00456','${rbo}'), (5,'567',NULL), (6,'678',NULL);
@@ -48,7 +51,10 @@ beforeAll(async () => {
   `);
   await db.exec(readFileSync('supabase/migrations/20261207163000_customer_portfolio_classification.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/20261207163100_save_kqkd_deposit_classification.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261207170000_customer_deposit_report_accounts.sql', 'utf8'));
   await db.exec(`INSERT INTO "CustomerDepositReports" VALUES ('2026-12-05',ARRAY['234']), ('2026-12-06',ARRAY['123']);`);
+  await db.exec(`INSERT INTO "CustomerDepositReportAccounts" ("Period","CustomerId","Account","CoreAccount","BalanceVnd")
+    VALUES ('2026-12-06',1,'111','111',100), ('2026-12-06',2,'222','222',200);`);
 }, 30000);
 
 afterAll(async () => { await db?.close(); });
@@ -76,10 +82,14 @@ it('RBO chỉ lấy phân loại của khách mình quản lý, không đọc ha
   await asUser(rbo);
   expect((await query()).rows).toMatchObject([{ CustomerId: 1 }, { CustomerId: 4 }]);
   expect((await db.query('SELECT * FROM "CustomerDepositReports"')).rows).toEqual([]);
+  expect((await db.query('SELECT "Account" FROM "CustomerDepositReportAccounts"')).rows).toEqual([{ Account: '111' }]);
+  await expect(db.exec(`UPDATE "CustomerDepositReportAccounts" SET "BalanceVnd"=1`))
+    .rejects.toMatchObject({ code: '42501' });
   await expect(db.exec(`INSERT INTO "CustomerDepositReports" VALUES ('2026-12-07',ARRAY['123'])`))
     .rejects.toMatchObject({ code: '42501' });
   await db.exec('RESET ROLE; SET ROLE anon');
   await expect(query()).rejects.toMatchObject({ code: '42501' });
+  await expect(db.query('SELECT * FROM "CustomerDepositReportAccounts"')).rejects.toMatchObject({ code: '42501' });
 });
 
 it('chỉ lưu danh sách tiền gửi khớp CIF cùng lúc với việc lưu bản KQKD đúng phiên bản', async () => {

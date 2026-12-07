@@ -2,12 +2,12 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import type { Customer, CreditContract, LoanContract, Collateral, RepaymentSchedule, MortgageContract } from '../types';
 import {
-  fetchCustomersAPI, fetchContractsByCustomerAPI,
+  fetchContractsByCustomerAPI,
   fetchCreditContractsByCustomerAPI, saveCreditContractAPI,
   deleteCreditContractAPI, countKunnOfCreditContractAPI,
   fetchCollateralsByCustomerAPI, fetchRepaymentSchedulesAPI, fetchMortgageContractsAPI,
 } from '../lib/api';
-import { filterActiveCustomers } from '../lib/customerStatus';
+import { useCustomerProductDirectory } from './useCustomerProductDirectory';
 import { customerPath } from '../lib/customerRoutes';
 import { useSelectedCustomerId, useCustomerNavigate } from './useSelectedCustomerId';
 import { todayIso, parseMoneyInput, formatMoneyInput } from '../lib/utils';
@@ -26,7 +26,8 @@ export function useCreditContractController() {
   const selectedCustomerId = useSelectedCustomerId();
   const setSelectedCustomerId = useCustomerNavigate();
 
-  const [allCustomers, setAllCustomers] = useState<Customer[]>([]);
+  const directory = useCustomerProductDirectory('loan');
+  const allCustomers = directory.customers;
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [contracts, setContracts] = useState<CreditContract[]>([]);
   const [kunns, setKunns] = useState<LoanContract[]>([]);
@@ -54,9 +55,6 @@ export function useCreditContractController() {
     setTimeout(() => setNotify(null), 5000);
   }, []);
 
-  useEffect(() => {
-    fetchCustomersAPI({}).then(list => setAllCustomers(filterActiveCustomers(list)));
-  }, []);
 
   const loadTokenRef = useRef(0);
   const notifiedInvalidIdRef = useRef<number | null>(null);
@@ -349,7 +347,7 @@ export function useCreditContractController() {
   );
 
   return {
-    allCustomers,
+    directory,
     customer,
     contracts,
     kunns,

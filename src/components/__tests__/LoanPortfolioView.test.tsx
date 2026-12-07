@@ -5,6 +5,10 @@ import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/re
 import { MemoryRouter, Routes, Route } from 'react-router';
 import type { Customer, LoanContract, CreditContract } from '../../types';
 
+vi.mock('../../lib/api/customerClassificationApi', () => ({
+  fetchCustomerClassificationAPI: async (ids: number[]) => new Map(ids.map(id => [id, { HasLoan: true }])),
+}));
+
 const khach: Customer = {
   Id: 1, CifKh: '9632203', FullName: 'NGÔ NHỊ ĐẠT',
 } as Customer;
@@ -186,7 +190,7 @@ describe('LoanPortfolioView — mặc định đang vay, đổi khách tại ch�
       id === 2 ? [{ ...kunn(2001, 'BA/GNN-01', 50_000_000), CustomerId: 2, CreditContractId: null }] as LoanContract[] : danhSachKunn);
     dungLen(1);
     await screen.findByText('2002/HĐTD/9632203/GNN-01');
-    const picker = screen.getByLabelText('KHÁCH HÀNG ĐANG XEM') as HTMLInputElement;
+    const picker = screen.getByLabelText(/^KH vay/) as HTMLInputElement;
     expect(picker.value || picker.placeholder).toContain('NGÔ NHỊ ĐẠT');
     fireEvent.click(picker);
     fireEvent.mouseDown(await screen.findByText('TRẦN THỊ BA'));

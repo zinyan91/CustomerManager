@@ -78,7 +78,7 @@ export const LoanPortfolioView: React.FC = () => {
     searchContract,
     setSearchContract,
     isSearching,
-    allCustomers,
+    customerDirectory,
     dropdownQuery,
     setDropdownQuery,
     showDropdown,
@@ -135,7 +135,7 @@ export const LoanPortfolioView: React.FC = () => {
       {/* Customer Search Section */}
       <CustomerSearchBar
         compact={Boolean(foundCustomer)}
-        allCustomers={allCustomers}
+        customerDirectory={customerDirectory}
         dropdownQuery={dropdownQuery}
         setDropdownQuery={setDropdownQuery}
         showDropdown={showDropdown}

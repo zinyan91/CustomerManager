@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Customer, PledgeLoan, SavingsBook } from '../types';
-import { fetchCustomersAPI, type PledgeLoanLinkInput } from '../lib/api';
-import { filterActiveCustomers } from '../lib/customerStatus';
+import { useCallback, useMemo, useState } from 'react';
+import type { PledgeLoan, SavingsBook } from '../types';
+import type { PledgeLoanLinkInput } from '../lib/api';
+import { useCustomerProductDirectory } from './useCustomerProductDirectory';
 import {
   bookKpis, buildBookRows, buildLoanRows, loanKpis, validateBookForm, validateLoanForm,
 } from '../lib/savingsPledgeView';
 import { useCurrentDate } from './useCurrentDate';
 import { useCustomerNavigate, useSelectedCustomerId } from './useSelectedCustomerId';
 import { useSavingsPledgeData, type RepaymentRequest } from './useSavingsPledgeData';
+import { useCustomerDepositAccountReport } from './useCustomerDepositAccountReport';
 
-export type SavingsPledgeTab = 'savings' | 'loans';
+export type SavingsPledgeTab = 'report' | 'savings' | 'loans';
 type Notice = { type: 'success' | 'error'; message: string } | null;
 
 const NEW_BOOK: Partial<SavingsBook> = {
@@ -27,20 +28,20 @@ export function useSavingsPledgeController() {
   const setSelectedCustomerId = useCustomerNavigate();
   const today = useCurrentDate();
   const data = useSavingsPledgeData(selectedCustomerId);
+  const depositReport = useCustomerDepositAccountReport(selectedCustomerId);
   const { bundle } = data;
 
-  const [customers, setCustomers] = useState<Customer[]>([]);
+  const directory = useCustomerProductDirectory('deposit');
+  const customers = directory.customers;
   const [notification, setNotification] = useState<Notice>(null);
-  const [tab, setTab] = useState<SavingsPledgeTab>('savings');
+  const [tabSelection, setTabSelection] = useState<{ id: number | null; tab: SavingsPledgeTab } | null>(null);
+  const tab = tabSelection?.id === selectedCustomerId ? tabSelection.tab : depositReport.report ? 'report' : 'savings';
+  const setTab = useCallback((value: SavingsPledgeTab) => {
+    setTabSelection({ id: selectedCustomerId, tab: value });
+  }, [selectedCustomerId]);
   const [selectedBookId, setSelectedBookId] = useState<number | null>(null);
   const [selectedLoanId, setSelectedLoanId] = useState<number | null>(null);
   const [formKey, setFormKey] = useState(0);
-
-  useEffect(() => {
-    fetchCustomersAPI()
-      .then((list) => setCustomers([...filterActiveCustomers(list)].sort((a, b) => (a.FullName || '').localeCompare(b.FullName || '', 'vi'))))
-      .catch((err) => setNotification({ type: 'error', message: `Không nạp được danh sách khách hàng: ${errorText(err)}` }));
-  }, []);
 
   const customer = useMemo(() => customers.find((c) => c.Id === selectedCustomerId) ?? null, [customers, selectedCustomerId]);
 
@@ -52,8 +53,8 @@ export function useSavingsPledgeController() {
   const bookDetail = bookRows.find((r) => r.book.Id === selectedBookId) ?? bookRows[0] ?? null;
   const loanDetail = loanRows.find((r) => r.loan.Id === selectedLoanId) ?? loanRows[0] ?? null;
 
-  const goToBook = useCallback((id: number) => { setSelectedBookId(id); setTab('savings'); }, []);
-  const goToLoan = useCallback((id: number) => { setSelectedLoanId(id); setTab('loans'); }, []);
+  const goToBook = useCallback((id: number) => { setSelectedBookId(id); setTab('savings'); }, [setTab]);
+  const goToLoan = useCallback((id: number) => { setSelectedLoanId(id); setTab('loans'); }, [setTab]);
 
   // ───── Form sổ: giá trị đang nhập nằm trong useBookFormState của form ─────
   const [bookOpen, setBookOpen] = useState(false);
@@ -84,7 +85,7 @@ export function useSavingsPledgeController() {
       try {
         const saved = await data.saveBook(values);
         setBookOpen(false);
-        setSelectedBookId(saved.Id);
+        goToBook(saved.Id);
         setNotification({ type: 'success', message: `Đã lưu sổ ${saved.BookNumber}.` });
       } catch (err) {
         setBookError(errorText(err));
@@ -162,10 +163,11 @@ export function useSavingsPledgeController() {
   return {
     selectedCustomerId,
     setSelectedCustomerId,
-    customers,
+    directory,
     customer,
     today,
     bundle,
+    depositReport,
     tab,
     setTab,
     bookRows,

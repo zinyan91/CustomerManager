@@ -5,7 +5,7 @@ import {
   fetchCardContractsByCustomerAPI,
   fetchCustomersAPI, fetchRepaymentSchedulesAPI,
 } from '../lib/api';
-import { filterActiveCustomers } from '../lib/customerStatus';
+import { useCustomerProductDirectory } from './useCustomerProductDirectory';
 import { recalculateSchedules } from '../lib/loanMath';
 
 interface UseCustomerPortfolioParams {
@@ -26,7 +26,8 @@ export function useCustomerPortfolio({
   const [searchContract, setSearchContract] = useState('');
   const [isSearching, setIsSearching] = useState(false);
 
-  const [allCustomers, setAllCustomers] = useState<Customer[]>([]);
+  const directory = useCustomerProductDirectory('loan');
+  const allCustomers = directory.customers;
   const [dropdownQuery, setDropdownQuery] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
 
@@ -44,14 +45,6 @@ export function useCustomerPortfolio({
   const [schedulesLoadError, setSchedulesLoadError] = useState<string | null>(null);
   const contractTokenRef = useRef(0);
   const cancelContractLoad = useCallback(() => { contractTokenRef.current++; }, []);
-
-  useEffect(() => {
-    fetchCustomersAPI().then(list => {
-      const active = filterActiveCustomers(list);
-      active.sort((a, b) => (a.FullName || '').localeCompare(b.FullName || '', 'vi'));
-      setAllCustomers(active);
-    }).catch(() => { });
-  }, []);
 
   useEffect(() => {
     let canceled = false;
@@ -176,11 +169,11 @@ export function useCustomerPortfolio({
         customers = await fetchCustomersAPI({ name: searchName.trim() });
       }
 
-      let matchedCustomer: Customer | null = customers.length > 0 ? customers[0] : null;
+      const options = new Set(directory.options.map(c => c.Id));
+      let matchedCustomer = customers.find(c => options.has(c.Id)) ?? null;
 
       if (!matchedCustomer && searchContract.trim()) {
-        const allCust = await fetchCustomersAPI({});
-        for (const c of allCust) {
+        for (const c of directory.options) {
           if (pickTokenRef.current !== token) return;
           const [cons, credits] = await Promise.all([
             fetchContractsByCustomerAPI(c.Id), fetchCreditContractsByCustomerAPI(c.Id),
@@ -279,6 +272,7 @@ export function useCustomerPortfolio({
     searchContract, setSearchContract,
     isSearching,
     allCustomers,
+    directory,
     dropdownQuery, setDropdownQuery,
     showDropdown, setShowDropdown,
     foundCustomer, setFoundCustomer,

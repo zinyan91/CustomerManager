@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BTN_PRIMARY, RADIUS_CONTROL, UI } from '../../lib/uiClasses';
+import { BTN_PRIMARY } from '../../lib/uiClasses';
 import { FileText, Plus } from 'lucide-react';
 import { Toast } from '../Toast';
 import { useCreditContractController } from '../../hooks/useCreditContractController';
@@ -10,10 +10,11 @@ import { KunnAccordionItem } from '../creditContract/KunnAccordionItem';
 import { CreditContractKpiStrip } from '../creditContract/CreditContractKpiStrip';
 import { WorkspacePageHeader } from '../ui/WorkspacePageHeader';
 import { hdtdListState } from '../../lib/hdtdRenewal';
+import { CustomerProductPicker } from '../customers/CustomerProductPicker';
 
 export const CreditContractView: React.FC = () => {
   const {
-    allCustomers,
+    directory,
     customer,
     loadError,
     collaterals,
@@ -85,53 +86,10 @@ export const CreditContractView: React.FC = () => {
         )}
       />
 
-      {!customer ? (
-        <div data-workspace-panel className="workspace-toolbar px-4 py-3 border-b border-line">
-          <div className="max-w-md space-y-2">
-            <label htmlFor="customer-select-main" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-              Chọn Khách hàng tác nghiệp
-            </label>
-            <div className="relative">
-              <select
-                id="customer-select-main"
-                aria-label="Chọn Khách hàng để tác nghiệp"
-                value=""
-                onChange={e => {
-                  const raw = e.target.value;
-                  setSelectedCustomerId(raw ? parseInt(raw, 10) : null);
-                }}
-                className={`w-full ${RADIUS_CONTROL} px-3 py-2 text-xs border cursor-pointer ${UI.inputStyle}`}
-              >
-                <option value="">— Nhấp vào đây để chọn Khách hàng ({allCustomers.length} KH) —</option>
-                {allCustomers.map(c => (
-                  <option key={c.Id} value={c.Id}>
-                    {c.FullName} (CIF: {c.CifKh})
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
-      ) : (
+      <CustomerProductPicker directory={directory} label="KH vay" customer={customer}
+        onSelect={setSelectedCustomerId} />
+      {customer && (
         <>
-          <select
-            aria-label="Chọn Khách hàng để tác nghiệp"
-            value={customer.Id}
-            onChange={e => {
-              const raw = e.target.value;
-              setSelectedCustomerId(raw ? parseInt(raw, 10) : null);
-            }}
-            className="sr-only"
-            tabIndex={-1}
-          >
-            <option value="">— Đổi Khách hàng —</option>
-            {allCustomers.map(c => (
-              <option key={c.Id} value={c.Id}>
-                {c.FullName} ({c.CifKh})
-              </option>
-            ))}
-          </select>
-
           <CreditContractKpiStrip
             totalGranted={totalGranted}
             activeContractCount={activeContractCount}

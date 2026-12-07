@@ -9,14 +9,19 @@ const api = vi.hoisted(() => ({
   updateLoanOfficerAPI: vi.fn(),
   deleteLoanOfficerAPI: vi.fn(),
   fetchLoanOfficersAPI: vi.fn(),
+  listUsers: vi.fn(),
 }));
 vi.mock('../../lib/api/loanOfficerApi', () => api);
+vi.mock('../../hooks/useAdminUsers', () => ({
+  useAdminUsers: () => ({ users: api.listUsers(), loading: false }),
+}));
 import { AdminLoanOfficersView } from '../views/AdminLoanOfficersView';
 
 const AT = '2026-12-02T08:00:00Z';
 const officer = (code: string, name: string): LoanOfficer => ({ code, name, updatedAt: AT });
 
 beforeEach(() => {
+  api.listUsers.mockReset().mockReturnValue([]);
   api.listLoanOfficersAPI.mockReset().mockResolvedValue([officer('005331002', 'NGUYỄN CHÍ CƯỜNG')]);
   api.addLoanOfficerAPI.mockReset().mockImplementation(async (code: string, name: string) => officer(code, name));
   api.updateLoanOfficerAPI.mockReset().mockImplementation(async (code: string, name: string, details: LoanOfficer) => ({
@@ -87,6 +92,22 @@ describe('AdminLoanOfficersView', () => {
     expect(within(list).getByText('Người phụ trách giao dịch mẫu')).toBeTruthy();
     expect(within(list).queryByText('Nhân viên kinh doanh mẫu')).toBeNull();
     expect(within(list).getByText('HSO-00-001')).toBeTruthy();
+    expect(within(list).getByText('Trưởng bộ phận DVKH')).toBeTruthy();
+  });
+
+  it('lấy thông tin của tài khoản đã liên kết và chỉ cho sửa mã nhân sự ở Người dùng', async () => {
+    api.listUsers.mockReturnValue([{ id: 'u1', role: 'user', rboLevel: 4, employeeCode: 'MA-04' }]);
+    api.listLoanOfficersAPI.mockResolvedValueOnce([
+      { ...officer('1001', 'Cán bộ mẫu'), userId: 'u1', employeeCode: 'MA-CU' },
+    ]);
+    render(<AdminLoanOfficersView />);
+    const list = await screen.findByRole('table', { name: 'Danh mục cán bộ quản lý' });
+    expect(within(list).getByText('Chuyên viên kinh doanh')).toBeTruthy();
+    expect(within(list).getByText('MA-04')).toBeTruthy();
+    expect(within(list).queryByText('MA-CU')).toBeNull();
+    fireEvent.click(within(list).getByRole('button', { name: 'Sửa cán bộ 1001' }));
+    expect(screen.queryByLabelText('Sửa mã nhân sự')).toBeNull();
+    expect(screen.queryByLabelText('Sửa chức danh')).toBeNull();
   });
 
   it('máy chủ từ chối thì hiện lỗi, giữ nguyên danh sách', async () => {

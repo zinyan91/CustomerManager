@@ -43,7 +43,7 @@ vi.mock('../../lib/reports/alertLoader',()=>({loadAlertSnapshot:async()=>({
 
 vi.mock('../../lib/api', () => {
   const customers = [
-    { Id: 1, FullName: 'Nguyễn Văn A', CifKh: '123456', ManagerCif: '001234' },
+    { Id: 1, FullName: 'Nguyễn Văn A', CifKh: '123456', ManagerCif: '3189694' },
     { Id: 2, FullName: 'Trần Văn B', CifKh: '234567', ManagerCif: '004567' },
     { Id: 3, FullName: 'Lê Văn C', CifKh: '345678' },
   ];
@@ -73,6 +73,9 @@ it('mở tất cả hồ sơ, tách KH vay và KH tiền gửi, hiện nhóm n�
   expect(screen.queryAllByText('Lê Văn C')).toHaveLength(0);
   expect(screen.getAllByText('Nhóm 4').length).toBeGreaterThan(0);
   await user.click(screen.getByRole('tab', { name: 'KH tiền gửi' }));
+  expect(screen.queryByRole('columnheader', { name: 'Tiến độ hồ sơ' })).toBeNull();
+  expect(screen.getByRole('option', { name: '003189694' })).toBeTruthy();
+  expect(screen.getByRole('cell', { name: '003189694' })).toBeTruthy();
   expect(screen.getAllByText('Nguyễn Văn A').length).toBeGreaterThan(0);
   expect(screen.getAllByText('Lê Văn C').length).toBeGreaterThan(0);
   expect(screen.queryAllByText('Trần Văn B')).toHaveLength(0);
@@ -82,16 +85,16 @@ it('giữ các lựa chọn CIF quản lý khi tìm theo CIF khách hàng', asyn
   const user = userEvent.setup();
   render(<MemoryRouter><CustomerListView /></MemoryRouter>);
   const managerFilter = screen.getByRole('combobox', { name: 'CIF quản lý' });
-  await screen.findByRole('option', { name: '001234' });
-  await user.selectOptions(managerFilter, '001234');
+  await screen.findByRole('option', { name: '003189694' });
+  await user.selectOptions(managerFilter, '003189694');
   expect(screen.queryAllByText('Trần Văn B')).toHaveLength(0);
 
   const customerSearch = screen.getByPlaceholderText('Mã CIF...');
   await user.type(customerSearch, '234567');
   await screen.findByText('Không tìm thấy khách hàng nào.');
-  await user.selectOptions(managerFilter, '004567');
+  await user.selectOptions(managerFilter, '000004567');
   expect((await screen.findAllByText('Trần Văn B')).length).toBeGreaterThan(0);
-  expect(screen.getByRole('option', { name: '001234' })).toBeTruthy();
+  expect(screen.getByRole('option', { name: '003189694' })).toBeTruthy();
 
   await user.clear(customerSearch);
   await user.selectOptions(managerFilter, 'none');

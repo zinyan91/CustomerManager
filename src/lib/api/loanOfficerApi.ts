@@ -2,8 +2,8 @@ import { supabase } from '../supabase';
 import { buildOfficerNames, type LoanOfficer, type OfficerNames, type StaffDetails } from '../disbursementReport/officers';
 import { allPages } from './paging';
 
-const fields = 'Code, Name, UpdatedAt, EmployeeCode, Position';
-type OfficerRow = { Code: string; Name: string; UpdatedAt: string; EmployeeCode: LoanOfficer['employeeCode']; Position: LoanOfficer['position'] };
+const fields = 'Code, Name, UpdatedAt, EmployeeCode, Position, UserId';
+type OfficerRow = { Code: string; Name: string; UpdatedAt: string; EmployeeCode: LoanOfficer['employeeCode']; Position: LoanOfficer['position']; UserId: string | null };
 
 /** Danh mục cán bộ quản lý (bảng "LoanOfficers"): mã nhân viên → họ tên. */
 export async function fetchLoanOfficersAPI(): Promise<OfficerNames> {
@@ -20,9 +20,13 @@ export async function listLoanOfficersAPI(): Promise<LoanOfficer[]> {
 }
 
 const toOfficer = (r: OfficerRow): LoanOfficer =>
-  ({ code: r.Code, name: r.Name, updatedAt: r.UpdatedAt, employeeCode: r.EmployeeCode, position: r.Position });
+  ({ code: r.Code, name: r.Name, updatedAt: r.UpdatedAt, employeeCode: r.EmployeeCode, position: r.Position, userId: r.UserId });
 const staffFields = (details: StaffDetails | undefined) =>
-  details ? { EmployeeCode: details.employeeCode, Position: details.position } : {};
+  ({
+    ...(details?.employeeCode !== undefined ? { EmployeeCode: details.employeeCode } : {}),
+    ...(details?.position !== undefined ? { Position: details.position } : {}),
+    ...(details?.userId !== undefined ? { UserId: details.userId } : {}),
+  });
 
 /** Thêm cán bộ. Trùng mã thì báo rõ. RLS chỉ cho admin. */
 export async function addLoanOfficerAPI(code: string, name: string, details?: StaffDetails): Promise<LoanOfficer> {
@@ -36,7 +40,7 @@ export async function addLoanOfficerAPI(code: string, name: string, details?: St
 export async function updateLoanOfficerAPI(code: string, name: string, details?: StaffDetails): Promise<LoanOfficer> {
   const { data, error } = await supabase.from('LoanOfficers')
     .update({ Name: name, ...staffFields(details) }).eq('Code', code).select(fields);
-  if (error) throw new Error(error.code === '23505' ? 'Mã nhân sự đã có trong danh mục.' : error.message);
+  if (error) throw new Error(error.code === '23505' ? 'Mã nhân sự hoặc tài khoản đã có trong danh mục.' : error.message);
   if (!data || data.length === 0) throw new Error('Chỉ quản trị mới sửa được danh mục cán bộ.');
   return toOfficer(data[0] as OfficerRow);
 }

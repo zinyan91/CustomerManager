@@ -26,6 +26,16 @@ export interface AdminUser {
   createdAt: string;
 }
 
+export function rboJobTitle(level: number | null | undefined): string | null {
+  if (level == null || !Number.isInteger(level) || level < 1 || level > 6) return null;
+  return level <= 3 ? 'Nhân viên kinh doanh' : 'Chuyên viên kinh doanh';
+}
+
+export function accountJobTitle(account: Pick<AdminUser, 'role' | 'rboLevel'>): string | null {
+  if (account.role === 'user_admin') return 'Trưởng nhóm bán hàng KHCN';
+  return account.role === 'user' ? rboJobTitle(account.rboLevel) : null;
+}
+
 export type UserStatus = 'active' | 'disabled' | 'unassigned';
 
 /** Đã khóa thắng chưa phân quyền: tài khoản bị khóa thì trạng thái cần thấy trước hết là bị khóa. */

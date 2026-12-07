@@ -8,6 +8,7 @@ import {
   canEditUser,
   canLockOrDeleteUser,
   displayName,
+  accountJobTitle,
   STATUS_LABELS,
   userStatus,
   type AdminUser,
@@ -159,6 +160,7 @@ export function UserManagementView() {
               <th className={th}>Tên đăng nhập</th>
               <th className={th}>Mã nhân sự</th>
               <th className={th}>Vai trò</th>
+              <th className={th}>Chức danh</th>
               <th className={`${th} text-right`}>KH phụ trách</th>
               <th className={`${th} text-center`}>Trạng thái</th>
               <th className={`${th} text-center`}>Đăng nhập cuối</th>
@@ -168,7 +170,7 @@ export function UserManagementView() {
           <tbody className="divide-y divide-line">
             {users.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-10 text-center text-ink-muted">
+                <td colSpan={9} className="py-10 text-center text-ink-muted">
                   {loading ? (
                     <span className="inline-flex items-center gap-2">
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -193,6 +195,7 @@ export function UserManagementView() {
                     <td className={`${td} text-ink-muted break-all`}>{u.username ?? u.email?.split('@')[0] ?? '—'}</td>
                     <td className={`${td} text-ink-muted`}>{u.employeeCode ?? '—'}</td>
                     <td className={`${td} text-ink-muted`}>{u.role === 'user' && u.rboLevel ? `RBO ${u.rboLevel}` : u.role ? roleLabel(u.role) : '—'}</td>
+                    <td className={`${td} text-ink-muted`}>{accountJobTitle(u) ?? '—'}</td>
                     <td className={`${td} text-right tabular-nums`}>{counts.get(u.id) ?? 0}</td>
                     <td className={`${td} text-center`}>
                       <span className={`inline-block px-2 py-0.5 rounded border text-xs font-medium whitespace-nowrap ${STATUS_STYLES[status]}`}>{STATUS_LABELS[status]}</span>

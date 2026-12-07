@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const M89 = readFileSync('supabase/migrations/89_can_bo_quan_ly.sql', 'utf8');
 const staffPositionMigration = readFileSync('supabase/migrations/20261207173000_loan_officer_staff_positions.sql', 'utf8');
+const staffAccountMigration = readFileSync('supabase/migrations/20261207173100_link_staff_directory_accounts.sql','utf8');
 const db = new PGlite();
 const admin = '00000000-0000-0000-0000-000000000001';
 const staff = '00000000-0000-0000-0000-000000000002';
@@ -27,6 +28,7 @@ beforeAll(async () => {
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
       $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     CREATE TABLE auth.users(id uuid PRIMARY KEY);
+    CREATE TABLE public."UserRoles" ("UserId" uuid PRIMARY KEY REFERENCES auth.users(id));
     INSERT INTO auth.users VALUES ('${admin}'),('${staff}');
     CREATE FUNCTION public.has_module(text) RETURNS boolean LANGUAGE sql STABLE AS
       $$ SELECT coalesce(current_setting('test.module',true),'yes')<>'no' $$;
@@ -35,6 +37,7 @@ beforeAll(async () => {
   `);
   await db.exec(M89);
   await db.exec(staffPositionMigration);
+  await db.exec(staffAccountMigration);
   // Chạy lại không lỗi và không ghi đè tên đã sửa.
   await db.exec(`UPDATE public."LoanOfficers" SET "Name"='TEN DA SUA' WHERE "Code"='005331002'`);
   await db.exec(M89);

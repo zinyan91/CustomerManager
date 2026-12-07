@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import type { Customer } from '../../types';
-import { isCustomerArchived, CUSTOMER_STATUS_LABEL, type CustomerStatusFilter } from '../../lib/customerStatus';
+import { isCustomerArchived, CUSTOMER_STATUS_LABEL, displayManagerCif, type CustomerStatusFilter } from '../../lib/customerStatus';
 import { fmtDate, formatNationalId, parseNationalIdInput, formatPhoneNumber } from '../../lib/utils';
 import {
   Search, Plus, UserCheck, Users, Archive, ArchiveRestore,
@@ -74,7 +74,7 @@ export const CustomerListView: React.FC = () => {
     parseAndApplySnippet,
   } = useCustomerListController();
 
-  const customerIds = useMemo(() => visibleCustomers.map(c => c.Id), [visibleCustomers]);
+  const customerIds = useMemo(() => portfolioTab === 'deposit' ? [] : visibleCustomers.map(c => c.Id), [portfolioTab, visibleCustomers]);
   const { progress: progressMap, error: progressError } = useCustomerProgress(customerIds);
 
   const navigate = useNavigate();
@@ -346,7 +346,7 @@ export const CustomerListView: React.FC = () => {
                   key: 'manager-cif',
                   label: 'CIF quản lý',
                   priority: 2,
-                  render: c => <span className="font-mono tabular-nums">{c.ManagerCif || '—'}</span>,
+                  render: c => <span className="font-mono tabular-nums">{displayManagerCif(c.ManagerCif) || '—'}</span>,
                 },
                 {
                   key: 'debt-group',
@@ -420,7 +420,7 @@ export const CustomerListView: React.FC = () => {
                 },
               ] as ColumnDef<Customer>[]).filter(col =>
                 !(statusFilter === 'active' && col.key === 'luuTru')
-                && !(portfolioTab === 'deposit' && col.key === 'debt-group'),
+                && !(portfolioTab === 'deposit' && (col.key === 'debt-group' || col.key === 'tienDo')),
               )}
             />
           )}

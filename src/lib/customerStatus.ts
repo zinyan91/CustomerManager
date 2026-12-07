@@ -8,6 +8,11 @@ export const CUSTOMER_STATUS_LABEL: Record<CustomerStatusFilter, string> = {
   ALL: 'Tất cả',
 };
 
+export function displayManagerCif(cif?: string | null): string {
+  const code = cif?.trim();
+  return code ? code.padStart(9, '0') : '';
+}
+
 export function isCustomerArchived(c?: Customer | null): boolean {
   if (!c) return false;
   const at = c.ArchivedAt;

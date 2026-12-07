@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import type { Customer } from '../types';
 import { fetchCustomersStrictAPI, saveCustomerAPI, deleteCustomerAPI, setCustomerArchivedAPI } from '../lib/api';
 import {
-  filterCustomersByStatus, countCustomersByStatus, isCustomerArchived,
+  filterCustomersByStatus, countCustomersByStatus, isCustomerArchived, displayManagerCif,
   type CustomerStatusFilter,
 } from '../lib/customerStatus';
 import { validateCustomerForm, NATIONAL_ID_CCCD_LENGTH, PHONE_LENGTH,
@@ -98,7 +98,7 @@ export function useCustomerListController() {
   }, [fetchCustomers]);
 
   const managerCifs = useMemo(
-    () => [...new Set(customers.flatMap(c => c.ManagerCif ? [c.ManagerCif] : []))].sort(),
+    () => [...new Set(customers.flatMap(c => c.ManagerCif ? [displayManagerCif(c.ManagerCif)] : []))].sort(),
     [customers],
   );
   const filteredCustomers = useMemo(() => {
@@ -109,7 +109,7 @@ export function useCustomerListController() {
       && (!cif || c.CifKh?.includes(cif))
       && (!name || c.FullName?.toLocaleLowerCase('vi').includes(name))
       && (!searchNationalId || c.NationalId?.includes(searchNationalId))
-      && (!managerCif || (managerCif === 'none' ? !c.ManagerCif : c.ManagerCif === managerCif)),
+      && (!managerCif || (managerCif === 'none' ? !c.ManagerCif : displayManagerCif(c.ManagerCif) === managerCif)),
     );
   }, [customers, classification, portfolioTab, searchCif, searchName, searchNationalId, managerCif]);
   const statusCounts = useMemo(() => countCustomersByStatus(filteredCustomers), [filteredCustomers]);

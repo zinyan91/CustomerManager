@@ -54,8 +54,8 @@ const U = (p: Record<string, unknown>) => ({
 const USERS = [
   U({ id: 'me', email: 'me@app.local', fullName: 'Tôi', role: 'master_admin' }),
   U({ id: 'ua', email: 'ua@app.local', fullName: 'Quản trị viên', role: 'user_admin' }),
-  U({ id: 'u1', email: 'u1@app.local', fullName: 'Nhân viên Một', role: 'user' }),
-  U({ id: 'u2', email: 'u2@app.local', fullName: 'Nhân viên Hai', role: 'user', disabled: true }),
+  U({ id: 'u1', email: 'u1@app.local', fullName: 'Nhân viên Một', role: 'user', rboLevel: 3 }),
+  U({ id: 'u2', email: 'u2@app.local', fullName: 'Nhân viên Hai', role: 'user', rboLevel: 4, disabled: true }),
   U({ id: 'u3', email: 'u3@app.local', fullName: 'Chưa gán', role: null }),
 ];
 
@@ -81,6 +81,9 @@ describe('UserManagementView', () => {
     const row = screen.getByText('Nhân viên Một').closest('tr')!;
     expect(within(row).getByText('7')).toBeTruthy();
     expect(within(row).getByText('Hoạt động')).toBeTruthy();
+    expect(within(row).getByText('Nhân viên kinh doanh')).toBeTruthy();
+    expect(within(screen.getByText('Nhân viên Hai').closest('tr')!).getByText('Chuyên viên kinh doanh')).toBeTruthy();
+    expect(within(screen.getByText('Quản trị viên').closest('tr')!).getByText('Trưởng nhóm bán hàng KHCN')).toBeTruthy();
     expect(within(screen.getByText('Nhân viên Hai').closest('tr')!).getByText('Đã khóa')).toBeTruthy();
     expect(within(screen.getByText('Chưa gán').closest('tr')!).getByText('Chưa phân quyền')).toBeTruthy();
     expect(screen.getByText('5 tài khoản')).toBeTruthy();
@@ -191,7 +194,7 @@ describe('UserManagementView', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Sửa người dùng' });
     fireEvent.change(within(dialog).getByLabelText('Vai trò'), { target: { value: 'user_admin' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu thay đổi' }));
-    await waitFor(() => expect(h.api.update).toHaveBeenCalledWith({ userId: 'u1', username: 'u1', fullName: 'Nhân viên Một', role: 'user_admin' }));
+    await waitFor(() => expect(h.api.update).toHaveBeenCalledWith({ userId: 'u1', username: 'u1', fullName: 'Nhân viên Một', role: 'user_admin', rboLevel: null }));
   });
 
   it('Admin lưu được mã nhân sự và bậc RBO khi sửa tài khoản', async () => {

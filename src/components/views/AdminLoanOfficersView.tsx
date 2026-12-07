@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useAdminUsers } from '../../hooks/useAdminUsers';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useLoanOfficerAdmin } from '../../hooks/useLoanOfficerAdmin';
 import { AdminPageHeader } from '../admin/AdminPageHeader';
@@ -7,6 +8,7 @@ import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Input, Select } from '../ui/Field';
 import { STAFF_POSITIONS, staffGroup, type StaffGroup, type StaffPosition } from '../../lib/disbursementReport/officers';
+import { accountJobTitle, displayName } from '../../lib/userAdmin';
 
 const POSITIONS = Object.entries(STAFF_POSITIONS) as [StaffPosition, string][];
 const STAFF_GROUP_LABEL: Record<StaffGroup, string> = {
@@ -16,13 +18,19 @@ const STAFF_GROUP_LABEL: Record<StaffGroup, string> = {
 
 export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGroup }) {
   const admin = useLoanOfficerAdmin();
+  const accounts = useAdminUsers(true);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [employeeCode, setEmployeeCode] = useState('');
   const [position, setPosition] = useState<StaffPosition | ''>('');
-  const [editing, setEditing] = useState<{ code: string; name: string; employeeCode: string; position: StaffPosition | '' } | null>(null);
+  const [editing, setEditing] = useState<{ code: string; name: string; employeeCode: string; position: StaffPosition | ''; userId: string } | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
-  const officers = admin.officers.filter(officer => staffGroup(officer.position) === group);
+  const accountsById = new Map(accounts.users.map(account => [account.id, account]));
+  const officers = admin.officers.filter(officer => {
+    const account = officer.userId ? accountsById.get(officer.userId) : undefined;
+    return (account && accountJobTitle(account) ? 'business' : staffGroup(officer.position)) === group;
+  });
+  const linkedIds = new Set(admin.officers.flatMap(officer => officer.userId ? [officer.userId] : []));
 
   const submitAdd = async (e: FormEvent) => {
     e.preventDefault();
@@ -36,14 +44,19 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
 
   const submitRename = async (e: FormEvent) => {
     e.preventDefault();
-    if (editing && await admin.update(editing.code, editing.name, {
-      employeeCode: editing.employeeCode.trim() || null, position: editing.position || null,
+    if (!editing) return;
+    const current = admin.officers.find(o => o.code === editing.code);
+    const userId = editing.userId || null;
+    const linkFields = (current?.userId ?? null) !== userId ? { userId } : {};
+    if (await admin.update(editing.code, editing.name, userId ? linkFields : {
+      ...linkFields, employeeCode: editing.employeeCode.trim() || null, position: editing.position || null,
     })) setEditing(null);
   };
 
   return <div className="space-y-5 text-ink">
     <AdminPageHeader title={STAFF_GROUP_LABEL[group]}>
-      <button className={secondaryBtn} onClick={() => void admin.reload()} disabled={admin.loading}>Làm mới</button>
+      <button className={secondaryBtn} onClick={() => void Promise.all([admin.reload(), accounts.reload()])}
+        disabled={admin.loading || accounts.loading}>Làm mới</button>
     </AdminPageHeader>
 
     <form onSubmit={submitAdd} aria-label="Thêm cán bộ" className="flex flex-wrap items-end gap-2">
@@ -72,6 +85,7 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
     </form>
 
     {admin.error && <p role="alert" className="text-sm text-neg">{admin.error}</p>}
+    {accounts.error && <p role="alert" className="text-sm text-neg">{accounts.error}</p>}
 
     {admin.loading ? <p role="status" className="py-12 text-center text-sm text-ink-muted">Đang tải danh mục cán bộ…</p>
       : officers.length === 0 ? <p className="border border-line bg-panel p-10 text-center text-sm text-ink-muted">Chưa có cán bộ nào.</p>
@@ -90,6 +104,8 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
             <tbody className="divide-y divide-line">
               {officers.map((o, i) => {
                 const isEditing = editing?.code === o.code;
+                const account = o.userId ? accountsById.get(o.userId) : undefined;
+                const positionLabel = (account && accountJobTitle(account)) || (o.position && STAFF_POSITIONS[o.position]) || '—';
                 return <tr key={o.code}>
                   <td className={`${td} text-right tabular-nums text-ink-muted`}>{i + 1}</td>
                   <td className={`${td} tabular-nums`}>{o.code}</td>
@@ -102,7 +118,14 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
                           autoFocus
                           className="max-w-sm"
                         />
-                        <Input aria-label="Sửa mã nhân sự" value={editing.employeeCode}
+                        {accounts.users.length > 0 && <Select aria-label="Tài khoản người dùng" value={editing.userId}
+                          onChange={e => setEditing({ ...editing, userId: e.target.value })}
+                          className="max-w-72">
+                          <option value="">Chưa liên kết tài khoản</option>
+                          {accounts.users.filter(u => u.role && (!linkedIds.has(u.id) || u.id === o.userId))
+                            .map(u => <option key={u.id} value={u.id}>{displayName(u)}{u.employeeCode ? ` · ${u.employeeCode}` : ''}</option>)}
+                        </Select>}
+                        {!editing.userId && <><Input aria-label="Sửa mã nhân sự" value={editing.employeeCode}
                           onChange={e => setEditing({ ...editing, employeeCode: e.target.value })}
                           className="max-w-40" />
                         <Select aria-label="Sửa chức danh" value={editing.position}
@@ -111,17 +134,18 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
                           <option value="">Chưa cập nhật</option>
                           {POSITIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                         </Select>
+                        </>}
                         <button type="submit" className={primaryBtn} disabled={admin.busy === o.code}>Lưu</button>
                         <button type="button" className={secondaryBtn} onClick={() => setEditing(null)}>Hủy</button>
                       </form>
                     </td> : <>
                   <td className={td}>{o.name}</td>
-                  <td className={td}>{o.employeeCode ?? '—'}</td>
-                  <td className={td}>{o.position ? STAFF_POSITIONS[o.position] : '—'}</td>
+                  <td className={td}>{(o.userId ? account?.employeeCode : o.employeeCode) ?? '—'}</td>
+                  <td className={td}>{positionLabel}</td>
                   <td className={`${td} border-r-0`}>
                     <div className="flex justify-end gap-1">
                       <Button size="sm" variant="ghost" aria-label={`Sửa cán bộ ${o.code}`} title="Sửa cán bộ"
-                        onClick={() => setEditing({ code: o.code, name: o.name, employeeCode: o.employeeCode ?? '', position: o.position ?? '' })}>
+                        onClick={() => setEditing({ code: o.code, name: o.name, employeeCode: o.employeeCode ?? '', position: o.position ?? '', userId: o.userId ?? '' })}>
                         <Pencil className="w-4 h-4" />
                       </Button>
                       <Button size="sm" variant="ghost" aria-label={`Xóa cán bộ ${o.code}`} title="Xóa"

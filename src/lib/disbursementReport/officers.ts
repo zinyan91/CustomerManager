@@ -15,7 +15,7 @@ export function buildOfficerNames(officers: readonly Pick<LoanOfficer, 'code' | 
 }
 
 export const STAFF_POSITIONS = {
-  controller: 'Kiểm soát viên',
+  controller: 'Trưởng bộ phận DVKH',
   teller_cashier: 'Giao dịch viên kiêm quỹ',
   pfc: 'Chuyên viên tư vấn tài chính cá nhân (PFC)',
 } as const;
@@ -28,8 +28,9 @@ export function staffGroup(position?: StaffPosition | null): StaffGroup {
 }
 
 export interface StaffDetails {
-  employeeCode: string | null;
-  position: StaffPosition | null;
+  employeeCode?: string | null;
+  position?: StaffPosition | null;
+  userId?: string | null;
 }
 
 export interface LoanOfficer {
@@ -38,6 +39,7 @@ export interface LoanOfficer {
   updatedAt: string;
   employeeCode?: string | null;
   position?: StaffPosition | null;
+  userId?: string | null;
 }
 
 /** Bỏ khoảng trắng thừa: mã viết liền, tên gộp các khoảng trắng liên tiếp. */

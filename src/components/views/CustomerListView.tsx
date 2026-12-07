@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import type { Customer } from '../../types';
-import { isCustomerArchived, CUSTOMER_STATUS_LABEL, displayManagerCif, type CustomerStatusFilter } from '../../lib/customerStatus';
+import { isCustomerArchived, CUSTOMER_STATUS_LABEL, customerManagerCode, type CustomerStatusFilter } from '../../lib/customerStatus';
 import { fmtDate, formatNationalId, parseNationalIdInput, formatPhoneNumber } from '../../lib/utils';
 import {
   Search, Plus, UserCheck, Users, Archive, ArchiveRestore,
@@ -42,9 +42,9 @@ export const CustomerListView: React.FC = () => {
     classification,
     portfolioTab,
     setPortfolioTab,
-    managerCif,
-    managerCifs,
-    setManagerCif,
+    managerCode,
+    managerCodes,
+    setManagerCode,
     selectedCustomer,
     isDrawerOpen,
     setIsDrawerOpen,
@@ -239,11 +239,11 @@ export const CustomerListView: React.FC = () => {
           </form>
 
           <div className="xl:w-48 xl:shrink-0">
-            <Select aria-label="CIF quản lý" className="scheme-light dark:scheme-dark" value={managerCif} onChange={event => setManagerCif(event.target.value)}>
-              <option value="">Tất cả CIF quản lý</option>
-              <option value="none">Chưa có CIF quản lý</option>
-              {managerCif && managerCif !== 'none' && !managerCifs.includes(managerCif) && <option value={managerCif}>{managerCif}</option>}
-              {managerCifs.map(cif => <option key={cif} value={cif}>{cif}</option>)}
+            <Select aria-label="Mã CBQL" className="scheme-light dark:scheme-dark" value={managerCode} onChange={event => setManagerCode(event.target.value)}>
+              <option value="">Tất cả Mã CBQL</option>
+              <option value="none">Chưa có Mã CBQL</option>
+              {managerCode && managerCode !== 'none' && !managerCodes.includes(managerCode) && <option value={managerCode}>{managerCode}</option>}
+              {managerCodes.map(cif => <option key={cif} value={cif}>{cif}</option>)}
             </Select>
           </div>
           {/* Phải: Bộ Lọc Trạng Thái Switcher */}
@@ -340,13 +340,7 @@ export const CustomerListView: React.FC = () => {
                   key: 'officer-code',
                   label: 'Mã CBQL',
                   priority: 2,
-                  render: c => <span className="font-mono tabular-nums">{c.OfficerCode || '—'}</span>,
-                },
-                {
-                  key: 'manager-cif',
-                  label: 'CIF quản lý',
-                  priority: 2,
-                  render: c => <span className="font-mono tabular-nums">{displayManagerCif(c.ManagerCif) || '—'}</span>,
+                  render: c => <span className="font-mono tabular-nums">{customerManagerCode(c) || '—'}</span>,
                 },
                 {
                   key: 'debt-group',

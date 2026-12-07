@@ -13,6 +13,10 @@ export function displayManagerCif(cif?: string | null): string {
   return code ? code.padStart(9, '0') : '';
 }
 
+export function customerManagerCode(customer: Pick<Customer, 'OfficerCode' | 'ManagerCif'>): string {
+  return customer.OfficerCode?.trim() || displayManagerCif(customer.ManagerCif);
+}
+
 export function isCustomerArchived(c?: Customer | null): boolean {
   if (!c) return false;
   const at = c.ArchivedAt;

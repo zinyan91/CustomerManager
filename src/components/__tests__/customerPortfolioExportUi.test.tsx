@@ -85,10 +85,10 @@ it('tách KH vay, KH tiền gửi và hồ sơ chưa phân loại', async () => 
   expect(screen.queryAllByText('Lê Văn C')).toHaveLength(0);
 });
 
-it('giữ các lựa chọn CIF quản lý khi tìm theo CIF khách hàng', async () => {
+it('giữ các lựa chọn Mã CBQL khi tìm theo CIF khách hàng', async () => {
   const user = userEvent.setup();
   render(<MemoryRouter><CustomerListView /></MemoryRouter>);
-  const managerFilter = screen.getByRole('combobox', { name: 'CIF quản lý' });
+  const managerFilter = screen.getByRole('combobox', { name: 'Mã CBQL' });
   await screen.findByRole('option', { name: '003189694' });
   await user.selectOptions(managerFilter, '003189694');
   expect(screen.queryAllByText('Trần Văn B')).toHaveLength(0);

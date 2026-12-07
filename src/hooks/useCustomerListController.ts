@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import type { Customer } from '../types';
 import { fetchCustomersStrictAPI, saveCustomerAPI, deleteCustomerAPI, setCustomerArchivedAPI } from '../lib/api';
 import {
-  filterCustomersByStatus, countCustomersByStatus, isCustomerArchived, displayManagerCif,
+  filterCustomersByStatus, countCustomersByStatus, isCustomerArchived, customerManagerCode,
   type CustomerStatusFilter,
 } from '../lib/customerStatus';
 import { validateCustomerForm, NATIONAL_ID_CCCD_LENGTH, PHONE_LENGTH,
@@ -38,7 +38,7 @@ export function useCustomerListController() {
   const [searchCif, setSearchCif] = useState('');
   const [searchName, setSearchName] = useState('');
   const [searchNationalId, setSearchNationalId] = useState('');
-  const [managerCif, setManagerCif] = useState('');
+  const [managerCode, setManagerCode] = useState('');
 
   const [inputCif, setInputCif] = useState('');
   const [inputFullName, setInputFullName] = useState('');
@@ -97,8 +97,8 @@ export function useCustomerListController() {
     return () => { requestVersion.current++; };
   }, [fetchCustomers]);
 
-  const managerCifs = useMemo(
-    () => [...new Set(customers.flatMap(c => c.ManagerCif ? [displayManagerCif(c.ManagerCif)] : []))].sort(),
+  const managerCodes = useMemo(
+    () => [...new Set(customers.map(customerManagerCode).filter(Boolean))].sort(),
     [customers],
   );
   const filteredCustomers = useMemo(() => {
@@ -111,9 +111,9 @@ export function useCustomerListController() {
       return inPortfolio && (!cif || c.CifKh?.includes(cif))
       && (!name || c.FullName?.toLocaleLowerCase('vi').includes(name))
       && (!searchNationalId || c.NationalId?.includes(searchNationalId))
-      && (!managerCif || (managerCif === 'none' ? !c.ManagerCif : displayManagerCif(c.ManagerCif) === managerCif));
+      && (!managerCode || (managerCode === 'none' ? !customerManagerCode(c) : customerManagerCode(c) === managerCode));
     });
-  }, [customers, classification, portfolioTab, searchCif, searchName, searchNationalId, managerCif]);
+  }, [customers, classification, portfolioTab, searchCif, searchName, searchNationalId, managerCode]);
   const statusCounts = useMemo(() => countCustomersByStatus(filteredCustomers), [filteredCustomers]);
   const visibleCustomers = useMemo(
     () => filterCustomersByStatus(filteredCustomers, statusFilter),
@@ -313,9 +313,9 @@ export function useCustomerListController() {
     setPortfolioTab,
     loading,
     loadError,
-    managerCif,
-    managerCifs,
-    setManagerCif,
+    managerCode,
+    managerCodes,
+    setManagerCode,
     selectedCustomer,
     isDrawerOpen,
     setIsDrawerOpen,

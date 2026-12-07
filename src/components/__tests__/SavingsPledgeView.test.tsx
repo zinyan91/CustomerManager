@@ -116,6 +116,35 @@ describe('SavingsPledgeView', () => {
     expect(workbook.Sheets['Theo cán bộ'].C2.v).toBe(51);
   });
 
+  it('dùng cùng các mốc đáo hạn trong bảng và Excel, bỏ màu sổ đã tất toán', async () => {
+    m.customerId = null;
+    const dates = ['2026-11-26', '2026-11-11', '2026-11-01', '2026-10-27', '2026-10-26', '2026-11-27'];
+    m.books.mockResolvedValue([{ ...SAMPLE.books[0], BookNumber: 'DA-DONG', IsClosed: true, MaturityDate: dates[3] }]);
+    m.deposits.mockResolvedValue({ period: '2026-10-27', accounts: dates.map((MaturityDate, index) => ({
+      CustomerId: 1, Account: `MOC-${index}`, CoreAccount: `MOC-${index}`, BalanceVnd: 200,
+      InterestPercent: 5.5, OpenDate: '2026-09-01', MaturityDate,
+    })) });
+    render(<SavingsPledgeView />);
+    const table = await screen.findByRole('table', { name: 'Sổ tiết kiệm' });
+    const fillClasses = ['bg-accent-soft', 'bg-warn-soft', 'bg-warn', 'bg-neg-soft', 'bg-neg-soft', ''];
+    dates.forEach((_, index) => {
+      const cell = within(table).getByRole('row', { name: new RegExp(`^MOC-${index}`) }).querySelectorAll('td')[4];
+      expect([...cell.classList].find(token => token.startsWith('bg-')) ?? '').toBe(fillClasses[index]);
+    });
+    const closed = within(table).getByRole('row', { name: /^DA-DONG/ }).querySelectorAll('td')[4];
+    expect(closed.textContent).toBe('27/10/2026');
+    expect(closed.className).not.toContain('bg-neg-soft');
+    const exportButton = screen.getByRole('button', { name: 'Xuất Excel' }) as HTMLButtonElement;
+    await waitFor(() => expect(exportButton.disabled).toBe(false));
+    fireEvent.click(exportButton);
+    const workbook = XLSX.read(download.mock.calls[0][0], { type: 'array', cellStyles: true });
+    const detail = workbook.Sheets['Sổ tiết kiệm'];
+    expect(dates.map((_, index) => detail[`H${index + 2}`].s.fgColor?.rgb)).toEqual(
+      ['DBEAFE', 'FEF3C7', 'FED7AA', 'FECACA', 'FECACA', undefined],
+    );
+    expect(detail.H8.s.fgColor).toBeUndefined();
+  });
+
   it('bam dong thi khung chi tiet doi theo', async () => {
     await renderLoaded();
     fireEvent.click(screen.getByRole('button', { name: 'STK-0123-002' }));

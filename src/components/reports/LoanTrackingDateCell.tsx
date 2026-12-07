@@ -22,12 +22,17 @@ export function LoanTrackingDateLegend() {
   );
 }
 
-export function LoanTrackingDateCell({ date, today }: { date: string | null; today: string }) {
-  const tone = dateBucket(date, today);
+export function LoanTrackingDateCell({ date, today, highlight = true, className = 'px-3 py-2' }: {
+  date: string | null;
+  today: string;
+  highlight?: boolean;
+  className?: string;
+}) {
+  const tone = highlight ? dateBucket(date, today) : null;
   const days = daysUntil(date, today);
   const state = days === null ? '' : days < 0 ? `Quá hạn ${-days} ngày` : days === 0 ? 'Đến hạn hôm nay' : `Còn ${days} ngày`;
   return (
-    <td className={`px-3 py-2 tabular-nums ${tone ? colors[tone] : ''}`}>
+    <td className={`${className} tabular-nums ${tone ? colors[tone] : ''}`}>
       {loanDateLabel(date)}
       {tone && <span className="sr-only">, {state}</span>}
     </td>

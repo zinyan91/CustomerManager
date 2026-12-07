@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useParams } from 'react-router';
 import { AppLayout } from './components/AppLayout';
 import { LegacyHubRedirect } from './components/hub/LegacyHubRedirect';
 import { ViewSkeleton } from './components/SkeletonLoader';
+import { LoanWorkspaceLayout } from './components/views/LoanWorkspaceLayout';
 import { useAuth } from './context/AuthContext';
 import { ROUTE_OF, DEFAULT_ROUTE, DEPARTMENT_DASHBOARD_PATH } from './lib/routes';
 
@@ -109,8 +110,13 @@ export function App() {
         <Route path="/loan-progress" element={<Suspense fallback={<ViewSkeleton />}><LoanProgressView /></Suspense>} />
         <Route path={ROUTE_OF.customers} element={<Suspense fallback={<ViewSkeleton />}><CustomerListView /></Suspense>} />
         <Route path={ROUTE_OF.disbursement} element={<Navigate to="/hub/disbursement" replace />} />
-        <Route path={ROUTE_OF['credit-contracts']} element={<Suspense fallback={<ViewSkeleton />}><CreditContractView /></Suspense>} />
-        <Route path={ROUTE_OF.loans} element={<Suspense fallback={<ViewSkeleton />}><LoanPortfolioView /></Suspense>} />
+        <Route element={<LoanWorkspaceLayout />}>
+          <Route path={ROUTE_OF['credit-contracts']} element={<Suspense fallback={<ViewSkeleton />}><CreditContractView /></Suspense>} />
+          <Route path={ROUTE_OF.loans} element={<Suspense fallback={<ViewSkeleton />}><LoanPortfolioView /></Suspense>} />
+          <Route path={`/customers/:customerId${ROUTE_OF['credit-contracts']}`} element={<Suspense fallback={<ViewSkeleton />}><CreditContractView /></Suspense>} />
+          <Route path={`/customers/:customerId${ROUTE_OF.loans}`} element={<Suspense fallback={<ViewSkeleton />}><LoanPortfolioView /></Suspense>} />
+          <Route path={`/customers/:customerId${ROUTE_OF.loans}/:kunnId/schedule`} element={<Suspense fallback={<ViewSkeleton />}><LoanPortfolioView /></Suspense>} />
+        </Route>
         <Route path={ROUTE_OF.collaterals} element={<Suspense fallback={<ViewSkeleton />}><CollateralView /></Suspense>} />
         <Route path={ROUTE_OF['mortgage-contracts']} element={<Suspense fallback={<ViewSkeleton />}><MortgageContractView /></Suspense>} />
         <Route path={ROUTE_OF['savings-pledge']} element={<Suspense fallback={<ViewSkeleton />}><SavingsPledgeView /></Suspense>} />
@@ -136,9 +142,6 @@ export function App() {
         <Route path={ROUTE_OF['shopping-checklist']} element={<Navigate to="/hub/shopping" replace />} />
         <Route path={ROUTE_OF['retail-invoice']} element={<Navigate to="/hub/invoice" replace />} />
         <Route path={ROUTE_OF['purchase-statement']} element={<Navigate to="/hub/statement" replace />} />
-        <Route path={`/customers/:customerId${ROUTE_OF['credit-contracts']}`} element={<Suspense fallback={<ViewSkeleton />}><CreditContractView /></Suspense>} />
-        <Route path={`/customers/:customerId${ROUTE_OF.loans}`} element={<Suspense fallback={<ViewSkeleton />}><LoanPortfolioView /></Suspense>} />
-        <Route path={`/customers/:customerId${ROUTE_OF.loans}/:kunnId/schedule`} element={<Suspense fallback={<ViewSkeleton />}><LoanPortfolioView /></Suspense>} />
         <Route path={`/customers/:customerId${ROUTE_OF.collaterals}`} element={<Suspense fallback={<ViewSkeleton />}><CollateralView /></Suspense>} />
         <Route path={`/customers/:customerId${ROUTE_OF['mortgage-contracts']}`} element={<Suspense fallback={<ViewSkeleton />}><MortgageContractView /></Suspense>} />
         <Route path={`/customers/:customerId${ROUTE_OF['savings-pledge']}`} element={<Suspense fallback={<ViewSkeleton />}><SavingsPledgeView /></Suspense>} />

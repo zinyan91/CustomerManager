@@ -64,7 +64,7 @@ export function SavingsPledgeView() {
             ) : (
               <div data-workspace-panel className={`bg-panel grid grid-cols-1 ${c.bookDetail ? 'xl:grid-cols-[minmax(0,1fr)_380px]' : ''}`}>
                 <SavingsPortfolioWorkspace rows={c.portfolio.rows} customers={c.directory.customers} period={c.portfolio.period}
-                  selectedId={c.bookDetail?.book.Id ?? null} onSelect={c.selectBook} />
+                  today={c.today} selectedId={c.bookDetail?.book.Id ?? null} onSelect={c.selectBook} />
                 {c.bookDetail && !c.loading && (
                   <div className="border-t xl:border-t-0 xl:border-l border-line">
                     <SavingsBookDetail

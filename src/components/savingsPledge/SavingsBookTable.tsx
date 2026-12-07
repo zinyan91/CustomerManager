@@ -2,16 +2,18 @@ import { TABLE_CELL, TABLE_HEAD } from '../../lib/uiClasses';
 import { fmtDate, fmtNumber, fmtRate } from '../../lib/utils';
 import type { SavingsBook } from '../../types';
 import type { SavingsReportRow } from '../../lib/savingsPortfolioReport';
+import { LoanTrackingDateCell } from '../reports/LoanTrackingDateCell';
 
 interface Props {
   rows: SavingsReportRow[];
   total: number;
   period: string | null;
+  today: string;
   selectedId: number | null;
   onSelect: (book: SavingsBook) => void;
 }
 
-export function SavingsBookTable({ rows, total, period, selectedId, onSelect }: Props) {
+export function SavingsBookTable({ rows, total, period, today, selectedId, onSelect }: Props) {
   return (
     <div className="min-w-0 overflow-x-auto">
       <table aria-label="Sổ tiết kiệm" className="w-full min-w-[790px] whitespace-nowrap text-xs">
@@ -46,7 +48,7 @@ export function SavingsBookTable({ rows, total, period, selectedId, onSelect }: 
                 {row.officerCode && <div className="text-ink-muted tabular-nums">{row.officerCode}</div>}
               </td>
               <td className={TABLE_CELL}>{fmtDate(row.openDate)}</td>
-              <td className={TABLE_CELL}>{fmtDate(row.maturityDate)}</td>
+              <LoanTrackingDateCell date={row.maturityDate} today={today} className={TABLE_CELL} highlight={!book?.IsClosed} />
               <td className={`${TABLE_CELL} text-right tabular-nums`}>{row.rate === null ? '—' : fmtRate(row.rate)}</td>
               <td className={`${TABLE_CELL} text-right tabular-nums`}>{row.balanceVnd === null
                 ? book ? `${fmtNumber(book.Amount)} ${book.Currency}` : '—' : fmtNumber(row.balanceVnd)}</td>

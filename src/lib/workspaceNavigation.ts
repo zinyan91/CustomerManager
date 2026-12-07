@@ -100,13 +100,16 @@ export interface WorkspaceSection {
 
 export function workspaceItemOfPath(pathname: string): WorkspaceItem | undefined {
   const clean = pathname.split(/[?#]/)[0].replace(/\/+$/, '') || '/dashboard';
+  const scoped = parseCustomerPath(clean);
+  if (scoped?.screen === 'credit-contracts' || clean === '/credit-contracts') {
+    return WORKSPACE_ITEMS.find(item => item.id === 'loans');
+  }
   const exact = WORKSPACE_ITEMS.find(item => item.path === clean);
   if (exact) return exact;
   if (clean.startsWith('/admin/')) {
     return WORKSPACE_ITEMS.find(item => item.id === 'admin-users' && clean.startsWith(`${item.path}/`))
       ?? WORKSPACE_ITEMS.find(item => item.id === 'admin');
   }
-  const scoped = parseCustomerPath(clean);
   const screenId = scoped ? scoped.screen === 'profile' ? 'customers' : scoped.screen : screenIdOfPath(clean);
   return WORKSPACE_ITEMS.find(item => item.screenId === screenId && !item.task)
     ?? WORKSPACE_ITEMS.find(item => item.screenId === screenId);
@@ -141,7 +144,15 @@ export function sidebarWorkspaceSections(
 ): WorkspaceSection[] {
   return visibleWorkspaceSections(allowed, isMasterAdmin, canViewDepartment, disabled).filter(
     section => section.id !== 'admin' && section.id !== 'system',
-  );
+  ).map(section => {
+    if (section.id !== 'credit') return section;
+    const loans = WORKSPACE_ITEMS.find(item => item.id === 'loans')!;
+    const hasLoans = section.items.some(item => item.id === 'loans');
+    return { ...section, items: section.items.flatMap(item => {
+      if (item.id !== 'credit-contracts') return [item];
+      return hasLoans ? [] : [{ ...loans, screenId: item.screenId, path: item.path }];
+    }) };
+  });
 }
 
 export function withWorkspaceSection(sections: WorkspaceSection[], section: WorkspaceSection): WorkspaceSection[] {

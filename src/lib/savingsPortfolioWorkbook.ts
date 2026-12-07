@@ -1,11 +1,12 @@
 import { buildMultiSheetXlsx } from './xlsxWriter';
 import { headerRow, moneyCell, numCell, ST, textCell, totalRow } from './reports/sheetStyles';
 import { currentSavingsBalance, summarizeSavingsByOfficer, type SavingsReportRow } from './savingsPortfolioReport';
+import { maturityDateCell } from './loanTracking/exportWorkbook';
 
 const percent = { ...ST.money, numFmt: '0.00##%' };
 const date = (iso: string | null) => textCell(iso?.split('-').reverse().join('/'), ST.center);
 
-export function buildSavingsPortfolioWorkbook(rows: readonly SavingsReportRow[]) {
+export function buildSavingsPortfolioWorkbook(rows: readonly SavingsReportRow[], today: string) {
   const balance = rows.reduce((sum, row) => sum + currentSavingsBalance(row), 0);
   const groups = summarizeSavingsByOfficer(rows);
   return buildMultiSheetXlsx([
@@ -19,7 +20,8 @@ export function buildSavingsPortfolioWorkbook(rows: readonly SavingsReportRow[])
           'Ngày mở', 'Ngày đáo hạn', 'Lãi suất', 'Số tiền (VNĐ)', 'Trạng thái']),
         ...rows.map(row => [
           textCell(row.number), textCell(row.coreNumber), textCell(row.cif), textCell(row.customerName),
-          textCell(row.officerCode), textCell(row.officerName), date(row.openDate), date(row.maturityDate),
+          textCell(row.officerCode), textCell(row.officerName), date(row.openDate),
+          maturityDateCell(row.maturityDate, today, !row.manualBook?.IsClosed),
           numCell(row.rate === null ? null : row.rate / 100, percent), moneyCell(row.balanceVnd),
           textCell(row.manualBook?.IsClosed ? 'Đã tất toán' : ''),
         ]),

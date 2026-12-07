@@ -20,8 +20,8 @@ const numeric = (value: number | null, style = ST.money): XlsxCell =>
 const cell = (value: string, style = ST.left): XlsxCell => ({ value, style });
 const header = (titles: string[]) => titles.map(title => cell(title, ST.headerCenter));
 
-function dateCell(value: string | null, today: string) {
-  const tone = dateBucket(value, today);
+export function maturityDateCell(value: string | null, today: string, highlight = true) {
+  const tone = highlight ? dateBucket(value, today) : null;
   return cell(value ? loanDateLabel(value) : '', tone ? { ...ST.center, fill: colors[tone] } : ST.center);
 }
 
@@ -54,7 +54,7 @@ export function buildLoanTrackingWorkbook(rows: readonly ManagedLoanRow[], today
           cell(r.unitCode), cell(displayLoanTrackingCode(r.account, 'account')), cell(displayLoanTrackingCode(r.customerCode, 'cif')),
           cell(r.customerName), cell(r.officerCode), cell(r.officerName),
           numeric(r.balance), numeric(r.convertedBalance), numeric(r.rate === null ? null : r.rate / 100, percent),
-          dateCell(r.maturity, today), dateCell(r.nextRateDate, today), dateCell(r.nextDueDate, today),
+          maturityDateCell(r.maturity, today), maturityDateCell(r.nextRateDate, today), maturityDateCell(r.nextDueDate, today),
           cell(r.kunn?.number ?? ''),
         ]),
         [

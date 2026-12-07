@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { LanguageProvider } from '../../context/LanguageContext';
 import { SidebarCollapseProvider } from '../../context/SidebarCollapseContext';
 import type { ModuleId } from '../../lib/modules';
@@ -10,6 +10,7 @@ import { PrimaryRail } from '../PrimaryRail';
 import { Sidebar } from '../Sidebar';
 import { CommandPalette } from '../CommandPalette';
 import { DedicatedWorkspaceHeader } from '../hub/DedicatedWorkspaceHeader';
+import { LoanWorkspaceLayout } from '../views/LoanWorkspaceLayout';
 
 const state = vi.hoisted(() => ({ allowed: null as ModuleId[] | null, role: 'master_admin' as AppRole }));
 vi.mock('../../context/ModulesContext', async () => {
@@ -39,6 +40,40 @@ beforeEach(() => { localStorage.setItem('cm_sidebar_collapsed', 'false'); });
 afterEach(() => { state.allowed = null; state.role = 'master_admin'; localStorage.clear(); cleanup(); });
 
 describe('workspace shell navigation', () => {
+  it('shows one loan management entry while the credit contract tab is open', () => {
+    mount('/customers/55/credit-contracts');
+    const credit = within(screen.getByRole('group', { name: 'Tín dụng' }));
+    expect(credit.queryByRole('link', { name: 'Hợp đồng tín dụng' })).toBeNull();
+    const loans = credit.getByRole('link', { name: 'Quản lý khoản vay' });
+    expect(loans.getAttribute('href')).toBe('/customers/55/loans');
+    expect(loans.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('switches between loan and credit contract tabs for the same customer', () => {
+    render(
+      <MemoryRouter initialEntries={['/customers/55/loans/12/schedule']}>
+        <LanguageProvider>
+          <Routes>
+            <Route element={<LoanWorkspaceLayout />}>
+              <Route path="/customers/:customerId/loans/:kunnId/schedule" element={<p>Lịch trả nợ</p>} />
+              <Route path="/customers/:customerId/credit-contracts" element={<p>Danh sách hợp đồng</p>} />
+              <Route path="/customers/:customerId/loans" element={<p>Danh sách khoản vay</p>} />
+            </Route>
+          </Routes>
+        </LanguageProvider>
+      </MemoryRouter>,
+    );
+    const loans = screen.getByRole('tab', { name: 'Quản lý khoản vay' });
+    const contracts = screen.getByRole('tab', { name: 'Hợp đồng tín dụng' });
+    expect(screen.getByRole('tabpanel').textContent).toBe('Lịch trả nợ');
+    fireEvent.keyDown(loans, { key: 'ArrowRight' });
+    expect(contracts.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(contracts);
+    expect(screen.getByRole('tabpanel').textContent).toBe('Danh sách hợp đồng');
+    fireEvent.click(loans);
+    expect(screen.getByRole('tabpanel').textContent).toBe('Danh sách khoản vay');
+  });
+
   it('excludes administration and settings from rail/sidebar while CommandPalette keeps admin search', () => {
     mount('/customers', true);
     const rail = screen.getByRole('navigation', { name: 'Phân hệ' });

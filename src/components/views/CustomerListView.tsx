@@ -308,6 +308,12 @@ export const CustomerListView: React.FC = () => {
                   )
                 },
                 {
+                  key: 'officer-code',
+                  label: 'Mã CBQL',
+                  priority: 2,
+                  render: c => <span className="font-mono tabular-nums">{c.OfficerCode || '—'}</span>,
+                },
+                {
                   key: 'sdt',
                   label: 'Số điện thoại',
                   priority: 2,

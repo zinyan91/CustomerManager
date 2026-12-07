@@ -1,0 +1,31 @@
+import { daysUntil } from '../utils';
+
+export const normalizeCif = (value: string) => value.trim().replace(/^0+(?=\d+$)/, '');
+
+export function uniqueOfficerByCif(rows: readonly { customerCode: string; officerCode: string }[]) {
+  const candidates = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const cif = normalizeCif(row.customerCode);
+    const code = row.officerCode.trim();
+    if (!cif || !code) continue;
+    const codes = candidates.get(cif) ?? new Set<string>();
+    codes.add(code);
+    candidates.set(cif, codes);
+  }
+  const matches = new Map<string, string>();
+  for (const [cif, codes] of candidates) {
+    if (codes.size === 1) matches.set(cif, [...codes][0]);
+  }
+  return matches;
+}
+
+export type DateBucket = 'due' | 'five' | 'fifteen' | 'thirty';
+
+export function dateBucket(date: string | null, today: string): DateBucket | null {
+  const days = daysUntil(date, today);
+  if (days === null || days > 30) return null;
+  if (days <= 0) return 'due';
+  if (days <= 5) return 'five';
+  if (days <= 15) return 'fifteen';
+  return 'thirty';
+}

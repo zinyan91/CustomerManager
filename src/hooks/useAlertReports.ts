@@ -9,12 +9,12 @@ import { todayIso } from '../lib/utils';
 import { runWithTimeout } from '../lib/asyncTimeout';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
 
-export function useAlertReports() {
+export function useAlertReports(initialReport: AlertReportId = 'due') {
   const [snapshot,setSnapshot] = useState<AlertSnapshot | null>(null);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState<string | null>(null);
   const [actionError,setActionError] = useState<string | null>(null);
-  const [report,setReport] = useState<AlertReportId>('due');
+  const [report,setReport] = useState<AlertReportId>(initialReport);
   const [filter,setFilter] = useState<DueFilter>('all');
   const [onlyGroup1,setOnlyGroup1] = useState(true);
   const [search,setSearch] = useState('');
@@ -30,6 +30,7 @@ export function useAlertReports() {
     } finally {if(current===seq.current) setLoading(false);}
   },[]);
   const cancel = useCallback(() => {seq.current++;},[]);
+  useEffect(() => { setReport(initialReport); }, [initialReport]);
   useEffect(() => {void reload();return cancel;},[reload,cancel]);
   useEffect(() => {
     const onVisible = () => {if(document.visibilityState==='visible') void reload();};

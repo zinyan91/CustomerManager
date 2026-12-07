@@ -69,10 +69,11 @@ export function LoanPortfolioTable({ table }: Props) {
             {table.columns.map((col, i) => (
               <th
                 key={i}
+                scope="col"
                 style={frozenStyle(i)}
-                className={`${ALIGN[col.kind]} whitespace-nowrap bg-panel-muted ${isFrozen(i) ? `z-30 ${frozenEdge(i)}` : ''}`}
+                className={`${ALIGN[col.kind]} bg-panel-muted ${isFrozen(i) ? `z-30 ${frozenEdge(i)}` : ''}`}
               >
-                {col.header}
+                <span className="inline-block max-w-32 whitespace-normal">{col.header}</span>
               </th>
             ))}
           </tr>

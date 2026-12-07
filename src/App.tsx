@@ -53,13 +53,12 @@ const ToiProjectionView = lazy(() => import('./components/views/ToiProjectionVie
 const StorageManagementView = lazy(() => import('./components/views/StorageManagementView').then(m => ({ default: m.StorageManagementView })));
 
 function AppLanding() {
-  const { role } = useAuth();
-  return <Navigate to={role === 'user_admin' ? DEPARTMENT_DASHBOARD_PATH : DEFAULT_ROUTE} replace />;
+  return <Navigate to={DEFAULT_ROUTE} replace />;
 }
 
-function DepartmentDashboardRoute() {
+function DashboardRoute() {
   const { can } = useAuth();
-  return can('department.dashboard') ? <DepartmentDashboardView /> : <Navigate to={DEFAULT_ROUTE} replace />;
+  return can('department.dashboard') ? <DepartmentDashboardView /> : <DashboardView />;
 }
 
 export function App() {
@@ -97,8 +96,8 @@ export function App() {
         <Route path="/hub/dispatches" element={<Navigate to={ROUTE_OF.dispatches} replace />} />
         <Route path="/hub/storage" element={<Navigate to={ROUTE_OF.storage} replace />} />
         <Route index element={<AppLanding />} />
-        <Route path={DEPARTMENT_DASHBOARD_PATH} element={<Suspense fallback={<ViewSkeleton />}><DepartmentDashboardRoute /></Suspense>} />
-        <Route path={ROUTE_OF.dashboard} element={<Suspense fallback={<ViewSkeleton />}><DashboardView /></Suspense>} />
+        <Route path={DEPARTMENT_DASHBOARD_PATH} element={<AppLanding />} />
+        <Route path={ROUTE_OF.dashboard} element={<Suspense fallback={<ViewSkeleton />}><DashboardRoute /></Suspense>} />
         <Route path="/team-kpi" element={<Suspense fallback={<ViewSkeleton />}><TeamKpiView /></Suspense>} />
         <Route path="/kpi-forecast" element={<Suspense fallback={<ViewSkeleton />}><KpiForecastView /></Suspense>} />
         <Route path="/kpi-dot" element={<Navigate to="/kpi-forecast?tab=dot" replace />} />

@@ -36,7 +36,7 @@ const settle = async <T,>(load: () => Promise<T | null>): Promise<Block<T>> => {
  * Báo cáo đơn vị trên dashboard của trưởng team: Báo cáo nợ và Thu nợ giải ngân kỳ mới nhất.
  * Bảng Kết quả kinh doanh tự nạp qua useBusinessResultSheet. Thành viên thường không tải gì.
  */
-export function useLeaderReports() {
+export function useLeaderReports(department = false) {
   const { user, role, fullName, roleLoading } = useAuth();
   const reportsDisabled = useOptionalModules()?.disabledFeatures?.includes('reports') ?? false;
   const userId = user?.id ?? '';
@@ -47,26 +47,26 @@ export function useLeaderReports() {
   useEffect(() => {
     let cancelled = false;
     if (!userId || roleLoading) return;
-    if (reportsDisabled || role === 'master_admin' || role === 'user_admin') {
-      setIsLeader(false);
+    if (department || reportsDisabled || role === 'master_admin' || role === 'user_admin') {
+      setIsLeader(department);
       return;
     }
     fetchOwnTeamMembership(userId, fullName ?? '')
       .then(list => { if (!cancelled) setIsLeader(list.some(m => m.TeamRole === 'leader')); })
       .catch(() => { if (!cancelled) setIsLeader(false); });
     return () => { cancelled = true; };
-  }, [userId, role, fullName, roleLoading, reportsDisabled]);
+  }, [userId, role, fullName, roleLoading, reportsDisabled, department]);
 
   const load = useCallback(async () => {
     setLoading(true);
     const [debt, disbursement, officers] = await Promise.all([
-      settle(async () => debtHighlight(await fetchDebtReportsAPI())),
+      settle(async () => department ? null : debtHighlight(await fetchDebtReportsAPI())),
       settle(async () => disbursementHighlight(await fetchDisbursementReportsAPI())),
       fetchLoanOfficersAPI().catch((): OfficerNames => ({})),
     ]);
     setReports({ debt, disbursement, officers });
     setLoading(false);
-  }, []);
+  }, [department]);
 
   useEffect(() => {
     if (isLeader) void load();

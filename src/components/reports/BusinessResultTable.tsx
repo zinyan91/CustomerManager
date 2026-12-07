@@ -122,8 +122,8 @@ function NumberCell({ value, onCommit, label }: { value: number | null; onCommit
 
 function ColumnHeader({ sheet, col, index, editing, onEdit }: { sheet: KqkdSheet; col: KqkdColumn; index: number; editing: boolean; onEdit: Props['onEdit'] }) {
   const computed = col.kind !== 'value';
-  const thClass = `text-center align-top whitespace-nowrap ${computed ? 'bg-panel-muted' : ''}`;
-  if (!editing) return <th className={thClass}>{col.label}</th>;
+  const thClass = `text-center align-top ${computed ? 'bg-panel-muted' : ''}`;
+  if (!editing) return <th scope="col" className={thClass}><span className="inline-block max-w-32 whitespace-normal">{col.label}</span></th>;
 
   const sources = sheet.columns.filter(c => c.kind === 'value');
   const periods = periodColumns(sheet);

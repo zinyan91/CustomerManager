@@ -7,7 +7,7 @@ import type { LoanTrackingPeriod, LoanTrackingRow } from '../types/loanTracking'
 export function useLoanTrackingReport() {
   const [periods, setPeriods] = useState<LoanTrackingPeriod[]>([]);
   const [selectedPeriod, selectPeriod] = useState('');
-  const [rows, setRows] = useState<LoanTrackingRow[]>([]);
+  const [loaded, setLoaded] = useState<{ period: string; rows: LoanTrackingRow[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [rowError, setRowError] = useState('');
@@ -37,11 +37,11 @@ export function useLoanTrackingReport() {
 
   useEffect(() => {
     let active = true;
-    setRows([]);
+    setLoaded(null);
     setRowError('');
     if (selectedPeriod) {
       void fetchLoanTrackingRows(selectedPeriod).then(result => {
-        if (active) setRows(result);
+        if (active) setLoaded({ period: selectedPeriod, rows: result });
       }).catch(error => {
         if (active) setRowError(reportErrorMessage(error));
       });
@@ -75,7 +75,7 @@ export function useLoanTrackingReport() {
   };
 
   return {
-    periods, selectedPeriod, selectPeriod, rows, loading, loadError, rowError, reload,
+    periods, selectedPeriod, selectPeriod, rows: loaded?.period === selectedPeriod ? loaded.rows : [], loading, loadError, rowError, reload,
     importDate, setImportDate, file, setFile, importing, importError, message, importReport,
   };
 }

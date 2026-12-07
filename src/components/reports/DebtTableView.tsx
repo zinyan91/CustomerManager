@@ -48,7 +48,9 @@ export function DebtTableView({ table, label, emptyText, onRowClick, rowLabel }:
         <thead>
           <tr>
             {table.columns.map((c, i) => (
-              <th key={i} className={`${ALIGN[c.kind]} ${WIDTH[c.kind]} bg-panel-muted whitespace-normal align-bottom`}>{c.header}</th>
+              <th key={i} scope="col" className={`${ALIGN[c.kind]} ${WIDTH[c.kind].replace('whitespace-nowrap', '')} bg-panel-muted whitespace-normal align-bottom`}>
+                <span className="inline-block max-w-32 whitespace-normal">{c.header}</span>
+              </th>
             ))}
           </tr>
         </thead>

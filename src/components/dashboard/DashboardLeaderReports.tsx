@@ -8,6 +8,7 @@ import type { Block, LeaderReports } from '../../hooks/useLeaderReports';
 import { useBusinessResultSheet } from '../../hooks/useBusinessResultSheet';
 import { BusinessResultWorkspace } from '../reports/BusinessResultWorkspace';
 import { DashboardDisbursementConsole } from './DashboardDisbursementConsole';
+import { BusinessResultChart } from './BusinessResultChart';
 
 interface Props {
   reports: LeaderReports | null;
@@ -15,10 +16,12 @@ interface Props {
   onReload: () => void;
   /** Khung cơ cấu dư nợ (phương thức vay, nhóm nợ), đặt trước chi tiết từng báo cáo. */
   structure?: ReactNode;
+  department?: boolean;
+  showReportLink?: boolean;
 }
 
 /** Khung một báo cáo: tiêu đề kèm kỳ, nút xem chi tiết mở đúng tab ở Trung tâm báo cáo. */
-function ReportFrame({ title, period, tab, children }: { title: string; period: string | null; tab: string; children: ReactNode }) {
+function ReportFrame({ title, period, tab, children, showReportLink = true }: { title: string; period: string | null; tab: string; children: ReactNode; showReportLink?: boolean }) {
   const navigate = useNavigate();
   const id = `leader-report-${tab}`;
   return (
@@ -28,13 +31,13 @@ function ReportFrame({ title, period, tab, children }: { title: string; period: 
           {title}
           {period && <span className="ml-1.5 font-normal text-ink-muted">{period}</span>}
         </h3>
-        <button
+        {showReportLink && <button
           type="button"
           onClick={() => navigate(reportCenterTabPath(tab))}
           className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline cursor-pointer"
         >
           Xem chi tiết <ArrowRight className="w-3.5 h-3.5" />
-        </button>
+        </button>}
       </div>
       {children}
     </section>
@@ -49,6 +52,7 @@ function ReportPanel<T>({ block, loading, empty, children, ...frame }: {
   block: Block<T> | undefined;
   loading: boolean;
   empty: string;
+  showReportLink?: boolean;
   children: (data: T) => ReactNode;
 }) {
   return (
@@ -62,17 +66,18 @@ function ReportPanel<T>({ block, loading, empty, children, ...frame }: {
 }
 
 /** Bảng Kết quả kinh doanh sửa được ngay trên dashboard, cùng quyền sửa và cách lưu với Trung tâm báo cáo. */
-function BusinessResultPanel() {
+function BusinessResultPanel({ chart, showReportLink }: { chart: boolean; showReportLink: boolean }) {
   const ctrl = useBusinessResultSheet();
   return (
-    <ReportFrame title="Kết quả kinh doanh" period={null} tab="kqkd">
+    <ReportFrame title="Kết quả kinh doanh" period={null} tab="kqkd" showReportLink={showReportLink}>
+      {chart && ctrl.sheet && <BusinessResultChart sheet={ctrl.sheet} />}
       <BusinessResultWorkspace ctrl={ctrl} />
     </ReportFrame>
   );
 }
 
 /** Báo cáo đơn vị trên dashboard của trưởng team: cơ cấu dư nợ, thu nợ giải ngân và sửa kết quả kinh doanh tại chỗ. */
-export function DashboardLeaderReports({ reports, loading, onReload, structure }: Props) {
+export function DashboardLeaderReports({ reports, loading, onReload, structure, department = false, showReportLink = true }: Props) {
   const disb = reports?.disbursement.data;
   return (
     <section aria-labelledby="leader-reports-title" className="space-y-3">
@@ -91,13 +96,13 @@ export function DashboardLeaderReports({ reports, loading, onReload, structure }
 
       {structure}
 
-      {reports?.debt.error && <p role="alert" className="text-xs text-neg">Báo cáo nợ: {reports.debt.error}</p>}
+      {!department && reports?.debt.error && <p role="alert" className="text-xs text-neg">Báo cáo nợ: {reports.debt.error}</p>}
 
-      <ReportPanel title="Thu nợ giải ngân" period={disb ? periodLabel(disb.period) : null} tab="disbursement" block={reports?.disbursement} loading={loading} empty="Chưa nạp kỳ thu nợ giải ngân nào.">
-        {d => <DashboardDisbursementConsole data={d} officers={reports?.officers ?? {}} />}
+      <ReportPanel title="Thu nợ giải ngân" period={disb ? periodLabel(disb.period) : null} tab="disbursement" block={reports?.disbursement} loading={loading} empty="Chưa nạp kỳ thu nợ giải ngân nào." showReportLink={showReportLink}>
+        {d => <DashboardDisbursementConsole data={d} officers={reports?.officers ?? {}} namesOnly={department} />}
       </ReportPanel>
 
-      <BusinessResultPanel />
+      <BusinessResultPanel chart={department} showReportLink={showReportLink} />
     </section>
   );
 }

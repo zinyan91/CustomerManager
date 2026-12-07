@@ -51,7 +51,8 @@ export function ReportCenterView() {
     if (next === 'kqkd') setKqkdOpened(true);
     setParams(next === 'alerts' ? {} : { tab: next }, { replace: true });
   };
-  const alerts = useAlertReports();
+  const requestedAlert = params.get('alert');
+  const alerts = useAlertReports(requestedAlert === 'credit' || requestedAlert === 'kunn' || requestedAlert === 'collateral' ? requestedAlert : 'due');
   const summary = useReportCenterController();
   const portfolio = useLoanPortfolio(alerts);
   const debt = useDebtReport();

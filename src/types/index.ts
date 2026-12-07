@@ -3,6 +3,7 @@ export interface Customer {
 
   OwnerId?: string | null;
   CifKh: string;
+  OfficerCode?: string | null;
   CifKhlq?: string | null;
   FullName: string;
   NationalId?: string | null;

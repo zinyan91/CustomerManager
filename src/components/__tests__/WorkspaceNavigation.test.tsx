@@ -76,7 +76,7 @@ describe('workspace shell navigation', () => {
     const rail = screen.getByRole('navigation', { name: 'Phân hệ' });
     expect(within(rail).queryByRole('link', { name: 'Team & KPI' })).toBeNull();
     const sidebar = screen.getByRole('group', { name: 'Tổng quan' });
-    expect(within(sidebar).getAllByRole('link').map(link => link.textContent)).toEqual(['Tổng quan', 'Team & KPI', 'Dự báo KPI', 'Báo cáo tiến độ']);
+    expect(within(sidebar).getAllByRole('link').map(link => link.textContent)).toEqual(['Tổng quan phòng', 'Team & KPI', 'Dự báo KPI', 'Báo cáo tiến độ']);
     fireEvent.click(within(sidebar).getByRole('link', { name: 'Team & KPI' }));
     expect(screen.getByTestId('destination').textContent).toBe('/team-kpi');
     expect(within(rail).getByRole('link', { name: 'Tổng quan' }).getAttribute('aria-current')).toBe('page');
@@ -91,23 +91,17 @@ describe('workspace shell navigation', () => {
     expect(screen.getByTestId('destination').textContent).toBe('/dashboard');
   });
 
-  it.each(['master_admin', 'user_admin', 'user'] as const)('hiển thị Tổng quan phòng thành liên kết riêng cho %s', role => {
+  it.each(['master_admin', 'user_admin', 'user'] as const)('giữ cùng liên kết Tổng quan cho %s', role => {
     state.role = role;
     const { container } = mount('/dashboard');
     const rail = within(screen.getByRole('navigation', { name: 'Phân hệ' }));
     const mobileLink = container.querySelector('#app-sidebar a[href="/department-dashboard"]');
-    if (role === 'user') {
-      expect(rail.queryByRole('link', { name: 'Tổng quan phòng' })).toBeNull();
-      expect(mobileLink).toBeNull();
-      return;
-    }
-    const link = rail.getByRole('link', { name: 'Tổng quan phòng' });
-    expect(link.getAttribute('aria-haspopup')).toBeNull();
-    expect(mobileLink?.textContent).toBe('Tổng quan phòng');
+    expect(rail.queryByRole('link', { name: 'Tổng quan phòng' })).toBeNull();
+    expect(mobileLink).toBeNull();
+    const link = rail.getByRole('link', { name: 'Tổng quan' });
     fireEvent.click(link);
-    expect(screen.getByTestId('destination').textContent).toBe('/department-dashboard');
+    expect(screen.getByTestId('destination').textContent).toBe('/dashboard');
     expect(link.getAttribute('aria-current')).toBe('page');
-    expect(mobileLink?.getAttribute('aria-current')).toBe('page');
   });
 
   it.each(['master_admin', 'user_admin', 'user'] as const)('đặt Trung tâm báo cáo đúng vị trí cho %s', role => {

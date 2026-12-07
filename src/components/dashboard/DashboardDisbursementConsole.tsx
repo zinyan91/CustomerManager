@@ -18,7 +18,7 @@ const money = (v: number) => formatDebtCell('money', v, n => fmtNumber(n, ''));
 type Row = DisbursementRow & { key: number };
 
 /** Thu nợ giải ngân trên dashboard: thẻ tổng, lọc theo biến động và cán bộ quản lý, danh sách từng khoản vay. */
-export function DashboardDisbursementConsole({ data, officers }: { data: DisbursementHighlight; officers: OfficerNames }) {
+export function DashboardDisbursementConsole({ data, officers, namesOnly = false }: { data: DisbursementHighlight; officers: OfficerNames; namesOnly?: boolean }) {
   const [filter, setFilter] = useState<DisbursementFilter>('disbursed');
   const [officer, setOfficer] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -28,8 +28,9 @@ export function DashboardDisbursementConsole({ data, officers }: { data: Disburs
   const totals = officer === null ? data.totals : disbursementTotals(byOfficer);
   const officerOptions = useMemo(() => summarizeByOfficer(data.rows).map(s => ({
     value: s.officerCode,
-    label: s.officerCode === NO_OFFICER || !officers[s.officerCode] ? s.officerCode : `${officers[s.officerCode]} (${s.officerCode})`,
-  })), [data.rows, officers]);
+    label: namesOnly ? (officers[s.officerCode] ?? 'Chưa xác định') :
+      s.officerCode === NO_OFFICER || !officers[s.officerCode] ? s.officerCode : `${officers[s.officerCode]} (${s.officerCode})`,
+  })), [data.rows, officers, namesOnly]);
 
   const options: FilterOption<DisbursementFilter>[] = (Object.keys(DISBURSEMENT_FILTER_LABELS) as DisbursementFilter[])
     .map(f => ({ value: f, label: DISBURSEMENT_FILTER_LABELS[f] }));
@@ -37,7 +38,8 @@ export function DashboardDisbursementConsole({ data, officers }: { data: Disburs
   const columns: ColumnDef<Row>[] = [
     { key: 'code', label: 'Mã KH', render: r => <span className="font-mono">{r.customerCode}</span>, width: '8rem' },
     { key: 'name', label: 'Khách hàng', render: r => r.customerName },
-    { key: 'officer', label: 'Cán bộ QL', render: r => (r.officerCode ? officerName(r.officerCode, officers) : <span className="text-ink-faint">{NO_OFFICER}</span>) },
+    { key: 'officer', label: 'Cán bộ QL', render: r => namesOnly ? (officers[r.officerCode] ?? '—') :
+      (r.officerCode ? officerName(r.officerCode, officers) : <span className="text-ink-faint">{NO_OFFICER}</span>) },
     { key: 'open', label: 'Ngày giải ngân', align: 'center', render: r => (r.openDate ? fmtDate(r.openDate) : '-') },
     { key: 'opening', label: 'Đầu kỳ', align: 'right', render: r => <span className="tabular-nums">{money(r.openingBalance)}</span> },
     { key: 'disbursed', label: 'Giải ngân', align: 'right', render: r => <span className="tabular-nums text-pos">{money(r.disbursed)}</span> },

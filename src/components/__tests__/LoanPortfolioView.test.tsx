@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
-import type { Customer, LoanContract, CreditContract, RepaymentSchedule } from '../../types';
+import type { Collateral, Customer, LoanContract, CreditContract, RepaymentSchedule } from '../../types';
 
 vi.mock('../../lib/api/customerClassificationApi', () => ({
   fetchCustomerClassificationAPI: async (ids: number[]) => new Map(ids.map(id => [id, { HasLoan: true }])),
@@ -55,6 +55,7 @@ vi.mock('../../lib/api', () => ({
   deleteContractAPI: vi.fn(),
   bulkSaveRepaymentSchedulesAPI: vi.fn(),
   deleteRepaymentSchedulesByContractAPI: vi.fn(),
+  deleteRepaymentSchedulesByIdsAPI: vi.fn(),
 }));
 
 import { LoanPortfolioView } from '../views/LoanPortfolioView';
@@ -128,6 +129,30 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Giải ngân KUNN mới/i }));
     expect(await screen.findByText('Không có TSBĐ theo HĐTD')).toBeTruthy();
     expect(screen.queryByText('HĐTD chưa gán TSBĐ. Gán ở tab Hợp Đồng Tín Dụng.')).toBeNull();
+  });
+  it.each([10, null])('hiện TSBĐ của HĐTD khi KUNN chưa có liên kết riêng (CreditContractId %s)', async creditContractId => {
+    const api = await import('../../lib/api');
+    const loan = { ...danhSachKunn[0], CreditContractId: creditContractId, CollateralIds: null, CollateralId: null };
+    vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
+    vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([
+      { ...hdtd, CollateralIds: '27', IsUnsecured: false },
+    ]);
+    vi.mocked(api.fetchCollateralsByCustomerAPI).mockResolvedValueOnce([
+      { Id: 27, CustomerId: 1, AssetCode: 'TS-HĐTD-27', AssetType: 'BDS_1', AppraisedValue: 500_000_000 } as Collateral,
+    ]);
+    vi.mocked(api.saveContractAPI).mockResolvedValueOnce({
+      ...loan, CreditContractId: 10, CollateralIds: '27', CollateralId: 27,
+    });
+
+    dungLen(1);
+    fireEvent.click(await screen.findByText(loan.ContractNumber!));
+    expect(await screen.findByText('TS-HĐTD-27')).toBeTruthy();
+    expect(screen.queryByText('HĐTD chưa gán TSBĐ. Gán ở tab Hợp Đồng Tín Dụng.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
+    expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
+    expect(api.saveContractAPI).toHaveBeenLastCalledWith(expect.objectContaining({
+      Id: loan.Id, CreditContractId: 10, CollateralIds: '27', CollateralId: 27, LoanAmount: loan.LoanAmount,
+    }));
   });
   it('filters linked HĐTD in both the KUNN list and the selected repayment schedule', async () => {
     dungLen(1);

@@ -85,7 +85,7 @@ export function useLoanPortfolioController() {
   const [newAdjPenalty, setNewAdjPenalty] = useState('');
   const [newAdjReason, setNewAdjReason] = useState('');
 
-  const [selectedCollateralIds, setSelectedCollateralIds] = useState<number[]>([]);
+  const [formCollateralIds, setFormCollateralIds] = useState<number[]>([]);
 
   const applyFormFields = useCallback((fields: KunnFormFields) => {
     setFormHdtdNumber(fields.hdtdNumber);
@@ -105,7 +105,7 @@ export function useLoanPortfolioController() {
     setInterestRateMode(fields.rateMode);
     setRateConditionSurcharge(fields.conditionSurcharge);
     setRateHistory(fields.rateHistory);
-    setSelectedCollateralIds(fields.collateralIds);
+    setFormCollateralIds(fields.collateralIds);
   }, []);
 
   const populateForm = useCallback((c: LoanContract, ccs: CreditContract[] = []) => {
@@ -317,11 +317,10 @@ export function useLoanPortfolioController() {
 
   const masterHdtdInfo = useMemo(() => {
     const rawNo = (formHdtdNumber || '').trim();
-    if (!rawNo) return null;
-
-    const matchedCc = creditContracts.find(
+    const matchedCc = creditContracts.find(cc => cc.Id === form.CreditContractId) ?? creditContracts.find(
       cc => cc.HdtdNumber && cc.HdtdNumber.trim().toLowerCase() === rawNo.toLowerCase()
     );
+    if (!rawNo && !matchedCc) return null;
 
     const dates = hdtdEffectiveDatesOf({ CreditContractId: matchedCc?.Id ?? null }, creditContracts);
     const existingKunns = contracts.filter(
@@ -343,7 +342,12 @@ export function useLoanPortfolioController() {
     }
 
     return { matchedCc, dates, existingKunnCount: existingKunns.length, issues };
-  }, [formHdtdNumber, creditContracts, contracts, form.DisbursementDate, form.KunnDueDate, form.LoanMethod, form.KunnTenor, kunnLoanAmountNum]);
+  }, [formHdtdNumber, form.CreditContractId, creditContracts, contracts, form.DisbursementDate, form.KunnDueDate, form.LoanMethod, form.KunnTenor, kunnLoanAmountNum]);
+
+  const formCreditContract = masterHdtdInfo?.matchedCc;
+  const selectedCollateralIds = useMemo(() =>
+    formCollateralIds.length > 0 || !formCreditContract ? formCollateralIds : parseCollateralIds(formCreditContract),
+  [formCollateralIds, formCreditContract]);
 
   const isFormMasterHdtdClosed = !!masterHdtdInfo?.matchedCc?.IsClosed;
 
@@ -464,11 +468,7 @@ export function useLoanPortfolioController() {
     setFormCreditLimitCode(cc.ApprovalCode || '');
     setFormCreditLimitAmount(cc.ApprovalAmount ? cc.ApprovalAmount.toLocaleString('vi-VN') : '');
 
-    const cIds = (cc.CollateralIds || '')
-      .split(',')
-      .map(x => parseInt(x.trim(), 10))
-      .filter(n => !isNaN(n));
-    setSelectedCollateralIds(cIds);
+    setFormCollateralIds(parseCollateralIds(cc));
 
     const generatedKunnNo = nextKunnNumberFor(cc.HdtdNumber, contracts);
 
@@ -544,9 +544,7 @@ export function useLoanPortfolioController() {
         return;
       }
 
-      const matchedCc = creditContracts.find(
-        cc => cc.HdtdNumber && cc.HdtdNumber.trim().toLowerCase() === formHdtdNumber.trim().toLowerCase()
-      );
+      const matchedCc = formCreditContract;
       const unsecured = matchedCc?.IsUnsecured === true;
       const collateralIds = unsecured
         ? selectedContract && !forceInsert && isKunnSettled(selectedContract) ? parseCollateralIds(selectedContract) : []
@@ -691,7 +689,7 @@ export function useLoanPortfolioController() {
     } finally {
       setLoading(false);
     }
-  }, [foundCustomer, form, selectedCollateralIds, formKunnNumber, formHdtdNumber, contracts, formCreditLimit, formLoanAmount, formMonthlyPrincipal, formTotalPeriods, formCurrentBalance, interestRateMode, prefVal, prefMonths, baseVal, marginVal, surchargeVal, rateFloor, rateHistory, selectedContract, creditContracts, setSchedules, setAllSchedulesMap, setContracts, setSelectedContract, populateForm, showNotify, currentActiveRateDisplay, formCreditLimitAmount, formCreditLimitCode, ratePreferential, ratePreferentialMonths, rateBase, rateMargin, rateConditionSurcharge]);
+  }, [foundCustomer, form, selectedCollateralIds, formCreditContract, formKunnNumber, formHdtdNumber, contracts, formCreditLimit, formLoanAmount, formMonthlyPrincipal, formTotalPeriods, formCurrentBalance, interestRateMode, prefVal, prefMonths, baseVal, marginVal, surchargeVal, rateFloor, rateHistory, selectedContract, creditContracts, setSchedules, setAllSchedulesMap, setContracts, setSelectedContract, populateForm, showNotify, currentActiveRateDisplay, formCreditLimitAmount, formCreditLimitCode, ratePreferential, ratePreferentialMonths, rateBase, rateMargin, rateConditionSurcharge]);
 
   const confirm = useConfirm();
 
@@ -939,7 +937,6 @@ export function useLoanPortfolioController() {
     newAdjReason,
     setNewAdjReason,
     selectedCollateralIds,
-    setSelectedCollateralIds,
     portfolio,
     searchCif,
     setSearchCif,

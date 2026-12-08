@@ -2,7 +2,7 @@ import type { CreditContract, LoanContract, RateAdjustmentHistoryItem } from '..
 import { getContractRateHistory, getMasterHdtdNumber, parseMoneyInput, formatMoneyInput, formatMoneyWith, stripLegacyNoteBlobs, todayIso } from './utils';
 import { buildContractRateTimeline, buildRateFields, resolveRateModeOf } from './rateResolution';
 import { resolveMasterHdtdNumber, hdtdEffectiveDatesOf } from './creditContract';
-import { generateSchedule, isBulletPrincipal, maturityDateOf, parseKunnTenorMonths, roundPrincipalCore } from './loanMath';
+import { buildDueDateSequence, generateSchedule, isBulletPrincipal, maturityDateOf, parseKunnTenorMonths, roundPrincipalCore } from './loanMath';
 import { isPrincipalRepaymentLocked } from './kunnFormRules';
 
 export const LOAN_METHODS = [
@@ -76,6 +76,7 @@ export function contractToFormFields(c: LoanContract, creditContracts: CreditCon
       KunnDueDate: c.KunnDueDate ?? '',
       KunnTenor: c.KunnTenor ?? '',
       RepaymentStartDate: c.RepaymentStartDate ?? '',
+      PrincipalRepaymentStartDate: c.PrincipalRepaymentStartDate ?? null,
       LoanPurposeType: c.LoanPurposeType ?? '',
       LoanPurpose: c.LoanPurpose ?? '',
       PrincipalRepaymentMethod: c.PrincipalRepaymentMethod || 'Trả đều hàng tháng',
@@ -145,11 +146,12 @@ export function nextKunnNumberFor(hdtdNumber: string, contracts: LoanContract[])
   return `${hdtd}/GNN-${(existingCount + 1).toString().padStart(2, '0')}`;
 }
 
-export function kunnScheduleInputs(contract: LoanContract) {
+export function kunnScheduleInputs(contract: Partial<LoanContract>) {
   return {
     loanAmount: contract.LoanAmount || 0,
     disbursement: contract.DisbursementDate || undefined,
     firstPayment: contract.RepaymentStartDate || contract.DisbursementDate || '',
+    firstPrincipal: isBulletPrincipal(contract) ? null : contract.PrincipalRepaymentStartDate || null,
     periods: parseKunnTenorMonths(contract.KunnTenor) || contract.LoanTenorMonths || 12,
     bullet: isBulletPrincipal(contract),
     monthlyPrincipal: contract.MonthlyPrincipalAmount || undefined,
@@ -158,12 +160,23 @@ export function kunnScheduleInputs(contract: LoanContract) {
   };
 }
 
+export function kunnPrincipalPlan(contract: Partial<LoanContract>) {
+  const plan = kunnScheduleInputs(contract);
+  if (!plan.firstPrincipal) {
+    return { totalPeriods: parseKunnTenorMonths(contract.KunnTenor) || contract.LoanTenorMonths || 0, graceMonths: plan.grace };
+  }
+  const dueDates = plan.firstPayment
+    ? buildDueDateSequence(plan.firstPayment, plan.periods, plan.disbursement, plan.maturity)
+    : [];
+  return { totalPeriods: dueDates.length, graceMonths: dueDates.indexOf(plan.firstPrincipal) };
+}
+
 export function generateKunnSchedule(contract: LoanContract) {
   const plan = kunnScheduleInputs(contract);
   return generateSchedule(
     contract.Id, plan.loanAmount, contract.InterestRate || 0, plan.firstPayment || todayIso(),
     plan.periods, plan.bullet, plan.disbursement, plan.monthlyPrincipal, plan.grace,
-    0, 0, 'reduce_monthly', undefined, undefined, plan.maturity, buildContractRateTimeline(contract),
+    0, 0, 'reduce_monthly', undefined, undefined, plan.maturity, buildContractRateTimeline(contract), plan.firstPrincipal,
   );
 }
 
@@ -288,6 +301,11 @@ export function buildKunnPayload({
     DisbursementDate: cleanDate(fields.contract.DisbursementDate),
     KunnDueDate: cleanDate(fields.contract.KunnDueDate),
     RepaymentStartDate: cleanDate(fields.contract.RepaymentStartDate),
+    ...(fields.contract.PrincipalRepaymentStartDate !== undefined && {
+      PrincipalRepaymentStartDate: lockNewPrincipal || isBulletPrincipal(fields.contract)
+        ? null
+        : cleanDate(fields.contract.PrincipalRepaymentStartDate),
+    }),
 
     Note: noteText || null,
     RateHistory: fields.rateHistory.length > 0 ? fields.rateHistory : null,

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { scheduleRowsForContract, reconcileScheduleRows } from '../scheduleSync';
-import type { RepaymentSchedule } from '../../types';
+import { redateKunnScheduleAfterCollection } from '../kunnScheduleEdit';
+import type { LoanContract, RepaymentSchedule } from '../../types';
 
 const daCo = (over: Partial<RepaymentSchedule> & { Id: number; PeriodNumber: number }): RepaymentSchedule => ({
   ContractId: 1014,
@@ -156,5 +157,51 @@ describe('reconcileScheduleRows', () => {
 
     expect(r.ambiguousPeriods).toEqual([3]);
     expect(r.toDeleteIds).toEqual([]);
+  });
+});
+
+describe('đổi ngày trả nợ sau khi đã thu', () => {
+  const old = {
+    Id: 1014, LoanAmount: 120_000_000, DisbursementDate: '2024-07-30',
+    RepaymentStartDate: '2024-07-31', KunnDueDate: '2024-09-30',
+    KunnTenor: '3 tháng', PrincipalRepaymentMethod: 'Gốc trả cuối kỳ', InterestRate: 0.073,
+  } as LoanContract;
+  const changed = { ...old, RepaymentStartDate: '2024-08-15' };
+  const historical = daCo({
+    Id: 301, PeriodNumber: 1, DueDate: '2024-07-31', PrincipalAmount: 0,
+    InterestAmount: 24_000, TotalAmount: 24_000, IsPaid: true,
+    PaymentDate: '2024-07-31', ActualPaidPrincipal: 0, ActualPaidInterest: 24_000,
+  });
+  const schedule = [
+    historical,
+    daCo({ Id: 302, PeriodNumber: 2, DueDate: '2024-08-31', PrincipalAmount: 0, InterestAmount: 744_000 }),
+    daCo({ Id: 303, PeriodNumber: 3, DueDate: '2024-09-30', PrincipalAmount: 120_000_000, InterestAmount: 720_000 }),
+  ];
+
+  it('giữ kỳ chỉ thu lãi một ngày và tính kỳ sau từ mốc đã thu', () => {
+    const result = redateKunnScheduleAfterCollection(schedule, old, changed)!;
+    expect(result[0]).toEqual(historical);
+    expect(result.map(row => row.DueDate)).toEqual(['2024-07-31', '2024-08-15', '2024-09-30']);
+    expect(result.slice(1).map(row => row.InterestAmount)).toEqual([360_000, 1_104_000]);
+    expect(result.reduce((sum, row) => sum + row.PrincipalAmount, 0)).toBe(old.LoanAmount);
+  });
+
+  it('giữ kỳ thu một phần và chỉ đổi các kỳ phía sau', () => {
+    const partial = { ...schedule[1], PaymentDate: '2024-08-31', ActualPaidInterest: 30_000 };
+    const result = redateKunnScheduleAfterCollection([historical, partial, schedule[2]], old, changed)!;
+    expect(result[1]).toEqual(partial);
+    expect(result[2]).toBe(schedule[2]);
+    expect(result.reduce((sum, row) => sum + row.PrincipalAmount, 0)).toBe(old.LoanAmount);
+  });
+
+  it('giữ ngày kỳ cuối đã lưu khi khác ngày đáo hạn trên KUNN', () => {
+    const final = { ...schedule[2], DueDate: '2024-09-25' };
+    const result = redateKunnScheduleAfterCollection([historical, schedule[1], final], old, changed)!;
+    expect(result[2].DueDate).toBe(final.DueDate);
+    expect(result[2].PrincipalAmount).toBe(final.PrincipalAmount);
+  });
+
+  it('để luồng lập lại lịch xử lý thay đổi số tiền vay', () => {
+    expect(redateKunnScheduleAfterCollection(schedule, old, { ...changed, LoanAmount: 150_000_000 })).toBeNull();
   });
 });

@@ -76,6 +76,27 @@ describe('portfolio retrieval', () => {
     expect(result.current.selectedContract?.Id).toBe(2);
     expect(result.current.schedules.map(row => row.Id)).toEqual([2]);
   });
+  it('mở lại lịch đã cập nhật và giữ số phải thu của kỳ đầu chỉ có lãi', async () => {
+    const contract = {
+      ...loan(1), LoanAmount: 120_000_000, DisbursementDate: '2024-07-30',
+      InterestRate: 0.073, PrincipalRepaymentMethod: 'Trả đều hàng tháng',
+    };
+    const first = {
+      Id: 1, ContractId: 1, PeriodNumber: 1, DueDate: '2024-07-31',
+      PrincipalAmount: 0, InterestAmount: 24_000, TotalAmount: 24_000,
+      IsPaid: true, PaymentDate: '2024-07-31', ActualPaidPrincipal: 0, ActualPaidInterest: 24_000,
+    } as RepaymentSchedule;
+    const saved = [first, {
+      ...first, Id: 2, PeriodNumber: 2, DueDate: '2024-08-31', PaymentDate: null,
+      PrincipalAmount: 120_000_000, InterestAmount: 744_000, TotalAmount: 120_744_000,
+      IsPaid: false, ActualPaidInterest: 0,
+    }];
+    state.schedules.mockResolvedValue(saved);
+    const { result } = mount();
+    await act(() => result.current.openContract(contract));
+    expect(result.current.schedules).toEqual(saved);
+    expect(result.current.allSchedulesMap[1]).toEqual(saved);
+  });
   it('shows a KUNN list loading error instead of an empty list', async () => {
     state.loans.mockRejectedValue(new Error('Không nạp được danh sách KUNN: permission denied'));
     const { result, notify } = mount();

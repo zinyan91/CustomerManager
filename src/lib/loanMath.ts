@@ -120,7 +120,7 @@ function dueDateAtCycle(anchor: DueDateAnchor, n: number): string {
   return `${y}-${String(mIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
-export function maturityDateOf(c?: LoanContract | null): string | null {
+export function maturityDateOf(c?: Pick<Partial<LoanContract>, 'KunnDueDate' | 'KunnTenor' | 'LoanTenorMonths' | 'DisbursementDate'> | null): string | null {
   if (!c) return null;
   const declared = (c.KunnDueDate || '').trim();
   if (parseDateParts(declared)) return declared;
@@ -183,7 +183,8 @@ export function generateSchedule(
   rateHistory?: RateAdjustmentHistoryItem[],
   prefInfo?: { prefRate: number; prefMonths: number; postPrefRate: number },
   maturityIso?: string | null,
-  contractRateTimeline?: RateTimelinePoint[]
+  contractRateTimeline?: RateTimelinePoint[],
+  principalRepaymentStartDate?: string | null,
 ): Partial<RepaymentSchedule>[] {
   const schedules: Partial<RepaymentSchedule>[] = [];
   let balance = loanAmount;
@@ -192,12 +193,19 @@ export function generateSchedule(
     repaymentStartDateStr, periods, disbursementDateStr, maturityIso
   );
   const totalPeriods = dueDates.length;
+  const firstPrincipalIndex = principalRepaymentStartDate && !isBulletPrincipal
+    ? dueDates.indexOf(principalRepaymentStartDate)
+    : null;
+  if (firstPrincipalIndex === -1) {
+    throw new Error('Ngày bắt đầu trả gốc phải trùng ngày đến hạn của một kỳ trả nợ.');
+  }
+  const gracePeriods = firstPrincipalIndex ?? principalGraceMonths;
 
   const defaultAnnualRate = interestRate > 1 ? interestRate / 100 : interestRate;
 
   let prevDateStr = disbursementDateStr || repaymentStartDateStr;
 
-  const remainingRepayPeriods = Math.max(1, periods - principalGraceMonths);
+  const remainingRepayPeriods = Math.max(1, (firstPrincipalIndex === null ? periods : totalPeriods) - gracePeriods);
   let defaultMonthlyPrincipal = isBulletPrincipal
     ? 0
     : (customMonthlyPrincipal && customMonthlyPrincipal > 0
@@ -228,7 +236,7 @@ export function generateSchedule(
     if (isBulletPrincipal) {
       normalPrincipal = (i === totalPeriods) ? balance : 0;
     } else {
-      if (i <= principalGraceMonths) {
+      if (i <= gracePeriods) {
         normalPrincipal = 0;
       } else if (i === totalPeriods) {
         normalPrincipal = balance;
@@ -440,11 +448,22 @@ export function recalculateSchedules(
   todayStr?: string
 ): RepaymentSchedule[] {
   const loanAmt = kunnPrincipal(contract);
-  const graceMonths = contract.PrincipalGracePeriodMonths || 0;
   const isBullet = isBulletPrincipal(contract);
-
+  const principalStart = contract.PrincipalRepaymentStartDate;
+  const graceMonths = contract.PrincipalGracePeriodMonths ?? 0;
   const totalPeriods = schedList.length;
-  const baseMonthlyPrincipal = isBullet ? 0 : resolveMonthlyPrincipal(contract, totalPeriods);
+  const plannedDates = principalStart ? buildDueDateSequence(
+    contract.RepaymentStartDate || contract.DisbursementDate,
+    parseKunnTenorMonths(contract.KunnTenor) || contract.LoanTenorMonths || 12,
+    contract.DisbursementDate, maturityDateOf(contract),
+  ) : [];
+  const plannedStart = principalStart ? plannedDates.indexOf(principalStart) : -1;
+  const principalPeriods = !principalStart ? totalPeriods - graceMonths
+    : plannedStart >= 0 ? plannedDates.length - plannedStart
+    : schedList.filter(row => row.DueDate >= principalStart).length;
+  const baseMonthlyPrincipal = isBullet ? 0 : resolveMonthlyPrincipal({
+    ...contract, PrincipalGracePeriodMonths: 0,
+  }, principalPeriods);
 
   let planBalance = loanAmt;
   let actualBalance = loanAmt;
@@ -485,7 +504,7 @@ export function recalculateSchedules(
     let scheduledPrincipal = 0;
     if (isBullet) {
       scheduledPrincipal = periodNum === totalPeriods ? planBalance : 0;
-    } else if (periodNum <= graceMonths) {
+    } else if (principalStart ? dueDateStr < principalStart : periodNum <= graceMonths) {
       scheduledPrincipal = 0;
     } else if (periodNum === totalPeriods) {
       scheduledPrincipal = planBalance;

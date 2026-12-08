@@ -166,6 +166,83 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     ]);
     expect(api.deleteRepaymentSchedulesByIdsAPI).not.toHaveBeenCalled();
   });
+  it('đổi ngày trả nợ từ chi tiết KUNN và chỉ ghi lại các kỳ chưa thu', async () => {
+    const api = await import('../../lib/api');
+    const loan = {
+      ...danhSachKunn[0], CollateralId: 27, RepaymentStartDate: '2026-05-09', LoanAmount: 500_000_000,
+      PreferentialRate: 0.095, PreferentialPeriodMonths: 12,
+    };
+    const firstInterest = Math.round(loan.LoanAmount * 0.095 / 365);
+    const paid = {
+      Id: 90, ContractId: loan.Id, PeriodNumber: 1, DueDate: '2026-05-09',
+      PrincipalAmount: 0, InterestAmount: firstInterest, TotalAmount: firstInterest,
+      IsPaid: true, PaymentDate: '2026-05-09', ActualPaidInterest: firstInterest,
+    } as RepaymentSchedule;
+    const unpaid = { ...paid, Id: 91, PeriodNumber: 2, DueDate: '2026-06-09',
+      IsPaid: false, PaymentDate: null, ActualPaidInterest: 0 };
+    const final = { ...unpaid, Id: 92, PeriodNumber: 3, DueDate: '2026-09-23',
+      PrincipalAmount: loan.LoanAmount };
+    vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
+    vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([paid, unpaid, final]);
+    onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
+    vi.mocked(api.saveContractAPI).mockImplementationOnce(async payload => ({ ...loan, ...payload, Id: loan.Id }));
+    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
+    vi.mocked(api.deleteRepaymentSchedulesByIdsAPI).mockClear();
+    dungLen(1);
+    fireEvent.click(await screen.findByText(loan.ContractNumber!));
+    const date = await screen.findByDisplayValue('09/05/2026');
+    fireEvent.change(date, { target: { value: '15/06/2026' } });
+    fireEvent.blur(date);
+    fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
+    expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
+    expect(api.saveContractAPI).toHaveBeenCalledWith(expect.objectContaining({ RepaymentStartDate: '2026-06-15' }));
+    expect(api.bulkSaveRepaymentSchedulesAPI).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ Id: unpaid.Id, DueDate: '2026-06-15', PrincipalAmount: 0 }),
+      expect.objectContaining({ Id: final.Id, DueDate: final.DueDate, PrincipalAmount: loan.LoanAmount }),
+    ]);
+    expect(api.deleteRepaymentSchedulesByIdsAPI).not.toHaveBeenCalled();
+  });
+  it.each([false, true])('khai ngày gốc riêng khi kỳ lãi đầu đã thu: %s', async collected => {
+    const api = await import('../../lib/api');
+    const loan = {
+      ...danhSachKunn[0], CollateralId: 27, LoanMethod: 'Cho vay từng lần',
+      PrincipalRepaymentMethod: 'Trả đều hàng tháng', RepaymentStartDate: '2026-05-09',
+    };
+    const first = {
+      Id: 98, ContractId: loan.Id, PeriodNumber: 1, DueDate: '2026-05-09',
+      PrincipalAmount: 100_000_000, InterestAmount: 130_137,
+      IsPaid: collected, ActualPaidPrincipal: collected ? 100_000_000 : 0,
+    } as RepaymentSchedule;
+    vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
+    vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([{ ...hdtd, LoanMethod: loan.LoanMethod }]);
+    vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([first]);
+    vi.mocked(api.saveContractAPI).mockReset();
+    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
+    onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
+    if (!collected) vi.mocked(api.saveContractAPI).mockImplementation(async payload => ({ ...loan, ...payload, Id: loan.Id }));
+
+    dungLen(1);
+    fireEvent.click(await screen.findByText(loan.ContractNumber!));
+    expect((screen.getByLabelText('Ngày bắt đầu trả lãi') as HTMLInputElement).value).toBe('09/05/2026');
+    const principalStart = screen.getByLabelText('Ngày bắt đầu trả gốc');
+    fireEvent.change(principalStart, { target: { value: '09/06/2026' } });
+    fireEvent.blur(principalStart);
+    fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
+
+    if (collected) {
+      expect(await screen.findByText(/Lịch mới thay đổi kỳ 1 đã ghi nhận thu/)).toBeTruthy();
+      expect(api.saveContractAPI).not.toHaveBeenCalled();
+      expect(api.bulkSaveRepaymentSchedulesAPI).not.toHaveBeenCalled();
+    } else {
+      expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
+      expect(api.saveContractAPI).toHaveBeenCalledWith(expect.objectContaining({
+        RepaymentStartDate: '2026-05-09', PrincipalRepaymentStartDate: '2026-06-09',
+      }));
+      expect(api.bulkSaveRepaymentSchedulesAPI).toHaveBeenCalledExactlyOnceWith(expect.arrayContaining([
+        expect.objectContaining({ Id: first.Id, DueDate: '2026-05-09', PrincipalAmount: 0, InterestAmount: 130_137 }),
+      ]));
+    }
+  });
   it('lưu thông tin KUNN hạn mức cũ mà không đổi cách trả gốc hoặc ghi lại lịch', async () => {
     const api = await import('../../lib/api');
     const loan = {

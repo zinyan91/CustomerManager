@@ -74,7 +74,7 @@ export const KunnRepaymentSection: React.FC<KunnRepaymentSectionProps> = ({
 
     {graceOptions.length > 0 && (
       <div className="grid grid-cols-2 gap-4 pt-1 border-t border-line">
-        <div>
+        {!form.PrincipalRepaymentStartDate && <div>
           <label className={`block mb-1 ${UI.labelStyle}`}>Ân hạn gốc (tháng)</label>
           <select value={form.PrincipalGracePeriodMonths ?? 0}
             onChange={e => setForm(f => ({ ...f, PrincipalGracePeriodMonths: parseInt(e.target.value) || 0 }))}
@@ -84,7 +84,7 @@ export const KunnRepaymentSection: React.FC<KunnRepaymentSectionProps> = ({
               <option key={g} value={g}>{g} tháng</option>
             ))}
           </select>
-        </div>
+        </div>}
         <div>
           <label className={`block mb-1 ${UI.labelStyle}`}>Ân hạn lãi (tháng)</label>
           <input type="number" min={0} value={form.InterestGracePeriodMonths ?? 0}

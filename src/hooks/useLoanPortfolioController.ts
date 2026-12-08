@@ -31,11 +31,12 @@ import { useMultiSettlement } from './useMultiSettlement';
 import { useCustomerPortfolio } from './useCustomerPortfolio';
 import {
   blankFormFields, buildKunnPayload, checkLoanAmount, checkMonthlyPrincipal, contractToFormFields,
-  generateKunnSchedule, kunnScheduleInputs, nextKunnNumberFor, type KunnFormFields,
+  generateKunnSchedule, kunnPrincipalPlan, kunnScheduleInputs, nextKunnNumberFor, type KunnFormFields,
 } from '../lib/kunnForm';
 import type { MasterHdtdGroup } from '../components/portfolio/MasterHdtdFilterTabs';
 import { contractsForHdtd, masterHdtdFilterKey } from '../lib/portfolioFilters';
 import { isPrincipalRepaymentLocked } from '../lib/kunnFormRules';
+import { checkCollectedPeriodsForPrincipalStart, redateKunnScheduleAfterCollection } from '../lib/kunnScheduleEdit';
 
 export function useLoanPortfolioController() {
   const selectedCustomerId = useSelectedCustomerId();
@@ -309,6 +310,7 @@ export function useLoanPortfolioController() {
   const kunnLoanAmountNum = parseMoneyInput(formLoanAmount);
 
   const formTotalPeriods = parseKunnTenorMonths(form.KunnTenor) || form.LoanTenorMonths || 0;
+  const formPrincipalPlan = kunnPrincipalPlan(form);
   const suggestedMonthlyPrincipal = isBulletPrincipal(form)
     ? 0
     : resolveMonthlyPrincipal(
@@ -316,9 +318,9 @@ export function useLoanPortfolioController() {
           MonthlyPrincipalAmount: null,
           LoanAmount: kunnLoanAmountNum,
           CurrentBalance: undefined,
-          PrincipalGracePeriodMonths: form.PrincipalGracePeriodMonths ?? 0,
+          PrincipalGracePeriodMonths: Math.max(0, formPrincipalPlan.graceMonths),
         },
-        formTotalPeriods
+        formPrincipalPlan.totalPeriods
       );
 
   const effectiveFormHdtdNo = (formHdtdNumber ? formHdtdNumber.trim() : (selectedContract ? String(resolveMasterHdtdNumber(selectedContract, creditContracts) || '') : '')) || '';
@@ -580,11 +582,14 @@ export function useLoanPortfolioController() {
         return;
       }
 
+      const principalPlan = kunnPrincipalPlan(repaymentContract);
+      if (!principalLocked && principalPlan.graceMonths === -1) {
+        throw new Error('Ngày bắt đầu trả gốc phải trùng ngày đến hạn của một kỳ trả nợ.');
+      }
       const principalCheck = checkMonthlyPrincipal({
         declared: parseMoneyInput(formMonthlyPrincipal) || null,
         loanAmount,
-        totalPeriods: formTotalPeriods,
-        graceMonths: form.PrincipalGracePeriodMonths ?? 0,
+        ...principalPlan,
         isBullet: principalLocked || isBulletPrincipal(form),
       });
 
@@ -634,12 +639,32 @@ export function useLoanPortfolioController() {
         payload.MonthlyPrincipalAmount = existingContract.MonthlyPrincipalAmount;
       }
 
-      const savedContract = await saveContractAPI(payload);
+      const existingSchedules = existingContract
+        ? await fetchRepaymentSchedulesAPI(existingContract.Id)
+        : null;
+      const draft = existingContract ? { ...existingContract, ...payload } : null;
+      const explicitPrincipalPlan = !!(draft?.PrincipalRepaymentStartDate || existingContract?.PrincipalRepaymentStartDate);
+      if (explicitPrincipalPlan && existingContract && draft && existingSchedules &&
+          JSON.stringify(kunnScheduleInputs(existingContract)) !== JSON.stringify(kunnScheduleInputs(draft))) {
+        checkCollectedPeriodsForPrincipalStart(existingSchedules, scheduleRowsForContract(generateKunnSchedule(draft), draft.Id));
+      }
+      const redated = !explicitPrincipalPlan && existingContract && existingSchedules
+        ? redateKunnScheduleAfterCollection(existingSchedules, existingContract, { ...existingContract, ...payload })
+        : null;
+      if (redated) {
+        payload.DebtGroup = getAutoDebtGroupInfo(redated, todayIso()).debtGroup;
+      }
 
-      const lichHienCo = await fetchRepaymentSchedulesAPI(savedContract.Id);
+      const savedContract = await saveContractAPI(payload);
+      const lichHienCo = existingSchedules ?? await fetchRepaymentSchedulesAPI(savedContract.Id);
       const samePrincipalPlan = existingContract &&
         JSON.stringify(kunnScheduleInputs(existingContract)) === JSON.stringify(kunnScheduleInputs(savedContract));
-      if (samePrincipalPlan && existingContract && lichHienCo.length > 0) {
+      if (redated) {
+        const changed = redated.filter((row, index) => row !== lichHienCo[index]);
+        if (changed.length > 0) await bulkSaveRepaymentSchedulesAPI(changed);
+        setSchedules(redated);
+        setAllSchedulesMap(prev => ({ ...prev, [savedContract.Id]: redated }));
+      } else if (samePrincipalPlan && existingContract && lichHienCo.length > 0) {
         const rateChanged = JSON.stringify(buildContractRateTimeline(existingContract)) !==
           JSON.stringify(buildContractRateTimeline(savedContract)) ||
           existingContract.InterestRate !== savedContract.InterestRate;
@@ -656,7 +681,7 @@ export function useLoanPortfolioController() {
         const rawGen = generateKunnSchedule(savedContract);
 
         const rowsMoi = scheduleRowsForContract(rawGen, savedContract.Id);
-        const doiChieu = reconcileScheduleRows(lichHienCo, rowsMoi);
+        const doiChieu = reconcileScheduleRows(lichHienCo, rowsMoi, explicitPrincipalPlan);
 
         if (doiChieu.ambiguousPeriods.length > 0) {
           throw new Error(
@@ -706,7 +731,7 @@ export function useLoanPortfolioController() {
     } finally {
       setLoading(false);
     }
-  }, [foundCustomer, form, selectedCollateralIds, formCreditContract, formKunnNumber, formHdtdNumber, contracts, formCreditLimit, formLoanAmount, formMonthlyPrincipal, formTotalPeriods, formCurrentBalance, interestRateMode, prefVal, prefMonths, baseVal, marginVal, surchargeVal, rateFloor, rateHistory, selectedContract, creditContracts, setSchedules, setAllSchedulesMap, setContracts, setSelectedContract, populateForm, showNotify, currentActiveRateDisplay, formCreditLimitAmount, formCreditLimitCode, ratePreferential, ratePreferentialMonths, rateBase, rateMargin, rateConditionSurcharge]);
+  }, [foundCustomer, form, selectedCollateralIds, formCreditContract, formKunnNumber, formHdtdNumber, contracts, formCreditLimit, formLoanAmount, formMonthlyPrincipal, formCurrentBalance, interestRateMode, prefVal, prefMonths, baseVal, marginVal, surchargeVal, rateFloor, rateHistory, selectedContract, creditContracts, setSchedules, setAllSchedulesMap, setContracts, setSelectedContract, populateForm, showNotify, currentActiveRateDisplay, formCreditLimitAmount, formCreditLimitCode, ratePreferential, ratePreferentialMonths, rateBase, rateMargin, rateConditionSurcharge]);
 
   const confirm = useConfirm();
 
@@ -768,7 +793,7 @@ export function useLoanPortfolioController() {
     if (!selectedContract || schedules.length === 0) return;
     setLoading(true);
     try {
-      const redated = redateSchedules(
+      const redated = selectedContract.PrincipalRepaymentStartDate ? schedules : redateSchedules(
         schedules, selectedContract.RepaymentStartDate, selectedContract.DisbursementDate,
         maturityDateOf(selectedContract)
       );

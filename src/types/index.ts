@@ -141,6 +141,7 @@ export interface LoanContract {
   KunnDueDate?: string | null;
   KunnTenor?: string | null;
   RepaymentStartDate?: string | null;
+  PrincipalRepaymentStartDate?: string | null;
 
   InterestRate?: number | null;
   PreferentialRate?: number | null;

@@ -1,7 +1,7 @@
 import React from 'react';
 import type { LimitGroupStatus } from '../../../lib/creditLimit';
 import type { KunnIssue } from '../../../lib/creditContract';
-import { addMonthsToDate, parseKunnTenorMonths } from '../../../lib/loanMath';
+import { addMonthsToDate, isBulletPrincipal, parseKunnTenorMonths } from '../../../lib/loanMath';
 import { DollarSign } from 'lucide-react';
 import { DateInput } from '../../DateInput';
 import { formatMoneyInput, fmtMoney } from '../../../lib/utils';
@@ -76,7 +76,7 @@ export const KunnAmountSection: React.FC<KunnAmountSectionProps> = ({
       </div>
     </div>
 
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-2 border-t border-line">
+    <div className="grid grid-cols-2 md:grid-cols-3 gap-4 pt-2 border-t border-line">
       <div>
         <label className={`block mb-1 ${UI.labelStyle}`}>Ngày giải ngân (bắt đầu KUNN)</label>
         <DateInput value={form.DisbursementDate || ''}
@@ -120,7 +120,7 @@ export const KunnAmountSection: React.FC<KunnAmountSectionProps> = ({
         )}
         <FieldIssues issues={issuesFor(kunnIssues, 'KunnTenor')} />
       </div>
-      <div>
+      <div className="col-span-2 md:col-span-1">
         <label className={`block mb-1 ${UI.labelStyle}`}>
           <span>Ngày kết thúc KUNN</span>
         </label>
@@ -129,10 +129,19 @@ export const KunnAmountSection: React.FC<KunnAmountSectionProps> = ({
         <FieldIssues issues={issuesFor(kunnIssues, 'KunnDueDate')} />
       </div>
       <div>
-        <label className={`block mb-1 ${UI.labelStyle}`}>Ngày bắt đầu trả nợ</label>
+        <label htmlFor="kunn-interest-start" className={`block mb-1 ${UI.labelStyle}`}>Ngày bắt đầu trả lãi</label>
         <DateInput value={form.RepaymentStartDate || ''}
+          id="kunn-interest-start"
           onChange={val => setForm(f => ({ ...f, RepaymentStartDate: val }))}
           className={`w-full rounded-md p-2.5 text-xs ${UI.inputStyle}`} />
+      </div>
+      <div>
+        <label htmlFor="kunn-principal-start" className={`block mb-1 ${UI.labelStyle}`}>Ngày bắt đầu trả gốc</label>
+        <DateInput id="kunn-principal-start"
+          value={isBulletPrincipal(form) ? form.KunnDueDate : form.PrincipalRepaymentStartDate}
+          readOnly={isBulletPrincipal(form)}
+          onChange={val => setForm(f => ({ ...f, PrincipalRepaymentStartDate: val || null }))}
+          className={`w-full rounded-md p-2.5 text-xs ${isBulletPrincipal(form) ? UI.readonlyInputStyle : UI.inputStyle}`} />
       </div>
     </div>
   </div>

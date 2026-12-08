@@ -6,7 +6,6 @@ import {
   fetchCustomersAPI, fetchRepaymentSchedulesAPI,
 } from '../lib/api';
 import { useBorrowerDirectory } from './useCustomerProductDirectory';
-import { recalculateSchedules } from '../lib/loanMath';
 import { findBorrowerByContractNumber } from '../lib/api/borrowerContractSearch';
 
 interface UseCustomerPortfolioParams {
@@ -237,9 +236,8 @@ export function useCustomerPortfolio({
     try {
       const loaded = await fetchRepaymentSchedulesAPI(c.Id);
       if (token !== contractTokenRef.current) return;
-      const next = loaded.length > 0 ? recalculateSchedules(loaded, c) : loaded;
-      setSchedules(next);
-      setAllSchedulesMap(prev => ({ ...prev, [c.Id]: next }));
+      setSchedules(loaded);
+      setAllSchedulesMap(prev => ({ ...prev, [c.Id]: loaded }));
     } catch (error) {
       if (token === contractTokenRef.current) setScheduleError(error instanceof Error ? error.message : String(error));
     } finally {

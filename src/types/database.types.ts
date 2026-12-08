@@ -106,6 +106,7 @@ export interface Database {
           FirstRepaymentDate: string;
           PrincipalRepaymentMethod: number;
           MonthlyPrincipalAmount: number;
+          PrincipalRepaymentStartDate: string | null;
           PrincipalGracePeriodMonths: number;
           NormalInterestRate: number;
           InterestPaymentFrequencyMonths: number;

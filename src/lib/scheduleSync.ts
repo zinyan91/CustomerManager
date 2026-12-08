@@ -58,7 +58,8 @@ function groupByPeriod(rows: RepaymentSchedule[]): Map<number, RepaymentSchedule
 
 export function reconcileScheduleRows(
   existing: RepaymentSchedule[],
-  generated: NewScheduleRow[]
+  generated: NewScheduleRow[],
+  preserveCollected = false,
 ): ScheduleReconcileResult {
   const theoKy = groupByPeriod(existing);
   const kySinhRa = new Set(generated.map(g => g.PeriodNumber));
@@ -89,6 +90,7 @@ export function reconcileScheduleRows(
       cu.filter(r => r.Id !== giu.Id).forEach(r => toDeleteIds.push(r.Id));
     }
 
+    if (preserveCollected && hasPaymentRecord(giu)) continue;
     toUpsert.push({
       ...giu,
       DueDate: moi.DueDate,

@@ -12,6 +12,7 @@ import {
 
 export interface KunnRepaymentSectionProps {
   form: Partial<LoanContract>;
+  parentLoanMethod?: string | null;
   setForm: React.Dispatch<React.SetStateAction<Partial<LoanContract>>>;
   graceOptions: number[];
   monthlyPrincipal: string;
@@ -21,23 +22,27 @@ export interface KunnRepaymentSectionProps {
 
 export const KunnRepaymentSection: React.FC<KunnRepaymentSectionProps> = ({
   form,
+  parentLoanMethod,
   setForm,
   graceOptions,
   monthlyPrincipal,
   setMonthlyPrincipal,
   suggestedMonthlyPrincipal,
-}) => (
+}) => {
+  const loanMethod = parentLoanMethod ?? form.LoanMethod;
+  const principalLocked = isPrincipalRepaymentLocked(loanMethod);
+  return (
   <div className={`rounded-md p-4 space-y-3 border ${UI.sectionBoxBg}`}>
     <div className="text-[11px] font-bold text-pos uppercase tracking-wider">
-      PHƯƠNG THỨC TRẢ NỢ {isRevolvingCredit(form.LoanMethod) ? '' : '& ÂN HẠN'}
+      PHƯƠNG THỨC TRẢ NỢ {isRevolvingCredit(loanMethod) ? '' : '& ÂN HẠN'}
     </div>
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div>
         <label className={`block mb-1 ${UI.labelStyle}`}>Cách thức trả gốc</label>
-        <select value={form.PrincipalRepaymentMethod || 'Gốc trả cuối kỳ'}
-          disabled={isPrincipalRepaymentLocked(form.LoanMethod)}
+        <select value={principalLocked ? 'Gốc trả cuối kỳ' : form.PrincipalRepaymentMethod || 'Gốc trả cuối kỳ'}
+          disabled={principalLocked}
           onChange={e => setForm(f => ({ ...f, PrincipalRepaymentMethod: e.target.value }))}
-          className={`w-full rounded-md p-2.5 text-xs font-semibold ${UI.inputStyle} ${isPrincipalRepaymentLocked(form.LoanMethod) ? 'opacity-80 cursor-not-allowed bg-panel-muted font-bold text-accent' : ''}`}>
+          className={`w-full rounded-md p-2.5 text-xs font-semibold ${UI.inputStyle} ${principalLocked ? 'opacity-80 cursor-not-allowed bg-panel-muted font-bold text-accent' : ''}`}>
           {PRINCIPAL_REPAY_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
         </select>
       </div>
@@ -52,7 +57,7 @@ export const KunnRepaymentSection: React.FC<KunnRepaymentSectionProps> = ({
       </div>
     </div>
 
-    {!isBulletPrincipal(form) && (
+    {!principalLocked && !isBulletPrincipal(form) && (
       <div className="pt-1 border-t border-line">
         <label className={`block mb-1 ${UI.labelStyle}`}>Gốc mỗi kỳ theo GNN</label>
         <input type="text" value={monthlyPrincipal}
@@ -90,4 +95,5 @@ export const KunnRepaymentSection: React.FC<KunnRepaymentSectionProps> = ({
     )}
   </div>
 
-);
+  );
+};

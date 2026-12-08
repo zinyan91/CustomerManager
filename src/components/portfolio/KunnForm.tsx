@@ -126,6 +126,7 @@ export const KunnForm: React.FC<KunnFormProps> = ({
         />
         <KunnRepaymentSection
           form={form}
+          parentLoanMethod={formCreditContract?.LoanMethod}
           setForm={setForm}
           graceOptions={graceOptions}
           monthlyPrincipal={amount.formMonthlyPrincipal}

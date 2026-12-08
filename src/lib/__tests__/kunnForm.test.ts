@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { blankFormFields, buildKunnPayload, checkLoanAmount } from '../kunnForm';
 import type { CreditContract } from '../../types';
+import { generateSchedule, isBulletPrincipal } from '../loanMath';
 
 const hdtdCha: CreditContract[] = [
   {
@@ -35,6 +36,22 @@ const dungPayload = (over: {
 };
 
 describe('buildKunnPayload — ngày hiệu lực HĐTD', () => {
+  it('KUNN hạn mức mới chỉ có gốc kỳ cuối, giữ đủ tổng gốc giải ngân', () => {
+    const fields = blankFormFields(6);
+    fields.contract = { ...fields.contract, CreditContractId: 7, LoanMethod: 'Cho vay từng lần', PrincipalRepaymentMethod: 'Trả đều hàng tháng' };
+    fields.loanAmount = '120.000.000';
+    fields.monthlyPrincipal = '40.000.000';
+    const payload = buildKunnPayload({
+      fields, customerId: 6, contractNumber: 'GNN-01', prefPercent: 8.5,
+      basePercent: 0, marginPercent: 0, activeRatePercent: 8.5,
+      creditContracts: [{ ...hdtdCha[0], LoanMethod: 'Hạn mức tín dụng' }],
+    });
+    expect(payload.PrincipalRepaymentMethod).toBe('Gốc trả cuối kỳ');
+    expect(payload.MonthlyPrincipalAmount).toBeNull();
+    const rows = generateSchedule(1, payload.LoanAmount!, 0.085, '2026-10-01', 3, isBulletPrincipal(payload));
+    expect(rows.map(row => row.PrincipalAmount)).toEqual([0, 0, 120_000_000]);
+    expect(rows.reduce((sum, row) => sum + (row.PrincipalAmount ?? 0), 0)).toBe(payload.LoanAmount);
+  });
   it('lấy ngày từ HĐTD cha, không lấy số form tự tính', () => {
     const p = dungPayload({
       CreditContractId: 7,

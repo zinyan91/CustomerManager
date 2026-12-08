@@ -30,10 +30,11 @@ import { useMultiSettlement } from './useMultiSettlement';
 import { useCustomerPortfolio } from './useCustomerPortfolio';
 import {
   blankFormFields, buildKunnPayload, checkLoanAmount, checkMonthlyPrincipal, contractToFormFields,
-  nextKunnNumberFor, type KunnFormFields,
+  kunnScheduleInputs, nextKunnNumberFor, type KunnFormFields,
 } from '../lib/kunnForm';
 import type { MasterHdtdGroup } from '../components/portfolio/MasterHdtdFilterTabs';
 import { contractsForHdtd, masterHdtdFilterKey } from '../lib/portfolioFilters';
+import { isPrincipalRepaymentLocked } from '../lib/kunnFormRules';
 
 export function useLoanPortfolioController() {
   const selectedCustomerId = useSelectedCustomerId();
@@ -545,6 +546,11 @@ export function useLoanPortfolioController() {
       }
 
       const matchedCc = formCreditContract;
+      const existingContract = forceInsert ? null : selectedContract;
+      const principalLocked = isPrincipalRepaymentLocked(matchedCc?.LoanMethod ?? form.LoanMethod);
+      const repaymentContract = principalLocked && existingContract
+        ? { ...form, PrincipalRepaymentMethod: existingContract.PrincipalRepaymentMethod }
+        : form;
       const unsecured = matchedCc?.IsUnsecured === true;
       const collateralIds = unsecured
         ? selectedContract && !forceInsert && isKunnSettled(selectedContract) ? parseCollateralIds(selectedContract) : []
@@ -572,7 +578,7 @@ export function useLoanPortfolioController() {
         loanAmount,
         totalPeriods: formTotalPeriods,
         graceMonths: form.PrincipalGracePeriodMonths ?? 0,
-        isBullet: isBulletPrincipal(form),
+        isBullet: principalLocked || isBulletPrincipal(form),
       });
 
       if (!principalCheck.ok) {
@@ -584,7 +590,7 @@ export function useLoanPortfolioController() {
       const fields: KunnFormFields = {
         hdtdNumber: formHdtdNumber,
         kunnNumber: effectiveContractNumber,
-        contract: form,
+        contract: { ...repaymentContract, Id: existingContract?.Id, CreditContractId: matchedCc?.Id ?? form.CreditContractId },
         creditLimit: formCreditLimit,
         creditLimitCode: formCreditLimitCode,
         creditLimitAmount: formCreditLimitAmount,
@@ -617,56 +623,52 @@ export function useLoanPortfolioController() {
         payload.CreditContractId = matchedCc.Id;
       }
 
-      if (selectedContract && !forceInsert) {
-        payload.Id = selectedContract.Id;
+      if (principalLocked && existingContract) {
+        payload.MonthlyPrincipalAmount = existingContract.MonthlyPrincipalAmount;
       }
 
       const savedContract = await saveContractAPI(payload);
 
-      const periods = parseKunnTenorMonths(savedContract.KunnTenor) || savedContract.LoanTenorMonths || 12;
-      const rawGen = generateSchedule(
-        savedContract.Id,
-        savedContract.LoanAmount || 0,
-        savedContract.InterestRate || 0,
-        savedContract.RepaymentStartDate || savedContract.DisbursementDate || todayIso(),
-        periods,
-        isBulletPrincipal(savedContract),
-        savedContract.DisbursementDate || undefined,
-        savedContract.MonthlyPrincipalAmount || undefined,
-        savedContract.PrincipalGracePeriodMonths || 0,
-        0, 0, 'reduce_monthly', undefined, undefined,
-        maturityDateOf(savedContract)
-      );
-
-      const rowsMoi = scheduleRowsForContract(rawGen, savedContract.Id);
-      const lichHienCo = await fetchRepaymentSchedulesAPI(savedContract.Id);
-      const doiChieu = reconcileScheduleRows(lichHienCo, rowsMoi);
-
-      if (doiChieu.ambiguousPeriods.length > 0) {
-        throw new Error(
-          `Lịch trả nợ đang có kỳ trùng nhau (kỳ ${doiChieu.ambiguousPeriods.join(', ')}). `
-          + 'Dọn các kỳ trùng trước khi lưu, hệ thống không tự chọn bản nào là đúng.'
+      const plan = kunnScheduleInputs(savedContract);
+      const keepExistingSchedule = principalLocked && existingContract &&
+        JSON.stringify(kunnScheduleInputs(existingContract)) === JSON.stringify(plan);
+      if (!keepExistingSchedule) {
+        const rawGen = generateSchedule(
+          savedContract.Id, plan.loanAmount, plan.rate, plan.firstPayment || todayIso(),
+          plan.periods, plan.bullet, plan.disbursement, plan.monthlyPrincipal, plan.grace,
+          0, 0, 'reduce_monthly', undefined, undefined, plan.maturity
         );
-      }
-      if (doiChieu.blockedPaidPeriods.length > 0) {
-        throw new Error(
-          `Rút ngắn kỳ hạn sẽ bỏ kỳ ${doiChieu.blockedPaidPeriods.join(', ')} vốn đã ghi nhận thu tiền. `
-          + 'Xử lý các kỳ đó trước, hệ thống không tự xoá lịch sử thu.'
-        );
-      }
 
-      await bulkSaveRepaymentSchedulesAPI(doiChieu.toUpsert);
-      await deleteRepaymentSchedulesByIdsAPI(doiChieu.toDeleteIds);
-      const genSchedules = await fetchRepaymentSchedulesAPI(savedContract.Id);
+        const rowsMoi = scheduleRowsForContract(rawGen, savedContract.Id);
+        const lichHienCo = await fetchRepaymentSchedulesAPI(savedContract.Id);
+        const doiChieu = reconcileScheduleRows(lichHienCo, rowsMoi);
 
-      const autoDebt = getAutoDebtGroupInfo(genSchedules, todayIso());
-      if (savedContract.DebtGroup !== autoDebt.debtGroup) {
-        savedContract.DebtGroup = autoDebt.debtGroup;
-        await saveContractAPI(savedContract);
+        if (doiChieu.ambiguousPeriods.length > 0) {
+          throw new Error(
+            `Lịch trả nợ đang có kỳ trùng nhau (kỳ ${doiChieu.ambiguousPeriods.join(', ')}). `
+            + 'Dọn các kỳ trùng trước khi lưu, hệ thống không tự chọn bản nào là đúng.'
+          );
+        }
+        if (doiChieu.blockedPaidPeriods.length > 0) {
+          throw new Error(
+            `Rút ngắn kỳ hạn sẽ bỏ kỳ ${doiChieu.blockedPaidPeriods.join(', ')} vốn đã ghi nhận thu tiền. `
+            + 'Xử lý các kỳ đó trước, hệ thống không tự xoá lịch sử thu.'
+          );
+        }
+
+        await bulkSaveRepaymentSchedulesAPI(doiChieu.toUpsert);
+        await deleteRepaymentSchedulesByIdsAPI(doiChieu.toDeleteIds);
+        const genSchedules = await fetchRepaymentSchedulesAPI(savedContract.Id);
+
+        const autoDebt = getAutoDebtGroupInfo(genSchedules, todayIso());
+        if (savedContract.DebtGroup !== autoDebt.debtGroup) {
+          savedContract.DebtGroup = autoDebt.debtGroup;
+          await saveContractAPI(savedContract);
+        }
+
+        setSchedules(genSchedules);
+        setAllSchedulesMap(prev => ({ ...prev, [savedContract.Id]: genSchedules }));
       }
-
-      setSchedules(genSchedules);
-      setAllSchedulesMap(prev => ({ ...prev, [savedContract.Id]: genSchedules }));
 
       setContracts(prev => {
         const idx = prev.findIndex(c => c.Id === savedContract.Id);

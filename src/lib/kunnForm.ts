@@ -2,7 +2,8 @@ import type { CreditContract, LoanContract, RateAdjustmentHistoryItem } from '..
 import { getContractRateHistory, getMasterHdtdNumber, parseMoneyInput, formatMoneyInput, formatMoneyWith, stripLegacyNoteBlobs } from './utils';
 import { buildRateFields, resolveRateModeOf } from './rateResolution';
 import { resolveMasterHdtdNumber, hdtdEffectiveDatesOf } from './creditContract';
-import { isBulletPrincipal, roundPrincipalCore } from './loanMath';
+import { isBulletPrincipal, maturityDateOf, parseKunnTenorMonths, roundPrincipalCore } from './loanMath';
+import { isPrincipalRepaymentLocked } from './kunnFormRules';
 
 export const LOAN_METHODS = [
   'Hạn mức tín dụng',
@@ -143,6 +144,20 @@ export function nextKunnNumberFor(hdtdNumber: string, contracts: LoanContract[])
   return `${hdtd}/GNN-${(existingCount + 1).toString().padStart(2, '0')}`;
 }
 
+export function kunnScheduleInputs(contract: LoanContract) {
+  return {
+    loanAmount: contract.LoanAmount || 0,
+    rate: contract.InterestRate || 0,
+    disbursement: contract.DisbursementDate || undefined,
+    firstPayment: contract.RepaymentStartDate || contract.DisbursementDate || '',
+    periods: parseKunnTenorMonths(contract.KunnTenor) || contract.LoanTenorMonths || 12,
+    bullet: isBulletPrincipal(contract),
+    monthlyPrincipal: contract.MonthlyPrincipalAmount || undefined,
+    grace: contract.PrincipalGracePeriodMonths || 0,
+    maturity: maturityDateOf(contract),
+  };
+}
+
 function cleanDate(d?: string | null): string | null {
   return (d && /^\d{4}-\d{2}-\d{2}$/.test(d.trim())) ? d.trim() : null;
 }
@@ -219,7 +234,7 @@ export interface KunnPayloadInput {
   basePercent: number;
   marginPercent: number;
   activeRatePercent: number;
-  creditContracts?: Pick<CreditContract, 'Id' | 'ContractStartDate' | 'ContractEndDate'>[];
+  creditContracts?: Pick<CreditContract, 'Id' | 'ContractStartDate' | 'ContractEndDate' | 'LoanMethod'>[];
 }
 
 export function buildKunnPayload({
@@ -227,6 +242,9 @@ export function buildKunnPayload({
   prefPercent, basePercent, marginPercent, activeRatePercent,
   creditContracts,
 }: KunnPayloadInput): Partial<LoanContract> {
+  const parent = creditContracts?.find(cc => cc.Id === fields.contract.CreditContractId);
+  const lockNewPrincipal = fields.contract.Id == null &&
+    isPrincipalRepaymentLocked(parent?.LoanMethod ?? fields.contract.LoanMethod);
   const hanHdtd = hdtdEffectiveDatesOf(
     { CreditContractId: fields.contract.CreditContractId ?? null },
     creditContracts || []
@@ -250,6 +268,7 @@ export function buildKunnPayload({
 
   return {
     ...fields.contract,
+    ...(lockNewPrincipal ? { LoanMethod: parent?.LoanMethod ?? fields.contract.LoanMethod, PrincipalRepaymentMethod: 'Gốc trả cuối kỳ' } : {}),
     CustomerId: customerId,
     ContractNumber: contractNumber,
 
@@ -268,7 +287,7 @@ export function buildKunnPayload({
     LoanAmount: loanAmount,
     CurrentBalance: currentBalance,
 
-    MonthlyPrincipalAmount: isBulletPrincipal(fields.contract)
+    MonthlyPrincipalAmount: lockNewPrincipal || isBulletPrincipal(fields.contract)
       ? null
       : (parseMoneyInput(fields.monthlyPrincipal) || null),
 

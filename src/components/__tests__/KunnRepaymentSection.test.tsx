@@ -26,6 +26,12 @@ const dung = (over: {
   );
 
 describe('KunnRepaymentSection — ô gốc mỗi kỳ', () => {
+  it('khóa gốc cuối kỳ cho hạn mức dù phương thức lưu cũ là trả đều', () => {
+    dung({ form: { LoanMethod: 'Hạn mức tín dụng' } });
+    const principal = screen.getByDisplayValue('Gốc trả cuối kỳ') as HTMLSelectElement;
+    expect(principal.disabled).toBe(true);
+    expect(screen.queryByText('Gốc mỗi kỳ theo GNN')).toBeNull();
+  });
   it('hiện ô với gốc trả đều', () => {
     dung();
     expect(screen.getByText('Gốc mỗi kỳ theo GNN')).toBeTruthy();

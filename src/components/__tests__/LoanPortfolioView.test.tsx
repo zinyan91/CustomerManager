@@ -130,6 +130,27 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     expect(await screen.findByText('Không có TSBĐ theo HĐTD')).toBeTruthy();
     expect(screen.queryByText('HĐTD chưa gán TSBĐ. Gán ở tab Hợp Đồng Tín Dụng.')).toBeNull();
   });
+  it('lưu thông tin KUNN hạn mức cũ mà không đổi cách trả gốc hoặc ghi lại lịch', async () => {
+    const api = await import('../../lib/api');
+    const loan = {
+      ...danhSachKunn[0], CollateralId: 27,
+      PrincipalRepaymentMethod: 'Trả đều hàng tháng', MonthlyPrincipalAmount: 100_000_000,
+    };
+    vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
+    vi.mocked(api.saveContractAPI).mockClear().mockResolvedValueOnce(loan);
+    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
+    vi.mocked(api.deleteRepaymentSchedulesByIdsAPI).mockClear();
+    dungLen(1);
+    fireEvent.click(await screen.findByText(loan.ContractNumber!));
+    expect((await screen.findByDisplayValue('Gốc trả cuối kỳ') as HTMLSelectElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
+    expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
+    expect(api.saveContractAPI).toHaveBeenCalledWith(expect.objectContaining({
+      PrincipalRepaymentMethod: loan.PrincipalRepaymentMethod, MonthlyPrincipalAmount: loan.MonthlyPrincipalAmount,
+    }));
+    expect(api.bulkSaveRepaymentSchedulesAPI).not.toHaveBeenCalled();
+    expect(api.deleteRepaymentSchedulesByIdsAPI).not.toHaveBeenCalled();
+  });
   it.each([10, null])('hiện TSBĐ của HĐTD khi KUNN chưa có liên kết riêng (CreditContractId %s)', async creditContractId => {
     const api = await import('../../lib/api');
     const loan = { ...danhSachKunn[0], CreditContractId: creditContractId, CollateralIds: null, CollateralId: null };

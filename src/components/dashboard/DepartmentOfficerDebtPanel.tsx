@@ -1,6 +1,7 @@
 import { RefreshCw } from 'lucide-react';
 import type { DepartmentOfficerDebt } from '../../lib/dashboard/departmentMetrics';
 import { PANEL } from '../../lib/uiClasses';
+import { DebtReportMetadata } from './DebtReportMetadata';
 import { Button } from '../ui/Button';
 import { EmptyState, ErrorState, LoadingState } from '../ui/FeedbackStates';
 
@@ -15,17 +16,21 @@ const columns = [
 
 interface Props {
   data: DepartmentOfficerDebt | null;
+  period?: string;
   loading: boolean;
   error: string;
   onReload: () => void;
   formatMoney: (amount: number) => string;
 }
 
-export function DepartmentOfficerDebtPanel({ data, loading, error, onReload, formatMoney }: Props) {
+export function DepartmentOfficerDebtPanel({ data, period, loading, error, onReload, formatMoney }: Props) {
   return (
     <section aria-labelledby="department-officer-debt" className={`${PANEL} min-w-0 overflow-hidden`}>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-        <h2 id="department-officer-debt" className="text-sm font-semibold">Quy mô dư nợ theo nhân sự</h2>
+        <div className="space-y-1">
+          <h2 id="department-officer-debt" className="text-sm font-semibold">Quy mô dư nợ theo nhân sự</h2>
+          <DebtReportMetadata period={period} />
+        </div>
         <Button size="sm" variant="secondary" onClick={onReload} disabled={loading}
           leftIcon={<RefreshCw size={14} aria-hidden="true" />}>Làm mới</Button>
       </header>

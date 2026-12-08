@@ -9,6 +9,7 @@ import { useBusinessResultSheet, type BusinessResultController } from '../../hoo
 import { BusinessResultWorkspace } from '../reports/BusinessResultWorkspace';
 import { DashboardDisbursementConsole } from './DashboardDisbursementConsole';
 import { BusinessResultChart } from './BusinessResultChart';
+import { DebtReportMetadata } from './DebtReportMetadata';
 import { BusinessResultGapChart } from './BusinessResultGapChart';
 
 interface Props {
@@ -109,7 +110,10 @@ export function DashboardLeaderReports({ reports, loading, onReload, structure, 
       {!department && reports?.debt.error && <p role="alert" className="text-xs text-neg">Báo cáo nợ: {reports.debt.error}</p>}
 
       <ReportPanel title="Thu nợ giải ngân" period={!department && disb ? periodLabel(disb.period) : null} tab="disbursement" block={reports?.disbursement} loading={loading} empty="Chưa nạp kỳ thu nợ giải ngân nào." showReportLink={showReportLink}>
-        {d => <DashboardDisbursementConsole data={d} officers={reports?.officers ?? {}} namesOnly={department} />}
+        {d => <>
+          {department && <div className="px-4 pt-3"><DebtReportMetadata period={d.period} /></div>}
+          <DashboardDisbursementConsole data={d} officers={reports?.officers ?? {}} namesOnly={department} />
+        </>}
       </ReportPanel>
 
       {!department && <LeaderBusinessResultPanel showReportLink={showReportLink} />}

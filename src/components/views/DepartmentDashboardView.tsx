@@ -20,6 +20,7 @@ export function DepartmentDashboardView() {
   const data = useDepartmentDashboard(leader.reports);
   const businessResult = useBusinessResultSheet();
   const modules = useOptionalModules();
+  const disbursement = leader.reports?.disbursement.data;
   const reportPath = reportCenterTabPath('debt');
   const showReportLink = modules ? canOpenPath(modules.allowed, reportPath, modules.disabledFeatures) : true;
   const reload = () => {
@@ -36,13 +37,17 @@ export function DepartmentDashboardView() {
       } />
       <div className="grid min-w-0 gap-4 px-4 py-4">
         <DashboardBusinessResultPanel ctrl={businessResult} chart showReportLink={showReportLink} />
-        <DepartmentOfficerDebtPanel data={data.officerDebt} loading={data.loading || leader.loading}
+        <DepartmentAlertPanels showReportLink={showReportLink} />
+        <DepartmentOfficerDebtPanel data={data.officerDebt} period={data.debt?.period} loading={data.loading || leader.loading}
           error={data.error || leader.reports?.disbursement.error || ''} onReload={reload}
           formatMoney={money.format} />
         <DashboardPortfolioStructure cardBg="bg-panel" formatMoney={money.format}
-          department={{ depositBalance: depositBalanceFromKqkd(businessResult.savedSheet) }}
-          {...portfolioFromReports(data.debt, leader.reports?.disbursement.data)} />
-        <DepartmentAlertPanels showReportLink={showReportLink} />
+          department={{
+            depositBalance: depositBalanceFromKqkd(businessResult.savedSheet),
+            methodPeriod: disbursement?.period,
+            groupPeriod: data.debt?.period,
+          }}
+          {...portfolioFromReports(data.debt, disbursement)} />
         <DashboardLeaderReports department showReportLink={showReportLink}
           reports={leader.reports} loading={leader.loading} onReload={leader.reload} />
       </div>

@@ -4,7 +4,7 @@ import { fetchAllSavingsBooksAPI } from '../lib/api';
 import { fetchDepositReportAccounts, type DepositReportAccount } from '../lib/api/depositReportAccountsApi';
 import { combineSavingsPortfolio } from '../lib/savingsPortfolio';
 
-export function useSavingsPortfolio() {
+export function useSavingsPortfolio(assignedIds: number[]) {
   const [books, setBooks] = useState<SavingsBook[]>([]);
   const [accounts, setAccounts] = useState<DepositReportAccount[]>([]);
   const [period, setPeriod] = useState<string | null>(null);
@@ -17,7 +17,7 @@ export function useSavingsPortfolio() {
     let canceled = false;
     setLoading(true);
     setError(null);
-    void Promise.all([fetchAllSavingsBooksAPI(), fetchDepositReportAccounts()]).then(([saved, report]) => {
+    void Promise.all([fetchAllSavingsBooksAPI(undefined, assignedIds), fetchDepositReportAccounts(undefined, assignedIds)]).then(([saved, report]) => {
       if (canceled) return;
       setBooks(saved);
       setAccounts(report?.accounts ?? []);
@@ -28,7 +28,7 @@ export function useSavingsPortfolio() {
       if (!canceled) setLoading(false);
     });
     return () => { canceled = true; };
-  }, [revision]);
+  }, [revision, assignedIds]);
 
   const rows = useMemo(() => combineSavingsPortfolio(books, accounts), [accounts, books]);
   return { rows, period, error, loading, reload };

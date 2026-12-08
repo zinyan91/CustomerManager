@@ -9,7 +9,7 @@ interface Props {
   row: BookRow;
   onGoToLoan: (loanId: number) => void;
   onEdit: () => void;
-  onNewLoan: () => void;
+  onNewLoan?: () => void;
 }
 
 export function SavingsBookDetail({ row, onGoToLoan, onEdit, onNewLoan }: Props) {
@@ -61,7 +61,7 @@ export function SavingsBookDetail({ row, onGoToLoan, onEdit, onNewLoan }: Props)
       {!b.IsClosed && (
         <div className="mt-4 flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={onEdit}>Sửa thông tin sổ</Button>
-          <Button size="sm" onClick={onNewLoan}>Vay cầm cố trên sổ này</Button>
+          {onNewLoan && <Button size="sm" onClick={onNewLoan}>Vay cầm cố trên sổ này</Button>}
         </div>
       )}
       {pledged && !b.IsClosed && <WarningNote>Sổ đang cầm cố: tất toán qua thao tác Trả nợ của khoản vay để cấn trừ.</WarningNote>}

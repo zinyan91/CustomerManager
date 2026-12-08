@@ -9,6 +9,7 @@ import { useCurrentDate } from './useCurrentDate';
 import { useCustomerNavigate, useSelectedCustomerId } from './useSelectedCustomerId';
 import { useSavingsPledgeData, type RepaymentRequest } from './useSavingsPledgeData';
 import { useSavingsPortfolio } from './useSavingsPortfolio';
+import { useAssignedDepositCustomers } from './useAssignedDepositCustomers';
 
 export type SavingsPledgeTab = 'savings' | 'loans';
 type Notice = { type: 'success' | 'error'; message: string } | null;
@@ -28,18 +29,23 @@ export function useSavingsPledgeController() {
   const setSelectedCustomerId = useCustomerNavigate();
   const today = useCurrentDate();
   const data = useSavingsPledgeData(selectedCustomerId);
-  const portfolio = useSavingsPortfolio();
   const { bundle } = data;
 
   const directory = useCustomerProductDirectory('deposit');
-  const customers = directory.customers;
+  const deposit = useAssignedDepositCustomers(directory.customers);
+  const portfolio = useSavingsPortfolio(deposit.assignedIds);
   const [notification, setNotification] = useState<Notice>(null);
   const [tab, setTab] = useState<SavingsPledgeTab>('savings');
   const [selectedBookId, setSelectedBookId] = useState<number | null>(null);
   const [selectedLoanId, setSelectedLoanId] = useState<number | null>(null);
   const [formKey, setFormKey] = useState(0);
 
-  const customer = useMemo(() => customers.find((c) => c.Id === selectedCustomerId) ?? null, [customers, selectedCustomerId]);
+  const pledgeCustomer = directory.customers.find(c => c.Id === selectedCustomerId) ?? null;
+  const assignedOnly = selectedCustomerId !== null && deposit.assignedOnly.has(selectedCustomerId);
+  const customer = pledgeCustomer ?? (selectedCustomerId === null ? null : deposit.assignedOnly.get(selectedCustomerId) ?? null);
+  const portfolioRows = assignedOnly
+    ? portfolio.rows.filter(row => row.customerId === selectedCustomerId)
+    : portfolio.rows;
 
   const bookRows = useMemo(() => buildBookRows(bundle, today), [bundle, today]);
   const loanRows = useMemo(() => buildLoanRows(bundle, today), [bundle, today]);
@@ -168,10 +174,14 @@ export function useSavingsPledgeController() {
     selectedCustomerId,
     setSelectedCustomerId,
     directory,
+    deposit,
     customer,
+    pledgeCustomer,
+    assignedOnly,
     today,
     bundle,
     portfolio,
+    portfolioRows,
     tab,
     setTab,
     bookRows,

@@ -16,6 +16,7 @@ vi.mock('../useSelectedCustomerId', () => ({
 }));
 vi.mock('../useCurrentDate', () => ({ useCurrentDate: () => '2026-10-27' }));
 vi.mock('../../lib/api/depositReportAccountsApi', () => ({ fetchDepositReportAccounts: async () => null }));
+vi.mock('../../lib/api/depositManagementApi', () => ({ fetchAssignedDepositCustomers: async () => [] }));
 vi.mock('../../lib/api', () => ({
   fetchCustomersAPI: async () => [{ Id: 1, FullName: 'Trần Thị Minh Hạnh' }],
   fetchSavingsBooksByCustomerAPI: m.books,

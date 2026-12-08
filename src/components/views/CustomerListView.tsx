@@ -13,7 +13,7 @@ import { CustomerProgressCell } from '../customers/CustomerProgressCell';
 import { useCustomerProgress } from '../../hooks/useCustomerProgress';
 import { useCustomerListController, type CustomerPortfolioTab } from '../../hooks/useCustomerListController';
 import { CustomerDrawerForm } from '../customer/CustomerDrawerForm';
-import { customerProfilePath } from '../../lib/customerRoutes';
+import { customerPath, customerProfilePath } from '../../lib/customerRoutes';
 import { useSelectedCustomerId } from '../../hooks/useSelectedCustomerId';
 import { ROUTE_OF } from '../../lib/routes';
 import { useUserScope } from '../../context/UserScopeContext';
@@ -44,6 +44,7 @@ export const CustomerListView: React.FC = () => {
     portfolioTab,
     setPortfolioTab,
     depositStaff,
+    depositOnly,
     managerCode,
     managerCodes,
     setManagerCode,
@@ -80,6 +81,10 @@ export const CustomerListView: React.FC = () => {
   const { progress: progressMap, error: progressError } = useCustomerProgress(customerIds);
 
   const navigate = useNavigate();
+  const openCustomer = (customer: Customer) => {
+    if (depositOnly.has(customer.Id)) navigate(customerPath('savings-pledge', customer.Id));
+    else openDrawerForEdit(customer);
+  };
   const profileCustomerId = useSelectedCustomerId();
   const [profileAppliedFor, setProfileAppliedFor] = useState<number | null>(null);
 
@@ -288,7 +293,7 @@ export const CustomerListView: React.FC = () => {
             <DataTable
               rows={visibleCustomers}
               rowKey={c => c.Id}
-              onRowClick={openDrawerForEdit}
+              onRowClick={openCustomer}
               isSelected={c => selectedCustomer?.Id === c.Id}
               emptyText={statusFilter === 'archived'
                 ? 'Chưa có hồ sơ nào được lưu trữ.'
@@ -301,15 +306,15 @@ export const CustomerListView: React.FC = () => {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      navigate(customerProfilePath(c.Id));
+                      navigate(depositOnly.has(c.Id) ? customerPath('savings-pledge', c.Id) : customerProfilePath(c.Id));
                     }}
                     className="border border-line/80 bg-panel-muted/80 hover:bg-accent hover:text-accent-ink hover:border-accent text-ink px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center space-x-1 transition-all shadow-2xs cursor-pointer"
                   >
                     <Edit3 className="w-3 h-3" />
-                    <span>{canEdit ? 'Sửa' : 'Xem hồ sơ'}</span>
+                    <span>{depositOnly.has(c.Id) ? 'Xem tiền gửi' : canEdit ? 'Sửa' : 'Xem hồ sơ'}</span>
                   </button>
 
-                  {canEdit && <button
+                  {canEdit && !depositOnly.has(c.Id) && <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();

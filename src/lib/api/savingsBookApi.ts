@@ -1,7 +1,7 @@
 import { supabase } from '../supabase';
 import type { SavingsBook } from '../../types';
 import { savingsMaturityDate } from '../savingsBook';
-import { applyOwnerScope, customerEmbed, type OwnerScope } from '../ownerScope';
+import { applyOwnerScope, customerEmbed, fetchByCustomerScope, type OwnerScope } from '../ownerScope';
 import { getActiveOwnerScope } from '../ownerScopeStore';
 import { allPages } from './paging';
 
@@ -26,12 +26,19 @@ export async function fetchSavingsBooksByCustomerAPI(customerId: number): Promis
   return (data || []) as SavingsBook[];
 }
 
-export async function fetchAllSavingsBooksAPI(scope: OwnerScope = getActiveOwnerScope()): Promise<SavingsBook[]> {
-  return allPages<SavingsBook>((from, to) => applyOwnerScope(
+export async function fetchAllSavingsBooksAPI(scope: OwnerScope = getActiveOwnerScope(), assignedIds: number[] = []): Promise<SavingsBook[]> {
+  const owned = allPages<SavingsBook>((from, to) => applyOwnerScope(
     supabase.from('SavingsBooks').select(`*, ${customerEmbed(scope)}` as '*'),
     scope,
     'customer.OwnerId'
   ).order('Id').range(from, to));
+  if (scope.kind === 'all' || !assignedIds.length) return owned;
+  const [regular, assigned] = await Promise.all([
+    owned,
+    fetchByCustomerScope(assignedIds, ids => allPages<SavingsBook>((from, to) =>
+      supabase.from('SavingsBooks').select('*').in('CustomerId', ids ?? []).order('Id').range(from, to))),
+  ]);
+  return [...new Map([...assigned, ...regular].map(row => [row.Id, row])).values()];
 }
 
 export async function saveSavingsBookAPI(book: Partial<SavingsBook>): Promise<SavingsBook> {

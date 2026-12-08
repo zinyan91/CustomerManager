@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router';
 
 const mockDownload = vi.fn();
 const savedCustomer = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/api/depositManagementApi', () => ({ fetchAssignedDepositCustomers: async () => [] }));
 
 vi.mock('../../context/UserScopeContext', async importOriginal => {
   const original = await importOriginal<typeof import('../../context/UserScopeContext')>();

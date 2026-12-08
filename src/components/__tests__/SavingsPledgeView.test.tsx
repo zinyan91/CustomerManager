@@ -4,7 +4,7 @@ import { cleanup, render, screen, waitFor, within, fireEvent } from '@testing-li
 import { SAMPLE } from '../../lib/__tests__/fixtures/savingsPledgeSample';
 import * as XLSX from 'xlsx';
 
-const m = vi.hoisted(() => ({ customerId: 1 as number | null, books: vi.fn(), loans: vi.fn(), record: vi.fn(), deposits: vi.fn() }));
+const m = vi.hoisted(() => ({ customerId: 1 as number | null, books: vi.fn(), loans: vi.fn(), record: vi.fn(), deposits: vi.fn(), assigned: vi.fn() }));
 const download = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/xlsExport', () => ({ downloadBytes: download }));
 vi.mock('../../lib/api/loanOfficerApi', () => ({ fetchLoanOfficersAPI: async () => ({ 123: 'Cán bộ A', 456: 'Cán bộ B' }) }));
@@ -13,6 +13,7 @@ vi.mock('../../lib/api/customerClassificationApi', () => ({
   fetchCustomerClassificationAPI: async () => new Map([[1, { HasDeposit: true }]]),
 }));
 vi.mock('../../lib/api/depositReportAccountsApi', () => ({ fetchDepositReportAccounts: m.deposits }));
+vi.mock('../../lib/api/depositManagementApi', () => ({ fetchAssignedDepositCustomers: m.assigned }));
 
 vi.mock('../../hooks/useSelectedCustomerId', () => ({
   useSelectedCustomerId: () => m.customerId,
@@ -43,6 +44,23 @@ beforeEach(() => {
   m.loans.mockReset().mockResolvedValue({ loans: SAMPLE.loans, links: SAMPLE.links, repayments: [] });
   m.record.mockReset().mockResolvedValue(1);
   m.deposits.mockReset().mockResolvedValue(null);
+  m.assigned.mockReset().mockResolvedValue([]);
+});
+
+it('mở tiền gửi được giao và ẩn thao tác tạo khoản vay cầm cố', async () => {
+  m.customerId = 3;
+  m.assigned.mockResolvedValue([{ Id: 3, CifKh: '333', FullName: 'Khách được giao', ManagerCif: '123' }]);
+  m.books.mockResolvedValue([]);
+  m.loans.mockResolvedValue({ loans: [], links: [], repayments: [] });
+  m.deposits.mockResolvedValue({ period: '2026-10-26', accounts: [
+    { CustomerId: 3, Account: 'TG333', CoreAccount: 'TG333', BalanceVnd: 500 },
+    { CustomerId: 2, Account: 'TG222', CoreAccount: 'TG222', BalanceVnd: 500 },
+  ] });
+  render(<SavingsPledgeView />);
+  expect(await screen.findByText('TG333')).toBeTruthy();
+  expect(screen.queryByText('TG222')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Thêm sổ tiết kiệm' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Tạo khoản vay cầm cố' })).toBeNull();
 });
 
 async function renderLoaded() {

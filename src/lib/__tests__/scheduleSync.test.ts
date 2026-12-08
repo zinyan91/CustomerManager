@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { scheduleRowsForContract, reconcileScheduleRows } from '../scheduleSync';
-import { redateKunnScheduleAfterCollection, reschedulePrincipalStartAfterCollection } from '../kunnScheduleEdit';
+import { redateKunnScheduleAfterCollection, reschedulePrincipalPlanAfterCollection } from '../kunnScheduleEdit';
 import { paidPrincipalOf } from '../loanMath';
 import { periodObligation } from '../scheduleView';
 import type { LoanContract, RepaymentSchedule } from '../../types';
@@ -29,18 +29,18 @@ describe('đổi ngày trả gốc riêng sau khi đã thu', () => {
 
   it('sửa kỳ đầu đã thu, giữ gốc thực thu và tổng gốc dự kiến', () => {
     const first = { ...schedule[0], IsPaid: true, PaymentDate: '2024-07-31', ActualPaidPrincipal: 10_000_000, ActualPaidInterest: 50_000 };
-    const rows = reschedulePrincipalStartAfterCollection([first, ...schedule.slice(1)], contract, amended)!;
+    const rows = reschedulePrincipalPlanAfterCollection([first, ...schedule.slice(1)], contract, amended)!;
     expect(rows[0]).toEqual({ ...first, PrincipalAmount: 0, TotalAmount: 50_000 });
     expect(periodObligation(rows[0], amended).principal).toEqual({ due: 0, paid: 10_000_000, unpaid: 0 });
     expect(rows[1]).toBe(schedule[1]);
     expect(rows[2]).toMatchObject({ DueDate: '2024-09-30', PrincipalAmount: 20_000_000 });
     expect(rows.reduce((sum, row) => sum + row.PrincipalAmount, 0)).toBe(contract.LoanAmount);
-    expect(reschedulePrincipalStartAfterCollection(rows, amended, amended)).toBeNull();
+    expect(reschedulePrincipalPlanAfterCollection(rows, amended, amended)).toBeNull();
   });
 
   it('lưu lại nghĩa vụ cũ đã thu theo cờ khi dữ liệu chưa có số thực thu chi tiết', () => {
     const first = { ...schedule[0], IsPaid: true, PaymentDate: '2024-07-31' };
-    const rows = reschedulePrincipalStartAfterCollection([first, ...schedule.slice(1)], amended, amended)!;
+    const rows = reschedulePrincipalPlanAfterCollection([first, ...schedule.slice(1)], amended, amended)!;
     expect(rows[0]).toMatchObject({ PrincipalAmount: 0, ActualPaidPrincipal: 10_000_000, ActualPaidInterest: 50_000 });
     expect(paidPrincipalOf(rows[0])).toBe(paidPrincipalOf(first));
   });
@@ -48,10 +48,28 @@ describe('đổi ngày trả gốc riêng sau khi đã thu', () => {
   it('đưa ngày trả gốc trở lại kỳ đầu mà lịch sử chỉ thu lãi vẫn có gốc thực thu bằng 0', () => {
     const first = { ...schedule[0], PrincipalAmount: 0, TotalAmount: 50_000, IsPaid: true, ActualPaidInterest: 50_000 };
     const final = { ...schedule[2], PrincipalAmount: 20_000_000, TotalAmount: 20_050_000 };
-    const rows = reschedulePrincipalStartAfterCollection([first, schedule[1], final], amended, contract)!;
+    const rows = reschedulePrincipalPlanAfterCollection([first, schedule[1], final], amended, contract)!;
     expect(rows[0]).toMatchObject({ PrincipalAmount: 10_000_000, TotalAmount: 10_050_000, ActualPaidInterest: 50_000 });
     expect(paidPrincipalOf(rows[0])).toBe(0);
     expect(rows[2].PrincipalAmount).toBe(10_000_000);
+  });
+
+  it.each([false, true])('sửa gốc phải trả lên 13.900.000 ở kỳ đã thu, có ngày trả gốc riêng: %s', explicitStart => {
+    const old = {
+      ...contract, LoanAmount: 41_670_000, MonthlyPrincipalAmount: 13_890_000,
+      PrincipalRepaymentStartDate: explicitStart ? '2024-07-31' : null,
+    };
+    const original = schedule.map(row => ({ ...row, PrincipalAmount: 13_890_000, TotalAmount: 13_940_000 }));
+    original[0] = { ...original[0], IsPaid: true, PaymentDate: '2024-07-31', ActualPaidPrincipal: 13_890_000, ActualPaidInterest: 50_000 };
+    original[1] = { ...original[1], IsPaid: true, PaymentDate: '2024-08-31' };
+    const next = { ...old, MonthlyPrincipalAmount: 13_900_000 };
+    const rows = reschedulePrincipalPlanAfterCollection(original, old, next)!;
+
+    expect(rows.map(row => row.PrincipalAmount)).toEqual([13_900_000, 13_900_000, 13_870_000]);
+    expect(rows.reduce((sum, row) => sum + row.PrincipalAmount, 0)).toBe(old.LoanAmount);
+    expect(rows[0]).toEqual({ ...original[0], PrincipalAmount: 13_900_000, TotalAmount: 13_950_000 });
+    expect(paidPrincipalOf(rows[1])).toBe(13_890_000);
+    expect(periodObligation(rows[0], next).principal).toEqual({ due: 13_900_000, paid: 13_890_000, unpaid: 10_000 });
   });
 });
 

@@ -52,7 +52,7 @@ vi.mock('../../lib/api', () => ({
   fetchCardContractsByCustomerAPI: vi.fn(async () => []),
   fetchRepaymentSchedulesAPI: vi.fn(async (): Promise<RepaymentSchedule[]> => []),
   saveContractAPI: vi.fn(),
-  saveKunnPrincipalStartAPI: vi.fn(),
+  saveKunnPrincipalPlanAPI: vi.fn(),
   deleteContractAPI: vi.fn(),
   bulkSaveRepaymentSchedulesAPI: vi.fn(),
   deleteRepaymentSchedulesByContractAPI: vi.fn(),
@@ -222,7 +222,7 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     }));
     vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([first, ...later]);
     vi.mocked(api.saveContractAPI).mockReset();
-    vi.mocked(api.saveKunnPrincipalStartAPI).mockClear();
+    vi.mocked(api.saveKunnPrincipalPlanAPI).mockClear();
     vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
     onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
     vi.mocked(api.saveContractAPI).mockImplementation(async payload => ({ ...loan, ...payload, Id: loan.Id }));
@@ -239,7 +239,8 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     const updated = expect.objectContaining({ ...first, PrincipalAmount: 0, TotalAmount: first.InterestAmount });
     if (collected) {
       expect(api.saveContractAPI).toHaveBeenCalledExactlyOnceWith(expect.not.objectContaining({ PrincipalRepaymentStartDate: '2026-06-09' }));
-      expect(api.saveKunnPrincipalStartAPI).toHaveBeenCalledExactlyOnceWith(loan.Id, null, '2026-06-09', expect.any(Number),
+      expect(api.saveKunnPrincipalPlanAPI).toHaveBeenCalledExactlyOnceWith(loan,
+        expect.objectContaining({ PrincipalRepaymentStartDate: '2026-06-09', DebtGroup: expect.any(Number) }),
         [first, ...later], [updated, ...later.slice(0, 3), expect.objectContaining({ ...later[3], PrincipalAmount: 200_000_000, TotalAmount: 200_130_137 })]);
       expect(api.bulkSaveRepaymentSchedulesAPI).not.toHaveBeenCalled();
     } else {
@@ -250,6 +251,38 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
         expect.objectContaining({ Id: first.Id, PrincipalAmount: 0, InterestAmount: 130_137 }),
       ]));
     }
+  });
+  it('lưu mức gốc trên GNN cùng lịch, giữ nguyên 13.890.000 đã thu', async () => {
+    const api = await import('../../lib/api');
+    const loan = {
+      ...danhSachKunn[0], CollateralId: 27, LoanMethod: 'Cho vay từng lần', LoanAmount: 69_450_000,
+      PrincipalRepaymentMethod: 'Trả đều hàng tháng', RepaymentStartDate: '2026-05-09',
+      PrincipalRepaymentStartDate: '2026-05-09', KunnDueDate: '2026-09-09', MonthlyPrincipalAmount: 13_890_000,
+    };
+    const schedules = ['2026-05-09', '2026-06-09', '2026-07-09', '2026-08-09', '2026-09-09'].map((DueDate, index) => ({
+      Id: 900 + index, ContractId: loan.Id, PeriodNumber: index + 1, DueDate,
+      PrincipalAmount: 13_890_000, InterestAmount: 130_137, TotalAmount: 14_020_137,
+      IsPaid: index === 0, ActualPaidPrincipal: index === 0 ? 13_890_000 : 0, ActualPaidInterest: index === 0 ? 130_137 : 0,
+    } as RepaymentSchedule));
+    vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
+    vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([{ ...hdtd, LoanMethod: loan.LoanMethod }]);
+    vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue(schedules);
+    vi.mocked(api.saveContractAPI).mockClear().mockImplementationOnce(async payload => ({ ...loan, ...payload, Id: loan.Id }));
+    vi.mocked(api.saveKunnPrincipalPlanAPI).mockClear();
+    onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
+
+    dungLen(1);
+    fireEvent.click(await screen.findByText(loan.ContractNumber!));
+    fireEvent.change(await screen.findByDisplayValue('13.890.000'), { target: { value: '13900000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
+
+    expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
+    expect(api.saveContractAPI).toHaveBeenCalledExactlyOnceWith(expect.not.objectContaining({ MonthlyPrincipalAmount: 13_900_000 }));
+    expect(api.saveKunnPrincipalPlanAPI).toHaveBeenCalledExactlyOnceWith(loan,
+      expect.objectContaining({ MonthlyPrincipalAmount: 13_900_000 }), schedules, expect.arrayContaining([
+        expect.objectContaining({ ...schedules[0], PrincipalAmount: 13_900_000, TotalAmount: 14_030_137 }),
+        expect.objectContaining({ ...schedules[4], PrincipalAmount: 13_850_000, TotalAmount: 13_980_137 }),
+      ]));
   });
   it('lưu thông tin KUNN hạn mức cũ mà không đổi cách trả gốc hoặc ghi lại lịch', async () => {
     const api = await import('../../lib/api');

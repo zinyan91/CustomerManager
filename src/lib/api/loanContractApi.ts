@@ -148,11 +148,9 @@ export async function fetchRepaymentSchedulesAPI(contractId: number): Promise<Re
   }
 }
 
-export async function saveKunnPrincipalStartAPI(
-  contractId: number,
-  previousStart: string | null,
-  nextStart: string | null,
-  debtGroup: number | null,
+export async function saveKunnPrincipalPlanAPI(
+  previous: LoanContract,
+  next: LoanContract,
   before: RepaymentSchedule[],
   after: RepaymentSchedule[],
 ): Promise<void> {
@@ -164,9 +162,14 @@ export async function saveKunnPrincipalStartAPI(
       ActualPaidInterest: row.ActualPaidInterest ?? null,
     },
   }]);
-  const { error } = await supabase.rpc('save_kunn_principal_start', {
-    contract_id: contractId, previous_start: previousStart, next_start: nextStart,
-    debt_group: debtGroup, schedule_changes: changes,
+  const { error } = await supabase.rpc('save_kunn_principal_plan', {
+    contract_id: previous.Id,
+    previous_start: previous.PrincipalRepaymentStartDate ?? null,
+    next_start: next.PrincipalRepaymentStartDate ?? null,
+    previous_monthly: previous.MonthlyPrincipalAmount ?? null,
+    next_monthly: next.MonthlyPrincipalAmount ?? null,
+    debt_group: next.DebtGroup ?? null,
+    schedule_changes: changes,
   });
   if (error) throw new Error(error.message);
 }

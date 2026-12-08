@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams, useParams, useNavigate } from 'react-router';
 import {
-  saveContractAPI, deleteContractAPI, saveKunnPrincipalStartAPI,
+  saveContractAPI, deleteContractAPI, saveKunnPrincipalPlanAPI,
   bulkSaveRepaymentSchedulesAPI, deleteRepaymentSchedulesByContractAPI,
   deleteRepaymentSchedulesByIdsAPI, fetchRepaymentSchedulesAPI
 } from '../lib/api';
@@ -36,7 +36,7 @@ import {
 import type { MasterHdtdGroup } from '../components/portfolio/MasterHdtdFilterTabs';
 import { contractsForHdtd, masterHdtdFilterKey } from '../lib/portfolioFilters';
 import { isPrincipalRepaymentLocked } from '../lib/kunnFormRules';
-import { checkCollectedPeriodsForPrincipalStart, redateKunnScheduleAfterCollection, reschedulePrincipalStartAfterCollection } from '../lib/kunnScheduleEdit';
+import { checkCollectedPeriodsForPrincipalStart, redateKunnScheduleAfterCollection, reschedulePrincipalPlanAfterCollection } from '../lib/kunnScheduleEdit';
 
 export function useLoanPortfolioController() {
   const selectedCustomerId = useSelectedCustomerId();
@@ -645,7 +645,7 @@ export function useLoanPortfolioController() {
       const draft = existingContract ? { ...existingContract, ...payload } : null;
       const explicitPrincipalPlan = !!(draft?.PrincipalRepaymentStartDate || existingContract?.PrincipalRepaymentStartDate);
       const principalAdjusted = existingContract && draft && existingSchedules
-        ? reschedulePrincipalStartAfterCollection(existingSchedules, existingContract, draft)
+        ? reschedulePrincipalPlanAfterCollection(existingSchedules, existingContract, draft)
         : null;
       if (!principalAdjusted && explicitPrincipalPlan && existingContract && draft && existingSchedules &&
           JSON.stringify(kunnScheduleInputs(existingContract)) !== JSON.stringify(kunnScheduleInputs(draft))) {
@@ -658,12 +658,15 @@ export function useLoanPortfolioController() {
         payload.DebtGroup = getAutoDebtGroupInfo(redated, todayIso()).debtGroup;
       }
 
-      const { PrincipalRepaymentStartDate: nextStart, DebtGroup: nextDebtGroup, ...otherFields } = payload;
+      const { DebtGroup: nextDebtGroup, ...otherFields } = payload;
+      delete otherFields.PrincipalRepaymentStartDate;
+      delete otherFields.MonthlyPrincipalAmount;
       const savedContract = await saveContractAPI(principalAdjusted ? otherFields : payload);
-      if (principalAdjusted && existingContract && existingSchedules) {
-        await saveKunnPrincipalStartAPI(savedContract.Id, existingContract.PrincipalRepaymentStartDate ?? null,
-          nextStart ?? null, nextDebtGroup ?? null, existingSchedules, principalAdjusted);
-        savedContract.PrincipalRepaymentStartDate = nextStart ?? null;
+      if (principalAdjusted && existingContract && draft && existingSchedules) {
+        const principalPlan = { ...draft, DebtGroup: nextDebtGroup };
+        await saveKunnPrincipalPlanAPI(existingContract, principalPlan, existingSchedules, principalAdjusted);
+        savedContract.PrincipalRepaymentStartDate = principalPlan.PrincipalRepaymentStartDate ?? null;
+        savedContract.MonthlyPrincipalAmount = principalPlan.MonthlyPrincipalAmount ?? null;
         if (nextDebtGroup != null) savedContract.DebtGroup = nextDebtGroup;
       }
       const lichHienCo = existingSchedules ?? await fetchRepaymentSchedulesAPI(savedContract.Id);

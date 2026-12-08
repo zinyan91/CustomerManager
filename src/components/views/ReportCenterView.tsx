@@ -65,7 +65,10 @@ export function ReportCenterView() {
     setParams(next, { replace: true });
   };
   const requestedAlert = params.get('alert');
-  const alerts = useAlertReports(requestedAlert === 'credit' || requestedAlert === 'kunn' || requestedAlert === 'collateral' ? requestedAlert : 'due');
+  const alerts = useAlertReports(
+    requestedAlert === 'credit' || requestedAlert === 'kunn' || requestedAlert === 'collateral' ? requestedAlert : 'due',
+    tab === 'alerts' && can(role, 'department.dashboard'),
+  );
   const summary = useReportCenterController();
   const portfolio = useLoanPortfolio(alerts);
   const debt = useDebtReport();

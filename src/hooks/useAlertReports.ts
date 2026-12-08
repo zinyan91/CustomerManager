@@ -9,26 +9,31 @@ import { todayIso } from '../lib/utils';
 import { runWithTimeout } from '../lib/asyncTimeout';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
 
-export function useAlertReports(initialReport: AlertReportId = 'due') {
+export function useAlertReports(initialReport: AlertReportId = 'due', departmentWide = false) {
   const [snapshot,setSnapshot] = useState<AlertSnapshot | null>(null);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState<string | null>(null);
   const [actionError,setActionError] = useState<string | null>(null);
   const [report,setReport] = useState<AlertReportId>(initialReport);
   const [filter,setFilter] = useState<DueFilter>('all');
-  const [onlyGroup1,setOnlyGroup1] = useState(true);
+  const [group1Preference,setOnlyGroup1] = useState<boolean>();
+  const onlyGroup1 = group1Preference ?? !departmentWide;
   const [search,setSearch] = useState('');
   const seq = useRef(0);
   const reload = useCallback(async () => {
     const current=++seq.current;
     setLoading(true);setError(null);setActionError(null);
     try {
-      const data=await runWithTimeout(() => loadAlertSnapshot(todayIso()),60_000,'Nạp dữ liệu báo cáo quá thời gian chờ. Thử tải lại.');
+      const data=await runWithTimeout(
+        () => loadAlertSnapshot(todayIso(), departmentWide ? { kind: 'all' } : undefined),
+        60_000,
+        'Nạp dữ liệu báo cáo quá thời gian chờ. Thử tải lại.',
+      );
       if(current===seq.current) setSnapshot(data);
     } catch(err) {
       if(current===seq.current) {setSnapshot(null);setError(reportErrorMessage(err));}
     } finally {if(current===seq.current) setLoading(false);}
-  },[]);
+  },[departmentWide]);
   const cancel = useCallback(() => {seq.current++;},[]);
   useEffect(() => { setReport(initialReport); }, [initialReport]);
   useEffect(() => {void reload();return cancel;},[reload,cancel]);

@@ -4,6 +4,7 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 import { MemoryRouter, useLocation } from 'react-router';
 import { ReportCenterView as View } from '../ReportCenterView';
 import { loadAlertSnapshot } from '../../../lib/reports/alertLoader';
+import { getActiveOwnerScope, setActiveOwnerScope } from '../../../lib/ownerScopeStore';
 
 const ReportCenterView = () => <MemoryRouter><View /></MemoryRouter>;
 vi.mock('../../../lib/reports/alertLoader',()=>({loadAlertSnapshot:vi.fn()}));
@@ -11,9 +12,41 @@ const actor = vi.hoisted(() => ({ role: 'user' }));
 vi.mock('../../../context/AuthContext',()=>({useAuth:()=>({user:{id:'u1'},role:actor.role,isAdmin:false,can:()=>true})}));
 const fixture={today:'2026-10-20',customers:[],contracts:[],creditContracts:[],collaterals:[],paidPrincipalMap:{},periods:[]};
 beforeEach(()=>{actor.role = 'user'; vi.mocked(loadAlertSnapshot).mockReset().mockResolvedValue(fixture);});
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  setActiveOwnerScope({ kind: 'all' });
+});
 
 describe('ReportCenterView', () => {
+  it.each(['master_admin', 'user_admin'])('%s xem cảnh báo cả phòng dù đang chọn một cán bộ', async role => {
+    actor.role = role;
+    const selected = { kind: 'user', userId: 'officer-1' } as const;
+    setActiveOwnerScope(selected);
+    const customers = [
+      { Id: 1, CifKh: '001', FullName: 'Khách cán bộ A', OwnerId: 'officer-1', MaritalStatus: '' },
+      { Id: 2, CifKh: '002', FullName: 'Khách cán bộ B', OwnerId: 'officer-2', MaritalStatus: '' },
+    ];
+    const contracts = customers.map(customer => ({
+      Id: customer.Id, CustomerId: customer.Id, ContractNumber: `GN-${customer.Id}`,
+      ContractType: 0, LoanAmount: 100_000_000, KunnDueDate: fixture.today, DebtGroup: customer.Id,
+    }));
+    vi.mocked(loadAlertSnapshot).mockImplementation(async (_today, scope = getActiveOwnerScope()) => {
+      const visible = customers.filter(customer => scope.kind === 'all' ||
+        (scope.kind === 'user' && customer.OwnerId === scope.userId));
+      return { ...fixture, customers: visible, contracts: contracts.filter(contract =>
+        visible.some(customer => customer.Id === contract.CustomerId)) };
+    });
+
+    render(<MemoryRouter initialEntries={['/hub/reports?tab=alerts&alert=kunn']}><View /></MemoryRouter>);
+    expect(await screen.findByRole('cell', { name: 'Khách cán bộ A' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'Khách cán bộ B' })).toBeTruthy();
+    expect(loadAlertSnapshot).toHaveBeenLastCalledWith(expect.any(String), { kind: 'all' });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Báo cáo nợ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Danh mục đang vay' }));
+    await waitFor(() => expect(loadAlertSnapshot).toHaveBeenLastCalledWith(expect.any(String), undefined));
+  });
+
   it('mở trang với năm báo cáo đúng thứ tự và đổi tab trên cùng trang', () => {
     actor.role = 'master_admin';
     function CurrentPath() { const location = useLocation(); return <span data-testid="path">{location.pathname}{location.search}</span>; }

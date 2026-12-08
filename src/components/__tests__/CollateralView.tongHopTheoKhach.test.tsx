@@ -71,8 +71,8 @@ describe('CollateralView tổng hợp theo khách', () => {
   it('tạo tài sản cho khách chưa có TSBĐ bằng dữ liệu đã quét', async () => {
     dungLenO('/customers/99/collaterals', {
       customerId: 99, fileName: 'dinh-gia.pdf', assetCode: 'TS-99',
-      address: '72 Bạch Đằng', newAddress: 'Phường Bình Thạnh', appraisalDate: '2026-11-01',
-      assetType: 'Bất động sản đất ở', appraisedValue: 5_067_000_000, tenorMonths: 6,
+      address: '72 Bạch Đằng', newAddress: 'Phường Bình Thạnh', appraisalDate: '2026-02-10',
+      assetType: 'Bất động sản đất ở', appraisedValue: 5_067_000_000, tenorMonths: 12,
     });
     await screen.findByText('dinh-gia.pdf');
     const save = await screen.findByRole('button', { name: /LƯU TÀI SẢN BẢO ĐẢM MỚI/ });
@@ -81,7 +81,7 @@ describe('CollateralView tổng hợp theo khách', () => {
     fireEvent.click(save);
     await waitFor(() => expect(saveCollateral).toHaveBeenCalledWith(expect.objectContaining({
       Id: undefined, CustomerId: 99, AssetCode: 'TS-99', Address: '72 Bạch Đằng', NewAddress: 'Phường Bình Thạnh',
-      AppraisedValue: 5_067_000_000, AppraisalDate: '2026-11-01', AppraisalTenorMonths: 6,
+      AppraisedValue: 5_067_000_000, AppraisalDate: '2026-02-10', AppraisalTenorMonths: 12, AppraisalExpiryDate: '2027-02-10',
     })));
     expect(saveCollateral.mock.calls[0][0]).not.toHaveProperty('AppraisalDriveFileId');
   });

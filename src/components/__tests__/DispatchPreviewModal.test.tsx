@@ -36,9 +36,9 @@ describe('DispatchPreviewModal theo loại tệp', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, blob: async () => new Blob(['%PDF-1.7']) })));
     const fields = {
       assetCode: 'TS-99', assetType: 'Bất động sản đất ở', address: 'ts-99 - 72 Bạch Đằng - Phường Bình Thạnh',
-      appraisedValue: 5_067_000_000, appraisalDate: '2026-11-01', tenorMonths: 6,
+      appraisedValue: 5_067_000_000, appraisalDate: '2026-04-14', tenorMonths: 12,
     };
-    ai.mockResolvedValue(JSON.stringify({ fullName: 'PHAM MINH AN', multipleCustomers: false, newAddresses: ['Phường An Phú'], ...fields }));
+    ai.mockResolvedValue(JSON.stringify({ fullName: 'PHAM MINH AN', multipleCustomers: false, newAddresses: ['Phường An Phú'], validityStartDate: '10/02/2026', ...fields }));
     customers.mockResolvedValue([{ Id: 99, FullName: 'Phạm Minh An', CifKh: '000001' }]);
     const Destination = () => <output>{JSON.stringify(useLocation().state.archiveAppraisal)}</output>;
     render(
@@ -53,7 +53,7 @@ describe('DispatchPreviewModal theo loại tệp', () => {
     fireEvent.click(screen.getByRole('button', { name: 'AI nhận diện khách hàng' }));
     fireEvent.click(await screen.findByRole('link', { name: 'Đưa vào Định giá TSBĐ' }, { timeout: 5000 }));
     expect(JSON.parse(screen.getByRole('status').textContent ?? '')).toMatchObject({
-      ...fields, address: '72 Bạch Đằng - Phường Bình Thạnh',
+      ...fields, address: '72 Bạch Đằng - Phường Bình Thạnh', appraisalDate: '2026-02-10',
       customerId: 99, newAddress: 'Phường An Phú',
     });
   });

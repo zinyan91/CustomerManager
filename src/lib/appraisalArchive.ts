@@ -32,7 +32,7 @@ export function readScannedAppraisal(fields: Record<string, unknown>): ScannedAp
     assetType: COLLATERAL_ASSET_TYPES.find(type => type.value === fields.assetType)?.value,
     address,
     appraisedValue: positiveInteger(fields.appraisedValue),
-    appraisalDate: toIsoDate(text(fields.appraisalDate)) ?? undefined,
+    appraisalDate: toIsoDate(text(fields.validityStartDate)) ?? toIsoDate(text(fields.appraisalDate)) ?? undefined,
     tenorMonths: positiveInteger(fields.tenorMonths),
   };
 }

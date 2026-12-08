@@ -8,6 +8,7 @@ import { reportCenterTabPath } from '../../lib/routes';
 import { fmtDate } from '../../lib/utils';
 import { PANEL } from '../../lib/uiClasses';
 import { WorkspaceTabs } from '../ui/WorkspaceTabs';
+import { DepartmentAlertTable } from './DepartmentAlertTable';
 
 const ALERT_TABS = [
   { id: 'rate', label: 'Điều chỉnh lãi suất', title: 'Đến hạn điều chỉnh lãi suất' },
@@ -38,7 +39,7 @@ function DepartmentAlertPanel({ title, rows, error, unavailable, period, path, s
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 id={`${ALERT_ID}-table-title`} className="text-sm font-semibold">{title}</h3>
         {period && <span className="text-xs tabular-nums text-ink-muted">{fmtDate(period)}</span>}
         {showReportLink && <Link className="text-xs font-semibold text-accent hover:underline" to={path}>Xem báo cáo</Link>}
       </div>
@@ -58,27 +59,7 @@ function DepartmentAlertPanel({ title, rows, error, unavailable, period, path, s
               ))}
             </div>
             {!visible?.length ? <p className="px-4 pb-4 text-sm text-ink-muted">Không có khoản phù hợp.</p> :
-              <div className="max-h-64 overflow-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="sticky top-0 bg-panel-muted">
-                    <tr>
-                      {['Khách hàng', 'Số tham chiếu', 'Cán bộ quản lý', 'Ngày đến hạn'].map(label => (
-                        <th key={label} scope="col" className="px-3 py-2">{label}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visible.map(row => (
-                      <tr key={row.key} className="border-t border-line">
-                        <td className="px-3 py-2">{row.customerName || '—'}</td>
-                        <td className="px-3 py-2 tabular-nums">{row.reference || '—'}</td>
-                        <td className="px-3 py-2">{managerName(row.customerCode)}</td>
-                        <td className={`whitespace-nowrap px-3 py-2 tabular-nums ${row.daysLeft < 0 ? 'text-neg' : 'text-warn'}`}>{fmtDate(row.date)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>}
+              <DepartmentAlertTable rows={visible} managerName={managerName} titleId={`${ALERT_ID}-table-title`} />}
           </>
         )}
     </>

@@ -47,6 +47,10 @@ export function buildCollateralUsage(sources: CollateralUsageSources): (collater
 /** Trạng thái định giá hiển thị: tài sản đã tất toán không còn cảnh báo hết hạn định giá. */
 export type DisplayAppraisalStatus = AppraisalStatus | 'released';
 
+export function isInAppraisalWorklist(usage: CollateralUsage, depositOnly: boolean, includeReleased = false): boolean {
+  return (usage !== 'released' || includeReleased) && (!depositOnly || usage === 'securing');
+}
+
 export function displayAppraisalStatus(
   c: Pick<Collateral, 'Id' | 'AppraisalDate' | 'AppraisalTenorMonths'>,
   usageOf: (collateralId: number) => CollateralUsage,

@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { appraisalGradeOf, matchAppraisalAsset, type ArchiveAppraisalDraft } from '../lib/appraisalArchive';
 import { fetchCollateralsAPI, fetchCustomersAPI, saveCollateralAPI, deleteCollateralAPI, fetchMortgageContractsAPI, fetchContractsAPI, fetchAllCreditContractsAPI } from '../lib/api';
 import { archivedCustomerIdSet, filterActiveCustomers, isCustomerArchived } from '../lib/customerStatus';
-import { buildCollateralUsage, displayAppraisalStatus } from '../lib/collateralUsage';
+import { buildCollateralUsage, displayAppraisalStatus, isInAppraisalWorklist } from '../lib/collateralUsage';
 import { fmtDate, parseMoneyInput, formatMoneyInput, todayIso } from '../lib/utils';
 import { useSelectedCustomerId } from './useSelectedCustomerId';
 import {
@@ -288,10 +288,9 @@ export function useCollateralController() {
   const statusOf = useCallback((c: Collateral) => displayAppraisalStatus(c, usageOf), [usageOf]);
 
   const customerScopedCollaterals = useMemo(
-    () => collaterals.filter(col => {
-      if (depositOnlyIds.has(col.CustomerId) && usageOf(col.Id) !== 'securing') return false;
-      return scopedCustomerId === null ? usageOf(col.Id) !== 'released' : col.CustomerId === scopedCustomerId;
-    }),
+    () => collaterals.filter(col =>
+      (scopedCustomerId === null || col.CustomerId === scopedCustomerId) &&
+      isInAppraisalWorklist(usageOf(col.Id), depositOnlyIds.has(col.CustomerId), scopedCustomerId !== null)),
     [collaterals, depositOnlyIds, scopedCustomerId, usageOf]
   );
 

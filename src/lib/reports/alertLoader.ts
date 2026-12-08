@@ -3,9 +3,25 @@ import { fetchCollateralsStrictAPI } from '../api/collateralApi';
 import { fetchAllCreditContractsAPI } from '../api/creditContractApi';
 import { fetchContractsStrictAPI, fetchOutstandingSchedulesAPI, fetchPaidPrincipalForContractsAPI } from '../api/loanContractApi';
 import { fetchAllPledgeLoanBundlesAPI } from '../api/pledgeLoanApi';
+import { fetchCustomerClassificationAPI } from '../api/customerClassificationApi';
+import { fetchMortgageContractsAPI } from '../api/mortgageContractApi';
+import { filterActiveCustomers } from '../customerStatus';
+import type { Customer } from '../../types';
 import { dueCutoffIso } from '../duePeriod';
 import type { AlertSnapshot } from './alertData';
 import type { OwnerScope } from '../ownerScope';
+
+async function loadDepartmentAppraisal(customers: Customer[], scope: OwnerScope) {
+  const [mortgages, classifications] = await Promise.all([
+    fetchMortgageContractsAPI(undefined, scope),
+    fetchCustomerClassificationAPI(filterActiveCustomers(customers).map(customer => customer.Id)),
+  ]);
+  const depositOnlyIds = new Set<number>();
+  for (const [id, classification] of classifications) {
+    if (classification.HasDeposit && !classification.HasLoan) depositOnlyIds.add(id);
+  }
+  return { mortgages, depositOnlyIds };
+}
 
 export async function loadAlertSnapshot(today: string, scope?: OwnerScope): Promise<AlertSnapshot> {
   const [customers, contracts, collaterals, creditContracts, pledge] = await Promise.all([
@@ -13,9 +29,10 @@ export async function loadAlertSnapshot(today: string, scope?: OwnerScope): Prom
     fetchAllCreditContractsAPI(scope), fetchAllPledgeLoanBundlesAPI(scope),
   ]);
   const activeIds = contracts.filter(c => !c.IsSettled).map(c => c.Id);
-  const [periods, paidPrincipalMap] = await Promise.all([
+  const [periods, paidPrincipalMap, departmentAppraisal] = await Promise.all([
     fetchOutstandingSchedulesAPI(activeIds, dueCutoffIso(today)),
     fetchPaidPrincipalForContractsAPI(activeIds),
+    scope?.kind === 'all' ? loadDepartmentAppraisal(customers, scope) : undefined,
   ]);
-  return { customers, contracts, collaterals, creditContracts, paidPrincipalMap, periods, today, pledge };
+  return { customers, contracts, collaterals, creditContracts, paidPrincipalMap, periods, today, pledge, departmentAppraisal };
 }

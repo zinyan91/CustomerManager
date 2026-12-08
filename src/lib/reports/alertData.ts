@@ -2,7 +2,8 @@ import type { Collateral, CreditContract, Customer, LoanContract, PledgeBundle }
 import { contractDueState, type DuePeriodRow } from '../duePeriod';
 import { filterByDue, type DueFilter } from '../dueList';
 import { buildHdtdExpiryList } from '../hdtdExpiryAlerts';
-import { appraisalExpiryDate } from '../collateralMath';
+import { APPRAISAL_WARN_DAYS, appraisalExpiryDate } from '../collateralMath';
+import { buildCollateralUsage, isInAppraisalWorklist, type CollateralUsageSources } from '../collateralUsage';
 import { parseCollateralIds } from '../creditLimit';
 import { outstandingOf } from '../loanMath';
 import { daysUntil } from '../utils';
@@ -29,6 +30,10 @@ export interface AlertSnapshot {
   paidPrincipalMap: Record<number, number>;
   today: string;
   pledge?: PledgeBundle;
+  departmentAppraisal?: {
+    mortgages: CollateralUsageSources['mortgages'];
+    depositOnlyIds: ReadonlySet<number>;
+  };
 }
 
 export interface AlertFilters {
@@ -88,11 +93,18 @@ export function selectAlertRows(data: AlertSnapshot, filters: AlertFilters) {
       return parent ? [...parseCollateralIds(c), ...parseCollateralIds(parent)] : parseCollateralIds(c);
     })
   );
-  const collateral = activeCollaterals.filter(c => usedCollateralIds.has(c.Id)).map(collateral => {
+  const appraisal = data.departmentAppraisal;
+  const usageOf = appraisal && buildCollateralUsage({
+    loans: data.contracts, creditContracts: data.creditContracts, mortgages: appraisal.mortgages, today: data.today,
+  });
+  const appraisalWindow = appraisal ? APPRAISAL_WARN_DAYS : 30;
+  const collateral = activeCollaterals.filter(c => appraisal && usageOf
+    ? isInAppraisalWorklist(usageOf(c.Id), appraisal.depositOnlyIds.has(c.CustomerId))
+    : usedCollateralIds.has(c.Id)).map(collateral => {
     const expiryDateStr = appraisalExpiryDate(collateral);
     return { collateral, customer: customerMap.get(collateral.CustomerId), expiryDateStr,
       daysLeft: daysUntil(expiryDateStr, data.today) };
-  }).filter(item => item.expiryDateStr && item.daysLeft !== null && item.daysLeft <= 30)
+  }).filter(item => item.expiryDateStr && item.daysLeft !== null && item.daysLeft <= appraisalWindow)
     .sort((a,b) => (a.daysLeft ?? 0) - (b.daysLeft ?? 0));
   return {
     due: filterByDue(due, filters.due, r => r.state.daysLeft).filter(r => matches(r.customer,r.contract.ContractNumber)),

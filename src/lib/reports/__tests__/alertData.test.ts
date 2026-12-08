@@ -102,6 +102,33 @@ describe('cảnh báo báo cáo giữ cùng phạm vi Dashboard',()=>{
     expect(selectAlertRows(outside,filters).credit).toHaveLength(0);
     expect(selectAlertRows(outside,filters).collateral).toHaveLength(0);
   });
+
+  it('cảnh báo định giá cả phòng theo danh sách định giá và mốc 60 ngày', () => {
+    const asset = snapshot.collaterals[0];
+    const customer = snapshot.customers[0];
+    const data = {
+      ...snapshot,
+      customers: [customer, { ...customer, Id: 2 }, { ...customer, Id: 3, ArchivedAt: snapshot.today }],
+      contracts: [contract(1)],
+      collaterals: [
+        asset,
+        { ...asset, Id: 2, AppraisalDate: '2025-10-19' },
+        { ...asset, Id: 3, AppraisalDate: '2025-12-19' },
+        { ...asset, Id: 4, AppraisalDate: '2025-12-20' },
+        { ...asset, Id: 5, CustomerId: 2, AppraisalDate: '2025-10-19' },
+        { ...asset, Id: 6, CustomerId: 2, AppraisalDate: '2025-10-19' },
+        { ...asset, Id: 7, CustomerId: 3, AppraisalDate: '2025-10-19' },
+        { ...asset, Id: 8, AppraisalDate: '2025-10-19' },
+      ],
+      departmentAppraisal: {
+        mortgages: [{ CollateralIds: [6], IsReleased: false }, { CollateralIds: [8], IsReleased: true }],
+        depositOnlyIds: new Set([2]),
+      },
+    };
+    const rows = selectAlertRows(data, filters);
+    expect(rows.collateral.map(r => r.collateral.Id)).toEqual([2, 6, 1, 3]);
+    expect(selectAlertRows(data, { ...filters, due: 'expired' }).collateral.map(r => r.collateral.Id)).toEqual([2, 6]);
+  });
   it('nhóm nợ tính sống từ lịch quá hạn, không tin riêng nhóm lưu',()=>{
     const data={...snapshot,periods:[{...snapshot.periods[0],DueDate:'2026-09-20'}]};
     expect(selectAlertRows(data,filters).due).toHaveLength(0);

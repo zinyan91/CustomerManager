@@ -57,14 +57,14 @@ function coDong(text: string): boolean {
 describe('CollateralView tổng hợp theo khách', () => {
   it('điền kết quả quét và chỉ cập nhật khi người dùng lưu', async () => {
     dungLenO('/customers/55/collaterals', {
-      customerId: 55, fileName: 'dinh-gia.pdf', assetCode: 'TS-55', newAddress: 'Phường An Phú',
+      customerId: 55, fileName: 'dinh-gia.pdf', assetCode: 'TS-55', assetType: 'Bất động sản đất ở', newAddress: 'Phường An Phú',
     });
     const save = await screen.findByRole('button', { name: 'CẬP NHẬT TÀI SẢN' });
     expect((screen.getByLabelText('Địa chỉ mới') as HTMLInputElement).value).toBe('Phường An Phú');
     expect(saveCollateral).not.toHaveBeenCalled();
     fireEvent.click(save);
     await waitFor(() => expect(saveCollateral).toHaveBeenCalledWith(expect.objectContaining({
-      Id: 1, CustomerId: 55, NewAddress: 'Phường An Phú', AppraisedValue: 1_000_000_000,
+      Id: 1, CustomerId: 55, AssetType: 'BĐS - Loại 1', NewAddress: 'Phường An Phú', AppraisedValue: 1_000_000_000,
     })));
     expect(saveCollateral.mock.calls[0][0]).not.toHaveProperty('AppraisalDriveFileId');
   });
@@ -72,16 +72,20 @@ describe('CollateralView tổng hợp theo khách', () => {
     dungLenO('/customers/99/collaterals', {
       customerId: 99, fileName: 'dinh-gia.pdf', assetCode: 'TS-99',
       address: '72 Bạch Đằng', newAddress: 'Phường Bình Thạnh', appraisalDate: '2026-02-10',
-      assetType: 'Bất động sản đất ở', appraisedValue: 5_067_000_000, tenorMonths: 12,
+      assetType: 'Loại 2', appraisedValue: 5_067_000_000, tenorMonths: 12,
     });
     await screen.findByText('dinh-gia.pdf');
+    const assetType = screen.getByRole('combobox', { name: 'Phân loại Tài sản bảo đảm' }) as HTMLSelectElement;
+    expect(assetType.value).toBe('Loại 2');
+    expect(screen.getByRole('option', { name: 'Hạn chế nhận TS (LTV 0%)' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Bất động sản đất ở' })).toBeTruthy();
     const save = await screen.findByRole('button', { name: /LƯU TÀI SẢN BẢO ĐẢM MỚI/ });
     expect((screen.getByLabelText('Địa chỉ mới') as HTMLInputElement).value).toBe('Phường Bình Thạnh');
     expect(saveCollateral).not.toHaveBeenCalled();
     fireEvent.click(save);
     await waitFor(() => expect(saveCollateral).toHaveBeenCalledWith(expect.objectContaining({
       Id: undefined, CustomerId: 99, AssetCode: 'TS-99', Address: '72 Bạch Đằng', NewAddress: 'Phường Bình Thạnh',
-      AppraisedValue: 5_067_000_000, AppraisalDate: '2026-02-10', AppraisalTenorMonths: 12, AppraisalExpiryDate: '2027-02-10',
+      AssetType: 'Loại 2', LtvPercent: 70, AppraisedValue: 5_067_000_000, AppraisalDate: '2026-02-10', AppraisalTenorMonths: 12, AppraisalExpiryDate: '2027-02-10',
     })));
     expect(saveCollateral.mock.calls[0][0]).not.toHaveProperty('AppraisalDriveFileId');
   });

@@ -8,7 +8,7 @@ import { UI } from '../../lib/uiClasses';
 import { DateInput } from '../DateInput';
 import type { ArchiveAppraisalDraft } from '../../lib/appraisalArchive';
 import { fmtMoney, formatMoneyInput, parseMoneyInput } from '../../lib/utils';
-import { defaultLtvForAssetType, maxLoanFromCollateral, COLLATERAL_ASSET_TYPES } from '../../lib/collateralMath';
+import { defaultLtvForAssetType, maxLoanFromCollateral, COLLATERAL_APPRAISAL_GRADES, COLLATERAL_ASSET_TYPES } from '../../lib/collateralMath';
 
 interface CollateralFormProps {
   appraisalSource?: ArchiveAppraisalDraft | null;
@@ -69,6 +69,8 @@ export const CollateralForm: React.FC<CollateralFormProps> = ({
   handleReset,
   loading,
 }) => {
+  const knownAssetType = COLLATERAL_ASSET_TYPES.some(type => type.value === inputAssetType) ||
+    COLLATERAL_APPRAISAL_GRADES.some(([type]) => type === inputAssetType);
   const numericAppraisedValue = parseMoneyInput(inputAppraisedValue);
   const parsedLtv = parseFloat(inputLtvPercent);
   const ltvVal = Number.isNaN(parsedLtv) ? defaultLtvForAssetType(inputAssetType) : parsedLtv;
@@ -166,6 +168,7 @@ export const CollateralForm: React.FC<CollateralFormProps> = ({
                 </label>
                 <select
                   required
+                  aria-label="Phân loại Tài sản bảo đảm"
                   value={inputAssetType}
                   onChange={e => {
                     const newType = e.target.value;
@@ -174,7 +177,11 @@ export const CollateralForm: React.FC<CollateralFormProps> = ({
                   }}
                   className={`w-full rounded-[var(--r-control)] p-2.5 border border-line/70 bg-surface/80 focus:border-accent ${UI.inputStyle}`}
                 >
-                  {!inputAssetType && <option value="">Chọn loại tài sản</option>}
+                  <option value="">Chọn loại tài sản</option>
+                  {inputAssetType && !knownAssetType && <option value={inputAssetType}>{inputAssetType}</option>}
+                  {COLLATERAL_APPRAISAL_GRADES.map(([type, ltv]) => (
+                    <option key={type} value={type}>{type} (LTV {ltv}%)</option>
+                  ))}
                   {COLLATERAL_ASSET_TYPES.map(t => (
                     <option key={t.value} value={t.value}>{t.label}</option>
                   ))}
@@ -234,7 +241,7 @@ export const CollateralForm: React.FC<CollateralFormProps> = ({
                 <input
                   type="number"
                   step="0.1"
-                  min="1"
+                  min="0"
                   max="100"
                   required
                   value={inputLtvPercent}

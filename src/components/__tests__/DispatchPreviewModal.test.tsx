@@ -32,19 +32,19 @@ function mo(d: DispatchDocument) {
 }
 
 describe('DispatchPreviewModal theo loại tệp', () => {
-  it('chuyển dữ liệu định giá sang tab TSBĐ của khách', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, blob: async () => new Blob(['%PDF-1.7']) })));
+  it('quét PDF trên 12 MB và ưu tiên xếp loại ghi trên chứng thư', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, blob: async () => new Blob(['%PDF-1.7', new Uint8Array(13_000_000)]) })));
     const fields = {
       assetCode: 'TS-99', assetType: 'Bất động sản đất ở', address: 'ts-99 - 72 Bạch Đằng - Phường Bình Thạnh',
       appraisedValue: 5_067_000_000, appraisalDate: '2026-04-14', tenorMonths: 12,
     };
-    ai.mockResolvedValue(JSON.stringify({ fullName: 'PHAM MINH AN', multipleCustomers: false, newAddresses: ['Phường An Phú'], validityStartDate: '10/02/2026', ...fields }));
+    ai.mockResolvedValue(JSON.stringify({ fullName: 'PHAM MINH AN', multipleCustomers: false, newAddresses: ['Phường An Phú'], validityStartDate: '10/02/2026', assetGrade: 'BĐS - LOAI 1', ...fields }));
     customers.mockResolvedValue([{ Id: 99, FullName: 'Phạm Minh An', CifKh: '000001' }]);
     const Destination = () => <output>{JSON.stringify(useLocation().state.archiveAppraisal)}</output>;
     render(
       <MemoryRouter>
         <Routes>
-          <Route path="/" element={<DispatchPreviewModal document={{ ...doc('dinh-gia.pdf', 'application/pdf'), fileId: 'drive-pdf' }} isOpen onClose={() => {}} canRecognizeCustomer canAttachAppraisal />} />
+          <Route path="/" element={<DispatchPreviewModal document={{ ...doc('dinh-gia.pdf', 'application/pdf'), fileId: 'drive-pdf', fileSize: 13_000_008 }} isOpen onClose={() => {}} canRecognizeCustomer canAttachAppraisal />} />
           <Route path="/customers/99/collaterals" element={<Destination />} />
         </Routes>
       </MemoryRouter>,
@@ -52,8 +52,11 @@ describe('DispatchPreviewModal theo loại tệp', () => {
     await screen.findByTitle('Bản xem trước PDF');
     fireEvent.click(screen.getByRole('button', { name: 'AI nhận diện khách hàng' }));
     fireEvent.click(await screen.findByRole('link', { name: 'Đưa vào Định giá TSBĐ' }, { timeout: 5000 }));
+    expect(ai).toHaveBeenCalledWith(expect.objectContaining({
+      attachment: expect.objectContaining({ size: 13_000_008, mimeType: 'application/pdf' }),
+    }));
     expect(JSON.parse(screen.getByRole('status').textContent ?? '')).toMatchObject({
-      ...fields, address: '72 Bạch Đằng - Phường Bình Thạnh', appraisalDate: '2026-02-10',
+      ...fields, assetType: 'Loại 1', address: '72 Bạch Đằng - Phường Bình Thạnh', appraisalDate: '2026-02-10',
       customerId: 99, newAddress: 'Phường An Phú',
     });
   });

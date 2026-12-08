@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { matchAppraisalAsset, type ArchiveAppraisalDraft } from '../lib/appraisalArchive';
+import { appraisalGradeOf, matchAppraisalAsset, type ArchiveAppraisalDraft } from '../lib/appraisalArchive';
 import { fetchCollateralsAPI, fetchCustomersAPI, saveCollateralAPI, deleteCollateralAPI, fetchMortgageContractsAPI, fetchContractsAPI, fetchAllCreditContractsAPI } from '../lib/api';
 import { archivedCustomerIdSet, filterActiveCustomers, isCustomerArchived } from '../lib/customerStatus';
 import { buildCollateralUsage, displayAppraisalStatus } from '../lib/collateralUsage';
@@ -122,10 +122,6 @@ export function useCollateralController() {
     }
   }, [inputAppraisalDate, inputAppraisalTenorMonths]);
 
-  useEffect(() => {
-    setInputLtvPercent(String(defaultLtvForAssetType(inputAssetType)));
-  }, [inputAssetType]);
-
   const handleSelectRow = useCallback((c: Collateral) => {
     setAppraisalSource(null);
     setSelectedCollateral(c);
@@ -174,7 +170,12 @@ export function useCollateralController() {
     }
 
     if (draft.assetCode && !existing) setInputAssetCode(draft.assetCode);
-    if (draft.assetType) setInputAssetType(draft.assetType);
+    const existingGrade = appraisalGradeOf(existing?.AssetType);
+    const scannedGrade = appraisalGradeOf(draft.assetType);
+    if (draft.assetType && draft.assetType !== existing?.AssetType && (!existingGrade || (scannedGrade && scannedGrade !== existingGrade))) {
+      setInputAssetType(draft.assetType);
+      setInputLtvPercent(String(defaultLtvForAssetType(draft.assetType)));
+    }
     if (draft.address) setInputAddress(draft.address);
     if (draft.newAddress) setInputNewAddress(draft.newAddress);
     if (draft.appraisedValue) setInputAppraisedValue(formatMoneyInput(String(draft.appraisedValue)));

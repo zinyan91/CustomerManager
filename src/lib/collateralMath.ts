@@ -27,6 +27,8 @@ export const COLLATERAL_ASSET_TYPES: ReadonlyArray<{ value: string; label: strin
   { value: 'Khác', label: 'Tài sản khác' },
 ];
 
+export const COLLATERAL_APPRAISAL_GRADES = ASSET_TYPE_LTV.filter(([name]) => /^Loại [1-4]$/.test(name) || name === 'Hạn chế nhận TS');
+
 /** Chữ AI hay người dùng gõ thành một loại tài sản hợp lệ của form; không nhận ra thì "Khác". */
 export function normalizeAssetTypeInput(input?: string | null): string {
   const text = (input ?? '').trim();

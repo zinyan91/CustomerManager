@@ -61,6 +61,7 @@ describe('CollateralView tổng hợp theo khách', () => {
     });
     const save = await screen.findByRole('button', { name: 'CẬP NHẬT TÀI SẢN' });
     expect((screen.getByLabelText('Địa chỉ mới') as HTMLInputElement).value).toBe('Phường An Phú');
+    expect((screen.getByRole('combobox', { name: 'Phân loại Tài sản bảo đảm' }) as HTMLSelectElement).value).toBe('BĐS - Loại 1');
     expect(saveCollateral).not.toHaveBeenCalled();
     fireEvent.click(save);
     await waitFor(() => expect(saveCollateral).toHaveBeenCalledWith(expect.objectContaining({
@@ -77,8 +78,13 @@ describe('CollateralView tổng hợp theo khách', () => {
     await screen.findByText('dinh-gia.pdf');
     const assetType = screen.getByRole('combobox', { name: 'Phân loại Tài sản bảo đảm' }) as HTMLSelectElement;
     expect(assetType.value).toBe('Loại 2');
-    expect(screen.getByRole('option', { name: 'Hạn chế nhận TS (LTV 0%)' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'Bất động sản đất ở' })).toBeTruthy();
+    expect(Array.from(assetType.options, option => option.value)).toEqual([
+      'Loại 1', 'Loại 2', 'Loại 3', 'Loại 4', 'Hạn chế nhận TS', 'Tùy chỉnh LTV',
+      'Phương tiện vận tải (Ô tô, Xe nâng...)', 'Máy móc thiết bị, Dây chuyền sản xuất', 'Hàng hóa, Vật tư kho',
+      'Sổ tiết kiệm / Tiền gửi nội bộ', 'STK khác ngân hàng / Trái phiếu CP', 'Giấy tờ có giá khác',
+      'Quyền tài sản / Quyền đòi nợ', 'Tài sản khác (Tùy chỉnh LTV)',
+    ]);
+    expect(assetType.querySelectorAll('optgroup')).toHaveLength(4);
     const save = await screen.findByRole('button', { name: /LƯU TÀI SẢN BẢO ĐẢM MỚI/ });
     expect((screen.getByLabelText('Địa chỉ mới') as HTMLInputElement).value).toBe('Phường Bình Thạnh');
     expect(saveCollateral).not.toHaveBeenCalled();

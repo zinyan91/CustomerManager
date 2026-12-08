@@ -1,6 +1,7 @@
 import { useAuth } from '../../context/AuthContext';
 import { useTeamWorkspace } from '../../hooks/useTeamWorkspace';
 import { KpiTargetsWorkspace } from '../team/KpiTargetsWorkspace';
+import { RboKpiReferenceTable } from '../team/RboKpiReferenceTable';
 import { Select } from '../ui/Field';
 import { ErrorState, EmptyState, LoadingState } from '../ui/FeedbackStates';
 import { AdminPageHeader } from '../admin/AdminPageHeader';
@@ -16,6 +17,7 @@ function AdminKpiDataContent() {
         </Select>
       </div>}
     </AdminPageHeader>
+    <RboKpiReferenceTable />
     {workspace.error ? <div role="alert"><ErrorState message={workspace.error} onRetry={workspace.reload} /></div>
       : workspace.loading ? <LoadingState />
         : workspace.teamId ? <KpiTargetsWorkspace key={workspace.teamId} teamId={workspace.teamId} members={workspace.members} manage viewTeam />

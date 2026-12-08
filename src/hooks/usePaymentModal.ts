@@ -11,7 +11,7 @@ import {
 } from '../lib/loanMath';
 import { bulkSaveRepaymentSchedulesAPI, fetchRepaymentSchedulesAPI, saveContractAPI } from '../lib/api';
 import { useConfirm } from '../context/ConfirmContext';
-import { verifyCollectionPersistence } from '../lib/collectionPersistence';
+import { matchesCollectionReceipt, verifyCollectionPersistence } from '../lib/collectionPersistence';
 
 export interface PaymentSaveResult {
   schedules: RepaymentSchedule[];
@@ -128,12 +128,14 @@ export function usePaymentModal({
       if (!plan.length) throw new Error('Chọn ít nhất một kỳ cần ghi nhận thu.');
       const fresh = await fetchRepaymentSchedulesAPI(contractId);
       const freshById = new Map(fresh.map(row => [row.Id, row]));
+      const recalculatedById = new Map(recalculateSchedules(fresh, selectedContract).map(row => [row.Id, row]));
       const originalById = new Map(schedules.map(row => [row.Id, row]));
       const toWrite = plan.filter(receipt => {
         const latest = freshById.get(receipt.Id);
-        if (latest && JSON.stringify(latest) === JSON.stringify(originalById.get(receipt.Id))) return true;
-        verifyCollectionPersistence([receipt], latest ? [latest] : []);
-        return false;
+        if (matchesCollectionReceipt(receipt, latest)) return false;
+        const original = JSON.stringify(originalById.get(receipt.Id));
+        if (latest && (JSON.stringify(latest) === original || JSON.stringify(recalculatedById.get(receipt.Id)) === original)) return true;
+        throw new Error(`Kỳ #${receipt.PeriodNumber}: lịch trả nợ đã thay đổi. Tải lại lịch trước khi ghi nhận thu.`);
       });
       await persist(plan, selectedContract, toWrite);
       onNotify('success', `Đã ghi nhận thu đủ ${plan.length} kỳ.`);

@@ -3,6 +3,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LoanContract, RepaymentSchedule } from '../../types';
 import { usePaymentModal } from '../usePaymentModal';
+import { recalculateSchedules } from '../../lib/loanMath';
 
 const state = vi.hoisted(() => ({
   fetch: vi.fn(), save: vi.fn(), contract: vi.fn(), confirm: vi.fn(),
@@ -131,5 +132,32 @@ describe('payment modal controller', () => {
     await act(() => result.current.collectPeriods(contract.Id, { 1: 8 }));
     expect(state.save).toHaveBeenCalledTimes(1);
     expect(saved).toHaveBeenCalledWith(expect.objectContaining({ balance: contract.LoanAmount, schedules: state.rows }));
+  });
+
+  it('thu được kỳ #2 khi màn hình đã tính lại lịch còn dữ liệu lưu giữ số lãi cũ', async () => {
+    const original = [period, { ...maturity, DueDate: '2026-02-05' }];
+    const displayed = recalculateSchedules(original, contract);
+    expect(displayed[1].InterestAmount).not.toBe(original[1].InterestAmount);
+    const saved = vi.fn();
+    const { result } = renderHook(() => usePaymentModal({
+      selectedContract: contract, schedules: displayed, onSaved: saved, onNotify: vi.fn(), onLoadingChange: vi.fn(),
+    }));
+    state.rows = original;
+    await act(() => result.current.collectPeriods(contract.Id, { 1: 0, 2: 1 }));
+    const receipts = state.save.mock.calls[0][0] as RepaymentSchedule[];
+    expect(receipts).toEqual([
+      expect.objectContaining({ Id: 1, PaymentDate: '2026-01-31', IsPaid: true }),
+      expect.objectContaining({ Id: 2, PaymentDate: '2026-02-06', IsPaid: true, InterestAmount: displayed[1].InterestAmount }),
+    ]);
+    expect(receipts.reduce((sum, row) => sum + (row.ActualPaidPrincipal ?? 0), 0)).toBe(contract.LoanAmount);
+    expect(saved).toHaveBeenCalledWith(expect.objectContaining({ balance: 0, settled: true }));
+  });
+
+  it('báo lịch đã thay đổi trước khi ghi nếu kỳ được người khác thu với ngày khác', async () => {
+    const { result } = mount();
+    state.rows = [{ ...period, PaymentDate: '2026-02-03', IsPaid: true }, maturity];
+    await expect(result.current.collectPeriods(contract.Id, { 1: 1 })).rejects.toThrow(/lịch trả nợ đã thay đổi/i);
+    expect(state.save).not.toHaveBeenCalled();
+    expect(state.contract).not.toHaveBeenCalled();
   });
 });

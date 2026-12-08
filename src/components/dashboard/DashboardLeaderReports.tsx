@@ -5,7 +5,7 @@ import { PANEL } from '../../lib/uiClasses';
 import { periodLabel } from '../../lib/debtReport/transitions';
 import { reportCenterTabPath } from '../../lib/routes';
 import type { Block, LeaderReports } from '../../hooks/useLeaderReports';
-import { useBusinessResultSheet } from '../../hooks/useBusinessResultSheet';
+import { useBusinessResultSheet, type BusinessResultController } from '../../hooks/useBusinessResultSheet';
 import { BusinessResultWorkspace } from '../reports/BusinessResultWorkspace';
 import { DashboardDisbursementConsole } from './DashboardDisbursementConsole';
 import { BusinessResultChart } from './BusinessResultChart';
@@ -67,8 +67,7 @@ function ReportPanel<T>({ block, loading, empty, children, ...frame }: {
 }
 
 /** Bảng Kết quả kinh doanh sửa được ngay trên dashboard, cùng quyền sửa và cách lưu với Trung tâm báo cáo. */
-export function DashboardBusinessResultPanel({ chart = false, showReportLink }: { chart?: boolean; showReportLink: boolean }) {
-  const ctrl = useBusinessResultSheet();
+export function DashboardBusinessResultPanel({ ctrl, chart = false, showReportLink }: { ctrl: BusinessResultController; chart?: boolean; showReportLink: boolean }) {
   return (
     <ReportFrame title="Kết quả kinh doanh" period={null} tab="kqkd" showReportLink={showReportLink}>
       <BusinessResultWorkspace ctrl={ctrl} dashboard />
@@ -80,6 +79,11 @@ export function DashboardBusinessResultPanel({ chart = false, showReportLink }: 
       )}
     </ReportFrame>
   );
+}
+
+function LeaderBusinessResultPanel({ showReportLink }: { showReportLink: boolean }) {
+  const ctrl = useBusinessResultSheet();
+  return <DashboardBusinessResultPanel ctrl={ctrl} showReportLink={showReportLink} />;
 }
 
 /** Báo cáo đơn vị trên dashboard của trưởng team: cơ cấu dư nợ, thu nợ giải ngân và sửa kết quả kinh doanh tại chỗ. */
@@ -104,11 +108,11 @@ export function DashboardLeaderReports({ reports, loading, onReload, structure, 
 
       {!department && reports?.debt.error && <p role="alert" className="text-xs text-neg">Báo cáo nợ: {reports.debt.error}</p>}
 
-      <ReportPanel title="Thu nợ giải ngân" period={disb ? periodLabel(disb.period) : null} tab="disbursement" block={reports?.disbursement} loading={loading} empty="Chưa nạp kỳ thu nợ giải ngân nào." showReportLink={showReportLink}>
+      <ReportPanel title="Thu nợ giải ngân" period={!department && disb ? periodLabel(disb.period) : null} tab="disbursement" block={reports?.disbursement} loading={loading} empty="Chưa nạp kỳ thu nợ giải ngân nào." showReportLink={showReportLink}>
         {d => <DashboardDisbursementConsole data={d} officers={reports?.officers ?? {}} namesOnly={department} />}
       </ReportPanel>
 
-      {!department && <DashboardBusinessResultPanel showReportLink={showReportLink} />}
+      {!department && <LeaderBusinessResultPanel showReportLink={showReportLink} />}
     </section>
   );
 }

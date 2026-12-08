@@ -203,6 +203,7 @@ export function useBusinessResultSheet() {
 
   return {
     sheet: draft,
+    savedSheet: saved?.version != null ? saved.sheet : null,
     savedAt: saved?.updatedAt ?? null,
     neverSaved: saved?.version === null,
     loading, error, actionError, conflict, saving, dirty, canEdit, isAdmin, showHidden, setShowHidden,

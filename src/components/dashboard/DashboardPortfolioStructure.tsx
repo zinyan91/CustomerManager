@@ -12,6 +12,7 @@ interface DashboardPortfolioStructureProps {
   groupNote?: string;
   /** Đơn vị đếm ở khung nhóm nợ: hợp đồng (số liệu cá nhân) hoặc khách hàng (báo cáo nợ). */
   groupCountUnit?: string;
+  department?: { depositBalance: number | null };
   /** Có thì ghi chú khung nhóm nợ thành liên kết xem chi tiết (trưởng team: mở Báo cáo nợ ở Trung tâm báo cáo). */
   onGroupDetail?: () => void;
 }
@@ -29,6 +30,7 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
   methodNote,
   groupNote,
   groupCountUnit = 'HĐ',
+  department,
   onGroupDetail,
 }) => {
   const methodTotal = debtOf(loanMethodStats);
@@ -37,15 +39,15 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       {/* Cột 1: Dư nợ theo phương thức vay */}
       <div className={`${cardBg} p-4 sm:p-5 rounded-2xl border border-line/70 bg-panel/80 backdrop-blur-md shadow-xs space-y-4`}>
-        <div className="flex items-center justify-between pb-2 border-b border-line/50">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-2 border-b border-line/50">
           <div className="text-xs font-bold text-accent tracking-tight flex items-center space-x-2">
             <span className="p-1.5 rounded-lg bg-accent-soft text-accent">
               <FileText className="w-3.5 h-3.5" />
             </span>
             <span className="uppercase tracking-wider">Dư nợ theo phương thức vay</span>
           </div>
-          <span className="text-[11px] font-semibold text-ink-faint">
-            {methodNote ?? `${loanMethodStats.length} phương thức`}
+          <span className={department ? 'text-xs font-semibold tabular-nums text-ink' : 'text-[11px] font-semibold text-ink-faint'}>
+            {department ? `Tổng ${loanMethodStats.length ? formatMoney(methodTotal) : '—'}` : methodNote ?? `${loanMethodStats.length} phương thức`}
           </span>
         </div>
         <div className="space-y-3">
@@ -57,7 +59,7 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
             return (
               <div key={item.method} className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-3 text-xs font-medium">
-                  <span className="min-w-0 truncate text-ink">
+                  <span className={`min-w-0 text-ink ${department ? '' : 'truncate'}`}>
                     {item.method}{' '}
                     <span className="text-ink-faint text-[11px]">
                       ({item.count} {item.isGrantedLimit ? 'hợp đồng' : 'khoản'})
@@ -82,12 +84,20 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
               </div>
             );
           })}
+          {department && (
+            <div className="flex items-baseline justify-between gap-3 border-t border-line pt-3 text-xs font-medium">
+              <span>Huy động</span>
+              <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-kpi-collateral">
+                {department.depositBalance === null ? '—' : formatMoney(department.depositBalance)}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Cột 2: Phân bổ dư nợ theo nhóm nợ */}
       <div className={`${cardBg} p-4 sm:p-5 rounded-2xl border border-line/70 bg-panel/80 backdrop-blur-md shadow-xs space-y-4`}>
-        <div className="flex items-center justify-between pb-2 border-b border-line/50">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-2 border-b border-line/50">
           <div className="text-xs font-bold text-pos tracking-tight flex items-center space-x-2">
             <span className="p-1.5 rounded-lg bg-pos-soft text-pos">
               <ShieldAlert className="w-3.5 h-3.5" />
@@ -103,8 +113,8 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
               {groupNote ?? 'Xem chi tiết'} <ArrowRight className="w-3.5 h-3.5" />
             </button>
           ) : (
-            <span className="text-[11px] font-semibold text-ink-faint">
-              {groupNote ?? 'Phân loại CIC / Nội bộ'}
+            <span className={department ? 'text-xs font-semibold tabular-nums text-ink' : 'text-[11px] font-semibold text-ink-faint'}>
+              {department ? `Tổng ${debtGroupStats.length ? formatMoney(groupTotal) : '—'}` : groupNote ?? 'Phân loại CIC / Nội bộ'}
             </span>
           )}
         </div>

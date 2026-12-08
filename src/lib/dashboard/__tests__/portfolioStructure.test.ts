@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DisbursementRow } from '../../../types/disbursementReport';
 import { debtGroupShares } from '../../debtReport/groupShares';
-import { loanMethodOfProduct, loanMethodStatsFromReport, portfolioFromReports } from '../portfolioStructure';
+import { depositBalanceFromKqkd, loanMethodOfProduct, loanMethodStatsFromReport, portfolioFromReports } from '../portfolioStructure';
+import type { KqkdSheet } from '../../../types/businessResult';
 
 const loan = (loanType: string, closingBalance: number): DisbursementRow => ({
   customerCode: '1', customerName: 'A', openingBalance: 0, disbursed: 0, collected: 0, closingBalance,
@@ -44,5 +45,26 @@ describe('portfolioFromReports', () => {
     expect(p.debtGroupStats[1]).toEqual({ group: 2, count: 1, amount: 100 });
     expect(p.loanMethodStats).toEqual([]);
     expect(p.groupCountUnit).toBe('KH');
+  });
+});
+
+describe('Huy động trong khung dư nợ', () => {
+  const sheet: KqkdSheet = {
+    title: 'KQKD', subtitle: '', unitNote: '',
+    columns: [
+      { id: 'nov', kind: 'value', label: '30/11/2026' }, { id: 'dec', kind: 'value', label: '08/12/2026' },
+      { id: 'plan', kind: 'value', label: 'Kế hoạch' }, { id: 'gap', kind: 'gap', label: 'GAP', plan: 'plan' },
+    ],
+    rows: [{ id: 'huyDong', label: 'Huy động', unit: 'Triệu đồng', sub: false, cumulative: false,
+      values: { nov: 180.123456, dec: null, plan: 300 } }],
+  };
+
+  it('lấy số thực hiện gần nhất theo đồng, bỏ qua kế hoạch và kỳ trống', () => {
+    expect(depositBalanceFromKqkd(sheet)).toBe(180_123_456);
+  });
+
+  it('phân biệt huy động bằng 0 với chưa có số liệu', () => {
+    expect(depositBalanceFromKqkd(null)).toBeNull();
+    expect(depositBalanceFromKqkd({ ...sheet, rows: [{ ...sheet.rows[0], values: { dec: 0 } }] })).toBe(0);
   });
 });

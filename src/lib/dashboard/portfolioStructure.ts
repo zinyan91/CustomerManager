@@ -1,6 +1,8 @@
 import type { DisbursementRow } from '../../types/disbursementReport';
 import type { DebtGroupShares } from '../debtReport/groupShares';
 import { periodLabel } from '../debtReport/transitions';
+import type { KqkdSheet } from '../../types/businessResult';
+import { actualOf } from '../businessResult/sheet';
 
 /** Một dòng của khung "Dư nợ theo phương thức vay". */
 export interface LoanMethodStat {
@@ -57,6 +59,13 @@ export interface PortfolioStructure {
   methodNote?: string;
   groupNote?: string;
   groupCountUnit?: string;
+}
+
+export function depositBalanceFromKqkd(sheet: KqkdSheet | null): number | null {
+  const deposit = sheet?.rows.find(row => row.id === 'huyDong');
+  if (!sheet || !deposit) return null;
+  const value = actualOf(sheet, deposit);
+  return value === null ? null : Math.round(value * 1_000_000);
 }
 
 /**

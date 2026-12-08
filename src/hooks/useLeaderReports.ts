@@ -10,6 +10,7 @@ import {
   debtHighlight, disbursementHighlight, type DebtHighlight, type DisbursementHighlight,
 } from '../lib/dashboard/leaderReports';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
+import type { DisbursementReport } from '../types/disbursementReport';
 
 /** Mỗi khối tải riêng: một báo cáo lỗi (thiếu quyền, chưa nạp) không làm mất hai khối kia. */
 export interface Block<T> {
@@ -20,6 +21,7 @@ export interface Block<T> {
 export interface LeaderReports {
   debt: Block<DebtHighlight>;
   disbursement: Block<DisbursementHighlight>;
+  disbursementPeriods?: readonly DisbursementReport[];
   /** Tên cán bộ quản lý theo mã; lỗi thì để trống, danh sách hiện mã. */
   officers: OfficerNames;
 }
@@ -61,10 +63,14 @@ export function useLeaderReports(department = false) {
     setLoading(true);
     const [debt, disbursement, officers] = await Promise.all([
       settle(async () => department ? null : debtHighlight(await fetchDebtReportsAPI())),
-      settle(async () => disbursementHighlight(await fetchDisbursementReportsAPI())),
+      settle(fetchDisbursementReportsAPI),
       fetchLoanOfficersAPI().catch((): OfficerNames => ({})),
     ]);
-    setReports({ debt, disbursement, officers });
+    setReports({
+      debt, officers,
+      disbursement: { data: disbursementHighlight(disbursement.data ?? []), error: disbursement.error },
+      disbursementPeriods: department ? disbursement.data ?? [] : undefined,
+    });
     setLoading(false);
   }, [department]);
 

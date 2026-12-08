@@ -6,10 +6,12 @@ import {
 import type { Collateral, Customer } from '../../types';
 import { UI } from '../../lib/uiClasses';
 import { DateInput } from '../DateInput';
+import type { ArchiveAppraisalDraft } from '../../lib/appraisalArchive';
 import { fmtMoney, formatMoneyInput, parseMoneyInput } from '../../lib/utils';
 import { defaultLtvForAssetType, maxLoanFromCollateral, COLLATERAL_ASSET_TYPES } from '../../lib/collateralMath';
 
 interface CollateralFormProps {
+  appraisalSource?: ArchiveAppraisalDraft | null;
   selectedCollateral: Collateral | null;
   formCollapsed: boolean;
   setFormCollapsed: (val: boolean | ((prev: boolean) => boolean)) => void;
@@ -39,6 +41,7 @@ interface CollateralFormProps {
 }
 
 export const CollateralForm: React.FC<CollateralFormProps> = ({
+  appraisalSource,
   selectedCollateral,
   formCollapsed,
   setFormCollapsed,
@@ -117,6 +120,9 @@ export const CollateralForm: React.FC<CollateralFormProps> = ({
 
       {!formCollapsed && (
         <form onSubmit={handleSave} className="space-y-5 text-xs">
+          {appraisalSource && (
+            <p className="text-sm font-medium text-ink">{appraisalSource.fileName}</p>
+          )}
           {/* Nhóm 1: Khách hàng & Định danh */}
           <div className="space-y-2.5">
             <div className="text-[10px] font-bold uppercase tracking-wider text-ink-faint flex items-center gap-1.5">
@@ -168,6 +174,7 @@ export const CollateralForm: React.FC<CollateralFormProps> = ({
                   }}
                   className={`w-full rounded-[var(--r-control)] p-2.5 border border-line/70 bg-surface/80 focus:border-accent ${UI.inputStyle}`}
                 >
+                  {!inputAssetType && <option value="">Chọn loại tài sản</option>}
                   {COLLATERAL_ASSET_TYPES.map(t => (
                     <option key={t.value} value={t.value}>{t.label}</option>
                   ))}

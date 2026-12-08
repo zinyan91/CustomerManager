@@ -5,6 +5,8 @@ import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/re
 import { MemoryRouter, Routes, Route } from 'react-router';
 import { CollateralView } from '../views/CollateralView';
 import { loadFormatSettings, saveFormatSettings } from '../../lib/formatSettings';
+import type { ArchiveAppraisalDraft } from '../../lib/appraisalArchive';
+const saveCollateral = vi.hoisted(() => vi.fn().mockResolvedValue({}));
 vi.mock('../../lib/api/customerClassificationApi', () => ({ fetchCustomerClassificationAPI: async () => new Map() }));
 
 vi.mock('../../lib/api', () => ({
@@ -24,14 +26,15 @@ vi.mock('../../lib/api', () => ({
   fetchCustomersAPI: async () => ([
     { Id: 55, FullName: 'Trần Thị B', CifKh: '900055' },
     { Id: 77, FullName: 'Lê Văn C', CifKh: '900077' },
+    { Id: 99, FullName: 'Trần Văn D', CifKh: '900099' },
   ]),
-  saveCollateralAPI: async () => ({}),
+  saveCollateralAPI: saveCollateral,
   deleteCollateralAPI: async () => {},
 }));
 
-function dungLenO(duongDan: string) {
+function dungLenO(duongDan: string, draft?: ArchiveAppraisalDraft) {
   return render(
-    <MemoryRouter initialEntries={[duongDan]}>
+    <MemoryRouter initialEntries={[{ pathname: duongDan, state: draft ? { archiveAppraisal: draft } : null }]}>
       <Routes>
         <Route path="/collaterals" element={<CollateralView />} />
         <Route path="/customers/:customerId/collaterals" element={<CollateralView />} />
@@ -40,7 +43,10 @@ function dungLenO(duongDan: string) {
   );
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  saveCollateral.mockClear();
+});
 
 function coDong(text: string): boolean {
   return screen.queryAllByText((_content, node) =>
@@ -49,6 +55,36 @@ function coDong(text: string): boolean {
 }
 
 describe('CollateralView tổng hợp theo khách', () => {
+  it('điền kết quả quét và chỉ cập nhật khi người dùng lưu', async () => {
+    dungLenO('/customers/55/collaterals', {
+      customerId: 55, fileName: 'dinh-gia.pdf', assetCode: 'TS-55', newAddress: 'Phường An Phú',
+    });
+    const save = await screen.findByRole('button', { name: 'CẬP NHẬT TÀI SẢN' });
+    expect((screen.getByLabelText('Địa chỉ mới') as HTMLInputElement).value).toBe('Phường An Phú');
+    expect(saveCollateral).not.toHaveBeenCalled();
+    fireEvent.click(save);
+    await waitFor(() => expect(saveCollateral).toHaveBeenCalledWith(expect.objectContaining({
+      Id: 1, CustomerId: 55, NewAddress: 'Phường An Phú', AppraisedValue: 1_000_000_000,
+    })));
+    expect(saveCollateral.mock.calls[0][0]).not.toHaveProperty('AppraisalDriveFileId');
+  });
+  it('tạo tài sản cho khách chưa có TSBĐ bằng dữ liệu đã quét', async () => {
+    dungLenO('/customers/99/collaterals', {
+      customerId: 99, fileName: 'dinh-gia.pdf', assetCode: 'TS-99',
+      address: '72 Bạch Đằng', newAddress: 'Phường Bình Thạnh', appraisalDate: '2026-11-01',
+      assetType: 'Bất động sản đất ở', appraisedValue: 5_067_000_000, tenorMonths: 6,
+    });
+    await screen.findByText('dinh-gia.pdf');
+    const save = await screen.findByRole('button', { name: /LƯU TÀI SẢN BẢO ĐẢM MỚI/ });
+    expect((screen.getByLabelText('Địa chỉ mới') as HTMLInputElement).value).toBe('Phường Bình Thạnh');
+    expect(saveCollateral).not.toHaveBeenCalled();
+    fireEvent.click(save);
+    await waitFor(() => expect(saveCollateral).toHaveBeenCalledWith(expect.objectContaining({
+      Id: undefined, CustomerId: 99, AssetCode: 'TS-99', Address: '72 Bạch Đằng', NewAddress: 'Phường Bình Thạnh',
+      AppraisedValue: 5_067_000_000, AppraisalDate: '2026-11-01', AppraisalTenorMonths: 6,
+    })));
+    expect(saveCollateral.mock.calls[0][0]).not.toHaveProperty('AppraisalDriveFileId');
+  });
   it('nhóm giá trị định giá khi nhập theo kiểu số đã chọn và có ô địa chỉ mới', async () => {
     const settings = loadFormatSettings();
     saveFormatSettings({ numberStyle: 'en', autoGroupMoneyInput: true });

@@ -7,6 +7,9 @@ import { formatBytes } from '../../lib/formatBytes';
 import { isSupportedAiAttachmentFile } from '../../lib/ai/fileToAttachment';
 import { useArchiveCustomerRecognition } from '../../hooks/useArchiveCustomerRecognition';
 import { ArchiveCustomerResult } from './ArchiveCustomerResult';
+import { Link } from 'react-router';
+import { screenPathFor } from '../../lib/customerRoutes';
+import type { ArchiveAppraisalDraft } from '../../lib/appraisalArchive';
 
 interface DispatchPreviewModalProps {
   document: DispatchDocument | null;
@@ -15,6 +18,7 @@ interface DispatchPreviewModalProps {
   /** Không truyền thì ẩn nút Hỏi đáp AI (màn không có trợ lý AI). */
   onOpenAiChat?: (doc: DispatchDocument) => void;
   canRecognizeCustomer?: boolean;
+  canAttachAppraisal?: boolean;
 }
 
 function previewSubtitle(doc: Pick<DispatchDocument, 'documentNumber' | 'fileName' | 'fileSize'>): string {
@@ -25,7 +29,7 @@ function previewSubtitle(doc: Pick<DispatchDocument, 'documentNumber' | 'fileNam
   ].filter(Boolean).join(' • ');
 }
 
-export function DispatchPreviewModal({ document: doc, isOpen, onClose, onOpenAiChat, canRecognizeCustomer }: DispatchPreviewModalProps) {
+export function DispatchPreviewModal({ document: doc, isOpen, onClose, onOpenAiChat, canRecognizeCustomer, canAttachAppraisal }: DispatchPreviewModalProps) {
   const [fileUrl, setFileUrl] = useState<string>('');
   const [isLoadingUrl, setIsLoadingUrl] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -173,6 +177,24 @@ export function DispatchPreviewModal({ document: doc, isOpen, onClose, onOpenAiC
         {showRecognition && (recognition.status === 'reading' || recognition.status === 'done') && (
           <div role="status" className="shrink-0 border-b border-line px-4 py-2 text-sm text-ink wrap-break-word">
             {recognition.status === 'reading' ? 'AI đang đọc tệp và tra cứu khách hàng…' : <ArchiveCustomerResult result={recognition.result} />}
+          </div>
+        )}
+
+        {showRecognition && canAttachAppraisal && recognition.status === 'done' && recognition.result.kind === 'found' &&
+          !recognition.result.multipleAssets && recognition.result.customerId > 0 && (
+          <div className="shrink-0 border-b border-line px-4 py-2">
+            <Link
+              to={screenPathFor('collaterals', recognition.result.customerId)}
+              state={{ archiveAppraisal: {
+                ...recognition.result.appraisal,
+                customerId: recognition.result.customerId,
+                fileName: doc.fileName,
+                newAddress: recognition.result.newAddresses?.length === 1 ? recognition.result.newAddresses[0] : undefined,
+              } satisfies ArchiveAppraisalDraft }}
+              className="inline-flex rounded-md bg-teal-700 px-3 py-2 text-sm font-medium text-white hover:bg-teal-600"
+            >
+              Đưa vào Định giá TSBĐ
+            </Link>
           </div>
         )}
 

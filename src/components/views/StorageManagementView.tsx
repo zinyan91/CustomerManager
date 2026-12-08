@@ -67,6 +67,7 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
   const { role, user, can } = useAuth();
   const modules = useOptionalModules();
   const canRecognizeCustomer = !embedded && Boolean(modules?.ready && canOpenScreen(modules.allowed, 'customers', modules.disabledFeatures));
+  const canAttachAppraisal = Boolean(modules?.ready && canOpenScreen(modules.allowed, 'collaterals', modules.disabledFeatures));
   const userId = user?.id ?? null;
   const { managedUsers } = useUserScope();
   const [selectedFolder, setSelectedFolder] = useState('');
@@ -1150,6 +1151,7 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
         document={previewDoc}
         isOpen={Boolean(previewDoc)}
         canRecognizeCustomer={canRecognizeCustomer}
+        canAttachAppraisal={canAttachAppraisal}
         onClose={() => setPreviewDoc(null)}
         onOpenAiChat={embedded ? undefined : (d) => {
           setAiAttachedDoc(d);

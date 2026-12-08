@@ -3,6 +3,7 @@ import { FALLBACK_AI_MODELS } from './geminiClient';
 import { parseProxyErrorPayload, resolveGeminiProxyEndpoint } from './geminiProxyClient';
 
 const DEFAULT_TIMEOUT_MS = 90_000;
+const UNAVAILABLE_RETRY_DELAY_MS = 1500;
 
 interface JsonRequest {
   attachment: AiAttachment;
@@ -45,7 +46,13 @@ export async function generateJsonFromAttachment({
   };
 
   let lastError = 'AI không phản hồi.';
-  for (const candidate of Array.from(new Set([model, ...FALLBACK_AI_MODELS]))) {
+  const candidates = Array.from(new Set([model, ...FALLBACK_AI_MODELS]));
+  let unavailableModel: string | undefined;
+  for (let attempt = 0; attempt <= candidates.length; attempt += 1) {
+    const retry = attempt === candidates.length;
+    const candidate = retry ? unavailableModel : candidates[attempt];
+    if (!candidate) break;
+    if (retry) await new Promise<void>(resolve => setTimeout(resolve, UNAVAILABLE_RETRY_DELAY_MS));
     try {
       const endpoint = await resolveGeminiProxyEndpoint(candidate, 'generateContent').catch((err) => {
         throw new FatalProxyError(err instanceof Error ? err.message : 'Phiên đăng nhập không hợp lệ.');
@@ -72,7 +79,12 @@ export async function generateJsonFromAttachment({
         if (res.status === 404 && res.headers.get('X-Gemini-Upstream') !== '1' && errorCode === 'NOT_FOUND') {
           throw new FatalProxyError('Chưa triển khai Edge Function "gemini-proxy" trên Supabase.');
         }
-        lastError = `AI từ chối yêu cầu (${res.status}).`;
+        if (res.status === 503) {
+          unavailableModel ??= candidate;
+          lastError = 'Dịch vụ AI tạm thời không sẵn sàng (503). Hãy thử quét lại sau ít phút.';
+        } else {
+          lastError = `AI từ chối yêu cầu (${res.status}).`;
+        }
         continue;
       }
 

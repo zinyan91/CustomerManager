@@ -1,4 +1,6 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { matchAppraisalAsset, type ArchiveAppraisalDraft } from '../lib/appraisalArchive';
 import { fetchCollateralsAPI, fetchCustomersAPI, saveCollateralAPI, deleteCollateralAPI, fetchMortgageContractsAPI, fetchContractsAPI, fetchAllCreditContractsAPI } from '../lib/api';
 import { archivedCustomerIdSet, filterActiveCustomers, isCustomerArchived } from '../lib/customerStatus';
 import { buildCollateralUsage, displayAppraisalStatus } from '../lib/collateralUsage';
@@ -17,6 +19,11 @@ export const COL_PAGE_SIZE = 10;
 
 export function useCollateralController() {
   const scopedCustomerId = useSelectedCustomerId();
+  const { key: locationKey, state: locationState, pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const draft = locationState?.archiveAppraisal as ArchiveAppraisalDraft | undefined;
+  const appliedDraft = useRef<string | undefined>(undefined);
+  const [appraisalSource, setAppraisalSource] = useState<ArchiveAppraisalDraft | null>(null);
   const [collaterals, setCollaterals] = useState<Collateral[]>([]);
   const [mortgages, setMortgages] = useState<MortgageContract[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -120,6 +127,7 @@ export function useCollateralController() {
   }, [inputAssetType]);
 
   const handleSelectRow = useCallback((c: Collateral) => {
+    setAppraisalSource(null);
     setSelectedCollateral(c);
     setFormCollapsed(false);
     setInputCustomerId(c.CustomerId);
@@ -136,6 +144,7 @@ export function useCollateralController() {
   }, []);
 
   const handleResetForm = useCallback(() => {
+    setAppraisalSource(null);
     setSelectedCollateral(null);
     setInputCustomerId('');
     setInputAssetCode('');
@@ -148,6 +157,31 @@ export function useCollateralController() {
     setInputAppraisalTenorMonths(12);
     setInputAppraisalExpiryDate('');
   }, []);
+
+  useEffect(() => {
+    if (loading || loadError || !draft || appliedDraft.current === locationKey ||
+      draft.customerId !== scopedCustomerId || !formCustomers.some(customer => customer.Id === draft.customerId)) return;
+
+    appliedDraft.current = locationKey;
+    const existing = matchAppraisalAsset(draft, collaterals);
+    if (existing) {
+      handleSelectRow(existing);
+    } else {
+      handleResetForm();
+      setInputCustomerId(draft.customerId);
+      if (!draft.assetType) setInputAssetType('');
+      setFormCollapsed(false);
+    }
+
+    if (draft.assetCode && !existing) setInputAssetCode(draft.assetCode);
+    if (draft.assetType) setInputAssetType(draft.assetType);
+    if (draft.address) setInputAddress(draft.address);
+    if (draft.newAddress) setInputNewAddress(draft.newAddress);
+    if (draft.appraisedValue) setInputAppraisedValue(formatMoneyInput(String(draft.appraisedValue)));
+    if (draft.appraisalDate) setInputAppraisalDate(draft.appraisalDate);
+    if (draft.tenorMonths) setInputAppraisalTenorMonths(draft.tenorMonths);
+    setAppraisalSource(draft);
+  }, [loading, loadError, draft, locationKey, scopedCustomerId, formCustomers, collaterals, handleSelectRow, handleResetForm]);
 
   const confirm = useConfirm();
 
@@ -178,6 +212,10 @@ export function useCollateralController() {
 
   const handleSave = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
+    if (appraisalSource && appraisalSource.customerId !== inputCustomerId) {
+      showNotify('error', 'Khách hàng phải khớp với hồ sơ đã quét.');
+      return;
+    }
     if (!formCustomers.some(customer => customer.Id === inputCustomerId)) {
       showNotify('error', 'Vui lòng chọn Khách hàng sở hữu TSBĐ!');
       return;
@@ -225,6 +263,7 @@ export function useCollateralController() {
       };
 
       await saveCollateralAPI(payload);
+      if (appraisalSource) navigate(pathname + search, { replace: true, state: null });
       showNotify('success', selectedCollateral ? 'Đã CẬP NHẬT thành công TSBĐ!' : 'Đã TẠO MỚI thành công TSBĐ!');
       handleResetForm();
       fetchData();
@@ -236,7 +275,7 @@ export function useCollateralController() {
   }, [
     formCustomers, inputCustomerId, inputAppraisedValue, inputLtvPercent, inputAssetType,
     inputAppraisalDate, inputAppraisalTenorMonths, selectedCollateral,
-    inputAssetCode, inputAddress, inputNewAddress, showNotify, handleResetForm, fetchData, confirm,
+    inputAssetCode, inputAddress, inputNewAddress, appraisalSource, navigate, pathname, search, showNotify, handleResetForm, fetchData, confirm,
   ]);
 
   const usageOf = useMemo(
@@ -331,6 +370,7 @@ export function useCollateralController() {
     setInputAddress,
     inputNewAddress,
     setInputNewAddress,
+    appraisalSource,
     inputAppraisedValue,
     setInputAppraisedValue,
     inputLtvPercent,

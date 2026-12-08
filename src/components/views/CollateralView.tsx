@@ -7,6 +7,7 @@ import { CollateralTable } from '../collateral/CollateralTable';
 import { CollateralForm } from '../collateral/CollateralForm';
 import { Toast } from '../Toast';
 import { useCollateralController } from '../../hooks/useCollateralController';
+import { useEffect } from 'react';
 
 export const CollateralView: React.FC = () => {
   const {
@@ -57,7 +58,12 @@ export const CollateralView: React.FC = () => {
     totalCollateralVal,
     appraisalStatusCounts,
     statusOf,
+    appraisalSource,
   } = useCollateralController();
+
+  useEffect(() => {
+    if (appraisalSource) document.getElementById('collateral-form-panel')?.scrollIntoView?.({ block: 'start' });
+  }, [appraisalSource]);
 
   const handleOpenCreateForm = () => {
     handleResetForm();
@@ -111,6 +117,7 @@ export const CollateralView: React.FC = () => {
       />
 
       <CollateralForm
+        appraisalSource={appraisalSource}
         selectedCollateral={selectedCollateral}
         formCollapsed={formCollapsed}
         setFormCollapsed={setFormCollapsed}

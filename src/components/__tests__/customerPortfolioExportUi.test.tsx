@@ -17,14 +17,18 @@ vi.mock('../../context/UserScopeContext', async importOriginal => {
 });
 
 vi.mock('../../lib/api/loanOfficerApi', () => ({
-  listLoanOfficersAPI: async () => [{ userId: 'rbo', code: '003133930' }],
+  listLoanOfficersAPI: async () => [
+    { userId: 'rbo', code: '003133930', name: 'Cán bộ kinh doanh', position: 'rbo_staff' },
+    { userId: null, code: '003189694', name: 'Nhân viên giao dịch A', position: 'teller_cashier' },
+  ],
 }));
 
 vi.mock('../../lib/api/customerClassificationApi', () => ({
   fetchCustomerClassificationAPI: async () => new Map([
-    [1, { HasLoan: true, HasDeposit: true, DebtGroup: 4, DebtPeriod: '2026-11-30' }],
+    [1, { HasLoan: true, HasDeposit: true, HasPledge: true, DebtGroup: 4, DebtPeriod: '2026-11-30' }],
     [2, { HasLoan: true, HasDeposit: false, DebtGroup: 1, DebtPeriod: '2026-11-30' }],
     [3, { HasLoan: false, HasDeposit: true, DebtGroup: null, DebtPeriod: null }],
+    [5, { HasLoan: false, HasDeposit: false, HasPledge: true, DebtGroup: 1, DebtPeriod: '2026-11-30' }],
   ]),
 }));
 
@@ -56,10 +60,11 @@ vi.mock('../../lib/reports/alertLoader',()=>({loadAlertSnapshot:async()=>({
 
 vi.mock('../../lib/api', () => {
   const customers = [
-    { Id: 1, FullName: 'Nguyễn Văn A', CifKh: '123456', ManagerCif: '3189694' },
+    { Id: 1, FullName: 'Nguyễn Văn A', CifKh: '123456', ManagerCif: '3189694', OfficerCode: '003133930' },
     { Id: 2, FullName: 'Trần Văn B', CifKh: '234567', ManagerCif: '004567' },
     { Id: 3, FullName: 'Lê Văn C', CifKh: '345678' },
     { Id: 4, FullName: 'Hồ sơ mới', CifKh: '456789' },
+    { Id: 5, FullName: 'Khách chỉ cầm cố', CifKh: '567890' },
   ];
   return {
   fetchCustomersAPI: async ({ cif = '' } = {}) => customers.filter(c => c.CifKh.includes(cif)),
@@ -89,20 +94,26 @@ it('lưu mã CBQL cùng tài khoản phụ trách mới', async () => {
   })));
 });
 
-it('tách KH vay, KH tiền gửi và hồ sơ chưa phân loại', async () => {
+it('tách KH vay, KH tiền gửi, KH cầm cố và hồ sơ chưa phân loại', async () => {
   const user = userEvent.setup();
   render(<MemoryRouter><CustomerListView /></MemoryRouter>);
   expect(screen.queryByRole('tab', { name: 'Tất cả' })).toBeNull();
   expect(screen.getByRole('tab', { name: 'KH vay' }).getAttribute('aria-selected')).toBe('true');
   await screen.findAllByText('Nguyễn Văn A');
   expect(screen.queryAllByText('Lê Văn C')).toHaveLength(0);
+  expect(screen.queryAllByText('Khách chỉ cầm cố')).toHaveLength(0);
   expect(screen.getAllByText('Nhóm 4').length).toBeGreaterThan(0);
   await user.click(screen.getByRole('tab', { name: 'KH tiền gửi' }));
   expect(screen.queryByRole('columnheader', { name: 'Tiến độ hồ sơ' })).toBeNull();
-  expect(screen.getByRole('option', { name: '003189694' })).toBeTruthy();
-  expect(screen.getByRole('cell', { name: '003189694' })).toBeTruthy();
+  expect(await screen.findByRole('option', { name: 'Nhân viên giao dịch A' })).toBeTruthy();
+  expect(await screen.findByRole('cell', { name: 'Nhân viên giao dịch A' })).toBeTruthy();
+  expect(screen.queryByRole('option', { name: 'Cán bộ kinh doanh' })).toBeNull();
   expect(screen.getAllByText('Nguyễn Văn A').length).toBeGreaterThan(0);
   expect(screen.getAllByText('Lê Văn C').length).toBeGreaterThan(0);
+  expect(screen.queryAllByText('Trần Văn B')).toHaveLength(0);
+  await user.click(screen.getByRole('tab', { name: 'KH cầm cố' }));
+  expect(screen.getAllByText('Khách chỉ cầm cố').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Nguyễn Văn A').length).toBeGreaterThan(0);
   expect(screen.queryAllByText('Trần Văn B')).toHaveLength(0);
   await user.click(screen.getByRole('tab', { name: 'KH chưa phân loại' }));
   expect(screen.getAllByText('Hồ sơ mới').length).toBeGreaterThan(0);
@@ -113,8 +124,8 @@ it('giữ các lựa chọn Mã CBQL khi tìm theo CIF khách hàng', async () =
   const user = userEvent.setup();
   render(<MemoryRouter><CustomerListView /></MemoryRouter>);
   const managerFilter = screen.getByRole('combobox', { name: 'Mã CBQL' });
-  await screen.findByRole('option', { name: '003189694' });
-  await user.selectOptions(managerFilter, '003189694');
+  await screen.findByRole('option', { name: '003133930' });
+  await user.selectOptions(managerFilter, '003133930');
   expect(screen.queryAllByText('Trần Văn B')).toHaveLength(0);
 
   const customerSearch = screen.getByPlaceholderText('Mã CIF...');
@@ -122,13 +133,15 @@ it('giữ các lựa chọn Mã CBQL khi tìm theo CIF khách hàng', async () =
   await screen.findByText('Không tìm thấy khách hàng nào.');
   await user.selectOptions(managerFilter, '000004567');
   expect((await screen.findAllByText('Trần Văn B')).length).toBeGreaterThan(0);
-  expect(screen.getByRole('option', { name: '003189694' })).toBeTruthy();
+  expect(screen.getByRole('option', { name: '003133930' })).toBeTruthy();
 
   await user.clear(customerSearch);
   await user.click(screen.getByRole('tab', { name: 'KH tiền gửi' }));
-  await user.selectOptions(managerFilter, 'none');
+  const transactionFilter = screen.getByRole('combobox', { name: 'Nhân sự giao dịch' });
+  await screen.findByRole('option', { name: 'Nhân viên giao dịch A' });
+  await user.selectOptions(transactionFilter, 'none');
   expect((await screen.findAllByText('Lê Văn C')).length).toBeGreaterThan(0);
-  await user.selectOptions(managerFilter, '');
+  await user.selectOptions(transactionFilter, '003189694');
   expect((await screen.findAllByText('Nguyễn Văn A')).length).toBeGreaterThan(0);
 });
 

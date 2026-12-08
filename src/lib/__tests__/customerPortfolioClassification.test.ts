@@ -27,8 +27,9 @@ beforeAll(async () => {
     CREATE TABLE "Customers" ("Id" bigint PRIMARY KEY, "CifKh" text, "OwnerId" uuid);
     CREATE TABLE "DebtGroupReports" ("Period" date PRIMARY KEY, "Rows" jsonb);
     CREATE TABLE "LoanTrackingReports" ("Period" date PRIMARY KEY, "Rows" jsonb);
-    CREATE TABLE "LoanContracts" ("CustomerId" bigint, "IsSettled" boolean, "MovedToPledgeLoanId" bigint);
-    CREATE TABLE "CreditContracts" ("CustomerId" bigint, "IsClosed" boolean, "MovedToPledgeLoanId" bigint);
+    CREATE TABLE "LoanContracts" ("CustomerId" bigint, "IsSettled" boolean, "MovedToPledgeLoanId" bigint, "LoanMethod" text);
+    CREATE TABLE "CreditContracts" ("CustomerId" bigint, "IsClosed" boolean, "MovedToPledgeLoanId" bigint, "LoanMethod" text);
+    CREATE TABLE "DisbursementReports" ("Period" date PRIMARY KEY, "Rows" jsonb);
     CREATE TABLE "PledgeLoans" ("CustomerId" bigint, "IsClosed" boolean);
     CREATE TABLE "SavingsBooks" ("CustomerId" bigint, "IsClosed" boolean);
     CREATE TABLE "BusinessResultSheets" (
@@ -46,8 +47,10 @@ beforeAll(async () => {
       ('2026-11-30', '[{"customerCode":"123","cicGroup":3,"selfGroup":5,"totalDebt":100},{"customerCode":"00123","cicGroup":4,"totalDebt":20},{"customerCode":"234","selfGroup":2,"totalDebt":10},{"customerCode":"678","cicGroup":0,"selfGroup":1,"totalDebt":10}]');
     INSERT INTO "LoanTrackingReports" VALUES
       ('2026-12-07', '[{"customerCode":"345","convertedBalance":12},{"customerCode":"456","convertedBalance":0}]');
-    INSERT INTO "LoanContracts" VALUES (4,true,NULL), (5,false,1);
-    INSERT INTO "CreditContracts" VALUES (4,false,NULL), (5,true,NULL), (5,false,1);
+    INSERT INTO "LoanContracts" ("CustomerId", "IsSettled", "MovedToPledgeLoanId") VALUES (4,true,NULL), (5,false,1);
+    INSERT INTO "CreditContracts" ("CustomerId", "IsClosed", "MovedToPledgeLoanId") VALUES (4,false,NULL), (5,true,NULL), (5,false,1);
+    INSERT INTO "DisbursementReports" VALUES
+      ('2026-11-30', '[{"customerCode":"00123","loanType":"TDCN_CV_cam_co_STK_VND","closingBalance":60},{"customerCode":"123","loanType":"TDCN CV BO SUNG VLD","closingBalance":40},{"customerCode":"234","loanType":"TDCN CV CAM CO STK VND","closingBalance":10}]');
     INSERT INTO "PledgeLoans" VALUES (3,false), (5,true);
     INSERT INTO "SavingsBooks" VALUES (3,false), (4,true);
   `);
@@ -55,6 +58,7 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/migrations/20261207163100_save_kqkd_deposit_classification.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/20261207170000_customer_deposit_report_accounts.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/20261207183000_classify_customers_with_open_credit_contracts.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261208093548_distinct_customer_pledge_portfolio.sql', 'utf8'));
   await db.exec(`INSERT INTO "CustomerDepositReports" VALUES ('2026-12-05',ARRAY['234']), ('2026-12-06',ARRAY['123']);`);
   await db.exec(`INSERT INTO "CustomerDepositReportAccounts" ("Period","CustomerId","Account","CoreAccount","BalanceVnd")
     VALUES ('2026-12-06',1,'111','111',100), ('2026-12-06',2,'222','222',200);`);
@@ -66,6 +70,27 @@ const query = () => db.query(`
   SELECT "CustomerId","HasLoan","HasDeposit","DebtGroup","DebtPeriod"::text
   FROM customer_portfolio_classification(ARRAY[1,2,3,4,5,6]::bigint[]) ORDER BY "CustomerId"
 `);
+
+const v2 = () => db.query(`
+  SELECT "CustomerId", "HasLoan", "HasDeposit", "HasPledge"
+  FROM customer_portfolio_classification_v2(ARRAY[1,2,3,4,5,6]::bigint[]) ORDER BY "CustomerId"
+`);
+
+it('tách cầm cố theo sản phẩm ngân hàng và hồ sơ CRM, giữ khách có cả hai loại khoản vay', async () => {
+  await asUser(admin);
+  expect((await v2()).rows).toEqual([
+    { CustomerId: 1, HasLoan: true, HasDeposit: true, HasPledge: true },
+    { CustomerId: 2, HasLoan: false, HasDeposit: false, HasPledge: true },
+    { CustomerId: 3, HasLoan: false, HasDeposit: true, HasPledge: true },
+    { CustomerId: 4, HasLoan: true, HasDeposit: false, HasPledge: false },
+    { CustomerId: 5, HasLoan: false, HasDeposit: false, HasPledge: false },
+    { CustomerId: 6, HasLoan: true, HasDeposit: false, HasPledge: false },
+  ]);
+  await asUser(rbo);
+  expect((await v2()).rows).toMatchObject([{ CustomerId: 1 }, { CustomerId: 4 }]);
+  await db.exec('RESET ROLE; SET ROLE anon');
+  await expect(v2()).rejects.toMatchObject({ code: '42501' });
+});
 
 it('dùng kỳ mới nhất, ưu tiên CIC, gộp CIF và giữ khách có cả vay lẫn tiền gửi', async () => {
   for (const role of [admin, srbo]) {

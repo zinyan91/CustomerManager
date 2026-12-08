@@ -63,7 +63,7 @@ it('nạp hợp đồng thế chấp và phân loại khách còn hoạt động
   vi.mocked(fetchCollateralsStrictAPI).mockResolvedValueOnce([]);
   vi.mocked(fetchMortgageContractsAPI).mockResolvedValueOnce([]);
   vi.mocked(fetchCustomerClassificationAPI).mockResolvedValueOnce(new Map([
-    [1, { CustomerId: 1, HasLoan: false, HasDeposit: true, DebtGroup: null, DebtPeriod: null }],
+    [1, { CustomerId: 1, HasLoan: false, HasDeposit: true, HasPledge: false, DebtGroup: null, DebtPeriod: null }],
   ]));
   const scope = { kind: 'all' } as const;
 

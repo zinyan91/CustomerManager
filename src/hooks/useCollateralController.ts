@@ -85,7 +85,7 @@ export function useCollateralController() {
       const classifications = await fetchCustomerClassificationAPI(activeCustomers.map(customer => customer.Id));
       const depositOnly = new Set<number>();
       for (const [id, classification] of classifications) {
-        if (classification.HasDeposit && !classification.HasLoan) depositOnly.add(id);
+        if (classification.HasDeposit && !classification.HasLoan && !classification.HasPledge) depositOnly.add(id);
       }
       setCollaterals(colList.filter(col => !archivedIds.has(col.CustomerId) && !isCustomerArchived(col.customer)));
       setCustomers(activeCustomers);

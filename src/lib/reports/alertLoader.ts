@@ -18,7 +18,7 @@ async function loadDepartmentAppraisal(customers: Customer[], scope: OwnerScope)
   ]);
   const depositOnlyIds = new Set<number>();
   for (const [id, classification] of classifications) {
-    if (classification.HasDeposit && !classification.HasLoan) depositOnlyIds.add(id);
+    if (classification.HasDeposit && !classification.HasLoan && !classification.HasPledge) depositOnlyIds.add(id);
   }
   return { mortgages, depositOnlyIds };
 }

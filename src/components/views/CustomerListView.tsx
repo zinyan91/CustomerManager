@@ -27,6 +27,7 @@ import { WorkspaceTabs } from '../ui/WorkspaceTabs';
 const PORTFOLIO_TABS = [
   { id: 'loan', label: 'KH vay' },
   { id: 'deposit', label: 'KH tiền gửi' },
+  { id: 'pledge', label: 'KH cầm cố' },
   { id: 'unclassified', label: 'KH chưa phân loại' },
 ] as const;
 
@@ -42,6 +43,7 @@ export const CustomerListView: React.FC = () => {
     classification,
     portfolioTab,
     setPortfolioTab,
+    depositStaff,
     managerCode,
     managerCodes,
     setManagerCode,
@@ -148,7 +150,7 @@ export const CustomerListView: React.FC = () => {
       )}
 
       <WorkspaceTabs<CustomerPortfolioTab> tabs={PORTFOLIO_TABS} active={portfolioTab} onSelect={setPortfolioTab}
-        label="Danh mục khách hàng" idPrefix="customer-portfolio" />
+        label="Danh mục khách hàng" idPrefix="customer-portfolio" wrap />
       <div role="tabpanel" id={`customer-portfolio-panel-${portfolioTab}`}
         aria-labelledby={`customer-portfolio-tab-${portfolioTab}`}>
       <CustomerListSummaryStrip
@@ -239,12 +241,20 @@ export const CustomerListView: React.FC = () => {
           </form>
 
           <div className="xl:w-48 xl:shrink-0">
-            <Select aria-label="Mã CBQL" className="scheme-light dark:scheme-dark" value={managerCode} onChange={event => setManagerCode(event.target.value)}>
-              <option value="">Tất cả Mã CBQL</option>
-              <option value="none">Chưa có Mã CBQL</option>
-              {managerCode && managerCode !== 'none' && !managerCodes.includes(managerCode) && <option value={managerCode}>{managerCode}</option>}
-              {managerCodes.map(cif => <option key={cif} value={cif}>{cif}</option>)}
-            </Select>
+            {portfolioTab === 'deposit' ? (
+              <Select aria-label="Nhân sự giao dịch" value={managerCode} onChange={event => setManagerCode(event.target.value)}>
+                <option value="">Tất cả KH tiền gửi</option>
+                <option value="none">Chưa phân công giao dịch</option>
+                {depositStaff.options.map(officer => <option key={officer.code} value={officer.code}>{officer.name}</option>)}
+              </Select>
+            ) : (
+              <Select aria-label="Mã CBQL" className="scheme-light dark:scheme-dark" value={managerCode} onChange={event => setManagerCode(event.target.value)}>
+                <option value="">Tất cả Mã CBQL</option>
+                <option value="none">Chưa có Mã CBQL</option>
+                {managerCode && managerCode !== 'none' && !managerCodes.includes(managerCode) && <option value={managerCode}>{managerCode}</option>}
+                {managerCodes.map(cif => <option key={cif} value={cif}>{cif}</option>)}
+              </Select>
+            )}
           </div>
           {/* Phải: Bộ Lọc Trạng Thái Switcher */}
           <div className="flex items-center bg-surface/80 p-0.5 rounded-xl border border-line/50 shrink-0">
@@ -338,9 +348,11 @@ export const CustomerListView: React.FC = () => {
                 },
                 {
                   key: 'officer-code',
-                  label: 'Mã CBQL',
-                  priority: 2,
-                  render: c => <span className="font-mono tabular-nums">{customerManagerCode(c) || '—'}</span>,
+                  label: portfolioTab === 'deposit' ? 'Nhân sự giao dịch' : 'Mã CBQL',
+                  priority: portfolioTab === 'deposit' ? 1 : 2,
+                  render: c => portfolioTab === 'deposit'
+                    ? depositStaff.byCustomer.get(c.Id)?.name || '—'
+                    : <span className="font-mono tabular-nums">{customerManagerCode(c) || '—'}</span>,
                 },
                 {
                   key: 'debt-group',

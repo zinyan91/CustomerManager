@@ -13,8 +13,9 @@ import { useUserScope } from '../context/UserScopeContext';
 import { useAuth } from '../context/AuthContext';
 import { fetchCustomerClassificationAPI, type CustomerClassification } from '../lib/api/customerClassificationApi';
 import { listLoanOfficersAPI } from '../lib/api/loanOfficerApi';
+import { useDepositCustomerOfficers } from './useDepositCustomerOfficers';
 
-export type CustomerPortfolioTab = 'loan' | 'deposit' | 'unclassified';
+export type CustomerPortfolioTab = 'loan' | 'pledge' | 'deposit' | 'unclassified';
 
 export function useCustomerListController() {
   const { can } = useAuth();
@@ -40,6 +41,12 @@ export function useCustomerListController() {
   const [searchName, setSearchName] = useState('');
   const [searchNationalId, setSearchNationalId] = useState('');
   const [managerCode, setManagerCode] = useState('');
+  const depositStaff = useDepositCustomerOfficers(customers, portfolioTab === 'deposit');
+  const selectPortfolioTab = (tab: CustomerPortfolioTab) => {
+    if (tab === portfolioTab) return;
+    if (tab === 'deposit' || portfolioTab === 'deposit') setManagerCode('');
+    setPortfolioTab(tab);
+  };
 
   const [inputCif, setInputCif] = useState('');
   const [inputFullName, setInputFullName] = useState('');
@@ -109,13 +116,15 @@ export function useCustomerListController() {
     return customers.filter(c => {
       const info = classification.get(c.Id);
       const inPortfolio = portfolioTab === 'loan' ? info?.HasLoan
-        : portfolioTab === 'deposit' ? info?.HasDeposit : !info?.HasLoan && !info?.HasDeposit;
+        : portfolioTab === 'pledge' ? info?.HasPledge
+        : portfolioTab === 'deposit' ? info?.HasDeposit : !info?.HasLoan && !info?.HasDeposit && !info?.HasPledge;
+      const code = portfolioTab === 'deposit' ? depositStaff.byCustomer.get(c.Id)?.code : customerManagerCode(c);
       return inPortfolio && (!cif || c.CifKh?.includes(cif))
       && (!name || c.FullName?.toLocaleLowerCase('vi').includes(name))
       && (!searchNationalId || c.NationalId?.includes(searchNationalId))
-      && (!managerCode || (managerCode === 'none' ? !customerManagerCode(c) : customerManagerCode(c) === managerCode));
+      && (!managerCode || (managerCode === 'none' ? !code : code === managerCode));
     });
-  }, [customers, classification, portfolioTab, searchCif, searchName, searchNationalId, managerCode]);
+  }, [customers, classification, portfolioTab, searchCif, searchName, searchNationalId, managerCode, depositStaff.byCustomer]);
   const statusCounts = useMemo(() => countCustomersByStatus(filteredCustomers), [filteredCustomers]);
   const visibleCustomers = useMemo(
     () => filterCustomersByStatus(filteredCustomers, statusFilter),
@@ -329,9 +338,10 @@ export function useCustomerListController() {
     customers,
     classification,
     portfolioTab,
-    setPortfolioTab,
-    loading,
-    loadError,
+    setPortfolioTab: selectPortfolioTab,
+    loading: loading || depositStaff.loading,
+    loadError: loadError || depositStaff.error,
+    depositStaff,
     managerCode,
     managerCodes,
     setManagerCode,

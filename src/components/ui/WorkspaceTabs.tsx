@@ -8,18 +8,19 @@ interface WorkspaceTabsProps<T extends string> {
   active: T;
   onSelect: (id: T) => void;
   label: string;
+  wrap?: boolean;
   /** Tiền tố id: tab là `${idPrefix}-tab-${id}`, vùng nội dung là `${idPrefix}-panel-${id}`. */
   idPrefix: string;
 }
 
 /** Dải tab cấp trang ngay dưới tiêu đề; mũi tên trái/phải chuyển tab. */
-export function WorkspaceTabs<T extends string>({ tabs, active, onSelect, label, idPrefix }: WorkspaceTabsProps<T>) {
+export function WorkspaceTabs<T extends string>({ tabs, active, onSelect, label, idPrefix, wrap = false }: WorkspaceTabsProps<T>) {
   return (
     <div
       role="tablist"
       aria-label={label}
       data-workspace-panel
-      className="flex items-center gap-1.5 px-4 py-2 border-b border-line bg-surface overflow-x-auto"
+      className={`flex items-center gap-1.5 px-4 py-2 border-b border-line bg-surface ${wrap ? 'flex-wrap' : 'overflow-x-auto'}`}
     >
       {tabs.map((item, index) => (
         <button

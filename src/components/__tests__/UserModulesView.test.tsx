@@ -87,9 +87,9 @@ describe('UserModulesView', () => {
     expect(hop('Hồ sơ tín dụng').checked).toBe(false);
     expect(h.save).not.toHaveBeenCalled();
   });
-  it('tài khoản chưa có dòng cờ hiện đủ bảy module được tích', () => {
+  it('tài khoản chưa có dòng cờ hiện đủ các module được tích', () => {
     dung('u1');
-    expect(screen.getAllByRole('checkbox')).toHaveLength(7);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(8);
     for (const box of screen.getAllByRole('checkbox')) expect((box as HTMLInputElement).checked).toBe(true);
   });
 

@@ -10,6 +10,7 @@ import { useCustomerNavigate, useSelectedCustomerId } from './useSelectedCustome
 import { useSavingsPledgeData, type RepaymentRequest } from './useSavingsPledgeData';
 import { useSavingsPortfolio } from './useSavingsPortfolio';
 import { useAssignedDepositCustomers } from './useAssignedDepositCustomers';
+import { useOptionalModules } from '../context/ModulesContext';
 
 export type SavingsPledgeTab = 'savings' | 'loans';
 type Notice = { type: 'success' | 'error'; message: string } | null;
@@ -25,13 +26,15 @@ function errorText(err: unknown): string {
 }
 
 export function useSavingsPledgeController() {
+  const modules = useOptionalModules();
+  const depositOnly = Boolean(modules?.allowed.includes('deposit') && !modules.allowed.includes('credit'));
   const selectedCustomerId = useSelectedCustomerId();
   const setSelectedCustomerId = useCustomerNavigate();
   const today = useCurrentDate();
-  const data = useSavingsPledgeData(selectedCustomerId);
+  const data = useSavingsPledgeData(selectedCustomerId, !depositOnly);
   const { bundle } = data;
 
-  const directory = useCustomerProductDirectory('deposit');
+  const directory = useCustomerProductDirectory('deposit', !depositOnly);
   const deposit = useAssignedDepositCustomers(directory.customers);
   const portfolio = useSavingsPortfolio(deposit.assignedIds);
   const [notification, setNotification] = useState<Notice>(null);
@@ -43,6 +46,7 @@ export function useSavingsPledgeController() {
   const pledgeCustomer = directory.customers.find(c => c.Id === selectedCustomerId) ?? null;
   const assignedOnly = selectedCustomerId !== null && deposit.assignedOnly.has(selectedCustomerId);
   const customer = pledgeCustomer ?? (selectedCustomerId === null ? null : deposit.assignedOnly.get(selectedCustomerId) ?? null);
+  const depositDirectory = { ...deposit, options: deposit.customers };
   const portfolioRows = assignedOnly
     ? portfolio.rows.filter(row => row.customerId === selectedCustomerId)
     : portfolio.rows;
@@ -175,6 +179,8 @@ export function useSavingsPledgeController() {
     setSelectedCustomerId,
     directory,
     deposit,
+    depositDirectory,
+    depositOnly,
     customer,
     pledgeCustomer,
     assignedOnly,

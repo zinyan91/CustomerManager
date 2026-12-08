@@ -4,7 +4,7 @@ import { cleanup, render, screen, waitFor, within, fireEvent } from '@testing-li
 import { SAMPLE } from '../../lib/__tests__/fixtures/savingsPledgeSample';
 import * as XLSX from 'xlsx';
 
-const m = vi.hoisted(() => ({ customerId: 1 as number | null, books: vi.fn(), loans: vi.fn(), record: vi.fn(), deposits: vi.fn(), assigned: vi.fn() }));
+const m = vi.hoisted(() => ({ customerId: 1 as number | null, books: vi.fn(), loans: vi.fn(), record: vi.fn(), deposits: vi.fn(), assigned: vi.fn(), depositOnly: false }));
 const download = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/xlsExport', () => ({ downloadBytes: download }));
 vi.mock('../../lib/api/loanOfficerApi', () => ({ fetchLoanOfficersAPI: async () => ({ 123: 'Cán bộ A', 456: 'Cán bộ B' }) }));
@@ -14,6 +14,9 @@ vi.mock('../../lib/api/customerClassificationApi', () => ({
 }));
 vi.mock('../../lib/api/depositReportAccountsApi', () => ({ fetchDepositReportAccounts: m.deposits }));
 vi.mock('../../lib/api/depositManagementApi', () => ({ fetchAssignedDepositCustomers: m.assigned }));
+vi.mock('../../context/ModulesContext', () => ({
+  useOptionalModules: () => m.depositOnly ? { allowed: ['deposit'] } : undefined,
+}));
 
 vi.mock('../../hooks/useSelectedCustomerId', () => ({
   useSelectedCustomerId: () => m.customerId,
@@ -39,6 +42,7 @@ afterEach(cleanup);
 
 beforeEach(() => {
   m.customerId = 1;
+  m.depositOnly = false;
   download.mockClear();
   m.books.mockReset().mockResolvedValue(SAMPLE.books);
   m.loans.mockReset().mockResolvedValue({ loans: SAMPLE.loans, links: SAMPLE.links, repayments: [] });
@@ -49,6 +53,7 @@ beforeEach(() => {
 
 it('mở tiền gửi được giao và ẩn thao tác tạo khoản vay cầm cố', async () => {
   m.customerId = 3;
+  m.depositOnly = true;
   m.assigned.mockResolvedValue([{ Id: 3, CifKh: '333', FullName: 'Khách được giao', ManagerCif: '123' }]);
   m.books.mockResolvedValue([]);
   m.loans.mockResolvedValue({ loans: [], links: [], repayments: [] });
@@ -61,6 +66,9 @@ it('mở tiền gửi được giao và ẩn thao tác tạo khoản vay cầm c
   expect(screen.queryByText('TG222')).toBeNull();
   expect(screen.getByRole('button', { name: 'Thêm sổ tiết kiệm' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Tạo khoản vay cầm cố' })).toBeNull();
+  expect(screen.queryByRole('tab', { name: /Khoản vay cầm cố/ })).toBeNull();
+  expect(screen.getByRole('combobox', { name: 'KH tiền gửi' })).toBeTruthy();
+  expect(m.loans).not.toHaveBeenCalled();
 });
 
 async function renderLoaded() {

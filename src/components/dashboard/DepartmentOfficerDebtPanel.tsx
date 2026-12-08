@@ -7,7 +7,9 @@ import { EmptyState, ErrorState, LoadingState } from '../ui/FeedbackStates';
 const columns = [
   { key: 'group1', label: 'Nhóm 1' },
   { key: 'group2', label: 'Nhóm 2' },
-  { key: 'group3to5', label: 'Nhóm 3–5' },
+  { key: 'group3', label: 'Nhóm 3' },
+  { key: 'group4', label: 'Nhóm 4' },
+  { key: 'group5', label: 'Nhóm 5' },
   { key: 'total', label: 'Tổng' },
 ] as const;
 

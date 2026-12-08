@@ -4,12 +4,12 @@ import type { TranslationKey } from './i18n';
 import { NAV_ITEMS, type NavGroup, type NavItem, type ScreenId } from './navigation';
 import { ROUTE_OF, screenIdOfPath } from './routes';
 
-/** Phải khớp CHECK "UserModules_known_modules" và các chính sách mod_* ở supabase/migrations/65_user_modules.sql. */
-export const MODULE_IDS = ['credit', 'rates', 'dispatch', 'storage', 'inventory', 'quiz', 'tools'] as const;
+export const MODULE_IDS = ['credit', 'deposit', 'rates', 'dispatch', 'storage', 'inventory', 'quiz', 'tools'] as const;
 export type ModuleId = (typeof MODULE_IDS)[number];
 
 export const MODULE_LABELS: Record<ModuleId, string> = {
   credit: 'Hồ sơ tín dụng',
+  deposit: 'Quản lý tiền gửi',
   rates: 'Lãi suất và vốn',
   dispatch: 'Văn thư',
   storage: 'Kho lưu trữ',
@@ -20,7 +20,7 @@ export const MODULE_LABELS: Record<ModuleId, string> = {
 
 /** Module chặn được ở CSDL. Công cụ tính chạy hoàn toàn trên trình duyệt nên chỉ ẩn được ở giao diện. */
 export const MODULE_DB_ENFORCED: Record<ModuleId, boolean> = {
-  credit: true, rates: true, dispatch: true, storage: true, inventory: true, quiz: true, tools: false,
+  credit: true, deposit: true, rates: true, dispatch: true, storage: true, inventory: true, quiz: true, tools: false,
 };
 
 export interface ModulePreset {
@@ -32,6 +32,7 @@ export interface ModulePreset {
 export const MODULE_PRESETS: readonly ModulePreset[] = [
   { id: 'full', label: 'Đầy đủ', modules: MODULE_IDS },
   { id: 'dispatch-only', label: 'Chỉ Văn thư', modules: ['dispatch'] },
+  { id: 'deposit-only', label: 'Chỉ Tiền gửi', modules: ['deposit'] },
 ];
 
 /** null = màn luôn mở, không thuộc module nào. */
@@ -44,7 +45,7 @@ export const SCREEN_MODULE: Record<ScreenId, ModuleId | null> = {
   loans: 'credit',
   collaterals: 'credit',
   'mortgage-contracts': 'credit',
-  'savings-pledge': 'credit',
+  'savings-pledge': 'deposit',
   'credit-cards': 'credit',
   templates: 'credit',
   'post-loan': 'credit',
@@ -178,6 +179,7 @@ export function sameModules(a: readonly ModuleId[], b: readonly ModuleId[]): boo
 export function canOpenScreen(allowed: readonly ModuleId[], id: ScreenId, disabled: readonly string[] = []): boolean {
   if (disabled.includes(id) && id !== 'settings' && id !== 'hub' && id !== 'admin') return false;
   if (id === 'reports') return allowed.includes('credit') || allowed.includes('tools');
+  if (id === 'savings-pledge') return allowed.includes('credit') || allowed.includes('deposit');
   const module = SCREEN_MODULE[id];
   return module === null || allowed.includes(module);
 }

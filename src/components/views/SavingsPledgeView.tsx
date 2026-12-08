@@ -36,7 +36,7 @@ export function SavingsPledgeView() {
       <Toast toast={c.notification} onDismiss={() => c.setNotification(null)} />
 
       <WorkspacePageHeader
-        title="Huy động & Cầm cố"
+        title={c.depositOnly ? 'Tiền gửi' : 'Huy động & Cầm cố'}
         icon={PiggyBank}
         actions={c.customer && (
           <div className="flex gap-2">
@@ -50,11 +50,13 @@ export function SavingsPledgeView() {
           <div data-workspace-panel className="workspace-toolbar px-4 py-2 border-b border-line">
             <TabsList>
               <TabsTrigger value="savings">Sổ tiết kiệm ({openBookCount})</TabsTrigger>
-              <TabsTrigger value="loans">Khoản vay cầm cố ({openLoanCount})</TabsTrigger>
+              {!c.depositOnly && <TabsTrigger value="loans">Khoản vay cầm cố ({openLoanCount})</TabsTrigger>}
             </TabsList>
           </div>
 
           <TabsContent value="savings">
+            {c.depositOnly && <CustomerProductPicker directory={c.depositDirectory} label="KH tiền gửi" customer={c.customer}
+              onSelect={c.setSelectedCustomerId} />}
             {c.deposit.error || c.portfolio.error ? <div data-workspace-panel className="bg-panel p-4">
               <ErrorState title="Không tải được sổ tiết kiệm" message={<span role="alert">{c.deposit.error || c.portfolio.error}</span>}
                 onRetry={c.deposit.error ? c.deposit.reload : c.portfolio.reload} />
@@ -80,7 +82,7 @@ export function SavingsPledgeView() {
             )}
           </TabsContent>
 
-          <TabsContent value="loans">
+          {!c.depositOnly && <TabsContent value="loans">
             <CustomerProductPicker directory={c.directory} label="KH tiền gửi" customer={c.pledgeCustomer}
               onSelect={c.setSelectedCustomerId} />
             {c.selectedCustomerId === null || c.assignedOnly ? null : c.error ? (
@@ -110,7 +112,7 @@ export function SavingsPledgeView() {
               </div>
             )}
             </>}
-          </TabsContent>
+          </TabsContent>}
         </Tabs>
 
       {c.bookForm.open && <SavingsBookForm key={c.bookForm.formKey} form={c.bookForm} />}

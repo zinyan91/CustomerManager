@@ -73,6 +73,15 @@ describe('toggleModule / sameModules', () => {
 });
 
 describe('chặn màn hình, tác vụ Hub và đường dẫn', () => {
+  it('chỉ mở danh mục tiền gửi cho tài khoản giao dịch', () => {
+    const allowed = ['deposit'] as const;
+    expect(landingPath(allowed)).toBe(ROUTE_OF['savings-pledge']);
+    expect(canOpenPath(allowed, `/customers/7${ROUTE_OF['savings-pledge']}`)).toBe(true);
+    expect(canOpenPath(allowed, '/customers/7/loans')).toBe(false);
+    expect(canOpenPath(allowed, '/customers/7/profile')).toBe(false);
+    expect(canOpenPath(allowed, '/hub/reports')).toBe(false);
+    expect(canOpenPath(['credit'], ROUTE_OF['savings-pledge'])).toBe(true);
+  });
   it('tắt riêng báo cáo trên cả URL cũ và URL hiện tại', () => {
     const allowed = ['credit', 'tools'] as const;
     const blocked = ['reports'];

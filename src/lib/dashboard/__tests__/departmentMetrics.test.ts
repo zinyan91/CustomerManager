@@ -20,10 +20,10 @@ describe('Dư nợ theo cán bộ quản lý', () => {
 
     expect(result).toEqual({
       rows: [
-        { code: '100', name: 'Cán bộ A', group1: 30, group2: 120, group3to5: 0, total: 150 },
-        { code: '200', name: 'Cán bộ B', group1: 0, group2: 0, group3to5: 45, total: 45 },
+        { code: '100', name: 'Cán bộ A', group1: 30, group2: 120, group3: 0, group4: 0, group5: 0, total: 150 },
+        { code: '200', name: 'Cán bộ B', group1: 0, group2: 0, group3: 20, group4: 15, group5: 10, total: 45 },
       ],
-      totals: { group1: 30, group2: 120, group3to5: 45, total: 195 },
+      totals: { group1: 30, group2: 120, group3: 20, group4: 15, group5: 10, total: 195 },
     });
   });
 
@@ -34,8 +34,8 @@ describe('Dư nợ theo cán bộ quản lý', () => {
     ], {});
 
     expect(result.rows).toEqual([
-      { code: 'A1', name: 'A1', group1: 200, group2: 0, group3to5: 0, total: 200 },
-      { code: '', name: 'Chưa xác định', group1: 0, group2: 100, group3to5: 70, total: 170 },
+      { code: 'A1', name: 'A1', group1: 200, group2: 0, group3: 0, group4: 0, group5: 0, total: 200 },
+      { code: '', name: 'Chưa xác định', group1: 0, group2: 100, group3: 0, group4: 70, group5: 0, total: 170 },
     ]);
     expect(result.totals.total).toBe(370);
   });

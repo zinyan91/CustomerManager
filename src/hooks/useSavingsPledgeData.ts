@@ -16,7 +16,7 @@ export interface RepaymentRequest {
   offsetBookId: number | null;
 }
 
-export function useSavingsPledgeData(customerId: number | null) {
+export function useSavingsPledgeData(customerId: number | null, includePledge = true) {
   const [loaded, setLoaded] = useState<{ customerId: number; bundle: PledgeBundle } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export function useSavingsPledgeData(customerId: number | null) {
     try {
       const [books, loans] = await Promise.all([
         fetchSavingsBooksByCustomerAPI(customerId),
-        fetchPledgeLoanBundleByCustomerAPI(customerId),
+        includePledge ? fetchPledgeLoanBundleByCustomerAPI(customerId) : EMPTY,
       ]);
       if (request !== requestRef.current) return;
       setLoaded({ customerId, bundle: { ...loans, books } });
@@ -46,7 +46,7 @@ export function useSavingsPledgeData(customerId: number | null) {
     } finally {
       if (request === requestRef.current) setLoading(false);
     }
-  }, [customerId]);
+  }, [customerId, includePledge]);
 
   useEffect(() => {
     void reload();

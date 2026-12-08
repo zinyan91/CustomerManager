@@ -118,4 +118,18 @@ describe('payment modal controller', () => {
     expect(state.contract).not.toHaveBeenCalled();
     expect(notify).toHaveBeenCalledWith('error', expect.stringContaining('chưa được lưu khớp'));
   });
+
+  it('thu chi tiết chỉ ghi kỳ được chọn và thử lại phần cập nhật dư nợ mà không ghi trùng', async () => {
+    const { result, saved } = mount();
+    state.save.mockImplementationOnce(async rows => { state.rows = [...rows, maturity]; });
+    state.contract.mockRejectedValueOnce(new Error('Không lưu được dư nợ'));
+    await expect(result.current.collectPeriods(contract.Id, { 1: 8 })).rejects.toThrow('Không lưu được dư nợ');
+    expect(state.save).toHaveBeenCalledWith([expect.objectContaining({
+      Id: 1, IsPaid: true, PaymentDate: '2026-02-08', OverdueDays: 8, PrincipalAmount: period.PrincipalAmount,
+    })]);
+
+    await act(() => result.current.collectPeriods(contract.Id, { 1: 8 }));
+    expect(state.save).toHaveBeenCalledTimes(1);
+    expect(saved).toHaveBeenCalledWith(expect.objectContaining({ balance: contract.LoanAmount, schedules: state.rows }));
+  });
 });

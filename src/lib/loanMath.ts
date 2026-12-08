@@ -1,7 +1,7 @@
 import type { RepaymentSchedule, RateAdjustmentHistoryItem, LoanContract } from '../types';
 import { todayIso } from './utils';
 import {
-  buildContractRateTimeline, buildRateTimeline, splitPeriodByRate, getEffectiveActiveRate,
+  buildContractRateTimeline, buildRateTimeline, splitPeriodByRate, getEffectiveActiveRate, type RateTimelinePoint,
 } from './rateResolution';
 import { calcOverduePenalty } from './stkPledge';
 
@@ -182,7 +182,8 @@ export function generateSchedule(
   prepaymentMode: 'reduce_monthly' | 'shorten_tenor' = 'reduce_monthly',
   rateHistory?: RateAdjustmentHistoryItem[],
   prefInfo?: { prefRate: number; prefMonths: number; postPrefRate: number },
-  maturityIso?: string | null
+  maturityIso?: string | null,
+  contractRateTimeline?: RateTimelinePoint[]
 ): Partial<RepaymentSchedule>[] {
   const schedules: Partial<RepaymentSchedule>[] = [];
   let balance = loanAmount;
@@ -203,7 +204,7 @@ export function generateSchedule(
         ? customMonthlyPrincipal
         : roundPrincipalCore(loanAmount / remainingRepayPeriods));
 
-  const rateTimeline = buildRateTimeline({
+  const rateTimeline = contractRateTimeline ?? buildRateTimeline({
     startDate: disbursementDateStr || repaymentStartDateStr,
     preferentialRate: prefInfo && prefInfo.prefMonths > 0 ? prefInfo.prefRate : 0,
     preferentialPeriodMonths: prefInfo ? prefInfo.prefMonths : 0,
@@ -534,6 +535,30 @@ export function paidPrincipalOf(s: RepaymentSchedule): number {
   if (paid > 0) return paid + prepaid;
   if (s.IsPaid) return s.PrincipalAmount || 0;
   return prepaid;
+}
+
+export function repriceUnpaidScheduleInterest(
+  schedules: RepaymentSchedule[], contract: LoanContract, today: string = todayIso(),
+): RepaymentSchedule[] {
+  const timeline = buildContractRateTimeline(contract, { today });
+  let balance = kunnPrincipal(contract);
+  let previous = contract.DisbursementDate || contract.ContractStartDate || today;
+  return schedules.map(schedule => {
+    const date = schedule.DueDate;
+    const days = getDaysBetween(previous, date);
+    const interest = timeline.length
+      ? Math.round(splitPeriodByRate(timeline, previous, date, days).reduce(
+        (sum, segment) => sum + balance * (segment.ratePercent / 100) * segment.days / 365, 0))
+      : Math.round(balance * getEffectiveActiveRate(contract, date) * days / 365);
+    previous = date;
+    balance = Math.max(0, balance - paidPrincipalOf(schedule));
+    if (schedule.IsPaid || schedule.InterestAmount === interest) return schedule;
+    return {
+      ...schedule,
+      InterestAmount: interest,
+      TotalAmount: (schedule.PrincipalAmount ?? 0) + interest + (schedule.OverdueInterestAmount ?? 0),
+    };
+  });
 }
 
 export interface QuickSettleCheck {

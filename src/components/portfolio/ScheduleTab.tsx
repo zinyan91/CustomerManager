@@ -10,7 +10,8 @@ import { useLang } from '../../context/LanguageContext';
 import { PANEL, SECTION_LABEL, TABLE_CELL } from '../../lib/uiClasses';
 
 import { useCurrentDate } from '../../hooks/useCurrentDate';
-import { quickCollectionPlan } from '../../lib/paymentCollection';
+import { quickCollectionPlan, type CollectionDelays } from '../../lib/paymentCollection';
+import { PeriodCollectionDialog } from './PeriodCollectionDialog';
 
 type Density = 'cozy' | 'compact';
 
@@ -19,6 +20,7 @@ interface ScheduleTabProps {
   schedules: RepaymentSchedule[];
   openPaymentModal: (s: RepaymentSchedule) => void;
   onQuickSettleAll?: (delayDays: number) => void;
+  onCollectPeriods?: (contractId: number, delays: CollectionDelays) => Promise<void>;
   onOpenEarlySettlement?: () => void;
   loading?: boolean;
   error?: string | null;
@@ -29,7 +31,7 @@ const DENSITY_KEY = 'schedule_density';
 const num = (v: number) => (v > 0 ? fmtNumber(v) : '–');
 
 export const ScheduleTab: React.FC<ScheduleTabProps> = ({
-  selectedContract, schedules, openPaymentModal, onQuickSettleAll, onOpenEarlySettlement, loading = false, error,
+  selectedContract, schedules, openPaymentModal, onQuickSettleAll, onCollectPeriods, onOpenEarlySettlement, loading = false, error,
 }) => {
   const { t } = useLang();
   const today = useCurrentDate();
@@ -157,6 +159,12 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({
                 <span>Thu nhanh</span>
               </button>
             </>}
+
+            {selectedContract && onCollectPeriods && (
+              <PeriodCollectionDialog key={selectedContract.Id} schedules={schedules} today={today}
+                disabled={loading || !!error || isContractSettled}
+                onSave={delays => onCollectPeriods(selectedContract.Id, delays)} />
+            )}
 
             <div className="inline-flex rounded-xl bg-surface p-0.5 border border-line/70 shadow-2xs" role="group" aria-label={t('schedule.density')}>
               {(['cozy', 'compact'] as Density[]).map(d => (

@@ -1,8 +1,8 @@
 import type { CreditContract, LoanContract, RateAdjustmentHistoryItem } from '../types';
-import { getContractRateHistory, getMasterHdtdNumber, parseMoneyInput, formatMoneyInput, formatMoneyWith, stripLegacyNoteBlobs } from './utils';
-import { buildRateFields, resolveRateModeOf } from './rateResolution';
+import { getContractRateHistory, getMasterHdtdNumber, parseMoneyInput, formatMoneyInput, formatMoneyWith, stripLegacyNoteBlobs, todayIso } from './utils';
+import { buildContractRateTimeline, buildRateFields, resolveRateModeOf } from './rateResolution';
 import { resolveMasterHdtdNumber, hdtdEffectiveDatesOf } from './creditContract';
-import { isBulletPrincipal, maturityDateOf, parseKunnTenorMonths, roundPrincipalCore } from './loanMath';
+import { generateSchedule, isBulletPrincipal, maturityDateOf, parseKunnTenorMonths, roundPrincipalCore } from './loanMath';
 import { isPrincipalRepaymentLocked } from './kunnFormRules';
 
 export const LOAN_METHODS = [
@@ -67,6 +67,7 @@ export function contractToFormFields(c: LoanContract, creditContracts: CreditCon
       ContractNumber: c.ContractNumber,
       ContractType: c.ContractType,
       LoanMethod: c.LoanMethod || LOAN_METHODS[0],
+      InterestRate: c.InterestRate,
       DebtGroup: c.DebtGroup ?? 1,
       ContractStartDate: c.ContractStartDate ?? '',
       ContractEndDate: c.ContractEndDate ?? '',
@@ -147,7 +148,6 @@ export function nextKunnNumberFor(hdtdNumber: string, contracts: LoanContract[])
 export function kunnScheduleInputs(contract: LoanContract) {
   return {
     loanAmount: contract.LoanAmount || 0,
-    rate: contract.InterestRate || 0,
     disbursement: contract.DisbursementDate || undefined,
     firstPayment: contract.RepaymentStartDate || contract.DisbursementDate || '',
     periods: parseKunnTenorMonths(contract.KunnTenor) || contract.LoanTenorMonths || 12,
@@ -156,6 +156,15 @@ export function kunnScheduleInputs(contract: LoanContract) {
     grace: contract.PrincipalGracePeriodMonths || 0,
     maturity: maturityDateOf(contract),
   };
+}
+
+export function generateKunnSchedule(contract: LoanContract) {
+  const plan = kunnScheduleInputs(contract);
+  return generateSchedule(
+    contract.Id, plan.loanAmount, contract.InterestRate || 0, plan.firstPayment || todayIso(),
+    plan.periods, plan.bullet, plan.disbursement, plan.monthlyPrincipal, plan.grace,
+    0, 0, 'reduce_monthly', undefined, undefined, plan.maturity, buildContractRateTimeline(contract),
+  );
 }
 
 function cleanDate(d?: string | null): string | null {
@@ -260,9 +269,11 @@ export function buildKunnPayload({
   const baseDec = basePercent ? basePercent / 100 : undefined;
   const normalDec = (basePercent + marginPercent) ? (basePercent + marginPercent) / 100 : undefined;
 
-  const interestRate = activeRatePercent > 0
+  const configuredOpeningRate = fields.rateMode === 'pref' ? prefDec : normalDec;
+  const keepsFixedOpeningRate = fields.rateMode === 'pref' && prefDec && Number(fields.ratePreferentialMonths) <= 0;
+  const interestRate = keepsFixedOpeningRate ? prefDec : (activeRatePercent > 0
     ? activeRatePercent / 100
-    : ((fields.rateMode === 'pref' ? prefDec : normalDec) || prefDec || normalDec || baseDec || undefined);
+    : (configuredOpeningRate || prefDec || normalDec || baseDec || fields.contract.InterestRate || undefined));
 
   const noteText = stripLegacyNoteBlobs(fields.contract.Note || '');
 

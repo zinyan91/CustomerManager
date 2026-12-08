@@ -9,11 +9,12 @@ import { parseMoneyInput, todayIso } from '../lib/utils';
 import { scheduleRowsForContract, reconcileScheduleRows } from '../lib/scheduleSync';
 import {
   addMonthsToDate, parseKunnTenorMonths,
-  generateSchedule, recalculateSchedules, computeOutstandingBalance,
+  recalculateSchedules, repriceUnpaidScheduleInterest, computeOutstandingBalance,
   isBulletPrincipal, redateSchedules, resolveMonthlyPrincipal,
   getAutoDebtGroupInfo, maturityDateOf, kunnPrincipal
 } from '../lib/loanMath';
 import {
+  buildContractRateTimeline,
   getEffectiveActiveRate,
   buildRateFields,
 } from '../lib/rateResolution';
@@ -30,7 +31,7 @@ import { useMultiSettlement } from './useMultiSettlement';
 import { useCustomerPortfolio } from './useCustomerPortfolio';
 import {
   blankFormFields, buildKunnPayload, checkLoanAmount, checkMonthlyPrincipal, contractToFormFields,
-  kunnScheduleInputs, nextKunnNumberFor, type KunnFormFields,
+  generateKunnSchedule, kunnScheduleInputs, nextKunnNumberFor, type KunnFormFields,
 } from '../lib/kunnForm';
 import type { MasterHdtdGroup } from '../components/portfolio/MasterHdtdFilterTabs';
 import { contractsForHdtd, masterHdtdFilterKey } from '../lib/portfolioFilters';
@@ -241,6 +242,12 @@ export function useLoanPortfolioController() {
 
   useEffect(() => {
     if (form.DisbursementDate) {
+      if (selectedContract && form.Id === selectedContract.Id &&
+          form.DisbursementDate === selectedContract.DisbursementDate &&
+          (form.ContractEndDate || null) === (selectedContract.ContractEndDate || null) &&
+          (form.KunnTenor || null) === (selectedContract.KunnTenor || null) &&
+          (form.LoanTenorMonths ?? null) === (selectedContract.LoanTenorMonths ?? null) &&
+          form.LoanMethod === selectedContract.LoanMethod) return;
       if (form.ContractEndDate && form.LoanMethod !== 'Hạn mức tín dụng') {
         const remaining = computeRemainingTenorMonths(form.DisbursementDate, form.ContractEndDate);
         if (remaining > 0) {
@@ -267,7 +274,7 @@ export function useLoanPortfolioController() {
         }
       }
     }
-  }, [form.DisbursementDate, form.ContractEndDate, form.LoanMethod, form.KunnTenor, form.LoanTenorMonths]);
+  }, [form.Id, form.DisbursementDate, form.ContractEndDate, form.LoanMethod, form.KunnTenor, form.LoanTenorMonths, selectedContract]);
 
   const prefVal = parseFloat(ratePreferential) || 0;
   const baseVal = parseFloat(rateBase) || 0;
@@ -629,18 +636,26 @@ export function useLoanPortfolioController() {
 
       const savedContract = await saveContractAPI(payload);
 
-      const plan = kunnScheduleInputs(savedContract);
-      const keepExistingSchedule = principalLocked && existingContract &&
-        JSON.stringify(kunnScheduleInputs(existingContract)) === JSON.stringify(plan);
-      if (!keepExistingSchedule) {
-        const rawGen = generateSchedule(
-          savedContract.Id, plan.loanAmount, plan.rate, plan.firstPayment || todayIso(),
-          plan.periods, plan.bullet, plan.disbursement, plan.monthlyPrincipal, plan.grace,
-          0, 0, 'reduce_monthly', undefined, undefined, plan.maturity
-        );
+      const lichHienCo = await fetchRepaymentSchedulesAPI(savedContract.Id);
+      const samePrincipalPlan = existingContract &&
+        JSON.stringify(kunnScheduleInputs(existingContract)) === JSON.stringify(kunnScheduleInputs(savedContract));
+      if (samePrincipalPlan && existingContract && lichHienCo.length > 0) {
+        const rateChanged = JSON.stringify(buildContractRateTimeline(existingContract)) !==
+          JSON.stringify(buildContractRateTimeline(savedContract)) ||
+          existingContract.InterestRate !== savedContract.InterestRate;
+        if (rateChanged) {
+          const previous = repriceUnpaidScheduleInterest(lichHienCo, existingContract);
+          const repriced = repriceUnpaidScheduleInterest(lichHienCo, savedContract).map((row, index) =>
+            row.InterestAmount === previous[index].InterestAmount ? lichHienCo[index] : row);
+          const changed = repriced.filter((row, index) => row !== lichHienCo[index]);
+          if (changed.length > 0) await bulkSaveRepaymentSchedulesAPI(changed);
+          setSchedules(repriced);
+          setAllSchedulesMap(prev => ({ ...prev, [savedContract.Id]: repriced }));
+        }
+      } else if (!(principalLocked && samePrincipalPlan)) {
+        const rawGen = generateKunnSchedule(savedContract);
 
         const rowsMoi = scheduleRowsForContract(rawGen, savedContract.Id);
-        const lichHienCo = await fetchRepaymentSchedulesAPI(savedContract.Id);
         const doiChieu = reconcileScheduleRows(lichHienCo, rowsMoi);
 
         if (doiChieu.ambiguousPeriods.length > 0) {
@@ -725,20 +740,7 @@ export function useLoanPortfolioController() {
     if (!selectedContract) return;
     setLoading(true);
     try {
-      const periods = parseKunnTenorMonths(selectedContract.KunnTenor) || selectedContract.LoanTenorMonths || 12;
-      const rawGen = generateSchedule(
-        selectedContract.Id,
-        selectedContract.LoanAmount || 0,
-        selectedContract.InterestRate || 0,
-        selectedContract.RepaymentStartDate || selectedContract.DisbursementDate || todayIso(),
-        periods,
-        isBulletPrincipal(selectedContract),
-        selectedContract.DisbursementDate || undefined,
-        selectedContract.MonthlyPrincipalAmount || undefined,
-        selectedContract.PrincipalGracePeriodMonths || 0,
-        0, 0, 'reduce_monthly', undefined, undefined,
-        maturityDateOf(selectedContract)
-      );
+      const rawGen = generateKunnSchedule(selectedContract);
 
       const rowsMoi = scheduleRowsForContract(rawGen, selectedContract.Id);
 

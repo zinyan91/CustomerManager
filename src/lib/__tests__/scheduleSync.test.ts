@@ -71,6 +71,8 @@ describe('reconcileScheduleRows', () => {
     expect(ky1.PaymentDate).toBe('2026-04-15');
     expect(ky1.ActualPaidPrincipal).toBe(1_000_000);
     expect(ky1.Note).toBe('thu tiền mặt');
+    expect(ky1.InterestAmount).toBe(50_000);
+    expect(ky1.TotalAmount).toBe(950_000);
     expect(ky1.PrincipalAmount).toBe(900_000);
     expect(ky1.DueDate).toBe('2026-04-20');
   });

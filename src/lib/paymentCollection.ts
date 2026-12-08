@@ -100,18 +100,46 @@ export function buildPaymentUpdate(s: RepaymentSchedule, draft: PaymentDraft): R
   return updated;
 }
 
+export function collectionDateForDelay(schedule: RepaymentSchedule, days: number, today: string): string | null {
+  if (!Number.isSafeInteger(days) || days < 0) return null;
+  const date = addDaysToDate(schedule.DueDate, days);
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today ? date : null;
+}
+
+function collectScheduledAmounts(s: RepaymentSchedule, contract: LoanContract, paymentDate: string, delayDays: number): RepaymentSchedule {
+  const penalty = assessCollection(s, contract, paymentDate).total;
+  return {
+    ...s, IsPaid: true, PaymentDate: paymentDate, OverdueDays: delayDays, OverdueInterestAmount: penalty,
+    ActualPaidPrincipal: s.PrincipalAmount ?? 0, ActualPaidInterest: suggestedInterest(s, penalty),
+    TotalAmount: (s.PrincipalAmount ?? 0) + suggestedInterest(s, penalty),
+  };
+}
+
+export type CollectionDelays = Readonly<Record<number, number>>;
+
+export function detailedCollectionPlan(
+  schedules: readonly RepaymentSchedule[], contract: LoanContract, delays: CollectionDelays, today: string,
+): RepaymentSchedule[] {
+  if (contract.IsSettled) throw new Error('KUNN đã tất toán.');
+  const byId = new Map(schedules.map(schedule => [schedule.Id, schedule]));
+  return Object.entries(delays).map(([id, days]) => {
+    const schedule = byId.get(Number(id));
+    if (!schedule) throw new Error('Lịch trả nợ đã thay đổi. Tải lại lịch trước khi ghi nhận thu.');
+    if (hasRecordedCollection(schedule) || isScheduleFullySettled(schedule)) {
+      throw new Error(`Kỳ #${schedule.PeriodNumber} đã ghi nhận thu.`);
+    }
+    const date = collectionDateForDelay(schedule, days, today);
+    if (!date) throw new Error(`Kỳ #${schedule.PeriodNumber} có ngày thực trả không hợp lệ hoặc sau hôm nay.`);
+    return collectScheduledAmounts(schedule, contract, date, days);
+  });
+}
+
 export function quickCollectionPlan(schedules: RepaymentSchedule[], contract: LoanContract, delayDays: number, today: string): RepaymentSchedule[] {
   if (!Number.isInteger(delayDays) || delayDays < 0 || delayDays > 9) throw new Error('Thu nhanh chỉ áp dụng trễ từ 0 đến 9 ngày.');
   if (contract.IsSettled) return [];
   return schedules.flatMap(s => {
     if (!s.DueDate || hasRecordedCollection(s) || isScheduleFullySettled(s)) return [];
-    const paymentDate = addDaysToDate(s.DueDate, delayDays);
-    if (!paymentDate || paymentDate > today) return [];
-    const penalty = assessCollection(s, contract, paymentDate).total;
-    return [{
-      ...s, IsPaid: true, PaymentDate: paymentDate, OverdueDays: delayDays, OverdueInterestAmount: penalty,
-      ActualPaidPrincipal: s.PrincipalAmount, ActualPaidInterest: suggestedInterest(s, penalty),
-      TotalAmount: s.PrincipalAmount + s.InterestAmount + penalty,
-    }];
+    const paymentDate = collectionDateForDelay(s, delayDays, today);
+    return paymentDate ? [collectScheduledAmounts(s, contract, paymentDate, delayDays)] : [];
   });
 }

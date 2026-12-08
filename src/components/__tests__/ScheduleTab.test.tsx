@@ -215,6 +215,31 @@ describe('cột Ghi nhận và thao tác', () => {
     expect(collect).toHaveBeenCalledWith(9);
   });
 
+  it('mở danh sách kỳ và gửi riêng số ngày trễ cho các kỳ đã nhập', async () => {
+    const user = userEvent.setup();
+    const collect = vi.fn(async () => {});
+    const schedules = [
+      ...lich, ky({ Id: 4, PeriodNumber: 4, DueDate: '2026-07-10' }),
+      ky({ Id: 5, PeriodNumber: 5, DueDate: '2026-07-15' }),
+      ky({ Id: 6, PeriodNumber: 6, DueDate: '2026-07-20' }),
+    ];
+    render(<ThemeProvider><LanguageProvider>
+      <ScheduleTab selectedContract={kunn} schedules={schedules} openPaymentModal={() => {}} onCollectPeriods={collect} />
+    </LanguageProvider></ThemeProvider>);
+    await user.click(screen.getByRole('button', { name: 'Thu chi tiết theo kỳ' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Thu chi tiết theo kỳ' }));
+    expect(dialog.getAllByRole('row')).toHaveLength(schedules.length + 1);
+    expect(dialog.queryByRole('textbox', { name: 'Ngày trễ kỳ 1' })).toBeNull();
+    expect(dialog.queryByRole('textbox', { name: 'Ngày trễ kỳ 3' })).toBeNull();
+    await user.type(dialog.getByRole('textbox', { name: 'Ngày trễ kỳ 2' }), '0');
+    await user.type(dialog.getByRole('textbox', { name: 'Ngày trễ kỳ 4' }), '1');
+    await user.type(dialog.getByRole('textbox', { name: 'Ngày trễ kỳ 5' }), '8');
+    expect(dialog.getByText('23/07/2026')).toBeTruthy();
+    await user.click(dialog.getByRole('button', { name: 'Ghi nhận thu đủ (3 kỳ)' }));
+    expect(collect).toHaveBeenCalledExactlyOnceWith(kunn.Id, { 2: 0, 4: 1, 5: 8 });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('nút Tất toán trước hạn hiển thị và gọi onOpenEarlySettlement khi khoản vay còn nợ', async () => {
     const user = userEvent.setup();
     const onOpenEarlySettlement = vi.fn();

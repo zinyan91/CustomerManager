@@ -93,8 +93,8 @@ export function reconcileScheduleRows(
       ...giu,
       DueDate: moi.DueDate,
       PrincipalAmount: moi.PrincipalAmount,
-      InterestAmount: moi.InterestAmount,
-      TotalAmount: moi.TotalAmount,
+      InterestAmount: giu.IsPaid ? giu.InterestAmount : moi.InterestAmount,
+      TotalAmount: moi.PrincipalAmount + so(giu.IsPaid ? giu.InterestAmount : moi.InterestAmount) + so(giu.OverdueInterestAmount),
     });
   }
 

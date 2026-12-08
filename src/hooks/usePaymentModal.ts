@@ -1,7 +1,10 @@
 import { useRef, useState } from 'react';
 import type { LoanContract, RepaymentSchedule } from '../types';
 import { fmtDate, fmtMoney, parseMoneyInput, formatMoneyInput, todayIso } from '../lib/utils';
-import { initialPaymentDraft, changePaymentDate, changeOverdueDays, buildPaymentUpdate, quickCollectionPlan, type PaymentDraft } from '../lib/paymentCollection';
+import {
+  initialPaymentDraft, changePaymentDate, changeOverdueDays, buildPaymentUpdate, detailedCollectionPlan,
+  quickCollectionPlan, type CollectionDelays, type PaymentDraft,
+} from '../lib/paymentCollection';
 import {
   computeOutstandingBalance,
   getAutoDebtGroupInfo, isScheduleFullySettled, recalculateSchedules,
@@ -51,11 +54,10 @@ export function usePaymentModal({
   };
   const close = () => { setEditingSchedule(null); setDraft(null); };
 
-  const persist = async (next: RepaymentSchedule[], contract: LoanContract) => {
-    const calculated = recalculateSchedules(next, contract);
-    await bulkSaveRepaymentSchedulesAPI(calculated);
+  const persist = async (receipts: RepaymentSchedule[], contract: LoanContract, toWrite = receipts) => {
+    if (toWrite.length) await bulkSaveRepaymentSchedulesAPI(toWrite);
     const refreshed = await fetchRepaymentSchedulesAPI(contract.Id);
-    verifyCollectionPersistence(calculated, refreshed);
+    verifyCollectionPersistence(receipts, refreshed);
     const autoInfo = getAutoDebtGroupInfo(refreshed, todayIso());
     const balance = computeOutstandingBalance(refreshed, contract);
     const fullySettled = Boolean(contract.IsSettled)
@@ -74,7 +76,7 @@ export function usePaymentModal({
     try {
       const updated = buildPaymentUpdate(editingSchedule, draft);
       onLoadingChange(true);
-      await persist(schedules.map(s => s.Id === updated.Id ? updated : s), selectedContract);
+      await persist(recalculateSchedules(schedules.map(s => s.Id === updated.Id ? updated : s), selectedContract), selectedContract);
       close();
       onNotify('success', `Đã cập nhật kỳ #${editingSchedule.PeriodNumber}.`);
     } catch (error) {
@@ -107,13 +109,36 @@ export function usePaymentModal({
       const latest = await fetchRepaymentSchedulesAPI(selectedContract.Id);
       if (JSON.stringify(latest) !== JSON.stringify(fresh)) throw new Error('Lịch trả nợ đã thay đổi. Tải lại và kiểm tra trước khi thu.');
       const byId = new Map(plan.map(s => [s.Id, s]));
-      await persist(fresh.map(s => byId.get(s.Id) ?? s), selectedContract);
+      await persist(recalculateSchedules(fresh.map(s => byId.get(s.Id) ?? s), selectedContract), selectedContract);
       onNotify('success', `Đã ghi nhận thu nhanh ${plan.length} kỳ.`);
     } catch (error) {
       onNotify('error', error instanceof Error ? error.message : String(error));
     } finally {
       busy.current = false;
       onLoadingChange(false);
+    }
+  };
+
+  const collectPeriods = async (contractId: number, delays: CollectionDelays) => {
+    if (!selectedContract || selectedContract.Id !== contractId) throw new Error('KUNN đang xem đã thay đổi.');
+    if (busy.current) throw new Error('Đang lưu thông tin thu nợ.');
+    busy.current = true;
+    try {
+      const plan = detailedCollectionPlan(schedules, selectedContract, delays, todayIso());
+      if (!plan.length) throw new Error('Chọn ít nhất một kỳ cần ghi nhận thu.');
+      const fresh = await fetchRepaymentSchedulesAPI(contractId);
+      const freshById = new Map(fresh.map(row => [row.Id, row]));
+      const originalById = new Map(schedules.map(row => [row.Id, row]));
+      const toWrite = plan.filter(receipt => {
+        const latest = freshById.get(receipt.Id);
+        if (latest && JSON.stringify(latest) === JSON.stringify(originalById.get(receipt.Id))) return true;
+        verifyCollectionPersistence([receipt], latest ? [latest] : []);
+        return false;
+      });
+      await persist(plan, selectedContract, toWrite);
+      onNotify('success', `Đã ghi nhận thu đủ ${plan.length} kỳ.`);
+    } finally {
+      busy.current = false;
     }
   };
 
@@ -127,6 +152,6 @@ export function usePaymentModal({
     isPaid: draft?.isPaid ?? false, setIsPaid: (v: boolean) => patch({ isPaid: v }),
     paymentDate: draft?.paymentDate ?? '', setPaymentDate,
     note: draft?.note ?? '', setNote: (v: string) => patch({ note: v }),
-    open, close, save, quickSettleAllDue,
+    open, close, save, quickSettleAllDue, collectPeriods,
   };
 }

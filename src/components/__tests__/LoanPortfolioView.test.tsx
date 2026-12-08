@@ -114,9 +114,10 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     await screen.findByRole('option', { name: '2002/HĐTD/9632203/GNN-01' });
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'KUNN' }).value).toBe('');
     fireEvent.change(screen.getByRole('combobox', { name: 'KUNN' }), { target: { value: '1047' } });
-    expect(await screen.findByText('15/06/2026')).toBeTruthy();
+    expect(await screen.findByRole('cell', { name: '15/06/2026' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Thu chi tiết theo kỳ' }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.change(screen.getByRole('combobox', { name: 'KUNN' }), { target: { value: '1048' } });
-    expect(screen.queryByText('15/06/2026')).toBeNull();
+    expect(screen.queryByRole('cell', { name: '15/06/2026' })).toBeNull();
     expect(await screen.findByText('KUNN này chưa có lịch trả nợ.')).toBeTruthy();
   });
   it('nhận cờ không có TSBĐ từ HĐTD khi mở form KUNN', async () => {
@@ -129,6 +130,41 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Giải ngân KUNN mới/i }));
     expect(await screen.findByText('Không có TSBĐ theo HĐTD')).toBeTruthy();
     expect(screen.queryByText('HĐTD chưa gán TSBĐ. Gán ở tab Hợp Đồng Tín Dụng.')).toBeNull();
+  });
+  it('lưu đợt điều chỉnh lãi giữa kỳ, chỉ cập nhật lãi kỳ bị ảnh hưởng và chưa thu', async () => {
+    const api = await import('../../lib/api');
+    const loan = {
+      ...danhSachKunn[0], CollateralId: 27, PreferentialRate: 0.08,
+      PreferentialPeriodMonths: 12, InterestRate: 0.08,
+    };
+    const paid = {
+      Id: 80, ContractId: loan.Id, PeriodNumber: 1, DueDate: '2026-06-15',
+      PrincipalAmount: 0, InterestAmount: 3_000_000, TotalAmount: 3_000_000,
+      IsPaid: true, ActualPaidInterest: 3_000_000,
+    } as RepaymentSchedule;
+    const unpaid = {
+      ...paid, Id: 81, PeriodNumber: 2, DueDate: '2026-07-15',
+      IsPaid: false, ActualPaidInterest: 0,
+    };
+    vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
+    vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([paid, unpaid]);
+    onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
+    vi.mocked(api.saveContractAPI).mockImplementationOnce(async payload => ({ ...loan, ...payload, Id: loan.Id }));
+    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
+    vi.mocked(api.deleteRepaymentSchedulesByIdsAPI).mockClear();
+    dungLen(1);
+    fireEvent.click(await screen.findByText(loan.ContractNumber!));
+    const adjustment = (await screen.findByText(/THÊM ĐỢT ĐIỀU CHỈNH LÃI SUẤT MỚI/)).parentElement!;
+    fireEvent.change(adjustment.querySelector('input[type="date"]')!, { target: { value: '2026-07-01' } });
+    fireEvent.change(screen.getByPlaceholderText('9.2'), { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: /Thêm đợt điều chỉnh LS này/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
+    expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
+    const interest = Math.round(500_000_000 * (0.08 * 16 + 0.12 * 14) / 365);
+    expect(api.bulkSaveRepaymentSchedulesAPI).toHaveBeenCalledExactlyOnceWith([
+      { ...unpaid, InterestAmount: interest, TotalAmount: interest },
+    ]);
+    expect(api.deleteRepaymentSchedulesByIdsAPI).not.toHaveBeenCalled();
   });
   it('lưu thông tin KUNN hạn mức cũ mà không đổi cách trả gốc hoặc ghi lại lịch', async () => {
     const api = await import('../../lib/api');

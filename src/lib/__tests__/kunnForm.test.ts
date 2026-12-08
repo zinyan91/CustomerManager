@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { blankFormFields, buildKunnPayload, checkLoanAmount } from '../kunnForm';
-import type { CreditContract } from '../../types';
+import { blankFormFields, buildKunnPayload, checkLoanAmount, generateKunnSchedule } from '../kunnForm';
+import type { CreditContract, LoanContract } from '../../types';
 import { generateSchedule, isBulletPrincipal } from '../loanMath';
 
 const hdtdCha: CreditContract[] = [
@@ -36,6 +36,29 @@ const dungPayload = (over: {
 };
 
 describe('buildKunnPayload — ngày hiệu lực HĐTD', () => {
+  it('lập lịch KUNN theo lãi suất của từng đoạn thay vì lãi suất gần nhất', () => {
+    const loan = {
+      Id: 1, LoanAmount: 120_000_000, DisbursementDate: '2026-01-01',
+      RepaymentStartDate: '2026-02-01', KunnDueDate: '2026-04-01', KunnTenor: '3 tháng',
+      PrincipalRepaymentMethod: 'Gốc trả cuối kỳ', InterestRate: 0.139,
+      PreferentialRate: 0.08, PreferentialPeriodMonths: 12,
+      RateHistory: [{ id: '1', effectiveDate: '2026-02-15', ratePercent: 13.9 }],
+    } as LoanContract;
+    const rows = generateKunnSchedule(loan);
+    expect(rows[0].InterestAmount).toBe(Math.round(120_000_000 * 0.08 * 31 / 365));
+    expect(rows[1].InterestAmount).toBe(Math.round(120_000_000 * (0.08 * 14 + 0.139 * 14) / 365));
+    expect(rows.reduce((sum, row) => sum + (row.PrincipalAmount ?? 0), 0)).toBe(loan.LoanAmount);
+  });
+  it('giữ lãi cố định ban đầu khi lưu một đợt điều chỉnh', () => {
+    const fields = blankFormFields(6);
+    fields.rateHistory = [{ id: '1', effectiveDate: '2026-02-15', ratePercent: 13.9 }];
+    const payload = buildKunnPayload({
+      fields, customerId: 6, contractNumber: 'GNN-01', prefPercent: 8,
+      basePercent: 0, marginPercent: 0, activeRatePercent: 13.9,
+    });
+    expect(payload.InterestRate).toBe(0.08);
+    expect(payload.RateHistory).toEqual(fields.rateHistory);
+  });
   it('KUNN hạn mức mới chỉ có gốc kỳ cuối, giữ đủ tổng gốc giải ngân', () => {
     const fields = blankFormFields(6);
     fields.contract = { ...fields.contract, CreditContractId: 7, LoanMethod: 'Cho vay từng lần', PrincipalRepaymentMethod: 'Trả đều hàng tháng' };

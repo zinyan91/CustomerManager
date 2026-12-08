@@ -250,6 +250,7 @@ export const LoanPortfolioView: React.FC = () => {
             schedules={schedules}
             openPaymentModal={paymentModalProps.open}
             onQuickSettleAll={paymentModalProps.quickSettleAllDue}
+            onCollectPeriods={paymentModalProps.collectPeriods}
             onOpenEarlySettlement={() => multiSettlementProps.open(scheduleContract.Id)}
           />
         </Suspense>

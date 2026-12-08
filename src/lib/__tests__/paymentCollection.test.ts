@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LoanContract, RepaymentSchedule } from '../../types';
 import {
   assessCollection, initialPaymentDraft, changePaymentDate, changeOverdueDays,
-  buildPaymentUpdate, quickCollectionPlan,
+  buildPaymentUpdate, detailedCollectionPlan, quickCollectionPlan,
 } from '../paymentCollection';
 import { recalculateSchedules, schedulePaymentStatus } from '../loanMath';
 import { parseMoneyInput } from '../utils';
@@ -97,6 +97,26 @@ describe('payment assessment and date synchronization', () => {
 });
 
 describe('quick collection by due-date offset', () => {
+  it('ghi nhận riêng ngày trễ của các kỳ đã chọn và giữ tổng gốc theo lịch', () => {
+    const rows = [
+      period({ PrincipalAmount: 30_000_000 }),
+      period({ Id: 2, PeriodNumber: 2, DueDate: '2026-02-28', PrincipalAmount: 30_000_000 }),
+      period({ Id: 3, PeriodNumber: 3, DueDate: '2026-03-31', PrincipalAmount: 40_000_000 }),
+      period({ Id: 4, PeriodNumber: 4, DueDate: '2026-04-30' }),
+    ];
+    const plan = detailedCollectionPlan(rows, contract, { 1: 0, 2: 1, 3: 8 }, '2026-05-01');
+    expect(plan.map(row => [row.Id, row.PaymentDate, row.OverdueDays]))
+      .toEqual([[1, '2026-01-31', 0], [2, '2026-03-01', 1], [3, '2026-04-08', 8]]);
+    expect(plan.reduce((sum, row) => sum + row.ActualPaidPrincipal!, 0)).toBe(contract.LoanAmount);
+    expect(plan.every(row => row.IsPaid && schedulePaymentStatus(row).shortfall === 0)).toBe(true);
+    expect(rows.every(row => !row.IsPaid)).toBe(true);
+  });
+
+  it('từ chối kỳ đã ghi thu hoặc có ngày thực trả sau hôm nay', () => {
+    expect(() => detailedCollectionPlan([period({ ActualPaidInterest: 1 })], contract, { 1: 0 }, '2026-02-01')).toThrow(/Kỳ #1/);
+    expect(() => detailedCollectionPlan([period()], contract, { 1: 8 }, '2026-02-01')).toThrow(/Kỳ #1/);
+    expect(detailedCollectionPlan([period()], contract, { 1: 12 }, '2026-02-28')[0].OverdueDays).toBe(12);
+  });
   it.each([0,1,2,3,4,5,6,7,8,9])('collects at due date plus %i days, including both penalty components', days => {
     const s = period({ PrincipalAmount: 100_000_000 });
     const plan = quickCollectionPlan([s], contract, days, '2026-02-28');

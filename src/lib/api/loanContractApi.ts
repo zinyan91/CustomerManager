@@ -148,6 +148,29 @@ export async function fetchRepaymentSchedulesAPI(contractId: number): Promise<Re
   }
 }
 
+export async function saveKunnPrincipalStartAPI(
+  contractId: number,
+  previousStart: string | null,
+  nextStart: string | null,
+  debtGroup: number | null,
+  before: RepaymentSchedule[],
+  after: RepaymentSchedule[],
+): Promise<void> {
+  const changes = after.flatMap((row, index) => row === before[index] ? [] : [{
+    before: before[index],
+    after: {
+      PrincipalAmount: row.PrincipalAmount,
+      ActualPaidPrincipal: row.ActualPaidPrincipal ?? null,
+      ActualPaidInterest: row.ActualPaidInterest ?? null,
+    },
+  }]);
+  const { error } = await supabase.rpc('save_kunn_principal_start', {
+    contract_id: contractId, previous_start: previousStart, next_start: nextStart,
+    debt_group: debtGroup, schedule_changes: changes,
+  });
+  if (error) throw new Error(error.message);
+}
+
 const SCHEDULE_COLUMNS = 'Id, ContractId, PeriodNumber, DueDate, TotalAmount, IsPaid';
 const SCHEDULE_PAGE = 1000;
 const CONTRACT_LOT = 200;

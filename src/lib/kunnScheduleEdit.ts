@@ -1,7 +1,59 @@
 import type { LoanContract, RepaymentSchedule } from '../types';
 import { kunnScheduleInputs } from './kunnForm';
-import { buildDueDateSequence, parseDateParts, repriceUnpaidScheduleInterest } from './loanMath';
+import { buildDueDateSequence, parseDateParts, repriceUnpaidScheduleInterest, resolveMonthlyPrincipal, schedulePaymentStatus } from './loanMath';
 import { hasPaymentRecord, type NewScheduleRow } from './scheduleSync';
+
+function updatePrincipalDue(row: RepaymentSchedule, principal: number): RepaymentSchedule {
+  if (row.PrincipalAmount === principal) return row;
+
+  const settledByFlag = row.IsPaid && !(row.ActualPaidPrincipal || row.ActualPaidInterest);
+  const amounts = settledByFlag ? schedulePaymentStatus(row) : null;
+  return {
+    ...row,
+    ...(amounts ? {
+      ActualPaidPrincipal: Math.max(0, amounts.collectedPrincipal - (row.PrepaidPrincipalAmount ?? 0)),
+      ActualPaidInterest: amounts.collectedInterest,
+    } : {}),
+    PrincipalAmount: principal,
+    TotalAmount: principal + (row.InterestAmount ?? 0) + (row.OverdueInterestAmount ?? 0),
+  };
+}
+
+export function reschedulePrincipalStartAfterCollection(
+  schedules: RepaymentSchedule[],
+  previousContract: LoanContract,
+  nextContract: LoanContract,
+): RepaymentSchedule[] | null {
+  const { firstPrincipal: previousStart, ...previousPlan } = kunnScheduleInputs(previousContract);
+  const { firstPrincipal: nextStart, ...nextPlan } = kunnScheduleInputs(nextContract);
+  if ((!previousStart && !nextStart) || nextPlan.bullet || !schedules.some(hasPaymentRecord) ||
+      JSON.stringify(previousPlan) !== JSON.stringify(nextPlan)) return null;
+
+  const nextIndex = nextStart ? schedules.findIndex(row => row.DueDate === nextStart) : nextPlan.grace;
+  if (nextIndex < 0) throw new Error('Ngày bắt đầu trả gốc phải trùng ngày đến hạn của một kỳ đang lưu.');
+  const lastIndex = schedules.length - 1;
+  const monthly = resolveMonthlyPrincipal({ ...nextContract, PrincipalGracePeriodMonths: nextIndex }, schedules.length);
+  let deferred = 0;
+  const updated = schedules.map((row, index) => {
+    if (index === lastIndex) return row;
+    const prepaid = row.PrepaidPrincipalAmount ?? 0;
+    const wasInterestOnly = previousStart ? row.DueDate < previousStart : index < previousPlan.grace;
+    const principal = index < nextIndex ? prepaid : wasInterestOnly && previousStart !== nextStart
+      ? Math.max(prepaid, monthly) : row.PrincipalAmount;
+    deferred += row.PrincipalAmount - principal;
+    return updatePrincipalDue(row, principal);
+  });
+
+  if (deferred) {
+    const last = schedules[lastIndex];
+    const principal = last.PrincipalAmount + deferred;
+    if (lastIndex < nextIndex || hasPaymentRecord(last) || principal < 0) {
+      throw new Error('Không thể phân bổ lại gốc vào kỳ cuối. Kiểm tra lịch và số tiền đã thu.');
+    }
+    updated[lastIndex] = updatePrincipalDue(last, principal);
+  }
+  return previousStart !== nextStart || updated.some((row, index) => row !== schedules[index]) ? updated : null;
+}
 
 export function checkCollectedPeriodsForPrincipalStart(
   existing: RepaymentSchedule[],

@@ -52,6 +52,7 @@ vi.mock('../../lib/api', () => ({
   fetchCardContractsByCustomerAPI: vi.fn(async () => []),
   fetchRepaymentSchedulesAPI: vi.fn(async (): Promise<RepaymentSchedule[]> => []),
   saveContractAPI: vi.fn(),
+  saveKunnPrincipalStartAPI: vi.fn(),
   deleteContractAPI: vi.fn(),
   bulkSaveRepaymentSchedulesAPI: vi.fn(),
   deleteRepaymentSchedulesByContractAPI: vi.fn(),
@@ -215,31 +216,38 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     } as RepaymentSchedule;
     vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
     vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([{ ...hdtd, LoanMethod: loan.LoanMethod }]);
-    vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([first]);
+    const later = ['2026-06-09', '2026-07-09', '2026-08-09', '2026-09-23'].map((date, index) => ({
+      ...first, Id: 99 + index, PeriodNumber: 2 + index, DueDate: date,
+      IsPaid: false, ActualPaidPrincipal: 0, ActualPaidInterest: 0,
+    }));
+    vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([first, ...later]);
     vi.mocked(api.saveContractAPI).mockReset();
+    vi.mocked(api.saveKunnPrincipalStartAPI).mockClear();
     vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
     onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
-    if (!collected) vi.mocked(api.saveContractAPI).mockImplementation(async payload => ({ ...loan, ...payload, Id: loan.Id }));
+    vi.mocked(api.saveContractAPI).mockImplementation(async payload => ({ ...loan, ...payload, Id: loan.Id }));
 
     dungLen(1);
     fireEvent.click(await screen.findByText(loan.ContractNumber!));
-    expect((screen.getByLabelText('Ngày bắt đầu trả lãi') as HTMLInputElement).value).toBe('09/05/2026');
+    expect((await screen.findByLabelText<HTMLInputElement>('Ngày bắt đầu trả lãi')).value).toBe('09/05/2026');
     const principalStart = screen.getByLabelText('Ngày bắt đầu trả gốc');
     fireEvent.change(principalStart, { target: { value: '09/06/2026' } });
     fireEvent.blur(principalStart);
     fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
 
+    expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
+    const updated = expect.objectContaining({ ...first, PrincipalAmount: 0, TotalAmount: first.InterestAmount });
     if (collected) {
-      expect(await screen.findByText(/Lịch mới thay đổi kỳ 1 đã ghi nhận thu/)).toBeTruthy();
-      expect(api.saveContractAPI).not.toHaveBeenCalled();
+      expect(api.saveContractAPI).toHaveBeenCalledExactlyOnceWith(expect.not.objectContaining({ PrincipalRepaymentStartDate: '2026-06-09' }));
+      expect(api.saveKunnPrincipalStartAPI).toHaveBeenCalledExactlyOnceWith(loan.Id, null, '2026-06-09', expect.any(Number),
+        [first, ...later], [updated, ...later.slice(0, 3), expect.objectContaining({ ...later[3], PrincipalAmount: 200_000_000, TotalAmount: 200_130_137 })]);
       expect(api.bulkSaveRepaymentSchedulesAPI).not.toHaveBeenCalled();
     } else {
-      expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
       expect(api.saveContractAPI).toHaveBeenCalledWith(expect.objectContaining({
         RepaymentStartDate: '2026-05-09', PrincipalRepaymentStartDate: '2026-06-09',
       }));
       expect(api.bulkSaveRepaymentSchedulesAPI).toHaveBeenCalledExactlyOnceWith(expect.arrayContaining([
-        expect.objectContaining({ Id: first.Id, DueDate: '2026-05-09', PrincipalAmount: 0, InterestAmount: 130_137 }),
+        expect.objectContaining({ Id: first.Id, PrincipalAmount: 0, InterestAmount: 130_137 }),
       ]));
     }
   });

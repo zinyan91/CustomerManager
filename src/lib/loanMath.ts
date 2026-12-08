@@ -522,11 +522,7 @@ export function recalculateSchedules(
 
     const principalInPeriod = Math.min(planBalance, scheduledPrincipal + prepaid);
 
-    const collectedPrincipal = s.IsPaid
-      ? (s.ActualPaidPrincipal !== undefined && s.ActualPaidPrincipal !== null && s.ActualPaidPrincipal > 0
-          ? s.ActualPaidPrincipal + prepaid
-          : principalInPeriod)
-      : (s.ActualPaidPrincipal ?? 0) + prepaid;
+    const collectedPrincipal = paidPrincipalOf({ ...s, PrincipalAmount: principalInPeriod });
 
     const overduePen = s.OverdueInterestAmount ?? 0;
     const totalObligation =
@@ -552,7 +548,7 @@ export function paidPrincipalOf(s: RepaymentSchedule): number {
   const paid = s.ActualPaidPrincipal ?? 0;
   const prepaid = s.PrepaidPrincipalAmount ?? 0;
   if (paid > 0) return paid + prepaid;
-  if (s.IsPaid) return s.PrincipalAmount || 0;
+  if (s.IsPaid && !(s.ActualPaidInterest ?? 0)) return s.PrincipalAmount || 0;
   return prepaid;
 }
 

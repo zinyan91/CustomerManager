@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { blankFormFields, buildKunnPayload, checkLoanAmount, checkMonthlyPrincipal, contractToFormFields, generateKunnSchedule, kunnPrincipalPlan, kunnScheduleInputs } from '../kunnForm';
+import { blankFormFields, buildKunnPayload, checkLoanAmount, checkMonthlyPrincipal, contractToFormFields, generateKunnSchedule, inheritMissingKunnTenor, kunnPrincipalPlan, kunnScheduleInputs } from '../kunnForm';
 import type { CreditContract, LoanContract } from '../../types';
 import { generateSchedule, isBulletPrincipal, recalculateSchedules } from '../loanMath';
 import { scheduleRowsForContract } from '../scheduleSync';
@@ -14,6 +14,23 @@ const hdtdCha: CreditContract[] = [
     ContractEndDate: '2026-07-24',
   } as CreditContract,
 ];
+
+describe('Kỳ hạn đã khai trên HĐTD và KUNN', () => {
+  it.each([36, 72, 120, 240])('bổ sung %i tháng cho KUNN vay từng lần thiếu cả hai trường', months => {
+    const loan = { LoanMethod: 'Cho vay từng lần', KunnTenor: null, LoanTenorMonths: null } as Partial<LoanContract>;
+    expect(inheritMissingKunnTenor(loan, { LoanTenorMonths: months })).toMatchObject({
+      LoanTenorMonths: months, KunnTenor: `${months} tháng`,
+    });
+  });
+
+  it.each([
+    { LoanMethod: 'Cho vay từng lần', KunnTenor: '84 tháng' },
+    { LoanMethod: 'Cho vay từng lần', LoanTenorMonths: 60 },
+    { LoanMethod: 'Hạn mức tín dụng' },
+  ])('giữ kỳ hạn hiện có và quy tắc của hạn mức (%j)', loan => {
+    expect(inheritMissingKunnTenor(loan, { LoanTenorMonths: 120 })).toBe(loan);
+  });
+});
 
 describe('Ngày bắt đầu trả gốc theo GNN', () => {
   it('nhận 18.056.000đ mỗi kỳ khi đủ 72 kỳ gốc trước ngày đáo hạn danh nghĩa', () => {

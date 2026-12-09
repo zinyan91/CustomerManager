@@ -32,7 +32,7 @@ import { useCustomerPortfolio } from './useCustomerPortfolio';
 import { useLoanWorkspaceOutlet } from './useCustomerProductDirectory';
 import {
   blankFormFields, buildKunnPayload, checkLoanAmount, checkMonthlyPrincipal, contractToFormFields,
-  generateKunnSchedule, kunnPrincipalPlan, kunnScheduleInputs, nextKunnNumberFor, type KunnFormFields,
+  generateKunnSchedule, inheritMissingKunnTenor, kunnPrincipalPlan, kunnScheduleInputs, nextKunnNumberFor, type KunnFormFields,
 } from '../lib/kunnForm';
 import type { MasterHdtdGroup } from '../components/portfolio/MasterHdtdFilterTabs';
 import { contractsForHdtd, masterHdtdFilterKey } from '../lib/portfolioFilters';
@@ -147,10 +147,10 @@ export function useLoanPortfolioController() {
     CreditContractId: formDraft.CreditContractId,
     ContractNumber: formHdtdNumber,
   }, creditContracts);
-  const form = useMemo(() => ({
+  const form = useMemo(() => inheritMissingKunnTenor({
     ...formDraft,
     LoanMethod: formCreditContract?.LoanMethod?.trim() || formDraft.LoanMethod,
-  }), [formDraft, formCreditContract]);
+  }, formCreditContract), [formDraft, formCreditContract]);
   const selectedLoanMethod = selectedContract ? loanMethodOfKunn(selectedContract, creditContracts) : null;
   const scheduleCustomerReady = selectedCustomerId !== null && foundCustomer?.Id === selectedCustomerId;
   const selectedKunnId = selectedContract?.Id ?? null;
@@ -231,7 +231,7 @@ export function useLoanPortfolioController() {
   useEffect(() => {
     const isSingleLoan = form.LoanMethod === 'Cho vay từng lần' || form.LoanMethod === 'Hạn mức tín dụng từng lần';
     if (isSingleLoan) {
-      if (form.LoanTenorMonths && !form.ContractEndDate) {
+      if (!usesHdtdTenor(form.LoanMethod) && form.LoanTenorMonths && !form.ContractEndDate) {
         const kunnTenorStr = `${form.LoanTenorMonths} tháng`;
         setForm(prev => {
           if (prev.KunnTenor !== kunnTenorStr) {
@@ -263,8 +263,8 @@ export function useLoanPortfolioController() {
       if (selectedContract && form.Id === selectedContract.Id &&
           form.DisbursementDate === selectedContract.DisbursementDate &&
           (form.ContractEndDate || null) === (selectedContract.ContractEndDate || null) &&
-          (form.KunnTenor || null) === (selectedContract.KunnTenor || null) &&
-          (form.LoanTenorMonths ?? null) === (selectedContract.LoanTenorMonths ?? null) &&
+          (formDraft.KunnTenor || null) === (selectedContract.KunnTenor || null) &&
+          (formDraft.LoanTenorMonths ?? null) === (selectedContract.LoanTenorMonths ?? null) &&
           form.LoanMethod === selectedLoanMethod) return;
       if (form.ContractEndDate && form.LoanMethod !== 'Hạn mức tín dụng') {
         const remaining = (usesHdtdTenor(form.LoanMethod) && formCreditContract?.LoanTenorMonths)
@@ -293,7 +293,7 @@ export function useLoanPortfolioController() {
         }
       }
     }
-  }, [form.Id, form.DisbursementDate, form.ContractEndDate, form.LoanMethod, form.KunnTenor, form.LoanTenorMonths, formCreditContract?.LoanTenorMonths, selectedContract, selectedLoanMethod]);
+  }, [form.Id, form.DisbursementDate, form.ContractEndDate, form.LoanMethod, form.KunnTenor, form.LoanTenorMonths, formDraft.KunnTenor, formDraft.LoanTenorMonths, formCreditContract?.LoanTenorMonths, selectedContract, selectedLoanMethod]);
 
   const prefVal = parseFloat(ratePreferential) || 0;
   const baseVal = parseFloat(rateBase) || 0;
@@ -329,7 +329,7 @@ export function useLoanPortfolioController() {
 
   const formTotalPeriods = parseKunnTenorMonths(form.KunnTenor) || form.LoanTenorMonths || 0;
   const formPrincipalPlan = kunnPrincipalPlan(form);
-  const suggestedMonthlyPrincipal = isBulletPrincipal(form)
+  const suggestedMonthlyPrincipal = isBulletPrincipal(form) || (usesHdtdTenor(form.LoanMethod) && formTotalPeriods <= 0)
     ? 0
     : resolveMonthlyPrincipal(
         {
@@ -505,7 +505,7 @@ export function useLoanPortfolioController() {
     const isRevolving = cc.LoanMethod === 'Hạn mức tín dụng';
     const rule = getLoanProductRule(cc.LoanMethod);
     const disbDate = todayIso();
-    let calculatedTenorMonths = cc.LoanTenorMonths || 12;
+    let calculatedTenorMonths = cc.LoanTenorMonths || (usesHdtdTenor(cc.LoanMethod) ? 0 : 12);
     let kunnDueDate = cc.ContractEndDate || '';
 
     if (cc.ContractEndDate && !isRevolving && !(usesHdtdTenor(cc.LoanMethod) && cc.LoanTenorMonths)) {
@@ -523,8 +523,8 @@ export function useLoanPortfolioController() {
       LoanPurpose: cc.LoanPurpose || prev.LoanPurpose,
       ContractStartDate: cc.ContractStartDate || prev.ContractStartDate,
       ContractEndDate: cc.ContractEndDate || prev.ContractEndDate,
-      LoanTenorMonths: calculatedTenorMonths,
-      KunnTenor: `${calculatedTenorMonths} tháng`,
+      LoanTenorMonths: calculatedTenorMonths || undefined,
+      KunnTenor: calculatedTenorMonths > 0 ? `${calculatedTenorMonths} tháng` : '',
       KunnDueDate: kunnDueDate || prev.KunnDueDate,
       DisbursementDate: disbDate,
       PenaltySurcharge: 0,
@@ -600,6 +600,10 @@ export function useLoanPortfolioController() {
         return;
       }
 
+      if (usesHdtdTenor(repaymentContract.LoanMethod) &&
+          !(parseKunnTenorMonths(repaymentContract.KunnTenor) || repaymentContract.LoanTenorMonths)) {
+        throw new Error('Chưa có kỳ hạn khoản vay. Kiểm tra kỳ hạn trên HĐTD liên kết.');
+      }
       const principalPlan = kunnPrincipalPlan(repaymentContract);
       if (!principalLocked && principalPlan.graceMonths === -1) {
         throw new Error('Ngày bắt đầu trả gốc phải trùng ngày đến hạn của một kỳ trả nợ.');
@@ -688,8 +692,12 @@ export function useLoanPortfolioController() {
         if (nextDebtGroup != null) savedContract.DebtGroup = nextDebtGroup;
       }
       const lichHienCo = existingSchedules ?? await fetchRepaymentSchedulesAPI(savedContract.Id);
-      const samePrincipalPlan = existingContract &&
-        JSON.stringify(kunnScheduleInputs(existingContract)) === JSON.stringify(kunnScheduleInputs(savedContract));
+      const previousPlanContract = existingContract && inheritMissingKunnTenor({
+        ...existingContract,
+        LoanMethod: loanMethodOfKunn(existingContract, creditContracts),
+      }, findKunnCreditContract(existingContract, creditContracts));
+      const samePrincipalPlan = previousPlanContract &&
+        JSON.stringify(kunnScheduleInputs(previousPlanContract)) === JSON.stringify(kunnScheduleInputs(savedContract));
       if (redated) {
         const changed = redated.filter((row, index) => row !== lichHienCo[index]);
         if (!principalAdjusted && changed.length > 0) await bulkSaveRepaymentSchedulesAPI(changed);

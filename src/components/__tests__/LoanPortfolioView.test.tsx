@@ -240,6 +240,38 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     expect(rows).toHaveLength(72);
     expect(rows.at(-1)).toMatchObject({ PrincipalAmount: 18_024_000 });
   });
+  it('mở KUNN cũ thiếu kỳ hạn, lấy 120 tháng từ HĐTD và giữ ngày đáo hạn đã lưu', async () => {
+    const api = await import('../../lib/api');
+    const loan = {
+      ...danhSachKunn[0], ContractNumber: 'PNAT.CN.02230924/GNN01', ContractType: 1, LoanMethod: null,
+      LoanAmount: 900_000_000, CurrentBalance: 900_000_000,
+      ContractStartDate: null, ContractEndDate: null, LoanTenorMonths: null, KunnTenor: null,
+      DisbursementDate: '2024-10-01', KunnDueDate: '2034-10-01',
+      RepaymentStartDate: null, PrincipalRepaymentStartDate: null, PrincipalRepaymentMethod: null,
+    } as LoanContract;
+    vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([{
+      ...hdtd, HdtdNumber: 'PNAT.CN.02230924', LoanMethod: 'Cho vay từng lần',
+      ContractStartDate: '2024-09-28', ContractEndDate: '2034-09-28', LoanTenorMonths: 120, IsUnsecured: true,
+    }]);
+    vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
+    vi.mocked(api.saveContractAPI).mockClear().mockImplementationOnce(async payload => ({ ...loan, ...payload }));
+    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
+
+    dungLen(1);
+    fireEvent.click(await screen.findByText(loan.ContractNumber!));
+    expect(await screen.findByPlaceholderText('7.500.000')).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>('Ngày kết thúc KUNN').value).toBe('01/10/2034');
+
+    fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
+    await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`);
+    expect(api.saveContractAPI).toHaveBeenCalledWith(expect.objectContaining({
+      LoanTenorMonths: 120, KunnTenor: '120 tháng', KunnDueDate: '2034-10-01',
+    }));
+    const rows = vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mock.calls[0][0];
+    expect(rows).toHaveLength(120);
+    expect(rows[0].PrincipalAmount).toBe(7_500_000);
+    expect(rows.reduce((sum, row) => sum + (row.PrincipalAmount ?? 0), 0)).toBe(loan.LoanAmount);
+  });
   it('lưu đợt điều chỉnh lãi giữa kỳ, chỉ cập nhật lãi kỳ bị ảnh hưởng và chưa thu', async () => {
     const api = await import('../../lib/api');
     const loan = {

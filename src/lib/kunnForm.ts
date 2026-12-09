@@ -3,7 +3,7 @@ import { getContractRateHistory, getMasterHdtdNumber, parseMoneyInput, formatMon
 import { buildContractRateTimeline, buildRateFields, resolveRateModeOf } from './rateResolution';
 import { findKunnCreditContract, loanMethodOfKunn, hdtdEffectiveDatesOf } from './creditContract';
 import { buildDueDateSequence, generateSchedule, isBulletPrincipal, maturityDateOf, parseKunnTenorMonths, roundPrincipalCore } from './loanMath';
-import { isPrincipalRepaymentLocked } from './kunnFormRules';
+import { isPrincipalRepaymentLocked, usesHdtdTenor } from './kunnFormRules';
 
 export const LOAN_METHODS = [
   'Hạn mức tín dụng',
@@ -143,6 +143,17 @@ export function nextKunnNumberFor(hdtdNumber: string, contracts: LoanContract[])
     c => getMasterHdtdNumber(c).toLowerCase() === hdtd.toLowerCase()
   ).length;
   return `${hdtd}/GNN-${(existingCount + 1).toString().padStart(2, '0')}`;
+}
+
+export function inheritMissingKunnTenor<T extends Partial<LoanContract>>(
+  contract: T,
+  parent?: Pick<CreditContract, 'LoanTenorMonths'>,
+): T {
+  const months = parent?.LoanTenorMonths ?? 0;
+  if (!usesHdtdTenor(contract.LoanMethod) || months <= 0 ||
+      parseKunnTenorMonths(contract.KunnTenor) > 0 || (contract.LoanTenorMonths ?? 0) > 0) return contract;
+
+  return { ...contract, LoanTenorMonths: months, KunnTenor: `${months} tháng` };
 }
 
 export function kunnScheduleInputs(contract: Partial<LoanContract>) {

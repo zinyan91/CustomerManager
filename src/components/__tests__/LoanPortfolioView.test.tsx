@@ -202,6 +202,44 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     expect(await screen.findByText('Không có TSBĐ theo HĐTD')).toBeTruthy();
     expect(screen.queryByText('HĐTD chưa gán TSBĐ. Gán ở tab Hợp Đồng Tín Dụng.')).toBeNull();
   });
+  it('giải ngân từng lần theo 72 tháng của HĐTD và lưu đúng hai mức gốc trên GNN', async () => {
+    const api = await import('../../lib/api');
+    const parent = {
+      ...hdtd, LoanMethod: 'Cho vay từng lần', IsUnsecured: true, LoanTenorMonths: 72,
+      ContractStartDate: '2025-12-19', ContractEndDate: '2031-12-20',
+    };
+    vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([parent]);
+    vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([]);
+    vi.mocked(api.saveContractAPI).mockClear().mockImplementationOnce(async payload => ({ ...danhSachKunn[0], ...payload }));
+    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
+    dungLen(1);
+    await screen.findByRole('button', { name: /2002\/HĐTD\/9632203.*0 KUNN/ });
+    fireEvent.click(screen.getByRole('button', { name: /Giải ngân KUNN mới/i }));
+    const endDate = await screen.findByLabelText<HTMLInputElement>('Ngày kết thúc KUNN');
+    expect(screen.queryByText('Thời hạn KUNN *')).toBeNull();
+    expect(endDate.value).toBe('20/12/2031');
+    for (const [label, value] of [
+      ['Ngày giải ngân (bắt đầu KUNN)', '19/12/2025'],
+      ['Ngày bắt đầu trả lãi', '15/01/2026'],
+      ['Ngày bắt đầu trả gốc', '15/01/2026'],
+    ]) {
+      const field = screen.getByLabelText(label);
+      fireEvent.change(field, { target: { value } });
+      fireEvent.blur(field);
+    }
+    expect(endDate.value).toBe('20/12/2031');
+    fireEvent.change(screen.getByPlaceholderText('650.000.000'), { target: { value: '1300000000' } });
+    const principal = screen.getByText('Gốc mỗi kỳ theo GNN').parentElement!.querySelector('input')!;
+    fireEvent.change(principal, { target: { value: '18056000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'THÊM MỚI KUNN' }));
+    await screen.findByText(/Đã giải ngân KUNN mới/);
+    expect(api.saveContractAPI).toHaveBeenCalledWith(expect.objectContaining({
+      KunnTenor: '72 tháng', LoanTenorMonths: 72, KunnDueDate: '2031-12-20', MonthlyPrincipalAmount: 18_056_000,
+    }));
+    const rows = vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mock.calls[0][0];
+    expect(rows).toHaveLength(72);
+    expect(rows.at(-1)).toMatchObject({ PrincipalAmount: 18_024_000 });
+  });
   it('lưu đợt điều chỉnh lãi giữa kỳ, chỉ cập nhật lãi kỳ bị ảnh hưởng và chưa thu', async () => {
     const api = await import('../../lib/api');
     const loan = {

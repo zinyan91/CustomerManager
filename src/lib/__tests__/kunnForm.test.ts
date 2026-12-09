@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { blankFormFields, buildKunnPayload, checkLoanAmount, contractToFormFields, generateKunnSchedule, kunnScheduleInputs } from '../kunnForm';
+import { blankFormFields, buildKunnPayload, checkLoanAmount, checkMonthlyPrincipal, contractToFormFields, generateKunnSchedule, kunnPrincipalPlan, kunnScheduleInputs } from '../kunnForm';
 import type { CreditContract, LoanContract } from '../../types';
 import { generateSchedule, isBulletPrincipal, recalculateSchedules } from '../loanMath';
 import { scheduleRowsForContract } from '../scheduleSync';
@@ -16,6 +16,22 @@ const hdtdCha: CreditContract[] = [
 ];
 
 describe('Ngày bắt đầu trả gốc theo GNN', () => {
+  it('nhận 18.056.000đ mỗi kỳ khi đủ 72 kỳ gốc trước ngày đáo hạn danh nghĩa', () => {
+    const loan = {
+      Id: 1, LoanAmount: 1_300_000_000, MonthlyPrincipalAmount: 18_056_000,
+      DisbursementDate: '2025-12-20', RepaymentStartDate: '2026-01-15',
+      PrincipalRepaymentStartDate: '2026-01-15', KunnDueDate: '2031-12-20',
+      KunnTenor: '72 tháng', PrincipalRepaymentMethod: 'Trả đều hàng tháng',
+    } as LoanContract;
+    expect(checkMonthlyPrincipal({
+      ...kunnPrincipalPlan(loan), declared: 18_056_000, loanAmount: 1_300_000_000, isBullet: false,
+    }).ok).toBe(true);
+    const schedule = generateKunnSchedule(loan);
+    expect(schedule).toHaveLength(72);
+    expect(schedule.slice(0, -1).every(row => row.PrincipalAmount === 18_056_000)).toBe(true);
+    expect(schedule.at(-1)).toMatchObject({ DueDate: '2031-12-15', PrincipalAmount: 18_024_000 });
+    expect(schedule.reduce((sum, row) => sum + (row.PrincipalAmount ?? 0), 0)).toBe(loan.LoanAmount);
+  });
   const loan = {
     Id: 1, LoanAmount: 120_000_000, DisbursementDate: '2024-07-30',
     RepaymentStartDate: '2024-07-31', PrincipalRepaymentStartDate: '2024-08-31',

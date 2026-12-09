@@ -7,7 +7,7 @@ import { DateInput } from '../../DateInput';
 import { formatMoneyInput, fmtMoney } from '../../../lib/utils';
 import type { LoanContract } from '../../../types';
 import { UI } from '../../../lib/uiClasses';
-import { getLoanAmountFieldLabel, isRevolvingTenorSelect } from '../../../lib/kunnFormRules';
+import { getLoanAmountFieldLabel, isRevolvingTenorSelect, usesHdtdTenor } from '../../../lib/kunnFormRules';
 
 export interface KunnAmountSectionProps {
   form: Partial<LoanContract>;
@@ -78,9 +78,13 @@ export const KunnAmountSection: React.FC<KunnAmountSectionProps> = ({
 
     <div className="grid grid-cols-2 md:grid-cols-3 gap-4 pt-2 border-t border-line">
       <div>
-        <label className={`block mb-1 ${UI.labelStyle}`}>Ngày giải ngân (bắt đầu KUNN)</label>
-        <DateInput value={form.DisbursementDate || ''}
+        <label htmlFor="kunn-disbursement-date" className={`block mb-1 ${UI.labelStyle}`}>Ngày giải ngân (bắt đầu KUNN)</label>
+        <DateInput id="kunn-disbursement-date" value={form.DisbursementDate || ''}
           onChange={disDate => {
+            if (usesHdtdTenor(form.LoanMethod)) {
+              setForm(f => ({ ...f, DisbursementDate: disDate }));
+              return;
+            }
             const months = parseKunnTenorMonths(form.KunnTenor) || form.LoanTenorMonths || 0;
             const kunnEnd = disDate && months > 0 ? addMonthsToDate(disDate, months) : form.KunnDueDate;
             setForm(f => ({ ...f, DisbursementDate: disDate, KunnDueDate: kunnEnd || f.KunnDueDate }));
@@ -88,7 +92,7 @@ export const KunnAmountSection: React.FC<KunnAmountSectionProps> = ({
           className={`w-full rounded-md p-2.5 text-xs ${UI.inputStyle}`} />
         <FieldIssues issues={issuesFor(kunnIssues, 'DisbursementDate')} />
       </div>
-      <div>
+      {!usesHdtdTenor(form.LoanMethod) && <div>
         <label className={`block mb-1 ${UI.labelStyle}`}>Thời hạn KUNN *</label>
         {isRevolvingTenorSelect(form.LoanMethod) ? (
           <select
@@ -119,12 +123,12 @@ export const KunnAmountSection: React.FC<KunnAmountSectionProps> = ({
             className={`w-full rounded-md p-2.5 text-xs ${UI.inputStyle}`} />
         )}
         <FieldIssues issues={issuesFor(kunnIssues, 'KunnTenor')} />
-      </div>
+      </div>}
       <div className="col-span-2 md:col-span-1">
-        <label className={`block mb-1 ${UI.labelStyle}`}>
+        <label htmlFor="kunn-due-date" className={`block mb-1 ${UI.labelStyle}`}>
           <span>Ngày kết thúc KUNN</span>
         </label>
-        <DateInput readOnly value={form.KunnDueDate || ''}
+        <DateInput id="kunn-due-date" readOnly value={form.KunnDueDate || ''}
           className={`w-full rounded-md p-2.5 text-xs font-mono font-bold text-accent border ${UI.readonlyInputStyle}`} />
         <FieldIssues issues={issuesFor(kunnIssues, 'KunnDueDate')} />
       </div>

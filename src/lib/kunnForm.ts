@@ -169,7 +169,11 @@ export function kunnPrincipalPlan(contract: Partial<LoanContract>) {
   const dueDates = plan.firstPayment
     ? buildDueDateSequence(plan.firstPayment, plan.periods, plan.disbursement, plan.maturity)
     : [];
-  return { totalPeriods: dueDates.length, graceMonths: dueDates.indexOf(plan.firstPrincipal) };
+  return {
+    totalPeriods: dueDates.length,
+    graceMonths: dueDates.indexOf(plan.firstPrincipal),
+    regularPeriods: Math.min(dueDates.length, plan.periods),
+  };
 }
 
 export function generateKunnSchedule(contract: LoanContract) {
@@ -203,6 +207,7 @@ export interface MonthlyPrincipalCheckInput {
   declared: number | null;
   loanAmount: number;
   totalPeriods: number;
+  regularPeriods?: number;
   graceMonths: number;
   isBullet: boolean;
 }
@@ -212,6 +217,11 @@ export interface MonthlyPrincipalCheck {
   message?: string;
   quotient: number;
   suggested: number;
+}
+
+function matchesPrincipalQuotient(declared: number, quotient: number): boolean {
+  const step = MONTHLY_PRINCIPAL_TOLERANCE;
+  return declared >= Math.floor(quotient / step) * step && declared <= Math.ceil(quotient / step) * step;
 }
 
 export function checkMonthlyPrincipal(input: MonthlyPrincipalCheckInput): MonthlyPrincipalCheck {
@@ -229,11 +239,11 @@ export function checkMonthlyPrincipal(input: MonthlyPrincipalCheckInput): Monthl
 
   if (quotient <= 0 || input.totalPeriods <= 0) return { ok: true, ...base };
 
-  const step = MONTHLY_PRINCIPAL_TOLERANCE;
-  const min = Math.floor(quotient / step) * step;
-  const max = Math.ceil(quotient / step) * step;
-
-  if (input.declared < min || input.declared > max) {
+  const regularRepayPeriods = (input.regularPeriods ?? input.totalPeriods) - input.graceMonths;
+  const payoffBeforeMaturity = regularRepayPeriods > 0 && regularRepayPeriods < repayPeriods &&
+    Math.ceil(input.loanAmount / input.declared) === regularRepayPeriods &&
+    matchesPrincipalQuotient(input.declared, input.loanAmount / regularRepayPeriods);
+  if (!matchesPrincipalQuotient(input.declared, quotient) && !payoffBeforeMaturity) {
     return {
       ok: false,
       message:

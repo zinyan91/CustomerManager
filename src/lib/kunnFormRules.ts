@@ -21,3 +21,7 @@ export function getLoanAmountFieldLabel(loanMethod?: string | null): string {
 export function isRevolvingTenorSelect(loanMethod?: string | null): boolean {
   return isRevolvingCredit(loanMethod);
 }
+
+export function usesHdtdTenor(loanMethod?: string | null): boolean {
+  return loanMethod === 'Cho vay từng lần';
+}

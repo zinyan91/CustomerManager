@@ -36,7 +36,7 @@ import {
 } from '../lib/kunnForm';
 import type { MasterHdtdGroup } from '../components/portfolio/MasterHdtdFilterTabs';
 import { contractsForHdtd, masterHdtdFilterKey } from '../lib/portfolioFilters';
-import { isPrincipalRepaymentLocked } from '../lib/kunnFormRules';
+import { isPrincipalRepaymentLocked, usesHdtdTenor } from '../lib/kunnFormRules';
 import { checkCollectedPeriodsForPrincipalStart, redateKunnScheduleAfterCollection, reschedulePrincipalPlanAfterCollection } from '../lib/kunnScheduleEdit';
 
 export function useLoanPortfolioController() {
@@ -267,7 +267,8 @@ export function useLoanPortfolioController() {
           (form.LoanTenorMonths ?? null) === (selectedContract.LoanTenorMonths ?? null) &&
           form.LoanMethod === selectedLoanMethod) return;
       if (form.ContractEndDate && form.LoanMethod !== 'Hạn mức tín dụng') {
-        const remaining = computeRemainingTenorMonths(form.DisbursementDate, form.ContractEndDate);
+        const remaining = (usesHdtdTenor(form.LoanMethod) && formCreditContract?.LoanTenorMonths)
+          || computeRemainingTenorMonths(form.DisbursementDate, form.ContractEndDate);
         if (remaining > 0) {
           const kunnTenorStr = `${remaining} tháng`;
           setForm(prev => {
@@ -292,7 +293,7 @@ export function useLoanPortfolioController() {
         }
       }
     }
-  }, [form.Id, form.DisbursementDate, form.ContractEndDate, form.LoanMethod, form.KunnTenor, form.LoanTenorMonths, selectedContract, selectedLoanMethod]);
+  }, [form.Id, form.DisbursementDate, form.ContractEndDate, form.LoanMethod, form.KunnTenor, form.LoanTenorMonths, formCreditContract?.LoanTenorMonths, selectedContract, selectedLoanMethod]);
 
   const prefVal = parseFloat(ratePreferential) || 0;
   const baseVal = parseFloat(rateBase) || 0;
@@ -507,7 +508,7 @@ export function useLoanPortfolioController() {
     let calculatedTenorMonths = cc.LoanTenorMonths || 12;
     let kunnDueDate = cc.ContractEndDate || '';
 
-    if (cc.ContractEndDate && !isRevolving) {
+    if (cc.ContractEndDate && !isRevolving && !(usesHdtdTenor(cc.LoanMethod) && cc.LoanTenorMonths)) {
       const remainingMonths = computeRemainingTenorMonths(disbDate, cc.ContractEndDate);
       if (remainingMonths > 0) {
         calculatedTenorMonths = remainingMonths;

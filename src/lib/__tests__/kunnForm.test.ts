@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { blankFormFields, buildKunnPayload, checkLoanAmount, contractToFormFields, generateKunnSchedule } from '../kunnForm';
+import { blankFormFields, buildKunnPayload, checkLoanAmount, contractToFormFields, generateKunnSchedule, kunnScheduleInputs } from '../kunnForm';
 import type { CreditContract, LoanContract } from '../../types';
 import { generateSchedule, isBulletPrincipal, recalculateSchedules } from '../loanMath';
 import { scheduleRowsForContract } from '../scheduleSync';
+import { reschedulePrincipalPlanAfterCollection } from '../kunnScheduleEdit';
 
 const hdtdCha: CreditContract[] = [
   {
@@ -36,6 +37,38 @@ describe('Ngày bắt đầu trả gốc theo GNN', () => {
   it('báo ngày bắt đầu trả gốc nằm ngoài các kỳ của GNN', () => {
     expect(() => generateKunnSchedule({ ...loan, PrincipalRepaymentStartDate: '2024-08-30' }))
       .toThrow('Ngày bắt đầu trả gốc phải trùng ngày đến hạn');
+  });
+
+  it('giữ ân hạn 12 tháng khi kỳ gốc đầu dời thêm một tháng', () => {
+    const loan = {
+      Id: 1, LoanAmount: 120_000_000, DisbursementDate: '2025-12-17',
+      RepaymentStartDate: '2025-12-20', PrincipalGracePeriodMonths: 12,
+      KunnDueDate: '2027-11-20', KunnTenor: '24 tháng', InterestRate: 0.1,
+      PrincipalRepaymentMethod: 'Trả đều hàng tháng',
+    } as LoanContract;
+    const deferred = { ...loan, PrincipalRepaymentStartDate: '2027-01-20' };
+    const fields = contractToFormFields(deferred, []);
+    const payload = buildKunnPayload({
+      fields, customerId: 6, contractNumber: 'GNN-01', prefPercent: 10,
+      basePercent: 0, marginPercent: 0, activeRatePercent: 10,
+    });
+    expect(payload).toMatchObject({ PrincipalGracePeriodMonths: 12, PrincipalRepaymentStartDate: '2027-01-20' });
+    const original = generateKunnSchedule(loan);
+    expect(original.find(row => row.PrincipalAmount! > 0)?.DueDate).toBe('2026-12-20');
+
+    const rows = generateKunnSchedule({ ...deferred, ...payload });
+    expect(rows.find(row => row.PrincipalAmount! > 0)?.DueDate).toBe('2027-01-20');
+    expect(rows[0]).toMatchObject({ DueDate: '2025-12-20', PrincipalAmount: 0, InterestAmount: Math.round(120_000_000 * 0.1 * 3 / 365) });
+    expect(rows.reduce((sum, row) => sum + (row.PrincipalAmount ?? 0), 0)).toBe(loan.LoanAmount);
+    expect(kunnScheduleInputs(deferred)).toEqual(kunnScheduleInputs({ ...deferred, PrincipalGracePeriodMonths: 6 }));
+
+    const collected = scheduleRowsForContract(original, loan.Id).map((row, index) => ({
+      ...row, Id: index + 1, IsPaid: index === 0, ActualPaidInterest: index === 0 ? row.InterestAmount : 0,
+    }));
+    const adjusted = reschedulePrincipalPlanAfterCollection(collected, loan, deferred)!;
+    expect(adjusted[0]).toBe(collected[0]);
+    expect(adjusted.find(row => row.PrincipalAmount > 0)?.DueDate).toBe('2027-01-20');
+    expect(adjusted.reduce((sum, row) => sum + row.PrincipalAmount, 0)).toBe(loan.LoanAmount);
   });
 });
 

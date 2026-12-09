@@ -146,15 +146,17 @@ export function nextKunnNumberFor(hdtdNumber: string, contracts: LoanContract[])
 }
 
 export function kunnScheduleInputs(contract: Partial<LoanContract>) {
+  const bullet = isBulletPrincipal(contract);
+  const firstPrincipal = bullet ? null : contract.PrincipalRepaymentStartDate || null;
   return {
     loanAmount: contract.LoanAmount || 0,
     disbursement: contract.DisbursementDate || undefined,
     firstPayment: contract.RepaymentStartDate || contract.DisbursementDate || '',
-    firstPrincipal: isBulletPrincipal(contract) ? null : contract.PrincipalRepaymentStartDate || null,
+    firstPrincipal,
     periods: parseKunnTenorMonths(contract.KunnTenor) || contract.LoanTenorMonths || 12,
-    bullet: isBulletPrincipal(contract),
+    bullet,
     monthlyPrincipal: contract.MonthlyPrincipalAmount || undefined,
-    grace: contract.PrincipalGracePeriodMonths || 0,
+    grace: firstPrincipal ? 0 : contract.PrincipalGracePeriodMonths || 0,
     maturity: maturityDateOf(contract),
   };
 }

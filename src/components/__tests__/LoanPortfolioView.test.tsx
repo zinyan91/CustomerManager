@@ -149,6 +149,48 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     await waitFor(() => expect(screen.getAllByRole('cell', { name: 'Cho vay từng lần' })).toHaveLength(2));
     expect(screen.getAllByRole('cell', { name: 'Hạn mức tín dụng' })).toHaveLength(1);
   });
+  it('cho sửa số tháng ân hạn mà vẫn giữ ngày trả gốc đã khai', async () => {
+    const api = await import('../../lib/api');
+    const loan = {
+      ...danhSachKunn[0],
+      CollateralId: 27,
+      PrincipalRepaymentMethod: 'Trả đều hàng tháng',
+      DisbursementDate: '2025-12-17',
+      RepaymentStartDate: '2025-12-20',
+      PrincipalRepaymentStartDate: '2027-01-20',
+      PrincipalGracePeriodMonths: 6,
+      KunnDueDate: '2027-11-20',
+      KunnTenor: '24 tháng',
+    };
+    const paid = {
+      Id: 91, ContractId: loan.Id, PeriodNumber: 1, DueDate: '2025-12-20',
+      PrincipalAmount: 0, InterestAmount: 390_411, IsPaid: true, ActualPaidInterest: 390_411,
+    } as RepaymentSchedule;
+    vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
+    vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([{ ...hdtd, LoanMethod: 'Cho vay từng lần' }]);
+    vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([paid]);
+    onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
+    vi.mocked(api.saveContractAPI).mockClear().mockImplementationOnce(async payload => ({ ...loan, ...payload }));
+    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
+    vi.mocked(api.saveKunnPrincipalPlanAPI).mockClear();
+
+    dungLen(1);
+    fireEvent.click(await screen.findByText(loan.ContractNumber!));
+    const gracePeriod = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Ân hạn gốc (tháng)' });
+    expect(gracePeriod.disabled).toBe(false);
+    expect(gracePeriod.selectedOptions[0].textContent).toBe('6 tháng');
+    fireEvent.change(gracePeriod, { target: { value: '12' } });
+    expect(gracePeriod.selectedOptions[0].textContent).toBe('12 tháng');
+    expect(screen.getByLabelText<HTMLInputElement>('Ngày bắt đầu trả gốc').value).toBe('20/01/2027');
+    fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
+
+    expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
+    expect(api.saveContractAPI).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      PrincipalGracePeriodMonths: 12, PrincipalRepaymentStartDate: '2027-01-20',
+    }));
+    expect(api.saveKunnPrincipalPlanAPI).not.toHaveBeenCalled();
+    expect(api.bulkSaveRepaymentSchedulesAPI).not.toHaveBeenCalled();
+  });
   it('nhận cờ không có TSBĐ từ HĐTD khi mở form KUNN', async () => {
     const api = await import('../../lib/api');
     vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([

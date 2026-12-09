@@ -15,15 +15,9 @@ export function ReportSummaryWorkspace({ ctrl }: Props) {
   return (
     <section aria-label="Báo cáo danh mục và tổng hợp" className="divide-y divide-line">
       <div className="workspace-toolbar flex flex-wrap items-end justify-between gap-3 px-4 py-3">
-        <div className="self-center">
-            <button
-              type="button"
-              onClick={allSelected ? ctrl.clearSelection : ctrl.selectAll}
-              className="px-2.5 py-1 rounded-[var(--r-control)] border border-line bg-panel hover:bg-surface text-[11px] font-semibold text-ink cursor-pointer transition-colors"
-            >
-              {allSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
-            </button>
-        </div>
+        <Button variant="secondary" onClick={allSelected ? ctrl.clearSelection : ctrl.selectAll}>
+          {allSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
+        </Button>
 
         <label className="space-y-1 w-52">
           <span className="block text-xs font-medium text-ink-muted">Kỳ hạn</span>
@@ -38,64 +32,17 @@ export function ReportSummaryWorkspace({ ctrl }: Props) {
         </label>
       </div>
 
-      <div className="report-table-scroll bg-panel">
-        <table className="table-fintech w-full text-xs">
-          <thead>
-            <tr>
-              <th className="w-14 text-center">
-                <span className="sr-only">Chọn</span>
-              </th>
-              <th className="text-left">Báo cáo</th>
-              <th className="text-left w-48">Tên sheet Excel</th>
-              <th className="text-left w-64">Căn cứ kỳ hạn</th>
-            </tr>
-          </thead>
-          <tbody>
-            {REPORTS.map(report => {
-              const checked = ctrl.selected.includes(report.id);
-              return (
-                <tr
-                  key={report.id}
-                  onClick={() => ctrl.toggle(report.id)}
-                  className={`cursor-pointer ${checked ? 'bg-accent-soft/60' : ''}`}
-                >
-                  <td className="text-center" onClick={e => e.stopPropagation()}>
-                    <input
-                      id={`summary-report-${report.id}`}
-                      type="checkbox"
-                      aria-label={report.name}
-                      checked={checked}
-                      onChange={() => ctrl.toggle(report.id)}
-                      className="w-4 h-4 accent-accent cursor-pointer"
-                    />
-                  </td>
-                  <td className="font-semibold text-ink">
-                    <label
-                      htmlFor={`summary-report-${report.id}`}
-                      onClick={e => e.stopPropagation()}
-                      className="cursor-pointer block"
-                    >
-                      {report.name}
-                    </label>
-                  </td>
-                  <td>
-                    <span className="px-2 py-0.5 rounded-[var(--r-control)] bg-panel-muted text-ink font-mono text-[11px]">
-                      {report.sheetName}
-                    </span>
-                  </td>
-                  <td className="text-ink-muted">
-                    {report.supportsDueFilter ? (
-                      <span className="text-ink">{report.dueFieldLabel}</span>
-                    ) : (
-                      <span className="text-ink-faint">Toàn danh mục</span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <ul className="divide-y divide-line px-4">
+        {REPORTS.map(report => (
+          <li key={report.id}>
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 px-2 py-2 text-xs font-semibold text-ink hover:bg-surface">
+              <input type="checkbox" checked={ctrl.selected.includes(report.id)} onChange={() => ctrl.toggle(report.id)}
+                className="size-4 shrink-0 cursor-pointer accent-accent" />
+              {report.name}
+            </label>
+          </li>
+        ))}
+      </ul>
 
       {ctrl.error && (
         <div role="alert" className="p-4 text-neg">
@@ -109,7 +56,7 @@ export function ReportSummaryWorkspace({ ctrl }: Props) {
       >
         <div className="flex items-center gap-2 text-xs text-ink-muted">
           <span>
-            Đã chọn <strong className="font-mono text-ink">{ctrl.selected.length}</strong> / {REPORTS.length} báo cáo
+            Đã chọn <strong className="tabular-nums text-ink">{ctrl.selected.length}</strong> / {REPORTS.length} báo cáo
           </span>
         </div>
         <Button
@@ -119,7 +66,7 @@ export function ReportSummaryWorkspace({ ctrl }: Props) {
             ctrl.exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4" />
           }
         >
-          {ctrl.exporting ? 'Đang xuất' : 'Xuất Excel tổng hợp'}
+          {ctrl.exporting ? 'Đang xuất' : 'Xuất Excel'}
         </Button>
       </div>
     </section>

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { BarChart3 } from 'lucide-react';
+import { BarChart3, FileSpreadsheet } from 'lucide-react';
 import { useAlertReports } from '../../hooks/useAlertReports';
 import { useReportCenterController } from '../../hooks/useReportCenterController';
 import { WorkspacePageHeader } from '../ui/WorkspacePageHeader';
@@ -19,16 +19,16 @@ import { useAuth } from '../../context/AuthContext';
 import { can } from '../../lib/permissions';
 import { LoadingState } from '../ui/FeedbackStates';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../ui/Dialog';
+import { Button } from '../ui/Button';
 
 const LoanTrackingWorkspace = lazy(() => import('../reports/LoanTrackingWorkspace').then(module => ({ default: module.LoanTrackingWorkspace })));
 
 type ReportTab = 'alerts' | 'portfolio' | 'debt' | 'disbursement' | 'kqkd' | 'loan-tracking';
 
-type MainTab = Exclude<ReportTab, 'portfolio'>;
-
-const TABS: WorkspaceTab<MainTab>[] = [
+const TABS: WorkspaceTab<ReportTab>[] = [
   { id: 'kqkd', label: 'Báo cáo nhanh kinh doanh' },
   { id: 'debt', label: 'Báo cáo nợ' },
+  { id: 'portfolio', label: 'Danh mục đang vay' },
   { id: 'disbursement', label: 'Thu nợ giải ngân' },
   { id: 'loan-tracking', label: 'Theo dõi khoản vay và lãi suất' },
   { id: 'alerts', label: 'Theo dõi đến hạn' },
@@ -45,10 +45,9 @@ export function ReportCenterView() {
   const tabs = can(role, 'report.editAll') ? TABS : TABS.filter(item => item.id !== 'loan-tracking');
   const [params, setParams] = useSearchParams();
   const requested = params.get('tab');
-  const tab = requested === 'portfolio' ? 'portfolio' : requested === 'summary' ? 'debt'
+  const tab = requested === 'summary' ? 'debt'
     : tabs.find(t => t.id === requested)?.id ?? 'kqkd';
-  const activeTab = tab === 'portfolio' ? 'debt' : tab;
-  const summaryOpen = activeTab === 'debt' && (requested === 'summary' || params.get('summary') === '1');
+  const summaryOpen = requested === 'summary' || params.get('summary') === '1';
   const idPrefix = 'report';
   const [kqkdOpened, setKqkdOpened] = useState(tab === 'kqkd');
   const selectTab = (next: ReportTab) => {
@@ -75,37 +74,34 @@ export function ReportCenterView() {
   const disbursement = useDisbursementReport();
   return (
     <Dialog open={summaryOpen} onOpenChange={toggleSummary}>
-    <div data-workspace-page className="text-xs min-w-0 bg-panel font-app pb-8">
-      <WorkspacePageHeader title="Trung tâm báo cáo" icon={BarChart3} />
-      <WorkspaceTabs tabs={tabs} active={activeTab} onSelect={selectTab} label="Nhóm báo cáo" idPrefix={idPrefix} />
-      {tab !== 'kqkd' && (
-        <div role="tabpanel" id={`${idPrefix}-panel-${activeTab}`} aria-labelledby={`${idPrefix}-tab-${activeTab}`}>
-          {activeTab === 'debt' && <div className="flex flex-wrap gap-2 border-b border-line px-4 py-2">
-            {([{ id: 'debt', label: 'Báo cáo nợ' }, { id: 'portfolio', label: 'Danh mục đang vay' }] as const).map(item =>
-              <button key={item.id} type="button" aria-pressed={tab === item.id}
-                className="rounded-md border border-line px-3 py-1.5 aria-pressed:bg-accent-soft aria-pressed:text-accent"
-                onClick={() => selectTab(item.id)}>{item.label}</button>)}
-            <DialogTrigger asChild>
-              <button type="button" className="rounded-md border border-line px-3 py-1.5 hover:bg-surface">Danh mục &amp; tổng hợp</button>
-            </DialogTrigger>
-          </div>}
-          {tab === 'alerts' && <AlertReportWorkspace ctrl={alerts} />}
-          {tab === 'portfolio' && <LoanPortfolioWorkspace ctrl={portfolio} />}
-          {tab === 'debt' && <DebtReportWorkspace ctrl={debt} requestedPeriod={params.get('period')} />}
-          {tab === 'disbursement' && <DisbursementReportWorkspace ctrl={disbursement} />}
-          {tab === 'loan-tracking' && <Suspense fallback={<LoadingState />}><LoanTrackingWorkspace /></Suspense>}
-        </div>
-      )}
-      {(kqkdOpened || tab === 'kqkd') && (
-        <div role="tabpanel" id={`${idPrefix}-panel-kqkd`} aria-labelledby={`${idPrefix}-tab-kqkd`} hidden={tab !== 'kqkd'}>
-          <BusinessResultTab />
-        </div>
-      )}
-    </div>
-    <DialogContent size="full" aria-describedby={undefined} className="max-h-[90dvh] w-[calc(100%-1rem)] sm:max-w-4xl">
-      <DialogHeader className="pr-12"><DialogTitle>Danh mục &amp; tổng hợp</DialogTitle></DialogHeader>
-      <div className="min-h-0 overflow-auto overscroll-contain"><ReportSummaryWorkspace ctrl={summary} /></div>
-    </DialogContent>
+      <div data-workspace-page className="text-xs min-w-0 bg-panel font-app pb-8">
+        <WorkspacePageHeader title="Trung tâm báo cáo" icon={BarChart3} actions={
+          <DialogTrigger asChild>
+            <Button variant="secondary" leftIcon={<FileSpreadsheet className="size-4" aria-hidden="true" />}>
+              Xuất Excel tổng hợp
+            </Button>
+          </DialogTrigger>
+        } />
+        <WorkspaceTabs tabs={tabs} active={tab} onSelect={selectTab} label="Nhóm báo cáo" idPrefix={idPrefix} />
+        {tab !== 'kqkd' && (
+          <div role="tabpanel" id={`${idPrefix}-panel-${tab}`} aria-labelledby={`${idPrefix}-tab-${tab}`}>
+            {tab === 'alerts' && <AlertReportWorkspace ctrl={alerts} />}
+            {tab === 'portfolio' && <LoanPortfolioWorkspace ctrl={portfolio} />}
+            {tab === 'debt' && <DebtReportWorkspace ctrl={debt} requestedPeriod={params.get('period')} />}
+            {tab === 'disbursement' && <DisbursementReportWorkspace ctrl={disbursement} />}
+            {tab === 'loan-tracking' && <Suspense fallback={<LoadingState />}><LoanTrackingWorkspace /></Suspense>}
+          </div>
+        )}
+        {(kqkdOpened || tab === 'kqkd') && (
+          <div role="tabpanel" id={`${idPrefix}-panel-kqkd`} aria-labelledby={`${idPrefix}-tab-kqkd`} hidden={tab !== 'kqkd'}>
+            <BusinessResultTab />
+          </div>
+        )}
+      </div>
+      <DialogContent size="md" aria-describedby={undefined} className="max-h-[90dvh] overflow-hidden max-sm:max-w-[calc(100%_-_1rem)]">
+        <DialogHeader className="pr-12"><DialogTitle>Chọn báo cáo xuất Excel</DialogTitle></DialogHeader>
+        <div className="min-h-0 overflow-auto overscroll-contain"><ReportSummaryWorkspace ctrl={summary} /></div>
+      </DialogContent>
     </Dialog>
   );
 }

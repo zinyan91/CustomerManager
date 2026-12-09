@@ -31,6 +31,8 @@ export const KunnRepaymentSection: React.FC<KunnRepaymentSectionProps> = ({
 }) => {
   const loanMethod = parentLoanMethod ?? form.LoanMethod;
   const principalLocked = isPrincipalRepaymentLocked(loanMethod);
+  const bulletPrincipal = isBulletPrincipal(form);
+  const graceId = React.useId();
   return (
   <div className={`rounded-md p-4 space-y-3 border ${UI.sectionBoxBg}`}>
     <div className="text-[11px] font-bold text-pos uppercase tracking-wider">
@@ -57,7 +59,7 @@ export const KunnRepaymentSection: React.FC<KunnRepaymentSectionProps> = ({
       </div>
     </div>
 
-    {!principalLocked && !isBulletPrincipal(form) && (
+    {!principalLocked && !bulletPrincipal && (
       <div className="pt-1 border-t border-line">
         <label className={`block mb-1 ${UI.labelStyle}`}>Gốc mỗi kỳ theo GNN</label>
         <input type="text" value={monthlyPrincipal}
@@ -73,18 +75,17 @@ export const KunnRepaymentSection: React.FC<KunnRepaymentSectionProps> = ({
     )}
 
     {graceOptions.length > 0 && (
-      <div className="grid grid-cols-2 gap-4 pt-1 border-t border-line">
-        {!form.PrincipalRepaymentStartDate && <div>
-          <label className={`block mb-1 ${UI.labelStyle}`}>Ân hạn gốc (tháng)</label>
-          <select value={form.PrincipalGracePeriodMonths ?? 0}
-            onChange={e => setForm(f => ({ ...f, PrincipalGracePeriodMonths: parseInt(e.target.value) || 0 }))}
-            className={`w-full rounded-md p-2.5 text-xs ${UI.inputStyle}`}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 border-t border-line">
+        <div>
+          <label htmlFor={graceId} className={`block mb-1 ${UI.labelStyle}`}>Ân hạn gốc (tháng)</label>
+          <select id={graceId} value={form.PrincipalGracePeriodMonths ?? 0}
+            disabled={bulletPrincipal}
+            onChange={e => setForm(f => ({ ...f, PrincipalGracePeriodMonths: Number(e.target.value) }))}
+            className={`w-full rounded-md p-2.5 text-xs ${bulletPrincipal ? UI.readonlyInputStyle : UI.inputStyle}`}>
             <option value={0}>Không ân hạn</option>
-            {graceOptions.map(g => (
-              <option key={g} value={g}>{g} tháng</option>
-            ))}
+            {graceOptions.map(g => <option key={g} value={g}>{g} tháng</option>)}
           </select>
-        </div>}
+        </div>
         <div>
           <label className={`block mb-1 ${UI.labelStyle}`}>Ân hạn lãi (tháng)</label>
           <input type="number" min={0} value={form.InterestGracePeriodMonths ?? 0}

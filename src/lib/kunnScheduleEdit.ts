@@ -24,13 +24,16 @@ export function reschedulePrincipalPlanAfterCollection(
   previousContract: LoanContract,
   nextContract: LoanContract,
 ): RepaymentSchedule[] | null {
-  const { firstPrincipal: previousStart, monthlyPrincipal: previousMonthly, ...previousPlan } = kunnScheduleInputs(previousContract);
-  const { firstPrincipal: nextStart, monthlyPrincipal: nextMonthly, ...nextPlan } = kunnScheduleInputs(nextContract);
+  const { firstPrincipal: previousStart, monthlyPrincipal: previousMonthly, grace: previousGrace, ...previousPlan } = kunnScheduleInputs(previousContract);
+  const { firstPrincipal: nextStart, monthlyPrincipal: nextMonthly, grace: nextGrace, ...nextPlan } = kunnScheduleInputs(nextContract);
   const monthlyChanged = previousMonthly !== nextMonthly;
-  if ((!previousStart && !nextStart && !monthlyChanged) || nextPlan.bullet || !schedules.some(hasPaymentRecord) ||
+  const graceChanged = (previousContract.PrincipalGracePeriodMonths ?? 0) !== (nextContract.PrincipalGracePeriodMonths ?? 0);
+  if (graceChanged && (!previousStart || !nextStart || (previousStart === nextStart && !monthlyChanged))) return null;
+  if ((!previousStart && !nextStart && !monthlyChanged) ||
+      nextPlan.bullet || !schedules.some(hasPaymentRecord) ||
       JSON.stringify(previousPlan) !== JSON.stringify(nextPlan)) return null;
 
-  const nextIndex = nextStart ? schedules.findIndex(row => row.DueDate === nextStart) : nextPlan.grace;
+  const nextIndex = nextStart ? schedules.findIndex(row => row.DueDate === nextStart) : nextGrace;
   if (nextIndex < 0) throw new Error('Ngày bắt đầu trả gốc phải trùng ngày đến hạn của một kỳ đang lưu.');
   const lastIndex = schedules.length - 1;
   const recalculated = monthlyChanged ? recalculateSchedules(schedules, nextContract) : null;
@@ -39,7 +42,7 @@ export function reschedulePrincipalPlanAfterCollection(
   const updated = schedules.map((row, index) => {
     if (index === lastIndex) return row;
     const prepaid = row.PrepaidPrincipalAmount ?? 0;
-    const wasInterestOnly = previousStart ? row.DueDate < previousStart : index < previousPlan.grace;
+    const wasInterestOnly = previousStart ? row.DueDate < previousStart : index < previousGrace;
     const principal = recalculated?.[index].PrincipalAmount ?? (index < nextIndex ? prepaid :
       wasInterestOnly && previousStart !== nextStart ? Math.max(prepaid, monthly) : row.PrincipalAmount);
     deferred += row.PrincipalAmount - principal;

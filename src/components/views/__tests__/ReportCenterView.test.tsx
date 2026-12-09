@@ -1,17 +1,30 @@
 ﻿// @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { ReportCenterView as View } from '../ReportCenterView';
 import { loadAlertSnapshot } from '../../../lib/reports/alertLoader';
 import { getActiveOwnerScope, setActiveOwnerScope } from '../../../lib/ownerScopeStore';
+import { gatherSheets } from '../../../lib/reports/gather';
+import { downloadBytes } from '../../../lib/xlsExport';
+import { read } from 'xlsx';
 
 const ReportCenterView = () => <MemoryRouter><View /></MemoryRouter>;
 vi.mock('../../../lib/reports/alertLoader',()=>({loadAlertSnapshot:vi.fn()}));
+vi.mock('../../../lib/reports/gather', () => ({ gatherSheets: vi.fn() }));
+vi.mock('../../../lib/xlsExport', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../../lib/xlsExport')>()),
+  downloadBytes: vi.fn(),
+}));
 const actor = vi.hoisted(() => ({ role: 'user' }));
 vi.mock('../../../context/AuthContext',()=>({useAuth:()=>({user:{id:'u1'},role:actor.role,isAdmin:false,can:()=>true})}));
 const fixture={today:'2026-10-20',customers:[],contracts:[],creditContracts:[],collaterals:[],paidPrincipalMap:{},periods:[]};
-beforeEach(()=>{actor.role = 'user'; vi.mocked(loadAlertSnapshot).mockReset().mockResolvedValue(fixture);});
+beforeEach(()=>{
+  actor.role = 'user';
+  vi.mocked(loadAlertSnapshot).mockReset().mockResolvedValue(fixture);
+  vi.mocked(gatherSheets).mockReset();
+  vi.mocked(downloadBytes).mockClear();
+});
 afterEach(() => {
   cleanup();
   setActiveOwnerScope({ kind: 'all' });
@@ -43,11 +56,11 @@ describe('ReportCenterView', () => {
     expect(loadAlertSnapshot).toHaveBeenLastCalledWith(expect.any(String), { kind: 'all' });
 
     fireEvent.click(screen.getByRole('tab', { name: 'Báo cáo nợ' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Danh mục đang vay' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Danh mục đang vay' }));
     await waitFor(() => expect(loadAlertSnapshot).toHaveBeenLastCalledWith(expect.any(String), undefined));
   });
 
-  it('mở trang với năm báo cáo đúng thứ tự và đổi tab trên cùng trang', () => {
+  it('mở trang với sáu tab chính và đổi tab trên cùng trang', () => {
     actor.role = 'master_admin';
     function CurrentPath() { const location = useLocation(); return <span data-testid="path">{location.pathname}{location.search}</span>; }
     render(<MemoryRouter initialEntries={['/hub/reports']}>
@@ -55,7 +68,7 @@ describe('ReportCenterView', () => {
     </MemoryRouter>);
     expect(screen.getByRole('heading', { name: 'Trung tâm báo cáo' })).toBeTruthy();
     expect(screen.getAllByRole('tab').map(item => item.textContent)).toEqual([
-      'Báo cáo nhanh kinh doanh', 'Báo cáo nợ', 'Thu nợ giải ngân',
+      'Báo cáo nhanh kinh doanh', 'Báo cáo nợ', 'Danh mục đang vay', 'Thu nợ giải ngân',
       'Theo dõi khoản vay và lãi suất', 'Theo dõi đến hạn',
     ]);
     fireEvent.click(screen.getByRole('tab', { name: 'Thu nợ giải ngân' }));
@@ -69,7 +82,7 @@ describe('ReportCenterView', () => {
   it('có hai nhóm ngang, bốn cảnh báo và không có sidebar báo cáo lặp', async () => {
     const {container}=render(<ReportCenterView />);
     expect(screen.getAllByRole('tab').map(item => item.textContent)).toEqual([
-      'Báo cáo nhanh kinh doanh', 'Báo cáo nợ', 'Thu nợ giải ngân', 'Theo dõi đến hạn',
+      'Báo cáo nhanh kinh doanh', 'Báo cáo nợ', 'Danh mục đang vay', 'Thu nợ giải ngân', 'Theo dõi đến hạn',
     ]);
     fireEvent.click(screen.getByRole('tab',{name:'Theo dõi đến hạn'}));
     for(const label of ['Kỳ due','KUNN đến hạn','HĐTD đến hạn','Định giá TSBĐ']) expect(screen.getByRole('button',{name:new RegExp(label)})).toBeTruthy();
@@ -78,24 +91,45 @@ describe('ReportCenterView', () => {
     expect(screen.getByRole('button',{name:'Xuất Excel'}).hasAttribute('disabled')).toBe(true);
     expect(screen.getByRole('button',{name:'In / PDF'}).hasAttribute('disabled')).toBe(true);
   });
-  it('mở popup Danh mục & tổng hợp rồi trở lại báo cáo đang xem', () => {
+  it('mở popup từ tiêu đề rồi trở lại tab đang xem', () => {
     render(<ReportCenterView />);
-    fireEvent.click(screen.getByRole('tab',{name:'Báo cáo nợ'}));
-    fireEvent.click(screen.getByRole('button',{name:'Danh mục đang vay'}));
-    fireEvent.click(screen.getByRole('button',{name:'Danh mục & tổng hợp'}));
-    expect(screen.getByRole('dialog',{name:'Danh mục & tổng hợp'})).toBeTruthy();
-    expect(screen.getAllByRole('checkbox')).toHaveLength(5);
-    fireEvent.click(screen.getByRole('checkbox',{name:'Danh mục đang vay'}));
-    expect(screen.getByRole('button',{name:'Xuất Excel tổng hợp'}).hasAttribute('disabled')).toBe(true);
-    expect(screen.queryByRole('button',{name:'Xuất danh mục đang vay'})).toBeNull();
-    fireEvent.click(screen.getByRole('button',{name:'Đóng'}));
+    fireEvent.click(screen.getByRole('tab', { name: 'Danh mục đang vay' }));
+    const header = screen.getByRole('heading', { name: 'Trung tâm báo cáo' }).closest('header')!;
+    fireEvent.click(within(header).getByRole('button', { name: 'Xuất Excel tổng hợp' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Chọn báo cáo xuất Excel' }));
+    expect(dialog.getAllByRole('checkbox')).toHaveLength(5);
+    expect(dialog.queryByRole('table')).toBeNull();
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Danh mục đang vay' }));
+    expect(dialog.getByRole('button', { name: 'Xuất Excel' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(dialog.getByRole('button', { name: 'Đóng' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('button',{name:'Danh mục đang vay'}).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Danh mục đang vay' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tabpanel', { name: 'Danh mục đang vay' })).toBeTruthy();
+  });
+  it('giữ liên kết xuất cũ và tạo một workbook chỉ chứa các báo cáo đã chọn', async () => {
+    vi.mocked(gatherSheets).mockImplementation(async defs => ({
+      sheets: defs.map(def => ({ name: def.sheetName, rows: [[{ value: def.name }]] })),
+      failed: [],
+      errors: [],
+    }));
+    render(<MemoryRouter initialEntries={['/hub/reports?tab=summary']}><View /></MemoryRouter>);
+    const dialog = within(screen.getByRole('dialog', { name: 'Chọn báo cáo xuất Excel' }));
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Danh sách KUNN' }));
+    fireEvent.change(dialog.getByRole('combobox', { name: 'Kỳ hạn' }), { target: { value: 'due' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Xuất Excel' }));
+    await waitFor(() => expect(downloadBytes).toHaveBeenCalledTimes(1));
+    const [defs, filter] = vi.mocked(gatherSheets).mock.calls[0];
+    expect(defs.map(def => def.id)).toEqual(['portfolio', 'kunn']);
+    expect(filter).toBe('due');
+    const [bytes, filename] = vi.mocked(downloadBytes).mock.calls[0];
+    expect(read(bytes, { type: 'array' }).SheetNames).toEqual(['Danh muc dang vay', 'KUNN']);
+    expect(filename).toMatch(/\.xlsx$/);
+    fireEvent.click(dialog.getByRole('button', { name: 'Đóng' }));
+    expect(screen.getByRole('tab', { name: 'Báo cáo nợ' }).getAttribute('aria-selected')).toBe('true');
   });
   it('tab Danh mục đang vay có bảng cố định ba cột đầu, lọc nhóm nợ và các sheet; lọc nhóm thì ẩn Huy động', async () => {
     render(<ReportCenterView />);
-    fireEvent.click(screen.getByRole('tab',{name:'Báo cáo nợ'}));
-    fireEvent.click(screen.getByRole('button',{name:'Danh mục đang vay'}));
+    fireEvent.click(screen.getByRole('tab',{name:'Danh mục đang vay'}));
     const sheets = await screen.findByRole('tablist',{name:'Sheet'});
     expect(sheets.textContent).toContain('Huy động');
     const headers = screen.getAllByRole('columnheader');

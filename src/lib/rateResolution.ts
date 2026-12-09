@@ -113,6 +113,7 @@ export function buildRateTimeline(
   const surcharge = surchargePoints(input);
 
   const points: RateTimelinePoint[] = [];
+  const adjustments: RateTimelinePoint[] = [];
 
   if (start) {
     if (prefRate > 0 && prefMonths > 0) {
@@ -158,7 +159,7 @@ export function buildRateTimeline(
       : 0;
     const rate = explicit > 0 ? explicit : composed;
     if (rate <= 0) continue;
-    points.push({
+    adjustments.push({
       fromDate: item.effectiveDate,
       ratePercent: rate,
       kind: 'adjustment',
@@ -166,6 +167,12 @@ export function buildRateTimeline(
       forecast: false,
     });
   }
+
+  const afterPreferential = points.length === 2 ? points[1] : undefined;
+  if (afterPreferential && adjustments.some(point => point.fromDate > start && point.fromDate < afterPreferential.fromDate)) {
+    points.pop();
+  }
+  points.push(...adjustments);
 
   points.sort((a, b) => {
     if (a.fromDate !== b.fromDate) return a.fromDate.localeCompare(b.fromDate);

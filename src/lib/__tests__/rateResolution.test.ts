@@ -11,6 +11,7 @@ import {
   formatSegmentsLabel,
 } from '../rateResolution';
 import type { LoanContract } from '../../types';
+import { generateKunnSchedule } from '../kunnForm';
 
 const HOM_NAY = '2026-08-04';
 
@@ -79,6 +80,26 @@ describe('buildRateTimeline — hợp nhất ưu đãi, thả nổi và bảng �
     });
     expect(t).toHaveLength(2);
     expect(t[1]).toMatchObject({ fromDate: '2027-04-15', ratePercent: 11.0, kind: 'adjustment' });
+  });
+
+  it('giữ lãi đã điều chỉnh 7,1% qua ngày hết ưu đãi', () => {
+    const loan = {
+      Id: 1, LoanAmount: 100_000_000, DisbursementDate: '2025-12-16',
+      RepaymentStartDate: '2026-01-16', KunnDueDate: '2026-12-16', KunnTenor: '12 tháng',
+      PrincipalRepaymentMethod: 'Gốc trả cuối kỳ', InterestRate: 0.07, PreferentialRate: 0.07,
+      PreferentialPeriodMonths: 6, PostPreferentialRate: 0.07,
+      RateHistory: [
+        { id: '1', effectiveDate: '2025-12-16', ratePercent: 7 },
+        { id: '2', effectiveDate: '2026-04-28', ratePercent: 7.1 },
+        { id: '3', effectiveDate: '2026-05-12', ratePercent: 7.1 },
+      ],
+    } as LoanContract;
+    expect(getEffectiveActiveRate(loan, '2026-04-27')).toBeCloseTo(0.07, 8);
+    expect(getEffectiveActiveRate(loan, '2026-04-28')).toBeCloseTo(0.071, 8);
+    expect(getEffectiveActiveRate(loan, '2026-12-09')).toBeCloseTo(0.071, 8);
+    const rows = generateKunnSchedule(loan);
+    expect(rows.find(row => row.DueDate === '2026-07-16')?.InterestAmount).toBe(Math.round(loan.LoanAmount! * 0.071 * 30 / 365));
+    expect(rows.reduce((sum, row) => sum + (row.PrincipalAmount ?? 0), 0)).toBe(loan.LoanAmount);
   });
 
   it('kỳ thả nổi trong tương lai là DỰ PHÓNG, kỳ đã qua thì không', () => {

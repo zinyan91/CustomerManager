@@ -242,12 +242,34 @@ export interface CloseCreditContractCheck {
   unsettledKunnNumbers: string[];
 }
 
+export function kunnsOfCreditContract<
+  T extends Pick<LoanContract, 'CreditContractId' | 'ContractNumber'> & Partial<Pick<LoanContract, 'CustomerId'>>
+>(
+  cc: Pick<CreditContract, 'Id'> & Partial<Pick<CreditContract, 'HdtdNumber' | 'CustomerId'>>,
+  kunns: readonly T[],
+  contractIds?: ReadonlySet<number>,
+): T[] {
+  const ccHdtdNo = (cc.HdtdNumber || '').trim().toLowerCase();
+  return kunns.filter(k => {
+    if (k.CreditContractId === cc.Id) return true;
+    if (k.CreditContractId !== null && k.CreditContractId !== undefined && contractIds?.has(k.CreditContractId)) {
+      return false;
+    }
+    if (!ccHdtdNo) return false;
+    if (cc.CustomerId != null && k.CustomerId != null && k.CustomerId !== cc.CustomerId) {
+      return false;
+    }
+    return getMasterHdtdNumber(k).trim().toLowerCase() === ccHdtdNo;
+  });
+}
+
 export function canCloseCreditContract(
-  contract: Pick<CreditContract, 'Id'>,
-  kunns: Pick<LoanContract, 'CreditContractId' | 'ContractNumber' | 'IsSettled'>[]
+  contract: Pick<CreditContract, 'Id'> & Partial<Pick<CreditContract, 'HdtdNumber' | 'CustomerId'>>,
+  kunns: readonly (Pick<LoanContract, 'CreditContractId' | 'ContractNumber' | 'IsSettled'> & Partial<Pick<LoanContract, 'CustomerId'>>)[],
+  contractIds?: ReadonlySet<number>,
 ): CloseCreditContractCheck {
-  const unsettledKunnNumbers = kunns
-    .filter(k => k.CreditContractId === contract.Id && !isKunnSettled(k))
+  const unsettledKunnNumbers = kunnsOfCreditContract(contract, kunns, contractIds)
+    .filter(k => !isKunnSettled(k))
     .map(k => (k.ContractNumber || '').trim())
     .filter(Boolean);
 
@@ -350,18 +372,7 @@ export function summarizeCreditContracts(
   }
 
   return contracts.map(cc => {
-    const ccHdtdNo = (cc.HdtdNumber || '').trim().toLowerCase();
-    const own = kunns.filter(k => {
-      if (k.CreditContractId === cc.Id) return true;
-      if (k.CreditContractId !== null && k.CreditContractId !== undefined && contractIds.has(k.CreditContractId)) {
-        return false;
-      }
-      return Boolean(
-        ccHdtdNo &&
-        k.CustomerId === cc.CustomerId &&
-        getMasterHdtdNumber(k).trim().toLowerCase() === ccHdtdNo
-      );
-    });
+    const own = kunnsOfCreditContract(cc, kunns, contractIds);
     const active = own.filter(k => !isKunnSettled(k) && Math.max(0, outstandingOf(k)) > 0);
     const end = toIso(cc.ContractEndDate);
 
@@ -374,10 +385,12 @@ export function summarizeCreditContracts(
     const start = toIso(cc.ContractStartDate);
     const expired = !!(today && end && end < today);
     const notYetEffective = !!(today && start && start > today);
-    const available = (expired || notYetEffective || cc.IsClosed) ? 0 : headroom;
+    const renewedBy = renewerOf.get(cc.Id) ?? null;
+    const available = (expired || notYetEffective || cc.IsClosed || renewedBy !== null) ? 0 : headroom;
 
     let blockReason = '';
     if (cc.IsClosed) blockReason = 'HĐTD đã tất toán';
+    else if (renewedBy) blockReason = `HĐTD đã được tái tục bởi ${renewedBy.HdtdNumber}`;
     else if (expired) {
       blockReason = active.length > 0
         ? `HĐTD hết hiệu lực ${fmt(end)}, còn ${active.length} KUNN chưa tất toán`
@@ -405,7 +418,7 @@ export function summarizeCreditContracts(
       expired,
       notYetEffective,
       isEmpty: active.length === 0,
-      renewedBy: renewerOf.get(cc.Id) ?? null,
+      renewedBy,
     };
   });
 }

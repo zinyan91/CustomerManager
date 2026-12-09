@@ -41,6 +41,10 @@ export interface RateTimelineOptions {
 }
 
 
+function isConfiguredRate(v?: number | null): v is number {
+  return v !== undefined && v !== null && !isNaN(v) && v >= 0;
+}
+
 function toPercent(v?: number | null): number {
   if (v === undefined || v === null || isNaN(v)) return 0;
   if (v <= 0) return 0;
@@ -78,19 +82,22 @@ function applyRateFloor(ratePercent: number, input: RateTimelineInput): number {
 }
 
 function floatingRate(input: RateTimelineInput): { value: number; configured: boolean } {
-  const base = toPercent(input.baseRate);
-  if (base > 0) {
+  if (isConfiguredRate(input.baseRate)) {
+    const base = toPercent(input.baseRate);
     return { value: applyRateFloor(base + toPercentSigned(input.marginRate), input), configured: true };
   }
 
-  const postPref = toPercent(input.postPreferentialRate);
-  if (postPref > 0) return { value: postPref, configured: true };
+  if (isConfiguredRate(input.postPreferentialRate)) {
+    return { value: toPercent(input.postPreferentialRate), configured: true };
+  }
 
-  const normal = toPercent(input.normalRate);
-  if (normal > 0) return { value: normal, configured: true };
+  if (isConfiguredRate(input.normalRate)) {
+    return { value: toPercent(input.normalRate), configured: true };
+  }
 
-  const interest = toPercent(input.interestRate);
-  if (interest > 0) return { value: interest, configured: true };
+  if (isConfiguredRate(input.interestRate)) {
+    return { value: toPercent(input.interestRate), configured: true };
+  }
 
   return { value: 0, configured: false };
 }
@@ -107,6 +114,7 @@ export function buildRateTimeline(
   const today = options?.today ?? null;
   const start = input.startDate || '';
 
+  const hasPref = isConfiguredRate(input.preferentialRate);
   const prefRate = toPercent(input.preferentialRate);
   const prefMonths = input.preferentialPeriodMonths || 0;
   const floating = floatingRate(input);
@@ -116,7 +124,7 @@ export function buildRateTimeline(
   const adjustments: RateTimelinePoint[] = [];
 
   if (start) {
-    if (prefRate > 0 && prefMonths > 0) {
+    if (hasPref && prefMonths > 0) {
       points.push({
         fromDate: start,
         ratePercent: prefRate + surcharge,
@@ -135,7 +143,7 @@ export function buildRateTimeline(
       });
     } else {
       const opening = floating.configured ? floating.value : prefRate;
-      if (floating.configured || prefRate > 0) {
+      if (floating.configured || hasPref) {
         points.push({
           fromDate: start,
           ratePercent: opening + surcharge,
@@ -152,13 +160,15 @@ export function buildRateTimeline(
   for (const item of input.rateHistory || []) {
     if (!item?.effectiveDate) continue;
     const explicit = toPercent(item.ratePercent);
+    const hasComposed = isConfiguredRate(item.baseRatePercent);
     const composedBase = toPercent(item.baseRatePercent);
     const itemSurcharge = item.penaltyPercent && item.penaltyPercent > 0 ? item.penaltyPercent : 0;
-    const composed = composedBase > 0
+    const composed = hasComposed
       ? applyRateFloor(composedBase + toPercentSigned(item.marginPercent), input) + itemSurcharge
       : 0;
-    const rate = explicit > 0 ? explicit : composed;
-    if (rate <= 0) continue;
+    const hasExplicitZero = isConfiguredRate(item.ratePercent) && explicit === 0;
+    const rate = explicit > 0 ? explicit : (hasComposed ? composed : (hasExplicitZero ? 0 : null));
+    if (rate === null || rate < 0) continue;
     adjustments.push({
       fromDate: item.effectiveDate,
       ratePercent: rate,
@@ -244,7 +254,7 @@ export function getEffectiveActiveRate(
   const point = timeline.length > 0
     ? resolveRateAt(timeline, targetDateStr || todayIso())
     : null;
-  if (point && point.ratePercent > 0) return point.ratePercent / 100;
+  if (point) return point.ratePercent / 100;
 
   const input = contractRateInput(c);
   const surcharge = surchargePoints(input);
@@ -262,10 +272,9 @@ export type RateMode = 'pref' | 'base';
 
 export function resolveRateModeOf(c?: LoanContract | null): RateMode {
   if (!c) return 'pref';
-  const pref = toPercent(c.PreferentialRate);
   const months = c.PreferentialPeriodMonths || 0;
-  if (pref > 0 && months > 0) return 'pref';
-  if (toPercent(c.BaseRate) > 0) return 'base';
+  if (isConfiguredRate(c.PreferentialRate) && months > 0) return 'pref';
+  if (isConfiguredRate(c.BaseRate)) return 'base';
   return 'pref';
 }
 
@@ -288,22 +297,24 @@ export interface RateFields {
 }
 
 export function buildRateFields(mode: RateMode, input: RateFieldsInput): RateFields {
-  const pref = input.prefPercent && input.prefPercent > 0 ? input.prefPercent : 0;
+  const hasPref = isConfiguredRate(input.prefPercent);
+  const pref = isConfiguredRate(input.prefPercent) ? input.prefPercent : 0;
   const months = input.prefMonths && input.prefMonths > 0 ? input.prefMonths : 0;
-  const base = input.basePercent && input.basePercent > 0 ? input.basePercent : 0;
+  const hasBase = isConfiguredRate(input.basePercent);
+  const base = isConfiguredRate(input.basePercent) ? input.basePercent : 0;
   const margin = input.marginPercent ?? 0;
   const floor = input.floorPercent && input.floorPercent > 0 ? input.floorPercent : 0;
 
-  const usePref = mode === 'pref' && pref > 0 && months > 0;
-  const prefPhang = mode === 'pref' && pref > 0 && months <= 0;
+  const usePref = mode === 'pref' && hasPref && months > 0;
+  const prefPhang = mode === 'pref' && hasPref && months <= 0;
 
   return {
     PreferentialRate: usePref || prefPhang ? pref / 100 : null,
     PreferentialPeriodMonths: usePref ? months : null,
     PostPreferentialRate: usePref ? (pref + margin) / 100 : null,
-    BaseRate: usePref || prefPhang ? null : (base > 0 ? base / 100 : null),
+    BaseRate: usePref || prefPhang ? null : (hasBase ? base / 100 : null),
     MarginRate: prefPhang ? null : (margin !== 0 ? margin / 100 : null),
-    NormalRate: usePref || prefPhang ? null : (base > 0 ? (base + margin) / 100 : null),
+    NormalRate: usePref || prefPhang ? null : (hasBase ? (base + margin) / 100 : null),
     RateFloorAnnual: floor > 0 ? floor / 100 : null,
   };
 }

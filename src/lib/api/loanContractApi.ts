@@ -69,6 +69,7 @@ function kunnNumberError(error: any, contractNumber: string): Error {
 
 export async function saveContractAPI(contract: Partial<LoanContract>): Promise<LoanContract> {
   const isUpdate = !!contract.Id;
+  const hasContractNumber = !isUpdate || contract.ContractNumber !== undefined;
   const contractNumber = (contract.ContractNumber || '').trim();
 
   if (!isUpdate) {
@@ -90,14 +91,18 @@ export async function saveContractAPI(contract: Partial<LoanContract>): Promise<
     delete cleanContract.Id;
   }
 
-  cleanContract.ContractNumber = contractNumber;
+  if (hasContractNumber) {
+    cleanContract.ContractNumber = contractNumber;
+  }
   if (!isUpdate) {
     cleanContract.ContractType = cleanContract.ContractType ?? 0;
     cleanContract.IsSettled = cleanContract.IsSettled ?? false;
     cleanContract.IsRestructured = cleanContract.IsRestructured ?? false;
   }
 
-  await assertKunnNumberFree(contractNumber, isUpdate ? cleanContract.Id : null);
+  if (hasContractNumber) {
+    await assertKunnNumberFree(contractNumber, isUpdate ? cleanContract.Id : null);
+  }
 
   if (isUpdate) {
     const { data, error } = await supabase

@@ -238,7 +238,7 @@ export const KunnRateSection: React.FC<KunnRateSectionProps> = ({
                   <td className="px-[var(--row-px)] py-[var(--row-py)] font-bold text-center">{idx + 1}</td>
                   <td className="px-[var(--row-px)] py-[var(--row-py)] font-mono font-bold text-accent">{fmtDate(item.effectiveDate)}</td>
                   <td className="px-[var(--row-px)] py-[var(--row-py)] text-right font-mono">{item.baseRatePercent ? `${item.baseRatePercent}%` : '—'}</td>
-                  <td className="px-[var(--row-px)] py-[var(--row-py)] text-right font-mono">{item.marginPercent ? `+${item.marginPercent}%` : '—'}</td>
+                  <td className="px-[var(--row-px)] py-[var(--row-py)] text-right font-mono">{item.marginPercent != null && item.marginPercent !== 0 ? `${item.marginPercent > 0 ? '+' : ''}${item.marginPercent}%` : '—'}</td>
                   <td className="px-[var(--row-px)] py-[var(--row-py)] text-right font-mono text-neg font-bold">{item.penaltyPercent ? `+${item.penaltyPercent}%` : '0%'}</td>
                   <td className="px-[var(--row-px)] py-[var(--row-py)] text-right font-mono font-extrabold text-neg text-sm">
                     {item.ratePercent.toFixed(2)} %/năm
@@ -307,7 +307,7 @@ export const KunnRateSection: React.FC<KunnRateSectionProps> = ({
               id: Date.now().toString(),
               effectiveDate: newAdjDate,
               baseRatePercent: b > 0 ? b : undefined,
-              marginPercent: m > 0 ? m : undefined,
+              marginPercent: m !== 0 ? m : undefined,
               penaltyPercent: p > 0 ? p : undefined,
               ratePercent: totalRate,
               reason: newAdjReason.trim() || 'Điều chỉnh lãi suất kỳ hạn'

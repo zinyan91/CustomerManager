@@ -12,6 +12,7 @@ import {
   isKunnSettled,
   isKunnOfClosedHdtd,
   canCloseCreditContract,
+  kunnsOfCreditContract,
   hdtdLifecycle,
   HDTD_LIFECYCLE_LABEL,
   computeRemainingTenorMonths,
@@ -866,5 +867,72 @@ describe('hdtdStatusLabel — tách hai kiểu hết hiệu lực', () => {
     expect(hdtdStatusLabel('expired', 0)).toBe('HẾT HIỆU LỰC · CẦN TÁI TỤC');
     expect(hdtdStatusLabel('active', 0)).toBe('ĐANG HIỆU LỰC');
     expect(hdtdStatusLabel('closed', 0)).toBe('ĐÃ TẤT TOÁN');
+  });
+});
+
+describe('Lỗi #4: HĐTD đã được tái tục sớm không còn khả dụng và không giải ngân thêm', () => {
+  it('HĐTD còn hạn nhưng đã có HĐTD mới tái tục thì available = 0, canDisburse = false, blockReason rõ ràng và không cộng vào tổng khả dụng', () => {
+    const sums = summarizeCreditContracts(
+      [
+        cc({
+          Id: 10,
+          CustomerId: 1,
+          HdtdNumber: 'HD-CU',
+          LoanMethod: 'Hạn mức tín dụng',
+          ContractAmount: 2_000_000_000,
+          ContractStartDate: '2026-01-01',
+          ContractEndDate: '2026-12-31',
+          IsClosed: false,
+        }),
+        cc({
+          Id: 11,
+          CustomerId: 1,
+          HdtdNumber: 'HD-MOI',
+          LoanMethod: 'Hạn mức tín dụng',
+          ContractAmount: 3_000_000_000,
+          ContractStartDate: '2026-08-01',
+          ContractEndDate: '2027-08-01',
+          IsClosed: false,
+          RenewsCreditContractId: 10,
+        }),
+      ],
+      [
+        kunn({ Id: 1, CustomerId: 1, CreditContractId: 11, LoanAmount: 500_000_000, CurrentBalance: 500_000_000 }),
+      ],
+      { today: HOM_NAY }
+    );
+
+    expect(sums[0].renewedBy?.Id).toBe(11);
+    expect(sums[0].available).toBe(0);
+    expect(sums[0].canDisburse).toBe(false);
+    expect(sums[0].blockReason).toBe('HĐTD đã được tái tục bởi HD-MOI');
+
+    const totals = totalsOfCreditContracts(sums);
+    expect(totals.available).toBe(2_500_000_000);
+  });
+});
+
+describe('Lỗi #6: kunnsOfCreditContract & canCloseCreditContract khớp cả KUNN fallback theo HdtdNumber', () => {
+  it('gom KUNN có CreditContractId trùng hoặc CreditContractId null/mồ côi nhưng khớp HdtdNumber và CustomerId', () => {
+    const hd1 = cc({ Id: 1, CustomerId: 10, HdtdNumber: 'HDTD-01' });
+    const hd2 = cc({ Id: 2, CustomerId: 10, HdtdNumber: 'HDTD-02' });
+    const contractIds = new Set([hd1.Id, hd2.Id]);
+
+    const list = [
+      kunn({ Id: 101, CustomerId: 10, CreditContractId: 1, ContractNumber: 'HDTD-01/GNN-01', IsSettled: false }),
+      kunn({ Id: 102, CustomerId: 10, CreditContractId: null, ContractNumber: 'HDTD-01/GNN-02', IsSettled: false }),
+      kunn({ Id: 103, CustomerId: 10, CreditContractId: 999, ContractNumber: 'HDTD-01/GNN-03', IsSettled: false }),
+      // Thuộc HĐTD khác trong contractIds -> không gán nhầm dù số giống
+      kunn({ Id: 104, CustomerId: 10, CreditContractId: 2, ContractNumber: 'HDTD-01/GNN-04', IsSettled: false }),
+      // Khác CustomerId -> không gán nhầm
+      kunn({ Id: 105, CustomerId: 99, CreditContractId: null, ContractNumber: 'HDTD-01/GNN-05', IsSettled: false }),
+    ];
+
+    const matched = kunnsOfCreditContract(hd1, list, contractIds);
+    expect(matched.map(k => k.Id)).toEqual([101, 102, 103]);
+
+    const closeCheck = canCloseCreditContract(hd1, list, contractIds);
+    expect(closeCheck.allowed).toBe(false);
+    expect(closeCheck.unsettledKunnNumbers).toEqual(['HDTD-01/GNN-01', 'HDTD-01/GNN-02', 'HDTD-01/GNN-03']);
   });
 });

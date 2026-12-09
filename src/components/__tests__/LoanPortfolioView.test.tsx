@@ -576,3 +576,286 @@ describe('LoanPortfolioView — mặc định đang vay, đổi khách tại ch�
     vi.mocked(api.fetchContractsByCustomerAPI).mockImplementation(async () => danhSachKunn);
   });
 });
+
+describe('LoanPortfolioView — sửa lỗi P1 (#2, #3, #9, #10)', () => {
+  it('#2: reset 5 ô nháp điều chỉnh lãi suất khi bấm Giải ngân KUNN mới', async () => {
+    dungLen(1);
+    fireEvent.click(await screen.findByText(danhSachKunn[0].ContractNumber!));
+    const adjustment = (await screen.findByText(/THÊM ĐỢT ĐIỀU CHỈNH LÃI SUẤT MỚI/)).parentElement!;
+    const dateInput = adjustment.querySelector('input[type="date"]') as HTMLInputElement;
+    const baseInput = screen.getByPlaceholderText('9.2') as HTMLInputElement;
+    const marginInput = screen.getByPlaceholderText('1.35') as HTMLInputElement;
+    const penaltyInput = screen.getByPlaceholderText('0.5') as HTMLInputElement;
+    const reasonInput = screen.getByPlaceholderText('Tăng LSCS T1/2027...') as HTMLInputElement;
+
+    fireEvent.change(dateInput, { target: { value: '2026-07-01' } });
+    fireEvent.change(baseInput, { target: { value: '10.5' } });
+    fireEvent.change(marginInput, { target: { value: '2.5' } });
+    fireEvent.change(penaltyInput, { target: { value: '0.5' } });
+    fireEvent.change(reasonInput, { target: { value: 'Nháp chưa lưu' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Giải ngân KUNN mới' }));
+
+    await waitFor(() => {
+      expect((adjustment.querySelector('input[type="date"]') as HTMLInputElement).value).toBe('');
+    });
+    expect(baseInput.value).toBe('');
+    expect(marginInput.value).toBe('');
+    expect(penaltyInput.value).toBe('');
+    expect(reasonInput.value).toBe('');
+  });
+
+  it('#3: khi hạn mức khả dụng = 0, không rơi về matchedHdtdAmount do toán tử ||', async () => {
+    const api = await import('../../lib/api');
+    const fullLoan = {
+      ...kunn(1051, '2002/HĐTD/9632203/GNN-FULL', 3_000_000_000),
+      LoanAmount: 3_000_000_000,
+      CurrentBalance: 1_000_000_000,
+      IsSettled: false,
+      LoanMethod: 'Cho vay từng lần',
+    };
+    vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([
+      { ...hdtd, LoanMethod: 'Cho vay từng lần', ContractAmount: 3_000_000_000 },
+    ]);
+    vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([fullLoan]);
+    dungLen(1);
+    await screen.findByText('2002/HĐTD/9632203/GNN-FULL');
+    await screen.findByRole('button', { name: /2002\/HĐTD\/9632203/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Giải ngân KUNN mới' }));
+    const label = await screen.findByText('Hạn mức HMTD còn lại');
+    const valueInput = label.parentElement!.querySelector('input') as HTMLInputElement;
+    expect(valueInput.value).toBe('0 VNĐ');
+  });
+
+  it('#9: sửa đồng thời ngày trả nợ và gốc mỗi kỳ trên GNN đã thu thì chặn lưu trước khi gọi saveContractAPI', async () => {
+    const api = await import('../../lib/api');
+    const loan = {
+      ...danhSachKunn[0],
+      CollateralId: 27,
+      LoanAmount: 500_100_000,
+      CurrentBalance: 400_100_000,
+      LoanMethod: 'Cho vay từng lần',
+      PrincipalRepaymentMethod: 'Trả đều hàng tháng',
+      RepaymentStartDate: '2026-05-09',
+      PrincipalRepaymentStartDate: null,
+      MonthlyPrincipalAmount: 100_000_000,
+    };
+    const paid = {
+      Id: 201, ContractId: loan.Id, PeriodNumber: 1, DueDate: '2026-05-09',
+      PrincipalAmount: 100_000_000, InterestAmount: 130_137, TotalAmount: 100_130_137,
+      IsPaid: true, PaymentDate: '2026-05-09', ActualPaidPrincipal: 100_000_000, ActualPaidInterest: 130_137,
+    } as RepaymentSchedule;
+    const unpaid = {
+      ...paid, Id: 202, PeriodNumber: 2, DueDate: '2026-06-09',
+      IsPaid: false, PaymentDate: null, ActualPaidPrincipal: 0, ActualPaidInterest: 0,
+    };
+    vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([{ ...hdtd, LoanMethod: 'Cho vay từng lần' }]);
+    vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
+    vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([paid, unpaid]);
+    onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
+    vi.mocked(api.saveContractAPI).mockClear();
+
+    dungLen(1);
+    fireEvent.click(await screen.findByText(loan.ContractNumber!));
+
+    const dateInput = await screen.findByDisplayValue('09/05/2026');
+    fireEvent.change(dateInput, { target: { value: '15/06/2026' } });
+    fireEvent.blur(dateInput);
+
+    const monthlyInput = screen.getByDisplayValue('100.000.000');
+    fireEvent.change(monthlyInput, { target: { value: '100100000' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
+    expect(await screen.findByText(/đã ghi nhận thu/)).toBeTruthy();
+    expect(api.saveContractAPI).not.toHaveBeenCalled();
+  });
+
+  it('#10: cho phép chuyển lãi suất ưu đãi của KUNN cũ về 0% và lưu InterestRate = 0', async () => {
+    const api = await import('../../lib/api');
+    const loan = {
+      ...danhSachKunn[0],
+      CollateralId: 27,
+      PreferentialRate: 0.08,
+      PreferentialPeriodMonths: 0,
+      InterestRate: 0.08,
+    };
+    vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
+    vi.mocked(api.saveContractAPI).mockClear().mockImplementationOnce(async payload => ({ ...loan, ...payload, Id: loan.Id }));
+
+    dungLen(1);
+    fireEvent.click(await screen.findByText(loan.ContractNumber!));
+    const prefInput = (await screen.findByPlaceholderText('7.5')) as HTMLInputElement;
+    expect(prefInput.value).toBe('8');
+    fireEvent.change(prefInput, { target: { value: '0' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
+    expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
+    expect(api.saveContractAPI).toHaveBeenCalledWith(expect.objectContaining({
+      InterestRate: 0,
+    }));
+  });
+
+  it('#7: sửa gốc/ngày bắt đầu trả gốc sau khi đã thu kỳ 1 thì tính lại lãi các kỳ chưa thu bị ảnh hưởng', async () => {
+    const api = await import('../../lib/api');
+    const loan = {
+      ...danhSachKunn[0],
+      CollateralId: 27,
+      LoanMethod: 'Cho vay từng lần',
+      LoanAmount: 300_000_000,
+      CurrentBalance: 300_000_000,
+      InterestRate: 0.1,
+      PreferentialRate: 0.1,
+      PreferentialPeriodMonths: 12,
+      PrincipalRepaymentMethod: 'Trả đều hàng tháng',
+      RepaymentStartDate: '2026-05-09',
+      PrincipalRepaymentStartDate: '2026-06-09',
+      KunnDueDate: '2026-09-09',
+      MonthlyPrincipalAmount: 100_000_000,
+    };
+    const schedules: RepaymentSchedule[] = [
+      {
+        Id: 301, ContractId: loan.Id, PeriodNumber: 1, DueDate: '2026-05-09',
+        PrincipalAmount: 0, InterestAmount: 82_192, TotalAmount: 82_192,
+        IsPaid: true, PaymentDate: '2026-05-09', ActualPaidPrincipal: 0, ActualPaidInterest: 82_192,
+      } as RepaymentSchedule,
+      {
+        Id: 302, ContractId: loan.Id, PeriodNumber: 2, DueDate: '2026-06-09',
+        PrincipalAmount: 100_000_000, InterestAmount: 2_547_945, TotalAmount: 102_547_945,
+        IsPaid: false, ActualPaidPrincipal: 0, ActualPaidInterest: 0,
+      } as RepaymentSchedule,
+      {
+        Id: 303, ContractId: loan.Id, PeriodNumber: 3, DueDate: '2026-07-09',
+        PrincipalAmount: 100_000_000, InterestAmount: 1_643_836, TotalAmount: 101_643_836,
+        IsPaid: false, ActualPaidPrincipal: 0, ActualPaidInterest: 0,
+      } as RepaymentSchedule,
+      {
+        Id: 304, ContractId: loan.Id, PeriodNumber: 4, DueDate: '2026-09-09',
+        PrincipalAmount: 100_000_000, InterestAmount: 1_698_630, TotalAmount: 101_698_630,
+        IsPaid: false, ActualPaidPrincipal: 0, ActualPaidInterest: 0,
+      } as RepaymentSchedule,
+    ];
+    vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([{ ...hdtd, LoanMethod: 'Cho vay từng lần' }]);
+    vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
+    vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue(schedules);
+    onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
+    vi.mocked(api.saveContractAPI).mockClear().mockImplementationOnce(async payload => ({ ...loan, ...payload, Id: loan.Id }));
+    vi.mocked(api.saveKunnPrincipalPlanAPI).mockClear();
+    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
+
+    dungLen(1);
+    fireEvent.click(await screen.findByText(loan.ContractNumber!));
+    const principalStart = await screen.findByLabelText('Ngày bắt đầu trả gốc');
+    fireEvent.change(principalStart, { target: { value: '09/07/2026' } });
+    fireEvent.blur(principalStart);
+
+    fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
+    expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
+
+    expect(api.saveKunnPrincipalPlanAPI).toHaveBeenCalledTimes(1);
+    expect(api.bulkSaveRepaymentSchedulesAPI).toHaveBeenCalledTimes(1);
+    const repricedRows = vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mock.calls[0][0];
+    expect(repricedRows.some(r => r.Id === 303 && (r.InterestAmount ?? 0) > 1_643_836)).toBe(true);
+  });
+});
+
+describe('LoanPortfolioView — sửa lỗi P2 (#11, #12, #18)', () => {
+  it('#11: cho phép nhập và hiển thị biên độ âm (-0.5%) trong lịch sử điều chỉnh lãi suất', async () => {
+    dungLen(1);
+    fireEvent.click(await screen.findByText(danhSachKunn[0].ContractNumber!));
+
+    const adjustment = (await screen.findByText(/THÊM ĐỢT ĐIỀU CHỈNH LÃI SUẤT MỚI/)).parentElement!;
+    fireEvent.change(adjustment.querySelector('input[type="date"]')!, { target: { value: '2026-07-01' } });
+    fireEvent.change(screen.getByPlaceholderText('9.2'), { target: { value: '9.2' } });
+    fireEvent.change(screen.getByPlaceholderText('1.35'), { target: { value: '-0.5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Thêm đợt điều chỉnh LS này/ }));
+
+    expect(await screen.findByText('-0.5%')).toBeTruthy();
+    expect(screen.queryByText('+-0.5%')).toBeNull();
+  });
+
+  it('#12: cập nhật contracts list khi DebtGroup thay đổi trong handleAutoGenerateSchedule / handleRecalculateSchedule', async () => {
+    const api = await import('../../lib/api');
+    const { renderHook, act } = await import('@testing-library/react');
+    const { useLoanPortfolioController } = await import('../../hooks/useLoanPortfolioController');
+    const { ConfirmProvider } = await import('../../context/ConfirmContext');
+
+    const overdueLoan = {
+      ...danhSachKunn[0],
+      DebtGroup: 1,
+      DisbursementDate: '2020-01-01',
+      RepaymentStartDate: '2020-02-01',
+      KunnDueDate: '2020-05-01',
+      KunnTenor: '4 tháng',
+    };
+    const overdueSchedules: RepaymentSchedule[] = [
+      {
+        Id: 401, ContractId: overdueLoan.Id, PeriodNumber: 1, DueDate: '2020-02-01',
+        PrincipalAmount: 500_000_000, InterestAmount: 1_000_000, TotalAmount: 501_000_000,
+        IsPaid: false,
+      } as RepaymentSchedule,
+    ];
+    vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([overdueLoan]);
+    vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue(overdueSchedules);
+    onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
+    vi.mocked(api.saveContractAPI).mockImplementation(async payload => ({ ...overdueLoan, ...payload, Id: overdueLoan.Id }));
+    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockResolvedValue();
+
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <MemoryRouter initialEntries={['/customers/1/loans']}>
+        <ThemeProvider>
+          <LanguageProvider>
+            <ConfirmProvider>{children}</ConfirmProvider>
+          </LanguageProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+
+    const { result } = renderHook(() => useLoanPortfolioController(), { wrapper });
+    await waitFor(() => expect(result.current.contracts).toHaveLength(1));
+
+    await act(async () => {
+      await result.current.handleSelectContract(overdueLoan);
+    });
+    await waitFor(() => expect(result.current.schedules).toHaveLength(1));
+
+    await act(async () => {
+      await result.current.handleRecalculateSchedule();
+    });
+
+    expect(result.current.selectedContract?.DebtGroup).toBe(5);
+    expect(result.current.contracts.find(c => c.Id === overdueLoan.Id)?.DebtGroup).toBe(5);
+  });
+
+  it('#18: bỏ chọn KUNN trên tab Lịch trả nợ cập nhật rememberKunn(customerId, null), chuyển tab không mở lại KUNN cũ', async () => {
+    const api = await import('../../lib/api');
+    vi.mocked(api.fetchRepaymentSchedulesAPI).mockImplementation(async id => id === 1047 ? [{
+      Id: 80, ContractId: 1047, PeriodNumber: 1, DueDate: '2026-06-15',
+      PrincipalAmount: 10_000_000, InterestAmount: 500_000, IsPaid: false,
+    } as RepaymentSchedule] : []);
+    onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockImplementation(async () => []); });
+
+    render(
+      <MemoryRouter initialEntries={['/customers/1/loans/1047/schedule']}>
+        <ThemeProvider><LanguageProvider><Routes><Route element={<LoanWorkspaceLayout />}>
+          <Route path="/customers/:customerId/credit-contracts" element={<div>HĐTD</div>} />
+          <Route path="/customers/:customerId/loans" element={<LoanPortfolioView />} />
+          <Route path="/customers/:customerId/loans/:kunnId/schedule" element={<LoanPortfolioView />} />
+        </Route></Routes></LanguageProvider></ThemeProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('cell', { name: '15/06/2026' })).toBeTruthy();
+    const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'KUNN' });
+    expect(select.value).toBe('1047');
+
+    fireEvent.change(select, { target: { value: '' } });
+    await waitFor(() => {
+      expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'KUNN' }).value).toBe('');
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Hợp đồng tín dụng' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Lịch trả nợ KUNN' }));
+
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'KUNN' }).value).toBe('');
+  });
+});

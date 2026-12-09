@@ -98,8 +98,8 @@ describe('fmtRate', () => {
     expect(fmtRate(NaN)).toBe('—');
   });
 
-  it('lãi suất 0 là CHƯA KHAI, không phải cho vay không lãi', () => {
-    expect(fmtRate(0)).toBe('— chưa khai');
+  it('lãi suất 0 hiển thị 0,00%/năm (#10)', () => {
+    expect(fmtRate(0)).toBe('0,00%/năm');
   });
 });
 

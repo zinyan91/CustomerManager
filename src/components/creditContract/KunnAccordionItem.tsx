@@ -114,7 +114,7 @@ export const KunnAccordionItem: React.FC<KunnAccordionItemProps> = ({
               {cc.ApprovalCode && (
                 <span className="font-mono">
                   Tờ trình: <strong className="text-accent">{cc.ApprovalCode}</strong>
-                  {cc.ApprovalAmount && ` (${fmtMoney(cc.ApprovalAmount)})`}
+                  {(cc.ApprovalAmount ?? 0) > 0 && ` (${fmtMoney(cc.ApprovalAmount)})`}
                 </span>
               )}
               {(cc.ContractStartDate || cc.ContractEndDate) && (
@@ -123,7 +123,7 @@ export const KunnAccordionItem: React.FC<KunnAccordionItemProps> = ({
                   <span>
                     {cc.ContractStartDate ? fmtDate(cc.ContractStartDate) : '—'} → {cc.ContractEndDate ? fmtDate(cc.ContractEndDate) : '—'}
                   </span>
-                  {cc.LoanTenorMonths && (
+                  {(cc.LoanTenorMonths ?? 0) > 0 && (
                     <span className="text-[10px] text-ink-faint">({cc.LoanTenorMonths} tháng)</span>
                   )}
                 </span>

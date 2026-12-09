@@ -275,3 +275,68 @@ describe('checkLoanAmount — số tiền vay KUNN', () => {
     expect(checkLoanAmount(1).ok).toBe(true);
   });
 });
+
+describe('buildKunnPayload & contractToFormFields — lãi suất 0% (#10)', () => {
+  it('điền "0" vào form khi PreferentialRate hoặc BaseRate bằng 0', () => {
+    const loan = {
+      Id: 1,
+      CustomerId: 6,
+      ContractNumber: 'GNN-01',
+      PreferentialRate: 0,
+      BaseRate: 0,
+      InterestRate: 0,
+    } as LoanContract;
+    const fields = contractToFormFields(loan, []);
+    expect(fields.ratePreferential).toBe('0');
+    expect(fields.rateBase).toBe('0');
+  });
+
+  it('giữ InterestRate = 0 khi chuyển khoản vay cũ về 0% (ưu đãi hoặc thả nổi)', () => {
+    const fieldsPref = blankFormFields(6);
+    fieldsPref.contract.InterestRate = 0.08;
+    fieldsPref.rateMode = 'pref';
+    fieldsPref.ratePreferential = '0';
+    fieldsPref.ratePreferentialMonths = '0';
+    const payloadPref = buildKunnPayload({
+      fields: fieldsPref,
+      customerId: 6,
+      contractNumber: 'GNN-01',
+      prefPercent: 0,
+      basePercent: 0,
+      marginPercent: 0,
+      activeRatePercent: 0,
+    });
+    expect(payloadPref.InterestRate).toBe(0);
+
+    const fieldsPrefTerm = blankFormFields(6);
+    fieldsPrefTerm.contract.InterestRate = 0.08;
+    fieldsPrefTerm.rateMode = 'pref';
+    fieldsPrefTerm.ratePreferential = '0';
+    fieldsPrefTerm.ratePreferentialMonths = '12';
+    const payloadPrefTerm = buildKunnPayload({
+      fields: fieldsPrefTerm,
+      customerId: 6,
+      contractNumber: 'GNN-02',
+      prefPercent: 0,
+      basePercent: 0,
+      marginPercent: 0,
+      activeRatePercent: 0,
+    });
+    expect(payloadPrefTerm.InterestRate).toBe(0);
+
+    const fieldsBase = blankFormFields(6);
+    fieldsBase.contract.InterestRate = 0.095;
+    fieldsBase.rateMode = 'base';
+    fieldsBase.rateBase = '0';
+    const payloadBase = buildKunnPayload({
+      fields: fieldsBase,
+      customerId: 6,
+      contractNumber: 'GNN-03',
+      prefPercent: 0,
+      basePercent: 0,
+      marginPercent: 0,
+      activeRatePercent: 0,
+    });
+    expect(payloadBase.InterestRate).toBe(0);
+  });
+});

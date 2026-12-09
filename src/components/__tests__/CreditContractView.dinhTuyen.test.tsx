@@ -9,21 +9,26 @@ vi.mock('../../lib/api/customerClassificationApi', () => ({
 }));
 
 const save = vi.hoisted(() => vi.fn(async () => ({})));
+const mockFetchCustomers = vi.hoisted(() => vi.fn(async () => ([
+  { Id: 55, FullName: 'Trần Thị B', CifKh: '900055' },
+  { Id: 77, FullName: 'Lê Văn C', CifKh: '900077' },
+  { Id: 88, FullName: 'Khách tiền gửi', CifKh: '900088' },
+])));
+const mockFetchCreditContracts = vi.hoisted(() => vi.fn(async (): Promise<any[]> => []));
+const mockFetchCollaterals = vi.hoisted(() => vi.fn(async (): Promise<any[]> => []));
+const mockCountKunn = vi.hoisted(() => vi.fn(async () => 0));
+
 vi.mock('../../lib/api', () => ({
   fetchMortgageContractsAPI: async () => [],
-  fetchCustomersAPI: async () => ([
-    { Id: 55, FullName: 'Trần Thị B', CifKh: '900055' },
-    { Id: 77, FullName: 'Lê Văn C', CifKh: '900077' },
-    { Id: 88, FullName: 'Khách tiền gửi', CifKh: '900088' },
-  ]),
-  fetchCreditContractsByCustomerAPI: async () => [],
+  fetchCustomersAPI: mockFetchCustomers,
+  fetchCreditContractsByCustomerAPI: mockFetchCreditContracts,
   fetchPledgeLoanBundleByCustomerAPI: async () => ({ loans: [], links: [], repayments: [] }),
   fetchContractsByCustomerAPI: async () => [],
-  fetchCollateralsByCustomerAPI: async () => [],
+  fetchCollateralsByCustomerAPI: mockFetchCollaterals,
   fetchRepaymentSchedulesAPI: async () => [],
   saveCreditContractAPI: save,
   deleteCreditContractAPI: async () => {},
-  countKunnOfCreditContractAPI: async () => 0,
+  countKunnOfCreditContractAPI: mockCountKunn,
 }));
 
 import { CreditContractView } from '../views/CreditContractView';
@@ -90,5 +95,49 @@ describe('CreditContractView lấy khách từ URL', () => {
     await waitFor(() => {
       expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('55');
     });
+  });
+
+  it('Lỗi #14: chọn TSBĐ có khả năng bảo đảm = 0 vẫn cảnh báo khi hạn mức cấp > 0', async () => {
+    mockFetchCollaterals.mockResolvedValueOnce([
+      {
+        Id: 901,
+        CustomerId: 55,
+        AssetCode: 'Sổ đỏ hết hạn',
+        AssetType: 'Bất động sản',
+        ValuationAmount: 0,
+        MaxLtvPercent: 70,
+        ValuationExpiryDate: '2020-01-01',
+      },
+    ]);
+    dungLenO('/customers/55/credit-contracts');
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo hợp đồng' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.click(dialog.getByText('Sổ đỏ hết hạn'));
+    fireEvent.change(dialog.getByPlaceholderText('VD: 1.000.000.000'), { target: { value: '500000000' } });
+    expect(await dialog.findByText(/vượt quá Khả năng bảo đảm khả dụng/)).toBeTruthy();
+  });
+
+  it('Lỗi #15: countKunnOfCreditContractAPI lỗi khi xoá HĐTD phải hiện thông báo lỗi thay vì unhandled rejection', async () => {
+    mockFetchCreditContracts.mockResolvedValueOnce([
+      {
+        Id: 301,
+        CustomerId: 55,
+        HdtdNumber: 'HDTD-LOI-XOA',
+        LoanMethod: 'Hạn mức tín dụng',
+        ContractAmount: 1_000_000_000,
+        IsClosed: false,
+      },
+    ]);
+    mockCountKunn.mockRejectedValueOnce(new Error('Lỗi mạng kiểm tra KUNN'));
+    dungLenO('/customers/55/credit-contracts');
+    await screen.findByText(/HDTD-LOI-XOA/);
+    fireEvent.click(screen.getByTitle('Xóa HĐTD'));
+    expect(await screen.findByText('Lỗi mạng kiểm tra KUNN')).toBeTruthy();
+  });
+
+  it('Lỗi #16: danh sách khách tải xong nhưng rỗng vẫn báo lỗi không tìm thấy khách hàng theo URL', async () => {
+    mockFetchCustomers.mockResolvedValueOnce([]);
+    dungLenO('/customers/55/credit-contracts');
+    expect(await screen.findByText('Không tìm thấy khách hàng hoặc bạn không có quyền truy cập.')).toBeTruthy();
   });
 });

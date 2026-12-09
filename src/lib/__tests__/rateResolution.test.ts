@@ -124,12 +124,12 @@ describe('buildRateTimeline — hợp nhất ưu đãi, thả nổi và bảng �
     expect(t[1].forecast).toBe(false);
   });
 
-  it('bỏ qua mốc thiếu ngày hoặc lãi suất bằng 0', () => {
+  it('bỏ qua mốc thiếu ngày hoặc không khai lãi suất', () => {
     const t = buildRateTimeline({
       startDate: '2026-01-01', baseRate: 9.6, marginRate: 3.2,
       rateHistory: [
         { id: '1', effectiveDate: '', ratePercent: 13 },
-        { id: '2', effectiveDate: '2026-07-01', ratePercent: 0 },
+        { id: '2', effectiveDate: '2026-07-01', ratePercent: undefined as unknown as number },
       ],
     });
     expect(t).toHaveLength(1);
@@ -583,5 +583,58 @@ describe('phụ trội điều kiện cộng vào lãi suất cho vay', () => {
     expect(buildContractRateTimeline(c)[0].ratePercent).toBeCloseTo(11.05, 10);
     const c0 = { ...nen, BaseRate: 0.097, PenaltySurcharge: 0 } as LoanContract;
     expect(buildContractRateTimeline(c0)[0].ratePercent).toBeCloseTo(11.05, 10);
+  });
+});
+
+describe('hỗ trợ lãi suất 0% hợp lệ (#10)', () => {
+  it('buildRateFields chấp nhận 0% khi truyền rõ và coi null/undefined là chưa khai', () => {
+    const pref0 = buildRateFields('pref', { prefPercent: 0, prefMonths: 6, marginPercent: 3.5 });
+    expect(pref0.PreferentialRate).toBe(0);
+    expect(pref0.PreferentialPeriodMonths).toBe(6);
+    expect(pref0.PostPreferentialRate).toBeCloseTo(0.035, 10);
+
+    const base0 = buildRateFields('base', { basePercent: 0, marginPercent: 3.5 });
+    expect(base0.BaseRate).toBe(0);
+    expect(base0.NormalRate).toBeCloseTo(0.035, 10);
+
+    const empty = buildRateFields('pref', { prefPercent: null, basePercent: null });
+    expect(empty.PreferentialRate).toBeNull();
+    expect(empty.BaseRate).toBeNull();
+  });
+
+  it('resolveRateModeOf nhận diện ưu đãi 0% và cơ sở 0%', () => {
+    expect(resolveRateModeOf({
+      PreferentialRate: 0, PreferentialPeriodMonths: 6, BaseRate: 0.09,
+    } as LoanContract)).toBe('pref');
+    expect(resolveRateModeOf({
+      PreferentialRate: null, BaseRate: 0,
+    } as LoanContract)).toBe('base');
+  });
+
+  it('buildRateTimeline hỗ trợ ưu đãi 0%, base 0% + biên, cố định 0% và điều chỉnh 0%', () => {
+    const tPref = buildRateTimeline({
+      startDate: '2026-01-01',
+      preferentialRate: 0,
+      preferentialPeriodMonths: 6,
+      baseRate: 0,
+      marginRate: 3.5,
+    });
+    expect(tPref).toHaveLength(2);
+    expect(tPref[0]).toMatchObject({ fromDate: '2026-01-01', ratePercent: 0, kind: 'preferential' });
+    expect(tPref[1]).toMatchObject({ fromDate: '2026-07-01', ratePercent: 3.5, kind: 'floating' });
+
+    const tFixed0 = buildRateTimeline({
+      startDate: '2026-01-01',
+      interestRate: 0,
+    });
+    expect(tFixed0).toHaveLength(1);
+    expect(tFixed0[0].ratePercent).toBe(0);
+
+    const cAdj0 = {
+      DisbursementDate: '2026-01-01',
+      InterestRate: 0.08,
+      RateHistory: JSON.stringify([{ id: '1', effectiveDate: '2026-06-01', ratePercent: 0 }]),
+    } as unknown as LoanContract;
+    expect(getEffectiveActiveRate(cAdj0, '2026-07-01')).toBe(0);
   });
 });

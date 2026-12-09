@@ -129,8 +129,10 @@ export const LoanPortfolioView: React.FC = () => {
   const selectedCollaterals = collaterals.filter(c => selectedCollateralIds.includes(c.Id));
   const routeKunn = scheduleCustomerReady ? contracts.find(c => c.Id === deepKunnId) : undefined;
 
-  const totalExistingKunnBal = activeGroupForForm?.outstanding || activeGroupForForm?.used || 0;
-  const availBeforeThisKunn = activeGroupForForm?.available || Math.max(0, matchedHdtdAmount - totalExistingKunnBal);
+  const totalExistingKunnBal = activeGroupForForm ? activeGroupForForm.used : 0;
+  const availBeforeThisKunn = activeGroupForForm
+    ? activeGroupForForm.available
+    : Math.max(0, matchedHdtdAmount - totalExistingKunnBal);
   const remainingHmtd = Math.max(0, availBeforeThisKunn - kunnLoanAmountNum);
 
   return (

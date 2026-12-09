@@ -210,3 +210,27 @@ describe('Nhãn nút khi hết hạn mức', () => {
     expect(nut2.textContent).toBe('Hết khả dụng');
   });
 });
+
+describe('Lỗi #17: không render ký tự "0" thô khi ApprovalAmount hoặc LoanTenorMonths bằng 0', () => {
+  it('ApprovalAmount = 0 và LoanTenorMonths = 0 không hiện số 0 thừa trên thẻ HĐTD', () => {
+    const cc = hdtd({ ApprovalCode: 'TT-01', ApprovalAmount: 0, LoanTenorMonths: 0 });
+    const summary = summarizeCreditContracts([cc], [], { today: HOM_NAY })[0];
+    const { container } = render(
+      <KunnAccordionItem
+        contractSummary={summary}
+        collaterals={[]}
+        isExpanded={false}
+        onToggleExpand={() => {}}
+        getKunnsForContract={() => []}
+        outstandingOf={() => 0}
+        onDisburse={() => {}}
+        onEdit={() => {}}
+        onDelete={() => {}}
+        today={HOM_NAY}
+      />
+    );
+
+    expect(container.textContent).not.toContain('TT-010');
+    expect(container.textContent).not.toContain('15/03/20270');
+  });
+});

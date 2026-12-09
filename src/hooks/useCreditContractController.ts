@@ -11,7 +11,7 @@ import { useBorrowerDirectory } from './useCustomerProductDirectory';
 import { customerPath } from '../lib/customerRoutes';
 import { useSelectedCustomerId, useCustomerNavigate } from './useSelectedCustomerId';
 import { todayIso, parseMoneyInput, formatMoneyInput } from '../lib/utils';
-import { summarizeCreditContracts, canCloseCreditContract, isKunnSettled } from '../lib/creditContract';
+import { summarizeCreditContracts, canCloseCreditContract, isKunnSettled, kunnsOfCreditContract } from '../lib/creditContract';
 import { parseCollateralIds } from '../lib/creditLimit';
 import { mortgagesOfCreditContract } from '../lib/mortgageContract';
 import { hdtdListState, renewalCandidates, renewalError } from '../lib/hdtdRenewal';
@@ -61,6 +61,7 @@ export function useCreditContractController() {
 
   const loadTokenRef = useRef(0);
   const notifiedInvalidIdRef = useRef<number | null>(null);
+  const hydratedEndDateKeyRef = useRef<string | null>(null);
 
   const loadCustomer = useCallback(async (c: Customer | null) => {
     const token = ++loadTokenRef.current;
@@ -112,7 +113,7 @@ export function useCreditContractController() {
   }, [showNotify]);
 
   useEffect(() => {
-    if (allCustomers.length === 0) return;
+    if (directory.loading || (directory.error && allCustomers.length === 0)) return;
     if (selectedCustomerId === null) {
       if (customer !== null) loadCustomer(null);
       notifiedInvalidIdRef.current = null;
@@ -129,10 +130,13 @@ export function useCreditContractController() {
         showNotify('error', 'Không tìm thấy khách hàng hoặc bạn không có quyền truy cập.');
       }
     }
-  }, [selectedCustomerId, allCustomers, customer, loadCustomer, showNotify]);
+  }, [directory.loading, directory.error, selectedCustomerId, allCustomers, customer, loadCustomer, showNotify]);
 
   useEffect(() => {
     if (!form.ContractStartDate || !form.LoanTenorMonths) return;
+    const key = `${form.ContractStartDate}|${form.LoanTenorMonths}`;
+    if (hydratedEndDateKeyRef.current === key) return;
+    hydratedEndDateKeyRef.current = null;
     const calculatedEnd = addMonthsToDate(form.ContractStartDate, form.LoanTenorMonths);
     if (calculatedEnd && calculatedEnd !== form.ContractEndDate) {
       setForm(prev => ({ ...prev, ContractEndDate: calculatedEnd }));
@@ -170,11 +174,13 @@ export function useCreditContractController() {
   const closedCount = useMemo(() => summaries.filter(s => hdtdListState(s) === 'settled').length, [summaries]);
   const renewedCount = useMemo(() => summaries.filter(s => hdtdListState(s) === 'renewed').length, [summaries]);
 
+  const contractIds = useMemo(() => new Set(contracts.map(cc => cc.Id)), [contracts]);
+
   const closeCheck = useMemo(
     () => editing
-      ? canCloseCreditContract(editing, kunns)
+      ? canCloseCreditContract(editing, kunns, contractIds)
       : { allowed: true, unsettledKunnNumbers: [] },
-    [editing, kunns]
+    [editing, kunns, contractIds]
   );
 
   const renewalOptions = useMemo(
@@ -183,6 +189,7 @@ export function useCreditContractController() {
   );
 
   const openNew = useCallback(() => {
+    hydratedEndDateKeyRef.current = null;
     setEditing(null);
     setForm({
       CustomerId: customer?.Id,
@@ -199,6 +206,9 @@ export function useCreditContractController() {
   }, [customer]);
 
   const openEdit = useCallback((cc: CreditContract) => {
+    hydratedEndDateKeyRef.current = cc.ContractEndDate
+      ? `${cc.ContractStartDate ?? ''}|${cc.LoanTenorMonths ?? ''}`
+      : null;
     setEditing(cc);
     setForm({ ...cc });
     setFormAmount(cc.ContractAmount ? formatMoneyInput(String(cc.ContractAmount)) : '');
@@ -225,7 +235,7 @@ export function useCreditContractController() {
     }
     if (form.IsUnsecured === true && editing && (
       mortgagesOfCreditContract(editing.Id, mortgages).length > 0 ||
-      kunns.some(k => k.CreditContractId === editing.Id && !isKunnSettled(k) && parseCollateralIds(k).length > 0)
+      kunnsOfCreditContract(editing, kunns, contractIds).some(k => !isKunnSettled(k) && parseCollateralIds(k).length > 0)
     )) {
       showNotify('error', 'HĐTD còn liên kết hợp đồng thế chấp hoặc KUNN đang bảo đảm bằng tài sản.');
       return;
@@ -236,7 +246,7 @@ export function useCreditContractController() {
       return;
     }
     if (form.IsClosed && editing) {
-      const check = canCloseCreditContract(editing, kunns);
+      const check = canCloseCreditContract(editing, kunns, contractIds);
       if (!check.allowed) {
         showNotify('error',
           `Chưa tất toán: ${check.unsettledKunnNumbers.join(', ')}.`);
@@ -267,12 +277,18 @@ export function useCreditContractController() {
     } finally {
       setLoading(false);
     }
-  }, [customer, form, selectedCollateralIds, editing, kunns, contracts, mortgages, formAmount, useSharedApproval, formApprovalAmount, showNotify, loadCustomer, reloadDirectory]);
+  }, [customer, form, selectedCollateralIds, editing, kunns, contracts, contractIds, mortgages, formAmount, useSharedApproval, formApprovalAmount, showNotify, loadCustomer, reloadDirectory]);
 
   const confirm = useConfirm();
 
   const handleDelete = useCallback(async (cc: CreditContract) => {
-    const n = await countKunnOfCreditContractAPI(cc.Id);
+    let n = 0;
+    try {
+      n = await countKunnOfCreditContractAPI(cc.Id);
+    } catch (err) {
+      showNotify('error', err instanceof Error ? err.message : 'Không kiểm tra được danh sách KUNN của HĐTD.');
+      return;
+    }
     if (n > 0) {
       showNotify('error', `HĐTD ${cc.HdtdNumber} còn ${n} KUNN. Xoá KUNN trước.`);
       return;
@@ -301,7 +317,7 @@ export function useCreditContractController() {
     if (!customer) return;
     const isClosing = !cc.IsClosed;
     if (isClosing) {
-      const check = canCloseCreditContract(cc, kunns);
+      const check = canCloseCreditContract(cc, kunns, contractIds);
       if (!check.allowed) {
         showNotify('error', `Chưa thể tất toán: Còn KUNN chưa tất toán: ${check.unsettledKunnNumbers.join(', ')}.`);
         return;
@@ -337,7 +353,7 @@ export function useCreditContractController() {
     } finally {
       setLoading(false);
     }
-  }, [customer, kunns, confirm, showNotify, loadCustomer, reloadDirectory]);
+  }, [customer, kunns, contractIds, confirm, showNotify, loadCustomer, reloadDirectory]);
 
   const purposeOptions = useMemo(() => allowedPurposes(form.LoanMethod), [form.LoanMethod]);
 
@@ -346,7 +362,8 @@ export function useCreditContractController() {
     [collaterals, selectedCollateralIds, today]
   );
 
-  const vuotKhaNangBaoDam = tongKhaNangBaoDam > 0
+  const vuotKhaNangBaoDam = form.IsUnsecured !== true
+    && selectedCollateralIds.length > 0
     && parseMoneyInput(formAmount) > tongKhaNangBaoDam;
 
   const handleDisburseRequest = useCallback((cc: CreditContract) => {
@@ -355,8 +372,8 @@ export function useCreditContractController() {
   }, [customer, navigate]);
 
   const getKunnsForContract = useCallback(
-    (cc: CreditContract) => kunns.filter(k => k.CreditContractId === cc.Id),
-    [kunns]
+    (cc: CreditContract) => kunnsOfCreditContract(cc, kunns, contractIds),
+    [kunns, contractIds]
   );
 
   return {

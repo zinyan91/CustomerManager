@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { scheduleRowsForContract, reconcileScheduleRows } from '../scheduleSync';
-import { redateKunnScheduleAfterCollection, reschedulePrincipalPlanAfterCollection } from '../kunnScheduleEdit';
+import { redateKunnScheduleAfterCollection, reschedulePrincipalPlanAfterCollection, repriceUnpaidInterestAfterPrincipalEdit } from '../kunnScheduleEdit';
 import { paidPrincipalOf } from '../loanMath';
 import { periodObligation } from '../scheduleView';
 import type { LoanContract, RepaymentSchedule } from '../../types';
@@ -263,5 +263,55 @@ describe('đổi ngày trả nợ sau khi đã thu', () => {
 
   it('để luồng lập lại lịch xử lý thay đổi số tiền vay', () => {
     expect(redateKunnScheduleAfterCollection(schedule, old, { ...changed, LoanAmount: 150_000_000 })).toBeNull();
+  });
+});
+
+describe('repriceUnpaidInterestAfterPrincipalEdit (#7)', () => {
+  const baseContract = {
+    Id: 1014,
+    LoanAmount: 30_000_000,
+    MonthlyPrincipalAmount: 10_000_000,
+    DisbursementDate: '2024-06-30',
+    RepaymentStartDate: '2024-07-31',
+    KunnDueDate: '2024-09-30',
+    KunnTenor: '3 tháng',
+    PrincipalRepaymentMethod: 'Trả đều hàng tháng',
+    InterestRate: 0.12,
+  } as LoanContract;
+
+  it('tính lại lãi các kỳ chưa thu sau khi đổi gốc và giữ nguyên kỳ đã thu', () => {
+    const before = [
+      daCo({ Id: 1, PeriodNumber: 1, DueDate: '2024-07-31', PrincipalAmount: 10_000_000, InterestAmount: 305_753, TotalAmount: 10_305_753, IsPaid: true, ActualPaidPrincipal: 10_000_000, ActualPaidInterest: 305_753 }),
+      daCo({ Id: 2, PeriodNumber: 2, DueDate: '2024-08-31', PrincipalAmount: 10_000_000, InterestAmount: 203_836, TotalAmount: 10_203_836 }),
+      daCo({ Id: 3, PeriodNumber: 3, DueDate: '2024-09-30', PrincipalAmount: 10_000_000, InterestAmount: 98_630, TotalAmount: 10_098_630 }),
+    ];
+    const amended = { ...baseContract, MonthlyPrincipalAmount: 5_000_000 };
+    const afterPrincipal = reschedulePrincipalPlanAfterCollection(before, baseContract, amended)!;
+    const repriced = repriceUnpaidInterestAfterPrincipalEdit(before, afterPrincipal, baseContract, amended);
+
+    // Kỳ 1 đã thu giữ nguyên tham chiếu
+    expect(repriced[0]).toBe(afterPrincipal[0]);
+    // Kỳ 2 dư nợ đầu kỳ không đổi (20M) nên lãi không đổi
+    expect(repriced[1]).toBe(afterPrincipal[1]);
+    // Kỳ 3 dư nợ đầu kỳ tăng từ 10M lên 15M (30M - 10M - 5M) => lãi = 15M * 0.12 * 30 / 365 = 147_945
+    expect(repriced[2].InterestAmount).toBe(147_945);
+    expect(repriced[2].TotalAmount).toBe(afterPrincipal[2].PrincipalAmount + 147_945);
+    expect(repriced.reduce((sum, r) => sum + r.PrincipalAmount, 0)).toBe(30_000_000);
+  });
+
+  it('không ghi đè lãi mock khi hợp đồng không có lãi suất (nextInterest === prevInterest)', () => {
+    const noRate = { ...baseContract, InterestRate: undefined } as LoanContract;
+    const before = [
+      daCo({ Id: 1, PeriodNumber: 1, DueDate: '2024-07-31', PrincipalAmount: 10_000_000, InterestAmount: 50_000, IsPaid: true, ActualPaidPrincipal: 10_000_000, ActualPaidInterest: 50_000 }),
+      daCo({ Id: 2, PeriodNumber: 2, DueDate: '2024-08-31', PrincipalAmount: 10_000_000, InterestAmount: 50_000 }),
+      daCo({ Id: 3, PeriodNumber: 3, DueDate: '2024-09-30', PrincipalAmount: 10_000_000, InterestAmount: 50_000 }),
+    ];
+    const amended = { ...noRate, MonthlyPrincipalAmount: 5_000_000 };
+    const afterPrincipal = reschedulePrincipalPlanAfterCollection(before, noRate, amended)!;
+    const repriced = repriceUnpaidInterestAfterPrincipalEdit(before, afterPrincipal, noRate, amended);
+
+    expect(repriced[1]).toBe(afterPrincipal[1]);
+    expect(repriced[2]).toBe(afterPrincipal[2]);
+    expect(repriced[2].InterestAmount).toBe(50_000);
   });
 });

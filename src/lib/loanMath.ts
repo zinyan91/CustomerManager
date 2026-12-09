@@ -214,9 +214,9 @@ export function generateSchedule(
 
   const rateTimeline = contractRateTimeline ?? buildRateTimeline({
     startDate: disbursementDateStr || repaymentStartDateStr,
-    preferentialRate: prefInfo && prefInfo.prefMonths > 0 ? prefInfo.prefRate : 0,
+    preferentialRate: prefInfo && prefInfo.prefMonths > 0 ? prefInfo.prefRate : null,
     preferentialPeriodMonths: prefInfo ? prefInfo.prefMonths : 0,
-    postPreferentialRate: prefInfo && prefInfo.prefMonths > 0 ? prefInfo.postPrefRate : 0,
+    postPreferentialRate: prefInfo && prefInfo.prefMonths > 0 ? prefInfo.postPrefRate : null,
     interestRate,
     rateHistory,
   });
@@ -236,10 +236,10 @@ export function generateSchedule(
     if (isBulletPrincipal) {
       normalPrincipal = (i === totalPeriods) ? balance : 0;
     } else {
-      if (i <= gracePeriods) {
-        normalPrincipal = 0;
-      } else if (i === totalPeriods) {
+      if (i === totalPeriods) {
         normalPrincipal = balance;
+      } else if (i <= gracePeriods) {
+        normalPrincipal = 0;
       } else {
         normalPrincipal = Math.min(balance, defaultMonthlyPrincipal);
       }
@@ -504,10 +504,10 @@ export function recalculateSchedules(
     let scheduledPrincipal = 0;
     if (isBullet) {
       scheduledPrincipal = periodNum === totalPeriods ? planBalance : 0;
-    } else if (principalStart ? dueDateStr < principalStart : periodNum <= graceMonths) {
-      scheduledPrincipal = 0;
     } else if (periodNum === totalPeriods) {
       scheduledPrincipal = planBalance;
+    } else if (principalStart ? dueDateStr < principalStart : periodNum <= graceMonths) {
+      scheduledPrincipal = 0;
     } else {
       scheduledPrincipal = Math.min(planBalance, baseMonthlyPrincipal);
     }

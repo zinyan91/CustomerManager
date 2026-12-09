@@ -300,15 +300,19 @@ export function buildKunnPayload({
     ? 0
     : (hasExplicitBalance ? parseMoneyInput(fields.currentBalance) : loanAmount);
 
-  const prefDec = prefPercent ? prefPercent / 100 : undefined;
-  const baseDec = basePercent ? basePercent / 100 : undefined;
-  const normalDec = (basePercent + marginPercent) ? (basePercent + marginPercent) / 100 : undefined;
+  const hasPrefInput = fields.ratePreferential.trim() !== '' || prefPercent > 0;
+  const hasBaseInput = fields.rateBase.trim() !== '' || basePercent > 0;
+  const prefDec = hasPrefInput ? prefPercent / 100 : undefined;
+  const baseDec = hasBaseInput ? basePercent / 100 : undefined;
+  const normalDec = hasBaseInput || (basePercent + marginPercent) !== 0
+    ? (basePercent + marginPercent) / 100
+    : undefined;
 
   const configuredOpeningRate = fields.rateMode === 'pref' ? prefDec : normalDec;
-  const keepsFixedOpeningRate = fields.rateMode === 'pref' && prefDec && Number(fields.ratePreferentialMonths) <= 0;
+  const keepsFixedOpeningRate = fields.rateMode === 'pref' && prefDec !== undefined && Number(fields.ratePreferentialMonths) <= 0;
   const interestRate = keepsFixedOpeningRate ? prefDec : (activeRatePercent > 0
     ? activeRatePercent / 100
-    : (configuredOpeningRate || prefDec || normalDec || baseDec || fields.contract.InterestRate || undefined));
+    : (configuredOpeningRate ?? prefDec ?? normalDec ?? baseDec ?? fields.contract.InterestRate ?? undefined));
 
   const noteText = stripLegacyNoteBlobs(fields.contract.Note || '');
 
@@ -349,9 +353,9 @@ export function buildKunnPayload({
       : null,
 
     ...buildRateFields(fields.rateMode, {
-      prefPercent,
+      prefPercent: hasPrefInput ? prefPercent : null,
       prefMonths: parseInt(fields.ratePreferentialMonths, 10) || 0,
-      basePercent,
+      basePercent: hasBaseInput ? basePercent : null,
       marginPercent,
       floorPercent: fields.rateFloor.trim() === '' ? null : parseFloat(fields.rateFloor) || 0,
     }),

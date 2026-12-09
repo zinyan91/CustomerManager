@@ -6,7 +6,7 @@ import {
   deleteRepaymentSchedulesByIdsAPI, fetchRepaymentSchedulesAPI
 } from '../lib/api';
 import { parseMoneyInput, todayIso } from '../lib/utils';
-import { scheduleRowsForContract, reconcileScheduleRows } from '../lib/scheduleSync';
+import { scheduleRowsForContract, reconcileScheduleRows, hasPaymentRecord } from '../lib/scheduleSync';
 import {
   addMonthsToDate, parseKunnTenorMonths,
   recalculateSchedules, repriceUnpaidScheduleInterest, computeOutstandingBalance,
@@ -37,7 +37,7 @@ import {
 import type { MasterHdtdGroup } from '../components/portfolio/MasterHdtdFilterTabs';
 import { contractsForHdtd, masterHdtdFilterKey } from '../lib/portfolioFilters';
 import { isPrincipalRepaymentLocked, usesHdtdTenor } from '../lib/kunnFormRules';
-import { checkCollectedPeriodsForPrincipalStart, redateKunnScheduleAfterCollection, reschedulePrincipalPlanAfterCollection } from '../lib/kunnScheduleEdit';
+import { checkCollectedPeriodsForPrincipalStart, redateKunnScheduleAfterCollection, repriceUnpaidInterestAfterPrincipalEdit, reschedulePrincipalPlanAfterCollection } from '../lib/kunnScheduleEdit';
 
 export function useLoanPortfolioController() {
   const rememberKunn = useLoanWorkspaceOutlet()?.rememberKunn;
@@ -110,6 +110,11 @@ export function useLoanPortfolioController() {
     setInterestRateMode(fields.rateMode);
     setRateConditionSurcharge(fields.conditionSurcharge);
     setRateHistory(fields.rateHistory);
+    setNewAdjDate('');
+    setNewAdjBaseRate('');
+    setNewAdjMargin('');
+    setNewAdjPenalty('');
+    setNewAdjReason('');
     setFormCollateralIds(fields.collateralIds);
   }, []);
 
@@ -156,8 +161,10 @@ export function useLoanPortfolioController() {
   const selectedKunnId = selectedContract?.Id ?? null;
 
   useEffect(() => {
-    if (!scheduleRoute && scheduleCustomerReady) rememberKunn?.(selectedCustomerId, selectedKunnId);
-  }, [rememberKunn, scheduleRoute, scheduleCustomerReady, selectedCustomerId, selectedKunnId]);
+    if (scheduleCustomerReady) {
+      rememberKunn?.(selectedCustomerId, scheduleRoute ? deepKunnId : selectedKunnId);
+    }
+  }, [rememberKunn, scheduleRoute, scheduleCustomerReady, selectedCustomerId, deepKunnId, selectedKunnId]);
 
   useEffect(() => {
     if (deepKunnId === null || foundCustomer?.Id !== selectedCustomerId) {
@@ -173,6 +180,7 @@ export function useLoanPortfolioController() {
 
   const selectSchedule = (id: number | null) => {
     if (selectedCustomerId === null) return;
+    rememberKunn?.(selectedCustomerId, id);
     navigate(id === null ? loanSchedulePath(selectedCustomerId) : kunnSchedulePath(selectedCustomerId, id));
   };
   const scheduleContract = scheduleRoute
@@ -295,8 +303,13 @@ export function useLoanPortfolioController() {
     }
   }, [form.Id, form.DisbursementDate, form.ContractEndDate, form.LoanMethod, form.KunnTenor, form.LoanTenorMonths, formDraft.KunnTenor, formDraft.LoanTenorMonths, formCreditContract?.LoanTenorMonths, selectedContract, selectedLoanMethod]);
 
-  const prefVal = parseFloat(ratePreferential) || 0;
-  const baseVal = parseFloat(rateBase) || 0;
+  const parsedPref = parseFloat(ratePreferential);
+  const prefInput = ratePreferential.trim() === '' || Number.isNaN(parsedPref) ? null : parsedPref;
+  const parsedBase = parseFloat(rateBase);
+  const baseInput = rateBase.trim() === '' || Number.isNaN(parsedBase) ? null : parsedBase;
+
+  const prefVal = prefInput ?? 0;
+  const baseVal = baseInput ?? 0;
   const marginVal = parseFloat(rateMargin) || 0;
   const surchargeVal = parseFloat(rateConditionSurcharge) || 0;
 
@@ -309,18 +322,21 @@ export function useLoanPortfolioController() {
     PenaltySurcharge: surchargeVal,
     RateHistory: rateHistory.length > 0 ? rateHistory : null,
     ...buildRateFields(interestRateMode, {
-      prefPercent: prefVal,
+      prefPercent: prefInput,
       prefMonths,
-      basePercent: baseVal,
+      basePercent: baseInput,
       marginPercent: marginVal,
       floorPercent: rateFloor.trim() === '' ? null : parseFloat(rateFloor) || 0,
     }),
   }) as LoanContract, [
     form.DisbursementDate, form.ContractStartDate, interestRateMode,
-    prefVal, prefMonths, baseVal, marginVal, surchargeVal, rateFloor, rateHistory,
+    prefInput, prefMonths, baseInput, marginVal, surchargeVal, rateFloor, rateHistory,
   ]);
 
-  const currentActiveRateDisplay = (prefVal > 0 || baseVal > 0)
+  const hasConfiguredRate = (interestRateMode === 'pref' && prefInput !== null)
+    || (interestRateMode === 'base' && (baseInput !== null || marginVal !== 0))
+    || rateHistory.length > 0;
+  const currentActiveRateDisplay = hasConfiguredRate
     ? getEffectiveActiveRate(draftRateContract) * 100
     : 0;
 
@@ -547,9 +563,7 @@ export function useLoanPortfolioController() {
     setSelectedContract(null);
     setSchedules([]);
     const blank = blankFormFields(foundCustomer?.Id);
-    setFormLoanAmount(blank.loanAmount);
-    setFormCurrentBalance(blank.currentBalance);
-    setForm(blank.contract);
+    applyFormFields(blank);
 
     const preferred = selectedMasterFilter !== 'ALL'
       ? selectableCreditContracts.find(cc => cc.HdtdNumber === selectedMasterFilter)
@@ -559,7 +573,7 @@ export function useLoanPortfolioController() {
     setMainTab('kunn');
     setShowForm(true);
     return true;
-  }, [creditContracts, selectableCreditContracts, setSelectedContract, setSchedules, foundCustomer, selectedMasterFilter, applyCreditContractToForm, showNotify]);
+  }, [creditContracts, selectableCreditContracts, setSelectedContract, setSchedules, foundCustomer, applyFormFields, selectedMasterFilter, applyCreditContractToForm, showNotify]);
 
   const handleSaveContract = useCallback(async (e: React.FormEvent, forceInsert: boolean = false) => {
     e.preventDefault();
@@ -669,13 +683,18 @@ export function useLoanPortfolioController() {
       const principalAdjusted = existingContract && draft && existingSchedules
         ? reschedulePrincipalPlanAfterCollection(existingSchedules, existingContract, draft)
         : null;
-      if (!principalAdjusted && explicitPrincipalPlan && existingContract && draft && existingSchedules &&
+      const repricedPrincipalPlan = principalAdjusted && existingContract && draft && existingSchedules
+        ? repriceUnpaidInterestAfterPrincipalEdit(existingSchedules, principalAdjusted, existingContract, draft)
+        : null;
+      const dateRedated = !principalAdjusted && !explicitPrincipalPlan && existingContract && draft && existingSchedules
+        ? redateKunnScheduleAfterCollection(existingSchedules, existingContract, draft)
+        : null;
+      const redated = repricedPrincipalPlan ?? dateRedated;
+      if (!redated && existingContract && draft && existingSchedules &&
+          existingSchedules.some(hasPaymentRecord) &&
           JSON.stringify(kunnScheduleInputs(existingContract)) !== JSON.stringify(kunnScheduleInputs(draft))) {
         checkCollectedPeriodsForPrincipalStart(existingSchedules, scheduleRowsForContract(generateKunnSchedule(draft), draft.Id));
       }
-      const redated = principalAdjusted ?? (!explicitPrincipalPlan && existingContract && existingSchedules
-        ? redateKunnScheduleAfterCollection(existingSchedules, existingContract, { ...existingContract, ...payload })
-        : null);
       if (redated) {
         payload.DebtGroup = getAutoDebtGroupInfo(redated, todayIso()).debtGroup;
       }
@@ -699,8 +718,13 @@ export function useLoanPortfolioController() {
       const samePrincipalPlan = previousPlanContract &&
         JSON.stringify(kunnScheduleInputs(previousPlanContract)) === JSON.stringify(kunnScheduleInputs(savedContract));
       if (redated) {
-        const changed = redated.filter((row, index) => row !== lichHienCo[index]);
-        if (!principalAdjusted && changed.length > 0) await bulkSaveRepaymentSchedulesAPI(changed);
+        if (repricedPrincipalPlan && principalAdjusted) {
+          const interestChanged = repricedPrincipalPlan.filter((row, index) => row !== principalAdjusted[index]);
+          if (interestChanged.length > 0) await bulkSaveRepaymentSchedulesAPI(interestChanged);
+        } else {
+          const changed = redated.filter((row, index) => row !== lichHienCo[index]);
+          if (changed.length > 0) await bulkSaveRepaymentSchedulesAPI(changed);
+        }
         setSchedules(redated);
         setAllSchedulesMap(prev => ({ ...prev, [savedContract.Id]: redated }));
       } else if (samePrincipalPlan && existingContract && lichHienCo.length > 0) {
@@ -720,7 +744,7 @@ export function useLoanPortfolioController() {
         const rawGen = generateKunnSchedule(savedContract);
 
         const rowsMoi = scheduleRowsForContract(rawGen, savedContract.Id);
-        const doiChieu = reconcileScheduleRows(lichHienCo, rowsMoi, explicitPrincipalPlan);
+        const doiChieu = reconcileScheduleRows(lichHienCo, rowsMoi, explicitPrincipalPlan || lichHienCo.some(hasPaymentRecord));
 
         if (doiChieu.ambiguousPeriods.length > 0) {
           throw new Error(
@@ -819,6 +843,7 @@ export function useLoanPortfolioController() {
         const updated = { ...selectedContract, DebtGroup: autoDebt.debtGroup };
         await saveContractAPI(updated);
         setSelectedContract(updated);
+        setContracts(prev => prev.map(c => c.Id === updated.Id ? updated : c));
       }
       showNotify('success', 'Đã tính lại toàn bộ Lịch Trả Nợ từ đầu.');
     } catch (err: any) {
@@ -826,7 +851,7 @@ export function useLoanPortfolioController() {
     } finally {
       setLoading(false);
     }
-  }, [selectedContract, setSchedules, setAllSchedulesMap, setSelectedContract, showNotify]);
+  }, [selectedContract, setSchedules, setAllSchedulesMap, setSelectedContract, setContracts, showNotify]);
 
   const handleRecalculateSchedule = useCallback(async () => {
     if (!selectedContract || schedules.length === 0) return;
@@ -846,6 +871,7 @@ export function useLoanPortfolioController() {
         const updated = { ...selectedContract, DebtGroup: autoDebt.debtGroup };
         await saveContractAPI(updated);
         setSelectedContract(updated);
+        setContracts(prev => prev.map(c => c.Id === updated.Id ? updated : c));
       }
       showNotify('success', 'Đã cập nhật tính toán lại Lịch Trả Nợ.');
     } catch (err: any) {
@@ -853,7 +879,7 @@ export function useLoanPortfolioController() {
     } finally {
       setLoading(false);
     }
-  }, [selectedContract, schedules, setSchedules, setAllSchedulesMap, setSelectedContract, showNotify]);
+  }, [selectedContract, schedules, setSchedules, setAllSchedulesMap, setSelectedContract, setContracts, showNotify]);
 
   const handleRateAdjSave = useCallback(async () => {
     if (!selectedContract) return;

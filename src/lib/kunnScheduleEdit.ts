@@ -1,7 +1,9 @@
 import type { LoanContract, RepaymentSchedule } from '../types';
 import { kunnScheduleInputs } from './kunnForm';
-import { buildDueDateSequence, parseDateParts, recalculateSchedules, repriceUnpaidScheduleInterest, resolveMonthlyPrincipal, schedulePaymentStatus } from './loanMath';
+import { buildDueDateSequence, getDaysBetween, kunnPrincipal, paidPrincipalOf, parseDateParts, recalculateSchedules, repriceUnpaidScheduleInterest, resolveMonthlyPrincipal, schedulePaymentStatus } from './loanMath';
+import { buildContractRateTimeline, getEffectiveActiveRate, splitPeriodByRate } from './rateResolution';
 import { hasPaymentRecord, type NewScheduleRow } from './scheduleSync';
+import { todayIso } from './utils';
 
 function updatePrincipalDue(row: RepaymentSchedule, principal: number): RepaymentSchedule {
   if (row.PrincipalAmount === principal) return row;
@@ -105,4 +107,49 @@ export function redateKunnScheduleAfterCollection(
   const previous = repriceUnpaidScheduleInterest(schedules, previousContract);
   return repriceUnpaidScheduleInterest(redated, nextContract).map((row, index) =>
     index <= lastRecorded || row.InterestAmount === previous[index].InterestAmount ? redated[index] : row);
+}
+
+function expectedScheduleInterests(
+  schedules: RepaymentSchedule[],
+  contract: LoanContract,
+  today: string,
+): number[] {
+  const timeline = buildContractRateTimeline(contract, { today });
+  let balance = kunnPrincipal(contract);
+  let previous = contract.DisbursementDate || contract.ContractStartDate || today;
+
+  return schedules.map(row => {
+    const date = row.DueDate;
+    const days = getDaysBetween(previous, date);
+    const interest = timeline.length
+      ? Math.round(splitPeriodByRate(timeline, previous, date, days).reduce(
+        (sum, segment) => sum + balance * (segment.ratePercent / 100) * segment.days / 365, 0))
+      : Math.round(balance * getEffectiveActiveRate(contract, date) * days / 365);
+    previous = date;
+    const principalReduction = hasPaymentRecord(row) ? paidPrincipalOf(row) : (row.PrincipalAmount ?? 0);
+    balance = Math.max(0, balance - principalReduction);
+    return interest;
+  });
+}
+
+export function repriceUnpaidInterestAfterPrincipalEdit(
+  before: RepaymentSchedule[],
+  after: RepaymentSchedule[],
+  previousContract: LoanContract,
+  nextContract: LoanContract,
+  today: string = todayIso(),
+): RepaymentSchedule[] {
+  const prevInterests = expectedScheduleInterests(before, previousContract, today);
+  const nextInterests = expectedScheduleInterests(after, nextContract, today);
+
+  return after.map((row, index) => {
+    const prevInterest = prevInterests[index];
+    const nextInterest = nextInterests[index];
+    if (hasPaymentRecord(row) || nextInterest === prevInterest) return row;
+    return {
+      ...row,
+      InterestAmount: nextInterest,
+      TotalAmount: (row.PrincipalAmount ?? 0) + nextInterest + (row.OverdueInterestAmount ?? 0),
+    };
+  });
 }

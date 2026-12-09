@@ -1541,3 +1541,45 @@ describe('kunnPrincipal — số tiền vay của KUNN không bao giờ là mứ
     expect(kunnPrincipal({ LoanAmount: -1_000_000 } as any)).toBe(0);
   });
 });
+
+describe('ân hạn gốc >= tổng số kỳ vẫn thu đủ gốc ở kỳ cuối (#8)', () => {
+  it('generateSchedule thu hết gốc ở kỳ cuối khi principalGraceMonths >= periods', () => {
+    const rows = generateSchedule(
+      1,
+      120_000_000,
+      0.08,
+      '2026-02-15',
+      3,
+      false,
+      '2026-01-15',
+      undefined,
+      3,
+    );
+    expect(rows.map(r => r.PrincipalAmount)).toEqual([0, 0, 120_000_000]);
+    expect(rows.reduce((sum, r) => sum + (r.PrincipalAmount ?? 0), 0)).toBe(120_000_000);
+  });
+
+  it('recalculateSchedules thu hết gốc ở kỳ cuối khi PrincipalGracePeriodMonths >= totalPeriods', () => {
+    const contract = {
+      Id: 1,
+      LoanAmount: 120_000_000,
+      DisbursementDate: '2026-01-15',
+      RepaymentStartDate: '2026-02-15',
+      InterestRate: 0.08,
+      PrincipalGracePeriodMonths: 6,
+      PrincipalRepaymentMethod: 'Trả đều hàng tháng',
+    } as LoanContract;
+    const base = generateSchedule(
+      1,
+      120_000_000,
+      0.08,
+      '2026-02-15',
+      3,
+      false,
+      '2026-01-15',
+    ).map((r, i) => ({ ...r, Id: i + 1, ContractId: 1 } as RepaymentSchedule));
+    const rows = recalculateSchedules(base, contract);
+    expect(rows.map(r => r.PrincipalAmount)).toEqual([0, 0, 120_000_000]);
+    expect(rows.reduce((sum, r) => sum + r.PrincipalAmount, 0)).toBe(120_000_000);
+  });
+});

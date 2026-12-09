@@ -222,7 +222,7 @@ export function stripLegacyNoteBlobs(note?: string | null): string {
     .trim();
 }
 
-export function getMasterHdtdNumber(c?: LoanContract | null): string {
+export function getMasterHdtdNumber(c?: Pick<LoanContract, 'ContractNumber'> | null): string {
   if (!c) return '';
   if (c.ContractNumber?.includes('/GNN-')) {
     return c.ContractNumber.split('/GNN-')[0].trim();

@@ -1,13 +1,14 @@
+import { useCallback, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useLang } from '../../context/LanguageContext';
 import { useModules } from '../../context/ModulesContext';
 import { useCustomerNavigate, useSelectedCustomerId } from '../../hooks/useSelectedCustomerId';
-import { loanSchedulePath, parseCustomerPath, screenPathFor } from '../../lib/customerRoutes';
+import { kunnSchedulePath, loanSchedulePath, parseCustomerPath, screenPathFor } from '../../lib/customerRoutes';
 import { canOpenPath, featureIdOfPath } from '../../lib/modules';
 import { WorkspaceTabs } from '../ui/WorkspaceTabs';
 import { LoanWorkspaceCustomerPicker } from '../portfolio/LoanWorkspaceCustomerPicker';
 import { CustomerContextBar } from '../CustomerContextBar';
-import { useCustomerProductDirectory } from '../../hooks/useCustomerProductDirectory';
+import { useCustomerProductDirectory, type LoanWorkspaceOutlet } from '../../hooks/useCustomerProductDirectory';
 
 const ID = 'loan-workspace';
 
@@ -15,6 +16,10 @@ export function LoanWorkspaceLayout() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const customerId = useSelectedCustomerId();
+  const [selection, setSelection] = useState<{ customerId: number; kunnId: number | null } | null>(null);
+  const rememberKunn = useCallback((customerId: number, kunnId: number | null) => {
+    setSelection({ customerId, kunnId });
+  }, []);
   const selectCustomer = useCustomerNavigate();
   const borrowers = useCustomerProductDirectory('loan');
   const { t } = useLang();
@@ -28,7 +33,13 @@ export function LoanWorkspaceLayout() {
     { id: 'loans', label: t('nav.loans') },
     { id: 'schedule', label: 'Lịch trả nợ KUNN' },
   ] as const;
-  const pathFor = (id: typeof active) => id === 'schedule' ? loanSchedulePath(customerId) : screenPathFor(id, customerId);
+  const pathFor = (id: typeof active) => {
+    if (id !== 'schedule') return screenPathFor(id, customerId);
+    if (customerId !== null && selection?.customerId === customerId && selection.kunnId !== null) {
+      return kunnSchedulePath(customerId, selection.kunnId);
+    }
+    return loanSchedulePath(customerId);
+  };
   const visibleTabs = tabs.filter(tab => canOpenPath(allowed, screenPathFor(tab.id === 'schedule' ? 'loans' : tab.id, customerId), disabledFeatures));
   const onSelectCustomer = (id: number | null) => {
     if (id === customerId) return;
@@ -36,7 +47,7 @@ export function LoanWorkspaceLayout() {
     else selectCustomer(id);
   };
 
-  const outlet = <Outlet context={{ borrowers }} />;
+  const outlet = <Outlet context={{ borrowers, rememberKunn } satisfies LoanWorkspaceOutlet} />;
 
   return (
     <div className="min-w-0">

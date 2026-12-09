@@ -112,7 +112,7 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
       </Route></Routes></LanguageProvider></ThemeProvider>
     </MemoryRouter>);
     fireEvent.click(screen.getByRole('tab', { name: 'Lịch trả nợ KUNN' }));
-    await screen.findByRole('option', { name: '2002/HĐTD/9632203/GNN-01' });
+    await screen.findByRole('option', { name: /2002\/HĐTD\/9632203\/GNN-01.*500.000.000.*08\/05\/2026/ });
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'KUNN' }).value).toBe('');
     fireEvent.change(screen.getByRole('combobox', { name: 'KUNN' }), { target: { value: '1047' } });
     expect(await screen.findByRole('cell', { name: '15/06/2026' })).toBeTruthy();
@@ -120,6 +120,34 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'KUNN' }), { target: { value: '1048' } });
     expect(screen.queryByRole('cell', { name: '15/06/2026' })).toBeNull();
     expect(await screen.findByText('KUNN này chưa có lịch trả nợ.')).toBeTruthy();
+  });
+  it('mở lịch của chính KUNN đang xem trong danh sách khoản vay', async () => {
+    const api = await import('../../lib/api');
+    vi.mocked(api.fetchRepaymentSchedulesAPI).mockImplementation(async id => id === 1048 ? [{
+      Id: 81, ContractId: 1048, PeriodNumber: 1, DueDate: '2026-07-20',
+      PrincipalAmount: 400_000_000, InterestAmount: 500_000, IsPaid: false,
+    } as RepaymentSchedule] : []);
+    onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockImplementation(async () => []); });
+    render(<MemoryRouter initialEntries={['/customers/1/loans']}>
+      <ThemeProvider><LanguageProvider><Routes><Route element={<LoanWorkspaceLayout />}>
+        <Route path="/customers/:customerId/loans" element={<LoanPortfolioView />} />
+        <Route path="/customers/:customerId/loans/:kunnId/schedule" element={<LoanPortfolioView />} />
+      </Route></Routes></LanguageProvider></ThemeProvider>
+    </MemoryRouter>);
+    fireEvent.click(await screen.findByText(danhSachKunn[1].ContractNumber!));
+    fireEvent.click(screen.getByRole('tab', { name: 'Lịch trả nợ KUNN' }));
+    expect(await screen.findByRole('cell', { name: '20/07/2026' })).toBeTruthy();
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'KUNN' }).value).toBe('1048');
+  });
+  it('hiển thị phương thức mới từ HĐTD cho KUNN đã có, kể cả KUNN cũ chưa gắn ID', async () => {
+    const api = await import('../../lib/api');
+    vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([{ ...hdtd, LoanMethod: 'Cho vay từng lần' }]);
+    vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([
+      danhSachKunn[0], { ...danhSachKunn[1], CreditContractId: null }, danhSachKunn[2],
+    ]);
+    dungLen(1);
+    await waitFor(() => expect(screen.getAllByRole('cell', { name: 'Cho vay từng lần' })).toHaveLength(2));
+    expect(screen.getAllByRole('cell', { name: 'Hạn mức tín dụng' })).toHaveLength(1);
   });
   it('nhận cờ không có TSBĐ từ HĐTD khi mở form KUNN', async () => {
     const api = await import('../../lib/api');

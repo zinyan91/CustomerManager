@@ -43,8 +43,17 @@ export function useCustomerProductDirectory(product: 'loan' | 'deposit', enabled
 
 export type CustomerProductDirectory = ReturnType<typeof useCustomerProductDirectory>;
 
+export interface LoanWorkspaceOutlet {
+  borrowers: CustomerProductDirectory;
+  rememberKunn: (customerId: number, kunnId: number | null) => void;
+}
+
+export function useLoanWorkspaceOutlet() {
+  return useOutletContext<LoanWorkspaceOutlet | null>();
+}
+
 export function useLoanWorkspaceDirectory() {
-  return useOutletContext<{ borrowers?: CustomerProductDirectory } | null>()?.borrowers;
+  return useLoanWorkspaceOutlet()?.borrowers;
 }
 
 export function useBorrowerDirectory() {

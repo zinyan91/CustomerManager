@@ -1,9 +1,10 @@
 import React from 'react';
 import { Receipt, ChevronRight } from 'lucide-react';
-import type { LoanContract, RepaymentSchedule } from '../../types';
+import type { CreditContract, LoanContract, RepaymentSchedule } from '../../types';
 import { fmtMoney, fmtRate, fmtDate } from '../../lib/utils';
 import { getEffectiveActiveRate } from '../../lib/rateResolution';
 import { kunnPrincipal } from '../../lib/loanMath';
+import { loanMethodOfKunn } from '../../lib/creditContract';
 
 const DEBT_GROUP_COLORS: Record<number, string> = {
   1: 'bg-pos-soft  text-pos border border-pos/30 ',
@@ -23,6 +24,7 @@ const DEBT_GROUP_LABELS: Record<number, string> = {
 
 interface KunnTableProps {
   filteredContracts: LoanContract[];
+  creditContracts?: CreditContract[];
   selectedContract: LoanContract | null;
   handleSelectContract: (c: LoanContract) => void;
   allSchedulesMap: Record<number, RepaymentSchedule[]>;
@@ -40,6 +42,7 @@ interface KunnTableProps {
 
 export const KunnTable: React.FC<KunnTableProps> = ({
   filteredContracts,
+  creditContracts = [],
   selectedContract,
   handleSelectContract,
   allSchedulesMap,
@@ -153,7 +156,7 @@ export const KunnTable: React.FC<KunnTableProps> = ({
                   <td className="px-4 py-3.5 text-center font-mono text-ink-faint whitespace-nowrap">{fmtDate(c.KunnDueDate || c.ContractEndDate)}</td>
                   <td className="px-4 py-3.5 whitespace-nowrap">
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface border border-line/70 text-ink-muted shadow-2xs">
-                      {c.LoanMethod || (c.ContractType === 0 ? 'Hạn mức tín dụng' : 'Cho vay từng lần')}
+                      {loanMethodOfKunn(c, creditContracts)}
                     </span>
                   </td>
                   <td className="px-4 py-3.5 whitespace-nowrap text-center">

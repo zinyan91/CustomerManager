@@ -20,7 +20,7 @@ import {
 } from '../lib/rateResolution';
 import { totalUsableCapacity } from '../lib/collateralMath';
 import { useConfirm } from '../context/ConfirmContext';
-import { checkKunnAgainstContract, resolveMasterHdtdNumber, isKunnSettled, isKunnOfClosedHdtd, hdtdEffectiveDatesOf, summarizeCreditContracts, totalsOfCreditContracts, computeRemainingTenorMonths } from '../lib/creditContract';
+import { checkKunnAgainstContract, findKunnCreditContract, loanMethodOfKunn, resolveMasterHdtdNumber, isKunnSettled, isKunnOfClosedHdtd, hdtdEffectiveDatesOf, summarizeCreditContracts, totalsOfCreditContracts, computeRemainingTenorMonths } from '../lib/creditContract';
 import { checkKunnTenor, getLoanProductRule } from '../lib/loanProductRules';
 import { useSelectedCustomerId, useCustomerNavigate } from './useSelectedCustomerId';
 import { kunnSchedulePath, loanSchedulePath, parseNumericId } from '../lib/customerRoutes';
@@ -29,6 +29,7 @@ import type { LoanContract, CreditContract, RateAdjustmentHistoryItem } from '..
 import { usePaymentModal } from './usePaymentModal';
 import { useMultiSettlement } from './useMultiSettlement';
 import { useCustomerPortfolio } from './useCustomerPortfolio';
+import { useLoanWorkspaceOutlet } from './useCustomerProductDirectory';
 import {
   blankFormFields, buildKunnPayload, checkLoanAmount, checkMonthlyPrincipal, contractToFormFields,
   generateKunnSchedule, kunnPrincipalPlan, kunnScheduleInputs, nextKunnNumberFor, type KunnFormFields,
@@ -39,6 +40,7 @@ import { isPrincipalRepaymentLocked } from '../lib/kunnFormRules';
 import { checkCollectedPeriodsForPrincipalStart, redateKunnScheduleAfterCollection, reschedulePrincipalPlanAfterCollection } from '../lib/kunnScheduleEdit';
 
 export function useLoanPortfolioController() {
+  const rememberKunn = useLoanWorkspaceOutlet()?.rememberKunn;
   const selectedCustomerId = useSelectedCustomerId();
   const setSelectedCustomerId = useCustomerNavigate();
   const navigate = useNavigate();
@@ -63,7 +65,7 @@ export function useLoanPortfolioController() {
   const [selectedMasterFilter, setSelectedMasterFilter] = useState<string>('ALL');
   const [showSettledKunn, setShowSettledKunn] = useState(false);
 
-  const [form, setForm] = useState<Partial<LoanContract>>({});
+  const [formDraft, setForm] = useState<Partial<LoanContract>>({});
   const [formHdtdNumber, setFormHdtdNumber] = useState('');
   const [formKunnNumber, setFormKunnNumber] = useState('');
   const [formCreditLimit, setFormCreditLimit] = useState('');
@@ -141,6 +143,22 @@ export function useLoanPortfolioController() {
     search: handleSearch, selectContract: handleSelectContract, reloadContractSchedules,
   } = portfolio;
 
+  const formCreditContract = findKunnCreditContract({
+    CreditContractId: formDraft.CreditContractId,
+    ContractNumber: formHdtdNumber,
+  }, creditContracts);
+  const form = useMemo(() => ({
+    ...formDraft,
+    LoanMethod: formCreditContract?.LoanMethod?.trim() || formDraft.LoanMethod,
+  }), [formDraft, formCreditContract]);
+  const selectedLoanMethod = selectedContract ? loanMethodOfKunn(selectedContract, creditContracts) : null;
+  const scheduleCustomerReady = selectedCustomerId !== null && foundCustomer?.Id === selectedCustomerId;
+  const selectedKunnId = selectedContract?.Id ?? null;
+
+  useEffect(() => {
+    if (!scheduleRoute && scheduleCustomerReady) rememberKunn?.(selectedCustomerId, selectedKunnId);
+  }, [rememberKunn, scheduleRoute, scheduleCustomerReady, selectedCustomerId, selectedKunnId]);
+
   useEffect(() => {
     if (deepKunnId === null || foundCustomer?.Id !== selectedCustomerId) {
       if (daApDeepKunnFor !== null) setDaApDeepKunnFor(null);
@@ -157,7 +175,6 @@ export function useLoanPortfolioController() {
     if (selectedCustomerId === null) return;
     navigate(id === null ? loanSchedulePath(selectedCustomerId) : kunnSchedulePath(selectedCustomerId, id));
   };
-  const scheduleCustomerReady = selectedCustomerId !== null && foundCustomer?.Id === selectedCustomerId;
   const scheduleContract = scheduleRoute
     ? scheduleCustomerReady && selectedContract?.Id === deepKunnId ? selectedContract : null
     : selectedContract;
@@ -248,7 +265,7 @@ export function useLoanPortfolioController() {
           (form.ContractEndDate || null) === (selectedContract.ContractEndDate || null) &&
           (form.KunnTenor || null) === (selectedContract.KunnTenor || null) &&
           (form.LoanTenorMonths ?? null) === (selectedContract.LoanTenorMonths ?? null) &&
-          form.LoanMethod === selectedContract.LoanMethod) return;
+          form.LoanMethod === selectedLoanMethod) return;
       if (form.ContractEndDate && form.LoanMethod !== 'Hạn mức tín dụng') {
         const remaining = computeRemainingTenorMonths(form.DisbursementDate, form.ContractEndDate);
         if (remaining > 0) {
@@ -275,7 +292,7 @@ export function useLoanPortfolioController() {
         }
       }
     }
-  }, [form.Id, form.DisbursementDate, form.ContractEndDate, form.LoanMethod, form.KunnTenor, form.LoanTenorMonths, selectedContract]);
+  }, [form.Id, form.DisbursementDate, form.ContractEndDate, form.LoanMethod, form.KunnTenor, form.LoanTenorMonths, selectedContract, selectedLoanMethod]);
 
   const prefVal = parseFloat(ratePreferential) || 0;
   const baseVal = parseFloat(rateBase) || 0;
@@ -327,9 +344,7 @@ export function useLoanPortfolioController() {
 
   const masterHdtdInfo = useMemo(() => {
     const rawNo = (formHdtdNumber || '').trim();
-    const matchedCc = creditContracts.find(cc => cc.Id === form.CreditContractId) ?? creditContracts.find(
-      cc => cc.HdtdNumber && cc.HdtdNumber.trim().toLowerCase() === rawNo.toLowerCase()
-    );
+    const matchedCc = formCreditContract;
     if (!rawNo && !matchedCc) return null;
 
     const dates = hdtdEffectiveDatesOf({ CreditContractId: matchedCc?.Id ?? null }, creditContracts);
@@ -352,9 +367,8 @@ export function useLoanPortfolioController() {
     }
 
     return { matchedCc, dates, existingKunnCount: existingKunns.length, issues };
-  }, [formHdtdNumber, form.CreditContractId, creditContracts, contracts, form.DisbursementDate, form.KunnDueDate, form.LoanMethod, form.KunnTenor, kunnLoanAmountNum]);
+  }, [formHdtdNumber, formCreditContract, creditContracts, contracts, form.DisbursementDate, form.KunnDueDate, form.LoanMethod, form.KunnTenor, kunnLoanAmountNum]);
 
-  const formCreditContract = masterHdtdInfo?.matchedCc;
   const selectedCollateralIds = useMemo(() =>
     formCollateralIds.length > 0 || !formCreditContract ? formCollateralIds : parseCollateralIds(formCreditContract),
   [formCollateralIds, formCreditContract]);
@@ -435,7 +449,10 @@ export function useLoanPortfolioController() {
     [contracts, creditContracts]
   );
 
-  const limitGroups = useMemo(() => computeLimitGroups(contracts, {
+  const limitGroups = useMemo(() => computeLimitGroups(contracts.map(contract => ({
+    ...contract,
+    LoanMethod: loanMethodOfKunn(contract, creditContracts),
+  })), {
     getOutstanding: (k) => computeOutstandingBalance(allSchedulesMap[k.Id], k),
     today: todayIso(),
     isClosed: (k) => isKunnOfClosedHdtd(k, creditContracts),

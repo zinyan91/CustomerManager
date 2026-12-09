@@ -1,8 +1,8 @@
 import React, { lazy, Suspense } from 'react';
 import { Loader2 } from 'lucide-react';
-import { getAutoDebtGroupInfo, computeOutstandingBalance } from '../../lib/loanMath';
-import { getMasterHdtdNumber, todayIso } from '../../lib/utils';
-import { isKunnSettled } from '../../lib/creditContract';
+import { getAutoDebtGroupInfo, computeOutstandingBalance, kunnPrincipal } from '../../lib/loanMath';
+import { fmtDate, fmtMoney, todayIso } from '../../lib/utils';
+import { isKunnSettled, resolveMasterHdtdNumber } from '../../lib/creditContract';
 import { graceMonthOptions } from '../../lib/loanProductRules';
 import { CustomerSearchBar } from '../portfolio/CustomerSearchBar';
 import { CustomerSummaryHeader } from '../portfolio/CustomerSummaryHeader';
@@ -205,11 +205,12 @@ export const LoanPortfolioView: React.FC = () => {
       {foundCustomer && mainTab === 'kunn' && (
         <KunnTable
           filteredContracts={visibleContracts}
+          creditContracts={creditContracts}
           selectedContract={selectedContract}
           handleSelectContract={handleSelectContract}
           allSchedulesMap={allSchedulesMap}
           getAutoDebtGroupInfo={(schs) => getAutoDebtGroupInfo(schs || [], todayIso())}
-          getMasterHdtdNumber={(c) => getMasterHdtdNumber(c)}
+          getMasterHdtdNumber={(c) => resolveMasterHdtdNumber(c, creditContracts)}
           isSettled={isKunnSettled}
           settledCount={settledInScopeCount}
           hiddenCount={hiddenSettledCount}
@@ -223,13 +224,18 @@ export const LoanPortfolioView: React.FC = () => {
 
       {scheduleRoute && (
         <div data-workspace-panel className="workspace-toolbar flex flex-wrap items-end gap-3 border-b border-line bg-panel px-4 py-3">
-          <label className="block w-full min-w-0 sm:max-w-sm">
+          <label className="block w-full min-w-0 sm:max-w-2xl">
             <span className={`${SECTION_LABEL} mb-1 block`}>KUNN</span>
             <select className={`${UI.inputStyle} ${RADIUS_CONTROL} h-9 w-full border px-3 text-xs`} value={routeKunn?.Id ?? ''}
               disabled={!scheduleCustomerReady || portfolio.customerLoading || contracts.length === 0}
               onChange={event => selectSchedule(event.target.value ? Number(event.target.value) : null)}>
               <option value="">Chọn KUNN</option>
-              {scheduleCustomerReady && contracts.map(c => <option key={c.Id} value={c.Id}>{c.ContractNumber}</option>)}
+              {scheduleCustomerReady && contracts.map(c => (
+                <option key={c.Id} value={c.Id}>
+                  {c.ContractNumber} · {fmtMoney(kunnPrincipal(c))} · {fmtDate(c.DisbursementDate || c.ContractStartDate)}
+                  {isKunnSettled(c) && ' · Đã tất toán'}
+                </option>
+              ))}
             </select>
           </label>
           {selectedCustomerId === null && <p className="text-xs text-ink-muted">Chọn khách hàng vay để xem lịch trả nợ.</p>}

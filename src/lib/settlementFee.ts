@@ -1,16 +1,8 @@
-import type { CreditContract, LoanContract } from '../types';
 import { isRevolvingCredit } from './loanProductRules';
 import { penaltyPercentForLoanYear, PREPAYMENT_FEE_YEARS } from './prepaymentAnalysis';
 import { toIsoDate } from './utils';
 
-/** Hình thức vay của KUNN: theo HĐTD liên kết, không có thì theo KUNN, không có nữa thì suy từ loại hợp đồng. */
-export function loanMethodOfKunn(
-  kunn: Pick<LoanContract, 'CreditContractId' | 'LoanMethod' | 'ContractType'>,
-  creditContracts: Pick<CreditContract, 'Id' | 'LoanMethod'>[]
-): string {
-  const fromHdtd = kunn.CreditContractId ? creditContracts.find(c => c.Id === kunn.CreditContractId)?.LoanMethod : null;
-  return fromHdtd || kunn.LoanMethod || (kunn.ContractType === 0 ? 'Hạn mức tín dụng' : 'Cho vay từng lần');
-}
+export { loanMethodOfKunn } from './creditContract';
 
 /** Khoản vay đang ở năm thứ mấy tại ngày tất toán (năm 1 bắt đầu từ ngày giải ngân). */
 export function loanYearAt(disbursementDate: string | null | undefined, onDate: string | null | undefined): number | null {

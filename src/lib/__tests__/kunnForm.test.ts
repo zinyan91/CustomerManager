@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { blankFormFields, buildKunnPayload, checkLoanAmount, generateKunnSchedule } from '../kunnForm';
+import { blankFormFields, buildKunnPayload, checkLoanAmount, contractToFormFields, generateKunnSchedule } from '../kunnForm';
 import type { CreditContract, LoanContract } from '../../types';
 import { generateSchedule, isBulletPrincipal, recalculateSchedules } from '../loanMath';
 import { scheduleRowsForContract } from '../scheduleSync';
@@ -62,6 +62,30 @@ const dungPayload = (over: {
 };
 
 describe('buildKunnPayload — ngày hiệu lực HĐTD', () => {
+  it('lưu phương thức mới của HĐTD và giữ lịch khai trên KUNN đã giải ngân', () => {
+    const creditContracts = [{ ...hdtdCha[0], LoanMethod: 'Cho vay từng lần' }];
+    const loan = {
+      Id: 1, CustomerId: 6, ContractType: 0, LoanMethod: 'Hạn mức tín dụng',
+      ContractNumber: '2002/HDTD/9653222/GNN-01',
+      DisbursementDate: '2025-09-24', KunnDueDate: '2026-04-24',
+      RepaymentStartDate: '2025-10-24', PrincipalRepaymentMethod: 'Gốc trả cuối kỳ',
+      LoanAmount: 120_000_000, CurrentBalance: 120_000_000,
+    } as LoanContract;
+    const fields = contractToFormFields(loan, creditContracts);
+    expect(fields.contract).toMatchObject({ CreditContractId: 7, LoanMethod: 'Cho vay từng lần' });
+
+    const payload = buildKunnPayload({
+      fields, creditContracts, customerId: 6, contractNumber: loan.ContractNumber!,
+      prefPercent: 8, basePercent: 0, marginPercent: 0, activeRatePercent: 8,
+    });
+    expect(payload).toMatchObject({
+      LoanMethod: 'Cho vay từng lần', LoanAmount: loan.LoanAmount,
+      PrincipalRepaymentMethod: loan.PrincipalRepaymentMethod,
+      RepaymentStartDate: loan.RepaymentStartDate, KunnDueDate: loan.KunnDueDate,
+    });
+    const schedule = generateKunnSchedule({ ...loan, ...payload });
+    expect(schedule.reduce((sum, row) => sum + (row.PrincipalAmount ?? 0), 0)).toBe(loan.LoanAmount);
+  });
   it('lập lịch KUNN theo lãi suất của từng đoạn thay vì lãi suất gần nhất', () => {
     const loan = {
       Id: 1, LoanAmount: 120_000_000, DisbursementDate: '2026-01-01',

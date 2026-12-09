@@ -1,7 +1,7 @@
 import type { CreditContract, LoanContract, RateAdjustmentHistoryItem } from '../types';
 import { getContractRateHistory, getMasterHdtdNumber, parseMoneyInput, formatMoneyInput, formatMoneyWith, stripLegacyNoteBlobs, todayIso } from './utils';
 import { buildContractRateTimeline, buildRateFields, resolveRateModeOf } from './rateResolution';
-import { resolveMasterHdtdNumber, hdtdEffectiveDatesOf } from './creditContract';
+import { findKunnCreditContract, loanMethodOfKunn, hdtdEffectiveDatesOf } from './creditContract';
 import { buildDueDateSequence, generateSchedule, isBulletPrincipal, maturityDateOf, parseKunnTenorMonths, roundPrincipalCore } from './loanMath';
 import { isPrincipalRepaymentLocked } from './kunnFormRules';
 
@@ -51,22 +51,21 @@ function money(v?: number | null): string {
 }
 
 export function contractToFormFields(c: LoanContract, creditContracts: CreditContract[]): KunnFormFields {
+  const parent = findKunnCreditContract(c, creditContracts);
   const collateralIds = c.CollateralIds
     ? c.CollateralIds.split(',').map(id => parseInt(id.trim(), 10)).filter(id => !Number.isNaN(id))
     : c.CollateralId ? [c.CollateralId] : [];
 
   return {
-    hdtdNumber: resolveMasterHdtdNumber(c, creditContracts),
+    hdtdNumber: parent?.HdtdNumber?.trim() || getMasterHdtdNumber(c),
     kunnNumber: c.ContractNumber || '',
     contract: {
       Id: c.Id,
       CustomerId: c.CustomerId,
-      CreditContractId: c.CreditContractId
-        ?? creditContracts.find(cc => cc.HdtdNumber === getMasterHdtdNumber(c))?.Id
-        ?? null,
+      CreditContractId: parent?.Id ?? c.CreditContractId ?? null,
       ContractNumber: c.ContractNumber,
       ContractType: c.ContractType,
-      LoanMethod: c.LoanMethod || LOAN_METHODS[0],
+      LoanMethod: loanMethodOfKunn(c, creditContracts),
       InterestRate: c.InterestRate,
       DebtGroup: c.DebtGroup ?? 1,
       ContractStartDate: c.ContractStartDate ?? '',
@@ -265,8 +264,8 @@ export function buildKunnPayload({
   creditContracts,
 }: KunnPayloadInput): Partial<LoanContract> {
   const parent = creditContracts?.find(cc => cc.Id === fields.contract.CreditContractId);
-  const lockNewPrincipal = fields.contract.Id == null &&
-    isPrincipalRepaymentLocked(parent?.LoanMethod ?? fields.contract.LoanMethod);
+  const loanMethod = parent?.LoanMethod?.trim() || fields.contract.LoanMethod;
+  const lockNewPrincipal = fields.contract.Id == null && isPrincipalRepaymentLocked(loanMethod);
   const hanHdtd = hdtdEffectiveDatesOf(
     { CreditContractId: fields.contract.CreditContractId ?? null },
     creditContracts || []
@@ -292,7 +291,8 @@ export function buildKunnPayload({
 
   return {
     ...fields.contract,
-    ...(lockNewPrincipal ? { LoanMethod: parent?.LoanMethod ?? fields.contract.LoanMethod, PrincipalRepaymentMethod: 'Gốc trả cuối kỳ' } : {}),
+    LoanMethod: loanMethod,
+    ...(lockNewPrincipal ? { PrincipalRepaymentMethod: 'Gốc trả cuối kỳ' } : {}),
     CustomerId: customerId,
     ContractNumber: contractNumber,
 

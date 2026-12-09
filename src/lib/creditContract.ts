@@ -410,17 +410,30 @@ export function summarizeCreditContracts(
   });
 }
 
+export function findKunnCreditContract<T extends Pick<CreditContract, 'Id'> & Partial<Pick<CreditContract, 'HdtdNumber'>>>(
+  kunn: Partial<Pick<LoanContract, 'CreditContractId' | 'ContractNumber'>>,
+  creditContracts: readonly T[],
+): T | undefined {
+  const linked = creditContracts.find(cc => cc.Id === kunn.CreditContractId);
+  if (linked || !kunn.ContractNumber?.trim()) return linked;
+  const number = getMasterHdtdNumber({ ContractNumber: kunn.ContractNumber }).toLowerCase();
+  return creditContracts.find(cc => cc.HdtdNumber?.trim().toLowerCase() === number);
+}
+
+export function loanMethodOfKunn(
+  kunn: Pick<LoanContract, 'CreditContractId' | 'LoanMethod' | 'ContractType'> & Partial<Pick<LoanContract, 'ContractNumber'>>,
+  creditContracts: readonly (Pick<CreditContract, 'Id' | 'LoanMethod'> & Partial<Pick<CreditContract, 'HdtdNumber'>>)[],
+): string {
+  return findKunnCreditContract(kunn, creditContracts)?.LoanMethod?.trim()
+    || kunn.LoanMethod
+    || (kunn.ContractType === 0 ? 'Hạn mức tín dụng' : 'Cho vay từng lần');
+}
+
 export function resolveMasterHdtdNumber(
   kunn: LoanContract | null | undefined,
   creditContracts: CreditContract[]
 ): string {
   if (!kunn) return '';
 
-  if (kunn.CreditContractId !== null && kunn.CreditContractId !== undefined) {
-    const linked = creditContracts.find(cc => cc.Id === kunn.CreditContractId);
-    const no = (linked?.HdtdNumber || '').trim();
-    if (no) return no;
-  }
-
-  return getMasterHdtdNumber(kunn);
+  return findKunnCreditContract(kunn, creditContracts)?.HdtdNumber?.trim() || getMasterHdtdNumber(kunn);
 }

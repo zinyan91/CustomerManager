@@ -40,7 +40,6 @@ export const CustomerListView: React.FC = () => {
   const {
     loading,
     loadError,
-    classification,
     portfolioTab,
     setPortfolioTab,
     depositStaff,
@@ -360,21 +359,6 @@ export const CustomerListView: React.FC = () => {
                     : <span className="font-mono tabular-nums">{customerManagerCode(c) || '—'}</span>,
                 },
                 {
-                  key: 'debt-group',
-                  label: 'Nhóm nợ báo cáo',
-                  priority: 1,
-                  render: c => {
-                    const info = classification.get(c.Id);
-                    if (!info?.DebtGroup) return '—';
-                    return <div className="whitespace-nowrap">
-                      <span className={info.DebtGroup >= 3 ? 'font-semibold text-neg' : info.DebtGroup === 2 ? 'font-semibold text-warn' : ''}>
-                        Nhóm {info.DebtGroup}
-                      </span>
-                      {info.DebtPeriod && <div className="text-xs text-ink-muted">{fmtDate(info.DebtPeriod)}</div>}
-                    </div>;
-                  },
-                },
-                {
                   key: 'sdt',
                   label: 'Số điện thoại',
                   priority: 2,
@@ -431,7 +415,7 @@ export const CustomerListView: React.FC = () => {
                 },
               ] as ColumnDef<Customer>[]).filter(col =>
                 !(statusFilter === 'active' && col.key === 'luuTru')
-                && !(portfolioTab === 'deposit' && (col.key === 'debt-group' || col.key === 'tienDo')),
+                && !(portfolioTab === 'deposit' && col.key === 'tienDo'),
               )}
             />
           )}

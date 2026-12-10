@@ -26,8 +26,8 @@ export function DepartmentAlertTable({ rows, managerName, titleId }: {
         </thead>
         <tbody>
           {rows.map(row => (
-            <tr key={row.key} className="border-t border-line">
-              <th scope="row" className="sticky left-0 z-10 max-w-48 wrap-anywhere bg-panel px-3 py-2 font-medium">{row.customerName || '—'}</th>
+            <tr key={row.key} className="group border-t border-line hover:bg-surface">
+              <th scope="row" className="sticky left-0 z-10 max-w-48 wrap-anywhere bg-panel px-3 py-2 font-medium group-hover:bg-surface">{row.customerName || '—'}</th>
               <td className="max-w-48 wrap-anywhere px-3 py-2 tabular-nums">{row.reference || '—'}</td>
               <td className="px-3 py-2">{managerName(row.customerCode)}</td>
               <td className="whitespace-nowrap px-3 py-2 tabular-nums">

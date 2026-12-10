@@ -44,15 +44,33 @@ const ALERT_METRIC_META: Record<
   },
 };
 
+function renderAlertCell(cell: XlsxCell | undefined, headerLabel: string): React.ReactNode {
+  if (!cell) return '';
+  if (cell.numeric) return fmtNumber(Number(cell.value));
+  const text = String(cell.value ?? '');
+  if (headerLabel === 'Hạn còn lại' || headerLabel === 'Trạng thái') {
+    if (text.startsWith('Quá hạn') || text.startsWith('Đã hết hạn') || text.startsWith('Hết hạn')) {
+      return <span className="text-neg font-semibold">{text}</span>;
+    }
+    if (text.startsWith('Còn ') || text.startsWith('Sắp')) {
+      return <span className="text-warn font-semibold">{text}</span>;
+    }
+  }
+  return text;
+}
+
 export function AlertReportWorkspace({ ctrl }: Props) {
   const sheet = ctrl.output?.sheet;
-  const columns: ColumnDef<XlsxCell[]>[] = (sheet?.rows[0] ?? []).map((cell, i) => ({
-    key: String(i),
-    label: String(cell.value ?? ''),
-    priority: i <= 3 ? 2 : 1,
-    align: cell.style?.align,
-    render: row => (row[i]?.numeric ? fmtNumber(Number(row[i].value)) : String(row[i]?.value ?? '')),
-  }));
+  const columns: ColumnDef<XlsxCell[]>[] = (sheet?.rows[0] ?? []).map((cell, i) => {
+    const headerLabel = String(cell.value ?? '');
+    return {
+      key: String(i),
+      label: headerLabel,
+      priority: i <= 3 ? 2 : 1,
+      align: cell.style?.align,
+      render: row => renderAlertCell(row[i], headerLabel),
+    };
+  });
 
   return (
     <section aria-label="Báo cáo đến hạn">
@@ -114,14 +132,34 @@ export function AlertReportWorkspace({ ctrl }: Props) {
           <span className="block text-xs font-medium text-ink-muted">Khách hàng, CIF, số hồ sơ</span>
           <Input value={ctrl.search} onChange={e => ctrl.setSearch(e.target.value)} />
         </label>
-        <Button
-          variant="secondary"
-          onClick={() => void ctrl.reload()}
-          disabled={ctrl.loading}
-          leftIcon={<RefreshCw className="w-4 h-4" />}
-        >
-          Làm mới
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void ctrl.reload()}
+            disabled={ctrl.loading}
+            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+          >
+            Làm mới
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={ctrl.loading || !ctrl.rows?.[ctrl.report].length}
+            onClick={ctrl.print}
+            leftIcon={<Printer className="w-3.5 h-3.5" />}
+          >
+            In / PDF
+          </Button>
+          <Button
+            size="sm"
+            disabled={ctrl.loading || !ctrl.rows?.[ctrl.report].length}
+            onClick={ctrl.exportExcel}
+            leftIcon={<FileSpreadsheet className="w-3.5 h-3.5" />}
+          >
+            Xuất Excel
+          </Button>
+        </div>
       </div>
 
       {ctrl.error ? (
@@ -135,36 +173,6 @@ export function AlertReportWorkspace({ ctrl }: Props) {
         </div>
       ) : (
         <>
-          <div
-            data-workspace-panel
-            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-line bg-panel"
-          >
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-ink">
-                {ALERT_REPORTS.find(r => r.id === ctrl.report)?.label}
-              </h2>
-              <span className="px-2 py-0.5 rounded-full bg-accent-soft text-accent font-mono text-[11px] font-semibold">
-                {ctrl.rows?.[ctrl.report].length ?? 0} hồ sơ
-              </span>
-            </div>
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                disabled={!ctrl.rows?.[ctrl.report].length}
-                onClick={ctrl.print}
-                leftIcon={<Printer className="w-4 h-4" />}
-              >
-                In / PDF
-              </Button>
-              <Button
-                disabled={!ctrl.rows?.[ctrl.report].length}
-                onClick={ctrl.exportExcel}
-                leftIcon={<FileSpreadsheet className="w-4 h-4" />}
-              >
-                Xuất Excel
-              </Button>
-            </div>
-          </div>
           {ctrl.actionError && (
             <div role="alert" className="p-4 text-neg">
               {ctrl.actionError}

@@ -49,3 +49,10 @@ CSS làm phẳng chỉ áp dụng trên màn hình, trong `.workspace-continuous
 Dashboard giữ bố cục, góc bo và nội dung hiện có; viền/bóng dùng cùng công thức màu thông qua `--kpi-hue`, không sửa cấu trúc thẻ để đồng bộ.
 
 Ngoại lệ theo yêu cầu người dùng ngày 09/11/2026: trang Báo cáo KPI team không dùng thẻ KPI. Các chỉ tiêu nằm trong một bảng, tổng số tiến độ hồ sơ nằm trong một dải chia bằng đường kẻ.
+
+## Cập nhật ngày 09/12/2026 (Dashboard & Trung tâm báo cáo)
+
+- Phân cấp điều khiển 3 tầng: tab cấp trang (`WorkspaceTabs`, tab không chọn có chấm màu định danh nghiệp vụ), sub-tab cấp 2 (`subTabClass`, gạch chân 2px `border-b-2`), và chip lọc cấp 3 (`filterChipClass`, viền + nền nhạt theo ngữ nghĩa: `pos` cho Nhóm 1/Giải ngân, `warn` cho Nhóm 2/Thu nợ/Sắp đến hạn, `neg` cho Nợ xấu/Quá hạn, `accent` cho Tất cả).
+- Bảng `.table-fintech`: màu chữ ngữ nghĩa đặt trên `<span>` bên trong `<td>` để không bị quy tắc màu `ink` của ô ghi đè. Bảng báo cáo nợ dùng đủ 5 sắc `g1`..`g5` (nhóm 2 nền `warn-soft`, nhóm 3–5 nền `neg-soft`), làm dịu giá trị `0` bằng `ink-faint`, và cố định cột định danh đầu tiên khi cuộn ngang.
+- Bảng Kết quả kinh doanh tô `pos` cho chênh lệch/GAP dương, `neg` cho giá trị âm, `ink-faint` cho ô trống/`-`, và phân tầng nền giữa dòng chính với dòng con.
+- Bảng Theo dõi khoản vay & lãi suất dùng đồng bộ `text-xs`, bọc `.report-table-scroll`, cố định cột tài khoản/khách hàng, tô `accent` cho lãi suất và đặt hàng `TỔNG CỘNG` ở cuối bảng thẳng cột dư nợ.

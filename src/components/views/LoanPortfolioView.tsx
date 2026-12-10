@@ -218,6 +218,14 @@ export const LoanPortfolioView: React.FC = () => {
           hiddenCount={hiddenSettledCount}
           showSettled={showSettledKunn}
           onToggleShowSettled={setShowSettledKunn}
+          onOpenSchedule={(c) => {
+            if (sharedPicker) {
+              selectSchedule(c.Id);
+            } else {
+              handleSelectContract(c);
+              setMainTab('schedule');
+            }
+          }}
           getEffectiveBalanceForContract={(c) => computeOutstandingBalance(allSchedulesMap[c.Id], c)}
           loadError={portfolio.loadError}
           schedulesLoadError={portfolio.schedulesLoadError}

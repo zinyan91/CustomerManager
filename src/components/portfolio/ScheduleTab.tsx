@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Zap } from 'lucide-react';
 import type { LoanContract, RepaymentSchedule } from '../../types';
 import { fmtDate, fmtMoney, fmtNumber, fmtRate } from '../../lib/utils';
 import { getEffectiveActiveRate } from '../../lib/rateResolution';
@@ -66,7 +66,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({
   const canEarlySettle = Boolean(selectedContract && !isContractSettled && outstandingBal > 0);
 
   const cell = `${TABLE_CELL} whitespace-nowrap`;
-  const headCell = `px-[var(--row-px)] py-2.5 bg-surface/90 backdrop-blur-md text-ink-faint text-[10px] uppercase font-bold tracking-[0.11em] whitespace-nowrap`;
+  const headCell = 'px-[var(--row-px)] py-2.5 bg-panel-muted text-ink-muted text-[11px] font-semibold whitespace-nowrap';
 
   return (
     <div className="space-y-3" data-density={density}>
@@ -88,16 +88,16 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({
         {selectedContract && (
           <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-6 gap-y-3 mt-4 pt-4 border-t border-line">
             {[
-              { k: t('schedule.loanAmount'), v: fmtMoney(kunnPrincipal(selectedContract)), mono: true },
-              { k: t('schedule.currentBalance'), v: fmtMoney(computeOutstandingBalance(schedules, selectedContract)), mono: true },
-              { k: t('schedule.activeRate'), v: fmtRate(getEffectiveActiveRate(selectedContract)), mono: true },
-              { k: t('schedule.tenor'), v: selectedContract.KunnTenor || `${selectedContract.LoanTenorMonths || 12} ${t('schedule.months')}`, mono: false },
-              { k: t('schedule.principalMethod'), v: selectedContract.PrincipalRepaymentMethod || t('schedule.defaultMethod'), mono: false },
-              { k: t('schedule.disbursementDate'), v: fmtDate(selectedContract.DisbursementDate || selectedContract.ContractStartDate), mono: true },
+              { k: t('schedule.loanAmount'), v: fmtMoney(kunnPrincipal(selectedContract)), mono: true, tone: 'text-ink' },
+              { k: t('schedule.currentBalance'), v: fmtMoney(outstandingBal), mono: true, tone: outstandingBal > 0 ? 'text-warn' : 'text-pos' },
+              { k: t('schedule.activeRate'), v: fmtRate(getEffectiveActiveRate(selectedContract)), mono: true, tone: 'text-accent' },
+              { k: t('schedule.tenor'), v: selectedContract.KunnTenor || `${selectedContract.LoanTenorMonths || 12} ${t('schedule.months')}`, mono: false, tone: 'text-ink' },
+              { k: t('schedule.principalMethod'), v: selectedContract.PrincipalRepaymentMethod || t('schedule.defaultMethod'), mono: false, tone: 'text-ink' },
+              { k: t('schedule.disbursementDate'), v: fmtDate(selectedContract.DisbursementDate || selectedContract.ContractStartDate), mono: true, tone: 'text-ink' },
             ].map(f => (
               <div key={f.k}>
                 <dt className="text-[10px] uppercase tracking-[0.08em] text-ink-faint mb-0.5">{f.k}</dt>
-                <dd className={`text-ink font-semibold ${f.mono ? 'font-mono' : 'text-xs'}`}>{f.v}</dd>
+                <dd className={`${f.tone} font-semibold ${f.mono ? 'font-mono' : 'text-xs'}`}>{f.v}</dd>
               </div>
             ))}
           </dl>
@@ -155,7 +155,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({
                     : 'bg-surface text-ink-faint border-line/60 opacity-60 cursor-not-allowed'
                 }`}
               >
-                <span className="text-xs">⚡</span>
+                <Zap className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Thu nhanh</span>
               </button>
             </>}
@@ -174,7 +174,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({
                   onClick={() => setDensity(d)}
                   aria-pressed={density === d}
                   className={`px-2.5 py-1 text-[10px] font-bold rounded-lg uppercase tracking-[0.08em] transition-all cursor-pointer ${
-                    density === d ? 'bg-accent text-accent-ink shadow-xs' : 'text-ink-faint hover:text-ink'
+                    density === d ? 'bg-panel text-ink border border-line shadow-2xs' : 'border border-transparent text-ink-muted hover:text-ink'
                   }`}
                 >
                   {d === 'cozy' ? t('schedule.densityCozy') : t('schedule.densityCompact')}
@@ -186,9 +186,9 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({
 
         <div className="overflow-x-auto max-h-[min(70vh,640px)] overflow-y-auto">
           <table className="w-full text-left text-xs border-collapse font-app">
-            <thead className="sticky top-0 z-20 bg-surface/95 backdrop-blur-md border-b border-line/80 text-[10px] uppercase font-bold tracking-[0.09em] text-ink-faint shadow-2xs">
+            <thead className="sticky top-0 z-20 bg-panel-muted border-b border-line text-ink-muted shadow-2xs">
               <tr>
-                <th className={`${headCell} w-20`}>{t('schedule.period')}</th>
+                <th className={`${headCell} sticky left-0 z-30 w-20`}>{t('schedule.period')}</th>
                 <th className={headCell}>{t('schedule.status')}</th>
                 <th className={headCell}>{t('schedule.dueDate')}</th>
                 <th className={`${headCell} text-right`}>{t('schedule.overdueDays')}</th>
@@ -228,7 +228,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({
                       isSelectedRow ? 'bg-accent-soft/80 font-medium' : 'hover:bg-accent/[0.04]'
                     }`}
                   >
-                    <td className={`${cell} font-mono font-semibold text-ink`}>
+                    <td className={`${cell} sticky left-0 z-10 font-mono font-semibold text-ink ${isSelectedRow ? 'bg-accent-soft' : 'bg-panel'}`}>
                       <span className="inline-flex items-center gap-1.5">
                         <input
                           type="radio"
@@ -299,9 +299,9 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({
               })}
             </tbody>
             {schedules.length > 0 && (
-              <tfoot className="sticky bottom-0 bg-surface/95 backdrop-blur-md border-t-2 border-line/80 shadow-md z-10">
+              <tfoot className="sticky bottom-0 bg-panel-muted border-t-2 border-line shadow-md z-20">
                 <tr className="border-t border-line-strong font-bold">
-                  <td className={`${cell} text-ink-faint uppercase tracking-wider text-[11px]`} colSpan={4}>
+                  <td className={`${cell} sticky left-0 z-20 bg-panel-muted text-ink font-bold text-xs`} colSpan={4}>
                     {t('schedule.total')}
                   </td>
                   <td className={`${cell} text-right font-mono font-bold text-ink`}>{fmtNumber(grandParts.principal)}</td>

@@ -11,7 +11,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Input, Select } from '../ui/Field';
 import { KpiCard } from '../ui/KpiCard';
 import { DebtTableView } from './DebtTableView';
-import { segmentClass } from './segmentClass';
+import { filterChipClass, subTabClass, type ControlTone } from './segmentClass';
 
 interface Props {
   ctrl: DisbursementReportController;
@@ -20,6 +20,12 @@ interface Props {
 type View = 'list' | 'summary';
 
 const FILTERS = Object.keys(DISBURSEMENT_FILTER_LABELS) as DisbursementFilter[];
+const FILTER_TONES: Record<DisbursementFilter, ControlTone> = {
+  all: 'accent',
+  disbursed: 'pos',
+  collected: 'warn',
+  settled: 'accent',
+};
 const money = (n: number) => fmtNumber(n, '0');
 
 /** Ô chọn cán bộ quản lý; dùng chung lựa chọn cho bộ lọc danh sách và 4 thẻ ở Tổng hợp. */
@@ -117,11 +123,11 @@ export function DisbursementReportWorkspace({ ctrl }: Props) {
         <div className="p-4 text-ink-muted">Chưa có báo cáo thu nợ giải ngân. Nạp file Excel của các tháng để xem.</div>
       ) : (
         <>
-          <div role="tablist" aria-label="Phần thu nợ giải ngân" className="flex flex-wrap items-center gap-1 px-4 py-2 bg-surface">
-            <button type="button" role="tab" aria-selected={view === 'list'} onClick={() => setView('list')} className={segmentClass(view === 'list')}>
+          <div role="tablist" aria-label="Phần thu nợ giải ngân" className="flex flex-wrap items-center gap-1 px-4 border-b border-line bg-surface">
+            <button type="button" role="tab" aria-selected={view === 'list'} onClick={() => setView('list')} className={subTabClass(view === 'list')}>
               Danh sách {periodLabel(current.period)}
             </button>
-            <button type="button" role="tab" aria-selected={view === 'summary'} onClick={() => setView('summary')} className={segmentClass(view === 'summary')}>
+            <button type="button" role="tab" aria-selected={view === 'summary'} onClick={() => setView('summary')} className={subTabClass(view === 'summary')}>
               Tổng hợp
             </button>
           </div>
@@ -130,7 +136,7 @@ export function DisbursementReportWorkspace({ ctrl }: Props) {
               <div className="flex flex-wrap items-center gap-3 px-4 py-2 bg-panel border-b border-line">
                 <div role="group" aria-label="Loại biến động" className="flex items-center gap-1 rounded-[var(--r-control)] bg-surface p-1">
                   {FILTERS.map(f => (
-                    <button key={f} type="button" aria-pressed={ctrl.filter === f} onClick={() => ctrl.setFilter(f)} className={segmentClass(ctrl.filter === f)}>
+                    <button key={f} type="button" aria-pressed={ctrl.filter === f} onClick={() => ctrl.setFilter(f)} className={filterChipClass(ctrl.filter === f, FILTER_TONES[f])}>
                       {DISBURSEMENT_FILTER_LABELS[f]}
                     </button>
                   ))}

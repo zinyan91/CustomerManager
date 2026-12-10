@@ -6,6 +6,7 @@ import { periodLabel } from '../../lib/debtReport/transitions';
 import { reportCenterTabPath } from '../../lib/routes';
 import type { Block, LeaderReports } from '../../hooks/useLeaderReports';
 import { useBusinessResultSheet, type BusinessResultController } from '../../hooks/useBusinessResultSheet';
+import { useBusinessResultColumnVisibility } from '../../hooks/useBusinessResultColumnVisibility';
 import { BusinessResultWorkspace } from '../reports/BusinessResultWorkspace';
 import { DashboardDisbursementConsole } from './DashboardDisbursementConsole';
 import { BusinessResultChart } from './BusinessResultChart';
@@ -23,11 +24,18 @@ interface Props {
 }
 
 /** Khung một báo cáo: tiêu đề kèm kỳ, nút xem chi tiết mở đúng tab ở Trung tâm báo cáo. */
-function ReportFrame({ title, period, tab, children, showReportLink = true }: { title: string; period: string | null; tab: string; children: ReactNode; showReportLink?: boolean }) {
+function ReportFrame({ title, period, tab, children, showReportLink = true, borderToneClass = '' }: {
+  title: string;
+  period: string | null;
+  tab: string;
+  children: ReactNode;
+  showReportLink?: boolean;
+  borderToneClass?: string;
+}) {
   const navigate = useNavigate();
   const id = `leader-report-${tab}`;
   return (
-    <section aria-labelledby={id} className={`${PANEL} overflow-hidden min-w-0`}>
+    <section aria-labelledby={id} className={`${PANEL} ${borderToneClass} overflow-hidden min-w-0`}>
       <div className="flex items-center gap-2 px-4 py-2.5 border-b border-line/60">
         <h3 id={id} className="text-sm font-semibold text-ink">
           {title}
@@ -55,6 +63,7 @@ function ReportPanel<T>({ block, loading, empty, children, ...frame }: {
   loading: boolean;
   empty: string;
   showReportLink?: boolean;
+  borderToneClass?: string;
   children: (data: T) => ReactNode;
 }) {
   return (
@@ -69,13 +78,14 @@ function ReportPanel<T>({ block, loading, empty, children, ...frame }: {
 
 /** Bảng Kết quả kinh doanh sửa được ngay trên dashboard, cùng quyền sửa và cách lưu với Trung tâm báo cáo. */
 export function DashboardBusinessResultPanel({ ctrl, chart = false, showReportLink }: { ctrl: BusinessResultController; chart?: boolean; showReportLink: boolean }) {
+  const { hiddenColumns } = useBusinessResultColumnVisibility();
   return (
-    <ReportFrame title="Kết quả kinh doanh" period={null} tab="kqkd" showReportLink={showReportLink}>
+    <ReportFrame title="Kết quả kinh doanh" period={null} tab="kqkd" showReportLink={showReportLink} borderToneClass="border-t-2 border-t-accent">
       <BusinessResultWorkspace ctrl={ctrl} dashboard />
       {chart && ctrl.sheet && (
         <div className="grid min-w-0 border-t border-line lg:grid-cols-2 lg:divide-x lg:divide-line">
-          <BusinessResultGapChart sheet={ctrl.sheet} />
-          <BusinessResultChart sheet={ctrl.sheet} />
+          <BusinessResultGapChart sheet={ctrl.sheet} hiddenColumns={hiddenColumns} />
+          <BusinessResultChart sheet={ctrl.sheet} hiddenColumns={hiddenColumns} />
         </div>
       )}
     </ReportFrame>
@@ -90,26 +100,28 @@ function LeaderBusinessResultPanel({ showReportLink }: { showReportLink: boolean
 /** Báo cáo đơn vị trên dashboard của trưởng team: cơ cấu dư nợ, thu nợ giải ngân và sửa kết quả kinh doanh tại chỗ. */
 export function DashboardLeaderReports({ reports, loading, onReload, structure, department = false, showReportLink = true }: Props) {
   const disb = reports?.disbursement.data;
-  return (
-    <section aria-labelledby="leader-reports-title" className="space-y-3">
-      <div className="flex items-center gap-2">
-        <h2 id="leader-reports-title" className="text-sm font-bold text-ink">Báo cáo đơn vị</h2>
-        <button
-          type="button"
-          onClick={onReload}
-          disabled={loading}
-          aria-label="Tải lại báo cáo đơn vị"
-          className="p-1 rounded-md text-ink-muted hover:text-ink hover:bg-surface cursor-pointer disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-        </button>
-      </div>
+  const content = (
+    <>
+      {!department && (
+        <div className="flex items-center gap-2">
+          <h2 id="leader-reports-title" className="text-sm font-bold text-ink">Báo cáo đơn vị</h2>
+          <button
+            type="button"
+            onClick={onReload}
+            disabled={loading}
+            aria-label="Tải lại báo cáo đơn vị"
+            className="p-1 rounded-md text-ink-muted hover:text-ink hover:bg-surface cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
+      )}
 
       {structure}
 
       {!department && reports?.debt.error && <p role="alert" className="text-xs text-neg">Báo cáo nợ: {reports.debt.error}</p>}
 
-      <ReportPanel title="Thu nợ giải ngân" period={!department && disb ? periodLabel(disb.period) : null} tab="disbursement" block={reports?.disbursement} loading={loading} empty="Chưa nạp kỳ thu nợ giải ngân nào." showReportLink={showReportLink}>
+      <ReportPanel title="Thu nợ giải ngân" period={!department && disb ? periodLabel(disb.period) : null} tab="disbursement" block={reports?.disbursement} loading={loading} empty="Chưa nạp kỳ thu nợ giải ngân nào." showReportLink={showReportLink} borderToneClass="border-t-2 border-t-pos">
         {d => <>
           {department && <div className="px-4 pt-3"><DebtReportMetadata period={d.period} /></div>}
           <DashboardDisbursementConsole data={d} officers={reports?.officers ?? {}} namesOnly={department} />
@@ -117,6 +129,16 @@ export function DashboardLeaderReports({ reports, loading, onReload, structure, 
       </ReportPanel>
 
       {!department && <LeaderBusinessResultPanel showReportLink={showReportLink} />}
+    </>
+  );
+
+  if (department) {
+    return <div className="space-y-3">{content}</div>;
+  }
+
+  return (
+    <section aria-labelledby="leader-reports-title" className="space-y-3">
+      {content}
     </section>
   );
 }

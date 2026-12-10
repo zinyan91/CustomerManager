@@ -11,7 +11,7 @@ import { DebtTableView } from './DebtTableView';
 import { DebtGroupedPanel } from './DebtGroupedPanel';
 import { DebtGroupSharesStrip } from './DebtGroupSharesStrip';
 import { DebtTransitionPanel } from './DebtTransitionPanel';
-import { segmentClass } from './segmentClass';
+import { filterChipClass, subTabClass, type ControlTone } from './segmentClass';
 
 interface Props {
   ctrl: DebtReportController;
@@ -21,6 +21,11 @@ interface Props {
 type View = 'list' | 'grouped' | 'transitions';
 
 const ROW_FILTERS = Object.keys(DEBT_ROW_FILTER_LABELS) as DebtRowFilter[];
+const ROW_FILTER_TONES: Record<DebtRowFilter, ControlTone> = {
+  all: 'accent',
+  group1: 'pos',
+  group2to5: 'neg',
+};
 
 export function DebtReportWorkspace({ ctrl, requestedPeriod }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -123,14 +128,14 @@ export function DebtReportWorkspace({ ctrl, requestedPeriod }: Props) {
       ) : (
         <>
           {ctrl.groupShares && <DebtGroupSharesStrip shares={ctrl.groupShares} />}
-          <div role="tablist" aria-label="Phần báo cáo nợ" className="flex flex-wrap items-center gap-1 px-4 py-2 bg-surface">
-            <button type="button" role="tab" aria-selected={view === 'list'} onClick={() => setView('list')} className={segmentClass(view === 'list')}>
+          <div role="tablist" aria-label="Phần báo cáo nợ" className="flex flex-wrap items-center gap-1 px-4 border-b border-line bg-surface">
+            <button type="button" role="tab" aria-selected={view === 'list'} onClick={() => setView('list')} className={subTabClass(view === 'list')}>
               Danh sách nợ {periodLabel(current.period)}
             </button>
-            <button type="button" role="tab" aria-selected={view === 'grouped'} onClick={() => setView('grouped')} className={segmentClass(view === 'grouped')}>
+            <button type="button" role="tab" aria-selected={view === 'grouped'} onClick={() => setView('grouped')} className={subTabClass(view === 'grouped')}>
               Nợ nhóm 2–5
             </button>
-            <button type="button" role="tab" aria-selected={view === 'transitions'} onClick={() => setView('transitions')} className={segmentClass(view === 'transitions')}>
+            <button type="button" role="tab" aria-selected={view === 'transitions'} onClick={() => setView('transitions')} className={subTabClass(view === 'transitions')}>
               Chuyển nhóm nợ
             </button>
           </div>
@@ -139,7 +144,7 @@ export function DebtReportWorkspace({ ctrl, requestedPeriod }: Props) {
               <div className="flex flex-wrap items-center gap-3 px-4 py-2 bg-panel border-b border-line">
                 <div role="group" aria-label="Nhóm nợ" className="flex items-center gap-1 rounded-[var(--r-control)] bg-surface p-1">
                   {ROW_FILTERS.map(f => (
-                    <button key={f} type="button" aria-pressed={ctrl.filter === f} onClick={() => ctrl.setFilter(f)} className={segmentClass(ctrl.filter === f)}>
+                    <button key={f} type="button" aria-pressed={ctrl.filter === f} onClick={() => ctrl.setFilter(f)} className={filterChipClass(ctrl.filter === f, ROW_FILTER_TONES[f])}>
                       {DEBT_ROW_FILTER_LABELS[f]}
                     </button>
                   ))}

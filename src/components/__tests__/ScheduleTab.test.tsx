@@ -326,3 +326,70 @@ describe('ScheduleTab — tách gốc, lãi, lãi phạt để đối chiếu', 
     expect(foot).toContain('56.662.225');
   });
 });
+
+describe('nâng cấp UI/UX tab Lịch trả nợ', () => {
+  it('nút Thu nhanh dùng icon Zap SVG, không dùng emoji ⚡', () => {
+    render(
+      <ThemeProvider>
+        <LanguageProvider>
+          <ScheduleTab
+            selectedContract={kunn}
+            schedules={lich}
+            openPaymentModal={() => {}}
+            onQuickSettleAll={vi.fn()}
+          />
+        </LanguageProvider>
+      </ThemeProvider>
+    );
+    const btn = screen.getByRole('button', { name: /Thu nhanh/ });
+    expect(btn.textContent).not.toContain('⚡');
+    expect(btn.querySelector('svg')).toBeTruthy();
+  });
+
+  it('dải 6 chỉ số KUNN tô Dư nợ hiện tại (text-warn / text-pos) và Lãi suất áp dụng (text-accent)', () => {
+    dungLen();
+    const dtBalance = screen.getByText('Dư nợ hiện hữu');
+    expect(dtBalance.parentElement!.querySelector('dd')!.className).toContain('text-warn');
+
+    const dtRate = screen.getByText('Lãi suất hiện hành');
+    expect(dtRate.parentElement!.querySelector('dd')!.className).toContain('text-accent');
+
+    cleanup();
+    const allPaid = [
+      ky({ Id: 1, PeriodNumber: 1, DueDate: '2026-02-08', IsPaid: true }),
+      ky({ Id: 2, PeriodNumber: 2, DueDate: '2026-07-08', IsPaid: true }),
+    ];
+    dungLen(allPaid, { ...kunn, IsSettled: true, CurrentBalance: 0 });
+    expect(screen.getByText('Dư nợ hiện hữu').parentElement!.querySelector('dd')!.className).toContain('text-pos');
+  });
+
+  it('bộ chọn mật độ dùng kiểu trung tính (bg-panel text-ink) thay vì bg-accent', () => {
+    dungLen();
+    const group = screen.getByRole('group', { name: 'Mật độ dòng' });
+    const buttons = within(group).getAllByRole('button');
+    const active = buttons.find(b => b.getAttribute('aria-pressed') === 'true')!;
+    expect(active.className).toContain('bg-panel');
+    expect(active.className).toContain('text-ink');
+    expect(active.className).not.toContain('bg-accent');
+  });
+
+  it('bảng cố định cột Kỳ (sticky left-0), bỏ backdrop-blur-md và đồng bộ bg-panel-muted ở thead/tfoot', () => {
+    dungLen();
+    const table = document.querySelector('table')!;
+    const thead = table.querySelector('thead')!;
+    const tfoot = table.querySelector('tfoot')!;
+    expect(thead.className).toContain('bg-panel-muted');
+    expect(thead.className).not.toContain('backdrop-blur-md');
+    expect(tfoot.className).toContain('bg-panel-muted');
+    expect(tfoot.className).not.toContain('backdrop-blur-md');
+
+    const firstTh = thead.querySelector('th')!;
+    expect(firstTh.className).toContain('sticky');
+    expect(firstTh.className).toContain('left-0');
+    expect(firstTh.className).toContain('bg-panel-muted');
+
+    const firstTd = table.querySelector('tbody tr td:first-child')!;
+    expect(firstTd.className).toContain('sticky');
+    expect(firstTd.className).toContain('left-0');
+  });
+});

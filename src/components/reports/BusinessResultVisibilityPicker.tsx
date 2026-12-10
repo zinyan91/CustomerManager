@@ -18,7 +18,7 @@ export function BusinessResultVisibilityPicker({ columns, hidden, onToggle, onSh
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
-        <Button variant="secondary" leftIcon={<Columns3 className="h-4 w-4" />}>
+        <Button size="sm" variant="secondary" leftIcon={<Columns3 className="h-3.5 w-3.5" />}>
           Hiển thị bảng
         </Button>
       </Popover.Trigger>

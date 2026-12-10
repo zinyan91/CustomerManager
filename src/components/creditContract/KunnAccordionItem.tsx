@@ -28,6 +28,14 @@ const LIFECYCLE_ICON: Record<HdtdLifecycle, ElementType | null> = {
   active: null,
 };
 
+const LIFECYCLE_BORDER: Record<HdtdLifecycle, string> = {
+  active: 'border-l-pos',
+  expiring_soon: 'border-l-warn',
+  not_yet_effective: 'border-l-warn',
+  expired: 'border-l-neg',
+  closed: 'border-l-line',
+};
+
 interface KunnAccordionItemProps {
   contractSummary: CreditContractSummary;
   collaterals: Collateral[];
@@ -71,6 +79,7 @@ export const KunnAccordionItem: React.FC<KunnAccordionItemProps> = ({
 
   const lifecycle = hdtdLifecycle(cc, today || todayIso());
   const LifecycleIcon = LIFECYCLE_ICON[lifecycle];
+  const leftBorder = renewedBy ? 'border-l-line' : LIFECYCLE_BORDER[lifecycle];
 
   const canDelete = kunnCount === 0;
   const canCloseCheck = canCloseCreditContract(cc, contractKunns);
@@ -84,7 +93,7 @@ export const KunnAccordionItem: React.FC<KunnAccordionItemProps> = ({
   return (
     <div
       data-workspace-panel
-      className={`border-b border-line overflow-hidden ${
+      className={`border-b border-line border-l-[3px] ${leftBorder} overflow-hidden ${
         cc.IsClosed
           ? 'bg-panel-muted/30'
           : 'bg-panel'
@@ -141,7 +150,7 @@ export const KunnAccordionItem: React.FC<KunnAccordionItemProps> = ({
               type="button"
               disabled={!canDisburse}
               onClick={() => onDisburse(cc)}
-              className={`font-bold text-xs py-1.5 px-3 rounded-xl flex items-center space-x-1.5 transition-all shadow-xs ${
+              className={`font-bold text-xs py-1.5 px-3 rounded-[var(--r-control)] flex items-center space-x-1.5 transition-all shadow-xs ${
                 canDisburse
                   ? 'bg-accent text-accent-ink hover:opacity-90 cursor-pointer'
                   : 'bg-panel-muted border border-line text-ink-faint cursor-not-allowed opacity-60'
@@ -166,7 +175,7 @@ export const KunnAccordionItem: React.FC<KunnAccordionItemProps> = ({
               <button
                 type="button"
                 onClick={() => onToggleClose(cc)}
-                className={`font-semibold text-xs py-1.5 px-3 rounded-xl border transition-colors flex items-center space-x-1.5 shadow-2xs ${
+                className={`font-semibold text-xs py-1.5 px-3 rounded-[var(--r-control)] border transition-colors flex items-center space-x-1.5 shadow-2xs ${
                   cc.IsClosed
                     ? 'border-line/70 bg-surface/80 hover:bg-surface text-ink hover:border-accent cursor-pointer'
                     : canCloseCheck.allowed
@@ -198,7 +207,7 @@ export const KunnAccordionItem: React.FC<KunnAccordionItemProps> = ({
             <button
               type="button"
               onClick={() => onEdit(cc)}
-              className="border border-line/70 bg-surface/80 hover:bg-surface text-ink hover:border-accent font-semibold text-xs py-1.5 px-3 rounded-xl transition-colors cursor-pointer shadow-2xs"
+              className="border border-line/70 bg-surface/80 hover:bg-surface text-ink hover:border-accent font-semibold text-xs py-1.5 px-3 rounded-[var(--r-control)] transition-colors cursor-pointer shadow-2xs"
             >
               Sửa
             </button>
@@ -206,7 +215,7 @@ export const KunnAccordionItem: React.FC<KunnAccordionItemProps> = ({
               type="button"
               disabled={!canDelete}
               onClick={() => onDelete(cc)}
-              className={`p-1.5 rounded-xl border transition-colors ${
+              className={`px-3 py-1.5 text-xs rounded-[var(--r-control)] border inline-flex items-center justify-center transition-colors ${
                 canDelete
                   ? 'border-line/70 bg-surface/80 text-ink-faint hover:text-neg hover:border-neg cursor-pointer shadow-2xs'
                   : 'border-line bg-panel-muted/50 text-ink-faint/40 cursor-not-allowed'

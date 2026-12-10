@@ -103,7 +103,8 @@ it('tách KH vay, KH tiền gửi, KH cầm cố và hồ sơ chưa phân loại
   await screen.findAllByText('Nguyễn Văn A');
   expect(screen.queryAllByText('Lê Văn C')).toHaveLength(0);
   expect(screen.queryAllByText('Khách chỉ cầm cố')).toHaveLength(0);
-  expect(screen.getAllByText('Nhóm 4').length).toBeGreaterThan(0);
+  expect(screen.queryByRole('columnheader', { name: 'Nhóm nợ báo cáo' })).toBeNull();
+  expect(screen.queryByText('Nhóm 4')).toBeNull();
   await user.click(screen.getByRole('tab', { name: 'KH tiền gửi' }));
   expect(screen.queryByRole('columnheader', { name: 'Tiến độ hồ sơ' })).toBeNull();
   expect(await screen.findByRole('option', { name: 'Nhân viên giao dịch A' })).toBeTruthy();

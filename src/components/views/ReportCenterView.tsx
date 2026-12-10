@@ -26,12 +26,12 @@ const LoanTrackingWorkspace = lazy(() => import('../reports/LoanTrackingWorkspac
 type ReportTab = 'alerts' | 'portfolio' | 'debt' | 'disbursement' | 'kqkd' | 'loan-tracking';
 
 const TABS: WorkspaceTab<ReportTab>[] = [
-  { id: 'kqkd', label: 'Báo cáo nhanh kinh doanh' },
-  { id: 'debt', label: 'Báo cáo nợ' },
-  { id: 'portfolio', label: 'Danh mục đang vay' },
-  { id: 'disbursement', label: 'Thu nợ giải ngân' },
-  { id: 'loan-tracking', label: 'Theo dõi khoản vay và lãi suất' },
-  { id: 'alerts', label: 'Theo dõi đến hạn' },
+  { id: 'kqkd', label: 'Báo cáo nhanh kinh doanh', tone: 'accent' },
+  { id: 'debt', label: 'Báo cáo nợ', tone: 'neg' },
+  { id: 'portfolio', label: 'Danh mục đang vay', tone: 'cust' },
+  { id: 'disbursement', label: 'Thu nợ giải ngân', tone: 'pos' },
+  { id: 'loan-tracking', label: 'Theo dõi khoản vay và lãi suất', tone: 'collateral' },
+  { id: 'alerts', label: 'Theo dõi đến hạn', tone: 'warn' },
 ];
 
 /** Tab KQKD tự nạp dữ liệu khi mở lần đầu, rồi giữ nguyên để không mất phần đang sửa khi đổi tab. */

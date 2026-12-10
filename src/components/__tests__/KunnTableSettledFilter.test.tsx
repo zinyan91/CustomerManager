@@ -78,6 +78,36 @@ describe('KunnTable — bộ lọc khoản đã tất toán', () => {
   it('không có KUNN nào thì vẫn là thông báo cũ, không phải thông báo đang ẩn', () => {
     dung({ contracts: [] });
     expect(screen.queryByText(/đã tất toán đang ẩn/)).toBeNull();
-    expect(screen.getByText(/Chưa có Giấy Nhận Nợ nào/)).toBeTruthy();
+    expect(screen.getByText(/Chưa có Giấy Nhận Nợ nào.*Giải ngân KUNN mới/)).toBeTruthy();
+    expect(screen.queryByText('TỔNG CỘNG')).toBeNull();
+  });
+
+  it('bày hàng TỔNG CỘNG thẳng cột và nút Xem lịch không kích hoạt chọn dòng', () => {
+    const onSelect = vi.fn();
+    const onOpenSchedule = vi.fn();
+    render(
+      <KunnTable
+        filteredContracts={hai}
+        selectedContract={null}
+        handleSelectContract={onSelect}
+        allSchedulesMap={{}}
+        getAutoDebtGroupInfo={() => ({ debtGroup: 1, maxOverdueDays: 0 })}
+        getMasterHdtdNumber={() => 'HD-01'}
+        isSettled={(c) => c.IsSettled === true}
+        getEffectiveBalanceForContract={(c) => (c.Id === 2 ? 300_000_000 : 0)}
+        onOpenSchedule={onOpenSchedule}
+      />
+    );
+    const totalRow = screen.getByText('TỔNG CỘNG').closest('tr')!;
+    const cells = totalRow.querySelectorAll('td');
+    expect(cells[0].getAttribute('colspan')).toBe('2');
+    expect(cells[1].textContent).toContain('1.000.000.000');
+    expect(cells[2].textContent).toContain('300.000.000');
+    expect(cells[3].getAttribute('colspan')).toBe('6');
+
+    const scheduleBtns = screen.getAllByRole('button', { name: 'Xem lịch' });
+    fireEvent.click(scheduleBtns[1]);
+    expect(onOpenSchedule).toHaveBeenCalledExactlyOnceWith(hai[1]);
+    expect(onSelect).not.toHaveBeenCalled();
   });
 });

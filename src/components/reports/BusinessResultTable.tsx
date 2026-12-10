@@ -174,7 +174,6 @@ function RowCells({ sheet, columns, row, editing, onEdit }: {
       {columns.map(col => {
         const computed = isComputedKqkdCell(sheet, row, col);
         const v = cellValue(sheet, row, col);
-        const tone = v !== null && v < 0 ? 'text-neg' : '';
         if (editing && !computed) {
           return (
             <td key={col.id} className="p-0.5">
@@ -182,9 +181,19 @@ function RowCells({ sheet, columns, row, editing, onEdit }: {
             </td>
           );
         }
+        const formatted = fmt(v);
+        const isDiffOrGap = col.kind === 'diff' || col.kind === 'gap';
+        // Màu chữ đặt trên span: .table-fintech tbody td cố định màu chữ của ô.
+        const tone = v === null || formatted === '' || formatted === '-'
+          ? 'text-ink-faint'
+          : v < 0
+            ? 'text-neg font-medium'
+            : isDiffOrGap && v > 0
+              ? 'text-pos font-medium'
+              : '';
         return (
-          <td key={col.id} className={`text-right font-mono whitespace-nowrap ${computed ? 'bg-panel-muted/60' : ''} ${tone} ${row.sub ? 'italic' : ''}`}>
-            {fmt(v)}
+          <td key={col.id} className={`text-right font-mono whitespace-nowrap ${computed ? 'bg-panel-muted/60' : ''} ${row.sub ? 'italic' : ''}`}>
+            {tone ? <span className={tone}>{formatted}</span> : formatted}
           </td>
         );
       })}
@@ -216,10 +225,12 @@ export function BusinessResultTable({ sheet, editing, showHidden = false, hidden
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ row, index }) => (
-            <tr key={row.id} className={editing && hidden.has(row.id) ? 'bg-panel-muted/40' : undefined}>
-              <td className="text-center sticky left-0 z-[1] bg-panel font-semibold">{nums.get(row.id) ?? ''}</td>
-              <td className={`sticky left-10 z-[1] bg-panel ${row.sub ? 'italic pl-6' : 'font-semibold text-ink'}`}>
+          {rows.map(({ row, index }) => {
+            const stickyBg = editing && hidden.has(row.id) ? 'bg-panel-muted' : !row.sub ? 'bg-surface' : 'bg-panel';
+            return (
+            <tr key={row.id} className={editing && hidden.has(row.id) ? 'bg-panel-muted/40' : !row.sub ? 'bg-surface' : undefined}>
+              <td className={`text-center sticky left-0 z-[1] ${stickyBg} font-semibold`}>{nums.get(row.id) ?? ''}</td>
+              <td className={`sticky left-10 z-[1] ${stickyBg} ${row.sub ? 'italic pl-6' : 'font-semibold text-ink'}`}>
                 {editing
                   ? <TextCell value={row.label} label="Tên chỉ tiêu" onCommit={v => onEdit(s => updateRow(s, row.id, { label: v }))} />
                   : row.sub ? `+ ${row.label}` : row.label}
@@ -255,7 +266,8 @@ export function BusinessResultTable({ sheet, editing, showHidden = false, hidden
                 </td>
               )}
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>

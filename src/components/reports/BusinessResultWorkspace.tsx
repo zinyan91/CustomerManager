@@ -25,7 +25,7 @@ const savedAtText = (iso: string) =>
     timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric',
   });
 
-export function BusinessResultWorkspace({ ctrl, dashboard = false }: Props) {
+export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }: Props) {
   const columns = useBusinessResultColumnVisibility();
   const sectionRef = useRef<HTMLElement>(null);
   const confirm = useConfirm();
@@ -127,49 +127,48 @@ export function BusinessResultWorkspace({ ctrl, dashboard = false }: Props) {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {!dashboard && (
-            <BusinessResultVisibilityPicker columns={sheet.columns} hidden={columns.hiddenColumns}
-              onToggle={columns.toggleColumn} onShowAll={columns.showAllColumns}
-              hiddenRowCount={hiddenCount} showHiddenRows={ctrl.showHidden} onShowHiddenRows={ctrl.setShowHidden} />
-          )}
           {!ctrl.canEdit && (
             <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted"><Eye className="w-3.5 h-3.5" /> Chỉ xem</span>
           )}
-          {!dashboard && ctrl.isAdmin && (
+          {ctrl.isAdmin && (
             <Button variant="ghost" size="sm" onClick={() => setShowEditors(v => !v)} leftIcon={<Users className="w-3.5 h-3.5" />} aria-expanded={showEditors}>
               Quyền sửa
             </Button>
           )}
           {ctrl.canEdit && !isEditing && (
-            <Button variant="secondary" onClick={() => { setEditing(true); setAdding(null); }} leftIcon={<Pencil className="w-4 h-4" />}>
+            <Button size="sm" variant="secondary" onClick={() => { setEditing(true); setAdding(null); }} leftIcon={<Pencil className="w-3.5 h-3.5" />}>
               Sửa bảng
             </Button>
           )}
           {ctrl.canEdit && (
-            <Button variant="secondary" disabled={ctrl.saving || ctrl.loading} aria-expanded={showImport}
+            <Button size="sm" variant="secondary" disabled={ctrl.saving || ctrl.loading} aria-expanded={showImport}
               onClick={() => setShowImport(value => !value)}>
               Nhập CSV/Excel
             </Button>
           )}
           {ctrl.canEdit && !isEditing && ctrl.neverSaved && (
-            <Button loading={ctrl.saving} onClick={() => void handleSave()} leftIcon={<Save className="w-4 h-4" />}>
+            <Button size="sm" loading={ctrl.saving} onClick={() => void handleSave()} leftIcon={<Save className="w-3.5 h-3.5" />}>
               Lưu
             </Button>
           )}
           {isEditing && (
             <>
-              <Button variant="ghost" disabled={ctrl.saving} onClick={() => { ctrl.discard(); setEditing(false); setAdding(null); }} leftIcon={<Undo2 className="w-4 h-4" />}>
+              <Button size="sm" variant="ghost" disabled={ctrl.saving} onClick={() => { ctrl.discard(); setEditing(false); setAdding(null); }} leftIcon={<Undo2 className="w-3.5 h-3.5" />}>
                 Hủy
               </Button>
-              <Button loading={ctrl.saving} onClick={() => void handleSave()} leftIcon={<Save className="w-4 h-4" />}>
+              <Button size="sm" loading={ctrl.saving} onClick={() => void handleSave()} leftIcon={<Save className="w-3.5 h-3.5" />}>
                 Lưu
               </Button>
             </>
           )}
-          <Button variant="secondary" loading={ctrl.loading} disabled={ctrl.saving} onClick={() => void handleReload()} leftIcon={<RefreshCw className="w-4 h-4" />}>
+          <span aria-hidden="true" className="h-4 w-px bg-line mx-0.5" />
+          <BusinessResultVisibilityPicker columns={sheet.columns} hidden={columns.hiddenColumns}
+            onToggle={columns.toggleColumn} onShowAll={columns.showAllColumns}
+            hiddenRowCount={hiddenCount} showHiddenRows={ctrl.showHidden} onShowHiddenRows={ctrl.setShowHidden} />
+          <Button size="sm" variant="secondary" loading={ctrl.loading} disabled={ctrl.saving} onClick={() => void handleReload()} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>
             Làm mới
           </Button>
-          <Button variant="secondary" onClick={ctrl.exportExcel} leftIcon={<FileSpreadsheet className="w-4 h-4" />}>Xuất Excel</Button>
+          <Button size="sm" variant="secondary" onClick={ctrl.exportExcel} leftIcon={<FileSpreadsheet className="w-3.5 h-3.5" />}>Xuất Excel</Button>
         </div>
       </div>
 
@@ -241,8 +240,8 @@ export function BusinessResultWorkspace({ ctrl, dashboard = false }: Props) {
         </div>
       )}
 
-      <BusinessResultTable sheet={sheet} editing={isEditing} showHidden={!dashboard && ctrl.showHidden && hiddenCount > 0}
-        hiddenColumns={columns.hiddenColumns} allowRowVisibility={!dashboard} onEdit={ctrl.edit} />
+      <BusinessResultTable sheet={sheet} editing={isEditing} showHidden={ctrl.showHidden && hiddenCount > 0}
+        hiddenColumns={columns.hiddenColumns} allowRowVisibility onEdit={ctrl.edit} />
     </section>
   );
 }

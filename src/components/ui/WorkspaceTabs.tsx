@@ -1,7 +1,21 @@
+export type WorkspaceTabTone = 'accent' | 'pos' | 'warn' | 'neg' | 'cust' | 'collateral' | 'card';
+
 export interface WorkspaceTab<T extends string> {
   id: T;
   label: string;
+  tone?: WorkspaceTabTone;
+  dotClass?: string;
 }
+
+const TONE_DOT: Record<WorkspaceTabTone, string> = {
+  accent: 'bg-accent',
+  pos: 'bg-pos',
+  warn: 'bg-warn',
+  neg: 'bg-neg',
+  cust: 'bg-kpi-cust',
+  collateral: 'bg-kpi-collateral',
+  card: 'bg-kpi-card',
+};
 
 interface WorkspaceTabsProps<T extends string> {
   tabs: readonly WorkspaceTab<T>[];
@@ -41,12 +55,18 @@ export function WorkspaceTabs<T extends string>({ tabs, active, onSelect, label,
             }
           }}
           tabIndex={active === item.id ? 0 : -1}
-          className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-[var(--r-control)] text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-accent ${
+          className={`inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3.5 py-2 rounded-[var(--r-control)] text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-accent ${
             active === item.id
               ? 'bg-accent text-accent-ink shadow-2xs'
               : 'text-ink-muted hover:bg-panel hover:text-ink'
           }`}
         >
+          {active !== item.id && (item.dotClass || item.tone) && (
+            <span
+              aria-hidden="true"
+              className={`inline-block size-2 shrink-0 rounded-full ${item.dotClass ?? TONE_DOT[item.tone!]}`}
+            />
+          )}
           {item.label}
         </button>
       ))}

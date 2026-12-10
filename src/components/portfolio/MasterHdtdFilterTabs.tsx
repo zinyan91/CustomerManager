@@ -2,6 +2,7 @@ import React from 'react';
 import { FileText } from 'lucide-react';
 import type { LoanContract } from '../../types';
 import { NO_HDTD } from '../../lib/portfolioFilters';
+import { filterChipClass } from '../reports/segmentClass';
 
 export interface MasterHdtdGroup {
   masterNo: string;
@@ -39,11 +40,7 @@ export const MasterHdtdFilterTabs: React.FC<MasterHdtdFilterTabsProps> = ({
             type="button"
             onClick={() => setSelectedMasterFilter('ALL')}
             aria-pressed={selectedMasterFilter === 'ALL'}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs ${
-              selectedMasterFilter === 'ALL'
-                ? 'bg-accent text-accent-ink shadow-xs'
-                : 'bg-surface/80 border border-line/70 text-ink-muted hover:text-ink hover:bg-surface'
-            }`}
+            className={filterChipClass(selectedMasterFilter === 'ALL')}
           >
             Tất cả HĐTD ({contractsCount} KUNN)
           </button>
@@ -53,15 +50,11 @@ export const MasterHdtdFilterTabs: React.FC<MasterHdtdFilterTabsProps> = ({
               type="button"
               onClick={() => setSelectedMasterFilter(g.masterNo)}
               aria-pressed={selectedMasterFilter === g.masterNo}
-              className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all flex items-center space-x-1.5 cursor-pointer shadow-2xs ${
-                selectedMasterFilter === g.masterNo
-                  ? 'bg-accent text-accent-ink shadow-xs'
-                  : 'bg-surface/80 text-accent hover:bg-surface border border-accent/30'
-              }`}
+              className={`${filterChipClass(selectedMasterFilter === g.masterNo)} font-mono flex items-center space-x-1.5`}
             >
               <span>{g.masterNo === NO_HDTD ? 'Chưa gán HĐTD' : g.masterNo}</span>
               <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-app ${
-                selectedMasterFilter === g.masterNo ? 'bg-black/20 text-accent-ink' : 'bg-accent-soft text-accent'
+                selectedMasterFilter === g.masterNo ? 'bg-accent text-accent-ink' : 'bg-accent-soft text-accent'
               }`}>
                 {g.contracts.length} KUNN
               </span>

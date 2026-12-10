@@ -27,10 +27,10 @@ export const CreditContractKpiStrip: React.FC<CreditContractKpiStripProps> = ({
         </div>
       </div>
 
-      <div data-workspace-panel data-metric-tone="accent" className="px-4 py-3 border-b border-line">
+      <div data-workspace-panel data-metric-tone="cust" className="px-4 py-3 border-b border-line">
         <div className="min-w-0">
           <div className="text-[11px] font-semibold text-ink-muted">Quy mô HĐTD</div>
-          <div className="mt-1 font-mono font-bold text-sm sm:text-base text-ink whitespace-nowrap">
+          <div className="mt-1 font-mono font-bold text-sm sm:text-base text-kpi-cust whitespace-nowrap">
             {activeContractCount} <span className="text-xs font-normal text-ink-faint">mở / {totalContractCount} tổng</span>
           </div>
         </div>
@@ -39,7 +39,7 @@ export const CreditContractKpiStrip: React.FC<CreditContractKpiStripProps> = ({
       <div data-workspace-panel data-metric-tone="collateral" className="px-4 py-3 border-b border-line">
         <div className="min-w-0">
           <div className="text-[11px] font-semibold text-ink-muted">Khả năng bảo đảm</div>
-          <div className="mt-1 font-mono font-bold text-sm sm:text-base text-ink whitespace-nowrap">
+          <div className="mt-1 font-mono font-bold text-sm sm:text-base text-kpi-collateral whitespace-nowrap">
             {fmtMoney(capacity.capacity)}
           </div>
           <div className="text-[11px] text-ink-faint whitespace-nowrap">đang dùng {fmtMoney(capacity.used)}</div>

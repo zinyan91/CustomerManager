@@ -11,9 +11,12 @@ export function useDepartmentAlerts() {
   const [rate, setRate] = useState<{ period: string; rows: ReturnType<typeof departmentRateAlerts> } | null>();
   const [alertError, setAlertError] = useState('');
   const [rateError, setRateError] = useState('');
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setAlertError('');
+    setRateError('');
     void loadAlertSnapshot(today, { kind: 'all' }).then(snapshot => {
       if (active) setAlerts(departmentOperationalAlerts(snapshot));
     }).catch(error => { if (active) setAlertError(reportErrorMessage(error)); });
@@ -24,7 +27,9 @@ export function useDepartmentAlerts() {
     }).then(result => { if (active) setRate(result); })
       .catch(error => { if (active) setRateError(reportErrorMessage(error)); });
     return () => { active = false; };
-  }, [today]);
+  }, [today, revision]);
 
-  return { alerts, rate, alertError, rateError };
+  return { alerts, rate, alertError, rateError, reload: () => setRevision(v => v + 1) };
 }
+
+export type DepartmentAlertsState = ReturnType<typeof useDepartmentAlerts>;

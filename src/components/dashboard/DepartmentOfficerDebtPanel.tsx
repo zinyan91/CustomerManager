@@ -1,17 +1,15 @@
-import { RefreshCw } from 'lucide-react';
 import type { DepartmentOfficerDebt } from '../../lib/dashboard/departmentMetrics';
 import { PANEL } from '../../lib/uiClasses';
 import { DebtReportMetadata } from './DebtReportMetadata';
-import { Button } from '../ui/Button';
 import { EmptyState, ErrorState, LoadingState } from '../ui/FeedbackStates';
 
 const columns = [
-  { key: 'group1', label: 'Nhóm 1' },
-  { key: 'group2', label: 'Nhóm 2' },
-  { key: 'group3', label: 'Nhóm 3' },
-  { key: 'group4', label: 'Nhóm 4' },
-  { key: 'group5', label: 'Nhóm 5' },
-  { key: 'total', label: 'Tổng' },
+  { key: 'group1', label: 'Nhóm 1', colorClass: 'text-g1' },
+  { key: 'group2', label: 'Nhóm 2', colorClass: 'text-g2' },
+  { key: 'group3', label: 'Nhóm 3', colorClass: 'text-g3' },
+  { key: 'group4', label: 'Nhóm 4', colorClass: 'text-g4' },
+  { key: 'group5', label: 'Nhóm 5', colorClass: 'text-g5' },
+  { key: 'total', label: 'Tổng', colorClass: 'font-semibold text-accent' },
 ] as const;
 
 interface Props {
@@ -19,20 +17,18 @@ interface Props {
   period?: string;
   loading: boolean;
   error: string;
-  onReload: () => void;
+  onReload?: () => void;
   formatMoney: (amount: number) => string;
 }
 
-export function DepartmentOfficerDebtPanel({ data, period, loading, error, onReload, formatMoney }: Props) {
+export function DepartmentOfficerDebtPanel({ data, period, loading, error, formatMoney }: Props) {
   return (
-    <section aria-labelledby="department-officer-debt" className={`${PANEL} min-w-0 overflow-hidden`}>
+    <section aria-labelledby="department-officer-debt" className={`${PANEL} border-t-2 border-t-kpi-cust min-w-0 overflow-hidden`}>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
         <div className="space-y-1">
           <h2 id="department-officer-debt" className="text-sm font-semibold">Quy mô dư nợ theo nhân sự</h2>
           <DebtReportMetadata period={period} />
         </div>
-        <Button size="sm" variant="secondary" onClick={onReload} disabled={loading}
-          leftIcon={<RefreshCw size={14} aria-hidden="true" />}>Làm mới</Button>
       </header>
       {loading ? <LoadingState size="sm" /> : error ? <ErrorState message={error} /> :
         !data?.rows.length ? <EmptyState title="Chưa có số liệu dư nợ" /> : (
@@ -52,18 +48,34 @@ export function DepartmentOfficerDebtPanel({ data, period, loading, error, onRel
                 {data.rows.map(row => (
                   <tr key={row.code} className="group border-t border-line hover:bg-surface">
                     <th scope="row" className="sticky left-0 min-w-28 bg-panel px-4 py-2.5 text-left font-medium group-hover:bg-surface">{row.name}</th>
-                    {columns.map(({ key }) => (
-                      <td key={key} className="whitespace-nowrap px-4 py-2.5 text-right">{formatMoney(row[key])}</td>
-                    ))}
+                    {columns.map(({ key, colorClass }) => {
+                      const val = row[key];
+                      const isZeroGroup = key !== 'total' && val === 0;
+                      return (
+                        <td key={key} className="whitespace-nowrap px-4 py-2.5 text-right">
+                          <span className={isZeroGroup ? 'text-ink-faint' : colorClass}>
+                            {isZeroGroup ? '–' : formatMoney(val)}
+                          </span>
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>
               <tfoot className="border-t border-line bg-panel-muted font-semibold">
                 <tr>
                   <th scope="row" className="sticky left-0 whitespace-nowrap bg-panel-muted px-4 py-2.5 text-left">TỔNG CỘNG</th>
-                  {columns.map(({ key }) => (
-                    <td key={key} className="whitespace-nowrap px-4 py-2.5 text-right">{formatMoney(data.totals[key])}</td>
-                  ))}
+                  {columns.map(({ key, colorClass }) => {
+                    const val = data.totals[key];
+                    const isZeroGroup = key !== 'total' && val === 0;
+                    return (
+                      <td key={key} className="whitespace-nowrap px-4 py-2.5 text-right">
+                        <span className={isZeroGroup ? 'text-ink-faint' : colorClass}>
+                          {isZeroGroup ? '–' : formatMoney(val)}
+                        </span>
+                      </td>
+                    );
+                  })}
                 </tr>
               </tfoot>
             </table>

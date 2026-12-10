@@ -253,17 +253,26 @@ describe('BusinessResultWorkspace', () => {
     expect(screen.queryByText(/Hiện dòng đang ẩn/)).toBeNull();
   });
 
-  it('Tổng quan áp dụng cột đã ẩn ở Trung tâm báo cáo và không có nút chỉnh hiển thị', async () => {
+  it('Tổng quan hiển thị đầy đủ giống Trung tâm báo cáo và đồng bộ cột ẩn hai chiều', async () => {
     const { getByTestId } = render(<><div data-testid="report-center"><Harness /></div><div data-testid="dashboard"><Harness dashboard /></div></>);
+    const reportCenter = within(getByTestId('report-center'));
     const dashboard = within(getByTestId('dashboard'));
     await dashboard.findByRole('columnheader', { name: '31/10/2026' });
-    fireEvent.click(within(getByTestId('report-center')).getByRole('button', { name: 'Hiển thị bảng' }));
+    expect(dashboard.getByRole('button', { name: 'Hiển thị bảng' })).toBeTruthy();
+    expect(dashboard.getByRole('button', { name: 'Nhập CSV/Excel' })).toBeTruthy();
+    expect(dashboard.getByRole('button', { name: 'Xuất Excel' })).toBeTruthy();
+
+    fireEvent.click(reportCenter.getByRole('button', { name: 'Hiển thị bảng' }));
     const picker = await screen.findByRole('dialog', { name: 'Hiển thị bảng' });
     fireEvent.click(within(picker).getByRole('checkbox', { name: '31/10/2026' }));
-    expect(dashboard.queryByText('31/10/2026')).toBeNull();
-    expect(dashboard.getByText('25/11/2026')).toBeTruthy();
-    expect(dashboard.queryByText('Hiển thị bảng')).toBeNull();
-    expect(dashboard.queryByText('Quyền sửa')).toBeNull();
+    expect(dashboard.queryByRole('columnheader', { name: '31/10/2026' })).toBeNull();
+    expect(dashboard.getByRole('columnheader', { name: '25/11/2026' })).toBeTruthy();
+
+    fireEvent.click(dashboard.getByRole('button', { name: 'Hiển thị bảng' }));
+    const dashboardPicker = await screen.findByRole('dialog', { name: 'Hiển thị bảng' });
+    fireEvent.click(within(dashboardPicker).getByRole('button', { name: 'Hiện tất cả cột' }));
+    expect(reportCenter.getByRole('columnheader', { name: '31/10/2026' })).toBeTruthy();
+    expect(dashboard.getByRole('columnheader', { name: '31/10/2026' })).toBeTruthy();
   });
 
   it('chặn lưu và báo lỗi nếu còn ô số liệu sai định dạng', async () => {

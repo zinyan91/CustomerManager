@@ -29,9 +29,9 @@ export function LoanWorkspaceLayout() {
     && (parseCustomerPath(pathname)?.kunnId != null || new URLSearchParams(search).get('tab') === 'schedule');
   const active = screen === 'credit-contracts' ? 'credit-contracts' : scheduleOpen ? 'schedule' : 'loans';
   const tabs = [
-    { id: 'credit-contracts', label: t('nav.creditContracts') },
-    { id: 'loans', label: t('nav.loans') },
-    { id: 'schedule', label: 'Lịch trả nợ KUNN' },
+    { id: 'credit-contracts', label: t('nav.creditContracts'), tone: 'accent' },
+    { id: 'loans', label: t('nav.loans'), tone: 'pos' },
+    { id: 'schedule', label: 'Lịch trả nợ KUNN', tone: 'warn' },
   ] as const;
   const pathFor = (id: typeof active) => {
     if (id !== 'schedule') return screenPathFor(id, customerId);

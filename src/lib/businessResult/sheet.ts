@@ -59,10 +59,16 @@ function roundTiny(v: number): number {
 }
 
 /** Id các dòng không hiển thị: dòng tự ẩn, và dòng chi tiết nằm dưới một dòng chính đang ẩn. */
+const archivedCasaRow = 'casaCuoiNgay';
+
 export function hiddenRowIds(sheet: KqkdSheet): Set<string> {
   const hidden = new Set<string>();
   let parentHidden = false;
   for (const r of sheet.rows) {
+    if (r.id === archivedCasaRow) {
+      hidden.add(r.id);
+      continue;
+    }
     if (!r.sub) parentHidden = r.hidden === true;
     if (r.hidden === true || (r.sub && parentHidden)) hidden.add(r.id);
   }
@@ -76,19 +82,18 @@ export interface KqkdViewOptions {
 
 /** Các dòng hiển thị trên bảng xem và bản xuất. */
 export function visibleRows(sheet: KqkdSheet, { includeHidden = false }: KqkdViewOptions = {}): KqkdRow[] {
-  if (includeHidden) return sheet.rows;
-  const hidden = hiddenRowIds(sheet);
+  const hidden = includeHidden ? new Set([archivedCasaRow]) : hiddenRowIds(sheet);
   return sheet.rows.filter(r => !hidden.has(r.id));
 }
 
 /** Số dòng chính đang đánh dấu ẩn (không tính dòng chi tiết ẩn theo). */
 export function hiddenMainRowCount(sheet: KqkdSheet): number {
-  return sheet.rows.filter(r => !r.sub && r.hidden === true).length;
+  return sheet.rows.filter(r => r.id !== archivedCasaRow && !r.sub && r.hidden === true).length;
 }
 
 /** STT của dòng chính đang hiện (1, 2, 3…); dòng chi tiết và dòng ẩn trả null. */
 export function rowNumbers(sheet: KqkdSheet, { includeHidden = false }: KqkdViewOptions = {}): Map<string, number | null> {
-  const hidden = includeHidden ? new Set<string>() : hiddenRowIds(sheet);
+  const hidden = includeHidden ? new Set([archivedCasaRow]) : hiddenRowIds(sheet);
   const result = new Map<string, number | null>();
   let n = 0;
   for (const r of sheet.rows) result.set(r.id, r.sub || hidden.has(r.id) ? null : ++n);

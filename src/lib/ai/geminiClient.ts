@@ -45,18 +45,18 @@ export class AiUnavailableError extends Error {
 
 export const MSG_GEMINI_EMPTY = 'AI không đưa ra câu trả lời. Hãy thử hỏi lại.';
 
-export const MSG_GEMINI_NOT_CONFIGURED =
-  'Chưa kích hoạt khóa Gemini nên AI chưa trả lời được. Master Admin vào Quản trị → Trợ lý AI để nhập khóa.';
+export const MSG_AI_NOT_CONFIGURED =
+  'Chưa cấu hình kết nối Antigravity trên máy A.';
 
 /** Lý do một lần gọi Gemini bị từ chối, từ mã HTTP và nội dung lỗi (nếu có). */
 export function describeGeminiFailure(status: number, detail = ''): string {
   const extra = detail.trim() ? ` Chi tiết: ${detail.trim().slice(0, 160)}` : '';
-  if (status === 401 || status === 403) return `Khóa Gemini bị từ chối (HTTP ${status}). Kiểm tra khóa còn hiệu lực và được phép dùng Gemini API.${extra}`;
+  if (status === 401 || status === 403) return `${detail.trim() || 'Tài khoản chưa được cấp quyền dùng Antigravity.'}`;
   if (status === 404) return `Mô hình AI không còn dùng được (HTTP 404).${extra}`;
   if (status === 429) return 'Đã hết hạn mức gọi Gemini (HTTP 429). Thử lại sau ít phút.';
-  if (status === 400) return `Gemini từ chối yêu cầu (HTTP 400), có thể do tệp đính kèm quá lớn hoặc không hợp lệ.${extra}`;
+  if (status === 400) return `Dịch vụ AI từ chối yêu cầu (HTTP 400), có thể do tệp đính kèm quá lớn hoặc không hợp lệ.${extra}`;
   if (status >= 500) return `Máy chủ Gemini đang quá tải hoặc gặp sự cố (HTTP ${status}). Thử lại sau ít phút.`;
-  return `Gemini trả về lỗi HTTP ${status}.${extra}`;
+  return `Dịch vụ AI trả về lỗi HTTP ${status}.${extra}`;
 }
 
 export const SYSTEM_INSTRUCTION = `Bạn là Trợ lý Felix — trợ lý AI toàn năng làm việc cùng người dùng trong CustomerManager: vừa là chuyên gia tín dụng, thẩm định, tài chính doanh nghiệp và văn thư ngân hàng, vừa là trợ lý đa năng giải đáp mọi câu hỏi ngoài lề như một AI tổng quát.
@@ -312,8 +312,8 @@ async function openStream(model: string, payload: any, timeoutMs: number, depth:
   const rawText = await res.text().catch(() => '');
   const { code: errorCode, message: detail } = parseProxyErrorPayload(rawText);
 
-  if (res.status === 428 || errorCode === 'GEMINI_NOT_CONFIGURED') {
-    return { failure: MSG_GEMINI_NOT_CONFIGURED, modelGone: false, fatal: true, retriedWithoutThinking };
+  if (res.status === 428 || errorCode === 'AI_NOT_CONFIGURED') {
+    return { failure: MSG_AI_NOT_CONFIGURED, modelGone: false, fatal: true, retriedWithoutThinking };
   }
   if (res.status === 401 && errorCode === 'AUTH_REQUIRED') {
     return {
@@ -323,7 +323,7 @@ async function openStream(model: string, payload: any, timeoutMs: number, depth:
       retriedWithoutThinking,
     };
   }
-  if (res.status === 404 && res.headers.get('X-Gemini-Upstream') !== '1' && errorCode === 'NOT_FOUND') {
+  if (res.status === 404 && errorCode === 'NOT_FOUND') {
     return {
       failure: 'Chưa triển khai Edge Function "gemini-proxy" trên Supabase.',
       modelGone: false,

@@ -37,17 +37,29 @@ function readDate(value: unknown, label: string): string | null {
 }
 
 export function parseLoanTrackingWorkbook(buffer: ArrayBuffer): LoanTrackingRow[] {
+  const rows = tryParseLoanTrackingWorkbook(buffer, true);
+  if (!rows) throw new Error('Không tìm thấy cột Số Tài khoản trong file.');
+  return rows;
+}
+
+export function tryParseLoanTrackingWorkbook(buffer: ArrayBuffer, requireAccountOnly = false): LoanTrackingRow[] | null {
   const book = XLSX.read(buffer, { type: 'array', sheetRows: 10016, cellNF: true });
+  const accountHeader = normalizeHeader(HEADERS.account);
+  const reportHeaders = [HEADERS.convertedBalance, HEADERS.balance, HEADERS.nextRateDate, HEADERS.nextDueDate];
+  const matches = (row: unknown[]) => {
+    const headers = row.map(normalizeHeader);
+    return headers.includes(accountHeader) && (requireAccountOnly || reportHeaders.some(header => headers.includes(header)));
+  };
   const sheet = book.SheetNames.map(name => book.Sheets[name]).find(candidate =>
     XLSX.utils.sheet_to_json<unknown[]>(candidate, { header: 1, range: 'A1:CH15', raw: true })
-      .some(row => row.some(value => normalizeHeader(value) === 'SO TAI KHOAN')),
+      .some(matches),
   );
-  if (!sheet) throw new Error('Không tìm thấy cột Số Tài khoản trong file.');
+  if (!sheet) return null;
 
   const range = XLSX.utils.decode_range(sheet['!ref'] ?? 'A1');
   range.s = { r: 0, c: 0 };
   const raw = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, range, raw: true, blankrows: true });
-  const headerIndex = raw.findIndex(row => row.some(value => normalizeHeader(value) === 'SO TAI KHOAN'));
+  const headerIndex = raw.findIndex(matches);
   const headers = raw[headerIndex].map(normalizeHeader);
   const columns = new Map<Field, number>();
   for (const [field, label] of Object.entries(HEADERS)) {

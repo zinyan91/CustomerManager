@@ -13,7 +13,7 @@ vi.mock('../../supabase', () => ({
   },
 }));
 
-import { AiUnavailableError, MSG_GEMINI_NOT_CONFIGURED, buildContents, describeGeminiFailure, resetModelMemory, streamGeminiContent, thinkingConfigFor, reasoningDepthFor, SYSTEM_INSTRUCTION, orderCandidateModels, SLOW_MODEL_PENALTY_MS, DEFAULT_AI_MODEL, FALLBACK_AI_MODELS, AVAILABLE_AI_MODELS, type ModelAttempt } from '../geminiClient';
+import { AiUnavailableError, MSG_AI_NOT_CONFIGURED, buildContents, describeGeminiFailure, resetModelMemory, streamGeminiContent, thinkingConfigFor, reasoningDepthFor, SYSTEM_INSTRUCTION, orderCandidateModels, SLOW_MODEL_PENALTY_MS, DEFAULT_AI_MODEL, FALLBACK_AI_MODELS, AVAILABLE_AI_MODELS, type ModelAttempt } from '../geminiClient';
 import { mentionsCustomers } from '../systemContext';
 
 const msg = (id: string, role: AiChatMessage['role'], content: string, attachments?: AiAttachment[]): AiChatMessage => ({
@@ -50,7 +50,7 @@ describe('buildContents', () => {
 
 describe('describeGeminiFailure', () => {
   it('mỗi nhóm lỗi nêu đúng lý do và việc cần làm', () => {
-    expect(describeGeminiFailure(403)).toContain('Khóa Gemini bị từ chối (HTTP 403)');
+    expect(describeGeminiFailure(403)).toContain('Tài khoản chưa được cấp quyền dùng Antigravity.');
     expect(describeGeminiFailure(429)).toContain('hết hạn mức');
     expect(describeGeminiFailure(503)).toContain('quá tải');
     expect(describeGeminiFailure(404)).toContain('không còn dùng được');
@@ -82,12 +82,12 @@ describe('streamGeminiContent khi Gemini không dùng được', () => {
     vi.unstubAllGlobals();
   });
 
-  it('chưa kích hoạt khóa phía máy chủ (428): báo rõ và dừng ngay không thử model dự phòng', async () => {
+  it('thiếu cấu hình kết nối phía máy chủ (428): báo rõ và dừng ngay không thử model dự phòng', async () => {
     const fetchMock = vi.fn(async () =>
-      new Response(JSON.stringify({ error: { code: 'GEMINI_NOT_CONFIGURED', message: MSG_GEMINI_NOT_CONFIGURED } }), { status: 428 }),
+      new Response(JSON.stringify({ error: { code: 'AI_NOT_CONFIGURED', message: MSG_AI_NOT_CONFIGURED } }), { status: 428 }),
     );
     vi.stubGlobal('fetch', fetchMock);
-    await expect(drain()).rejects.toThrow(MSG_GEMINI_NOT_CONFIGURED);
+    await expect(drain()).rejects.toThrow(MSG_AI_NOT_CONFIGURED);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [calledUrl, calledInit] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(calledUrl).toContain('/functions/v1/gemini-proxy?model=gemini-3.8-flash&method=streamGenerateContent');
@@ -121,7 +121,7 @@ describe('streamGeminiContent khi Gemini không dùng được', () => {
     resetModelMemory();
     let call = 0;
     vi.stubGlobal('fetch', vi.fn(async () => (call++ === 0 ? new Response('{}', { status: 404 }) : new Response('{}', { status: 403 }))));
-    await expect(drain()).rejects.toThrow('Khóa Gemini bị từ chối (HTTP 403)');
+    await expect(drain()).rejects.toThrow('Tài khoản chưa được cấp quyền dùng Antigravity.');
   });
 
   it('chỉ khai báo công cụ tri thức khi câu hỏi là về cách dùng hệ thống', async () => {

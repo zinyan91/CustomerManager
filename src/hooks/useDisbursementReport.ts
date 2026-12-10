@@ -1,13 +1,13 @@
-import { useCallback, useMemo, useState } from 'react';
-import type { DisbursementReport } from '../types/disbursementReport';
-import { periodLabel } from '../lib/debtReport/transitions';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { disbursementPeriodLabel } from '../lib/disbursementReport/periodLabel';
+import { disbursementExportSections } from '../lib/disbursementReport/exportSections';
 import { buildDebtReportPrintHtml, buildDebtReportWorkbook, type DebtExportSection } from '../lib/debtReport/exportFiles';
 import {
   buildDisbursementTable, buildOfficerTable, DISBURSEMENT_FILTER_LABELS, disbursementTotals, fillMissingOfficers,
   filterDisbursementRows, NO_OFFICER, summarizeByOfficer, type DisbursementFilter,
 } from '../lib/disbursementReport/summary';
 import {
-  deleteDisbursementReportAPI, fetchDisbursementReportsAPI, saveDisbursementReportAPI, type StoredDisbursementReport,
+  deleteDisbursementReportAPI, fetchDisbursementReportsAPI, type StoredDisbursementReport,
 } from '../lib/api/disbursementReportApi';
 import { fetchLoanOfficersAPI } from '../lib/api/loanOfficerApi';
 import { fetchCustomerNamesByCifAPI } from '../lib/api/customerNameApi';
@@ -18,15 +18,9 @@ import { downloadBytes } from '../lib/xlsExport';
 import { printHtmlDoc } from '../lib/printHtmlDoc';
 import { fmtNumber } from '../lib/utils';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
+import { onReportSaved } from '../lib/reports/reportRefresh';
 
 const formatNumber = (n: number) => fmtNumber(n, '');
-
-/** Các kỳ đã lưu, cũ trước mới sau; nạp lại cùng kỳ thì thay bản cũ. */
-function mergeReports(current: StoredDisbursementReport[], incoming: StoredDisbursementReport[]): StoredDisbursementReport[] {
-  const map = new Map(current.map(r => [r.period, r]));
-  for (const r of incoming) map.set(r.period, r);
-  return [...map.values()].sort((a, b) => a.period.localeCompare(b.period));
-}
 
 const latest = (list: StoredDisbursementReport[]) => list[list.length - 1]?.period ?? null;
 
@@ -44,14 +38,12 @@ export function useDisbursementReport() {
   const [query, setQuery] = useState('');
   /** Mã cán bộ đang lọc; `NO_OFFICER` là khoản chưa gán; null là mọi cán bộ. */
   const [officer, setOfficer] = useState<string | null>(null);
-  const [importing, setImporting] = useState(false);
-  const [importErrors, setImportErrors] = useState<string[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [officers, setOfficers] = useState<OfficerNames>({});
   const [customerNames, setCustomerNames] = useState<Map<string, string>>(() => new Map());
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (selectedPeriod?: string) => {
     setLoading(true);
     setLoadError(null);
     try {
@@ -64,7 +56,7 @@ export function useDisbursementReport() {
       setCustomerNames(cNames);
       setOfficers(names);
       setReports(list);
-      setPeriod(latest(list));
+      setPeriod(list.find((report) => report.period === selectedPeriod)?.period ?? latest(list));
     } catch (err) {
       setLoadError(`Không tải được báo cáo thu nợ giải ngân đã lưu: ${reportErrorMessage(err)}`);
     } finally {
@@ -73,45 +65,9 @@ export function useDisbursementReport() {
     }
   }, []);
 
-  const importFiles = async (files: File[]) => {
-    if (files.length === 0) return;
-    setImporting(true);
-    setImportErrors([]);
-    const saved: StoredDisbursementReport[] = [];
-    const errors: string[] = [];
-    try {
-      // Thư viện đọc Excel nặng: chỉ tải khi người dùng nạp file.
-      const [{ parseDisbursementWorkbook }, names] = await Promise.all([
-        import('../lib/disbursementReport/parseWorkbook'),
-        fetchCustomerNamesByCifAPI().catch(() => customerNames),
-      ]);
-      if (names.size > 0) setCustomerNames(names);
-      for (const file of files) {
-        let parsed: DisbursementReport;
-        try {
-          const raw = parseDisbursementWorkbook(await file.arrayBuffer(), file.name);
-          parsed = { ...raw, rows: applyCustomerNames(raw.rows, names) };
-        } catch (err) {
-          errors.push(reportErrorMessage(err));
-          continue;
-        }
-        try {
-          saved.push(await saveDisbursementReportAPI(parsed));
-        } catch (err) {
-          errors.push(`Không lưu được kỳ ${periodLabel(parsed.period)} (${file.name}): ${reportErrorMessage(err)}`);
-        }
-      }
-    } catch (err) {
-      errors.push(`Không tải được bộ đọc Excel: ${reportErrorMessage(err)}`);
-    } finally {
-      setImporting(false);
-    }
-    setImportErrors(errors);
-    if (saved.length === 0) return;
-    const merged = mergeReports(reports, saved);
-    setReports(merged);
-    setPeriod(saved[saved.length - 1].period);
-  };
+  useEffect(() => onReportSaved((change) => {
+    if (change.kind === 'disbursement') void load(change.period);
+  }), [load]);
 
   const removeReport = async (target: string) => {
     setActionError(null);
@@ -119,7 +75,7 @@ export function useDisbursementReport() {
     try {
       await deleteDisbursementReportAPI(target);
     } catch (err) {
-      setActionError(`Không xóa được kỳ ${periodLabel(target)}: ${reportErrorMessage(err)}`);
+      setActionError(`Không xóa được kỳ ${disbursementPeriodLabel(target)}: ${reportErrorMessage(err)}`);
       return;
     } finally {
       setRemoving(null);
@@ -156,21 +112,17 @@ export function useDisbursementReport() {
   /** Lựa chọn của ô Cán bộ quản lý, theo thứ tự bảng tổng hợp. */
   const officerOptions = useMemo(() => officerSummary.map(s => ({
     value: s.officerCode,
-    label: s.officerCode === NO_OFFICER || !officers[s.officerCode] ? s.officerCode : `${officers[s.officerCode]} (${s.officerCode})`,
+    label: officerName(s.officerCode, officers),
   })), [officerSummary, officers]);
 
   const sections = (): DebtExportSection[] => {
     if (!current || !officerTable) return [];
-    const label = periodLabel(current.period);
     const notes = [
       filter === 'all' ? '' : DISBURSEMENT_FILTER_LABELS[filter],
       officer === null ? '' : officer === NO_OFFICER ? 'chưa gán cán bộ' : `cán bộ ${officerName(officer, officers)}`,
     ].filter(Boolean);
     const filterNote = notes.length ? ` (${notes.join(', ')})` : '';
-    return [
-      { sheetName: `Thu no giai ngan ${label.replace('/', '-')}`, title: `Thu nợ giải ngân ${label}${filterNote}`, table },
-      { sheetName: `Theo can bo ${label.replace('/', '-')}`, title: `Thu nợ giải ngân ${label} theo cán bộ quản lý`, table: officerTable },
-    ];
+    return disbursementExportSections(current, table, officerTable, filterNote);
   };
 
   const fileBase = () => `Thu_no_giai_ngan_${current?.period.slice(0, 7) ?? ''}`;
@@ -199,7 +151,7 @@ export function useDisbursementReport() {
   return {
     reports: resolvedReports, period, setPeriod, current, filter, setFilter, query, setQuery, officer, setOfficer, officerOptions, officerSummary,
     rows, table, totals, cardTotals, officerTable,
-    loaded, loading, loadError, load, removing, importing, importErrors, importFiles, removeReport, actionError,
+    loaded, loading, loadError, load, removing, removeReport, actionError,
     exportExcel, exportPdf,
   };
 }

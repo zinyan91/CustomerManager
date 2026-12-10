@@ -52,6 +52,8 @@ describe('deXuatCapNhatDuLieu & actionProposals', () => {
         cif: '123456',
         maTaiSan: 'TS01',
         loaiTaiSan: 'Hạn chế nhận TS',
+        diaChiMoi: 'Địa chỉ mới mẫu',
+        ghiChu: 'Không lưu trường ngoài tab',
         giaTriDinhGia: 500000000,
         tyLeLtv: 0,
       },
@@ -69,6 +71,12 @@ describe('deXuatCapNhatDuLieu & actionProposals', () => {
     expect(res.proposal.mode).toBe('update');
     expect(res.proposal.payload.Id).toBe(99);
     expect(res.proposal.payload.LtvPercent).toBe(0);
+    expect(res.proposal.payload.AssetType).toBe('Hạn chế nhận TS');
+    expect(res.proposal.fields.some((field) => field.key === 'Note')).toBe(false);
+    expect(res.proposal.payload).not.toHaveProperty('Note');
+    expect(res.proposal.payload.NewAddress).toBe('Địa chỉ mới mẫu');
+    const reclassified = updateProposalFieldValue(res.proposal, 'AssetType', 'Loại 3');
+    expect(reclassified.payload.LtvPercent).toBe(60);
 
     const edited = updateProposalFieldValue(res.proposal, 'AppraisedValue', '650.000.000');
     expect(edited.payload.AppraisedValue).toBe(650000000);

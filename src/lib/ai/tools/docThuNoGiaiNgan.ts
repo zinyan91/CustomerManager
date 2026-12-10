@@ -1,6 +1,6 @@
 import { foldVi } from '../../textFold';
 import type { DisbursementReport, DisbursementRow } from '../../../types/disbursementReport';
-import { periodLabel } from '../../debtReport/transitions';
+import { disbursementPeriodLabel } from '../../disbursementReport/periodLabel';
 import {
   disbursementTotals, fillMissingOfficers, isSettled, summarizeByOfficer,
 } from '../../disbursementReport/summary';
@@ -12,10 +12,10 @@ const so = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 0 }
 const fold = (s: string) => foldVi(s).trim();
 const ngay = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : '—');
 
-const HEAD = '| Mã KH | Tên KH | Dư nợ đầu kỳ | Giải ngân | Thu nợ | Dư nợ cuối kỳ | Ngày mở | Ngày đáo hạn | Loại vay | Cán bộ QL |';
-const SEP = '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |';
+const HEAD = '| Mã KH | Tên KH | Dư nợ đầu kỳ | Giải ngân | Thu nợ | Dư nợ cuối kỳ | Ngày mở | Ngày đáo hạn | Cán bộ QL |';
+const SEP = '| --- | --- | --- | --- | --- | --- | --- | --- | --- |';
 const line = (r: DisbursementRow, names: OfficerNames) =>
-  `| ${r.customerCode} | ${r.customerName} | ${so(r.openingBalance)} | ${so(r.disbursed)} | ${so(r.collected)} | ${so(r.closingBalance)} | ${ngay(r.openDate)} | ${ngay(r.dueDate)} | ${r.loanType || '—'} | ${officerName(r.officerCode, names) || '—'} |`;
+  `| ${r.customerCode} | ${r.customerName} | ${so(r.openingBalance)} | ${so(r.disbursed)} | ${so(r.collected)} | ${so(r.closingBalance)} | ${ngay(r.openDate)} | ${ngay(r.dueDate)} | ${officerName(r.officerCode, names) || '—'} |`;
 
 function bang(tieuDe: string, rows: DisbursementRow[], names: OfficerNames): string[] {
   if (rows.length === 0) return [];
@@ -33,14 +33,14 @@ export function dinhDangThuNoGiaiNganChoAi(reports: DisbursementReport[], tuKhoa
   // Khoản thiếu mã cán bộ gán theo khách hàng như trên giao diện.
   const sorted = [...reports].sort((a, b) => a.period.localeCompare(b.period)).map(r => ({ ...r, rows: fillMissingOfficers(r.rows) }));
   const lines = [
-    `### Thu nợ giải ngân (các kỳ đã nạp: ${sorted.map(r => periodLabel(r.period)).join(', ')}; dư nợ cuối kỳ = đầu kỳ + giải ngân − thu nợ)`,
+    `### Thu nợ giải ngân (các kỳ đã nạp: ${sorted.map(r => disbursementPeriodLabel(r.period, r.fileName)).join(', ')}; dư nợ cuối kỳ = đầu kỳ + giải ngân − thu nợ)`,
   ];
 
   if (tuKhoa) {
     const kw = fold(tuKhoa);
     const found = sorted.flatMap(r => r.rows
       .filter(x => x.customerCode.includes(kw) || fold(x.customerName).includes(kw) || fold(officerName(x.officerCode, names)).includes(kw))
-      .map(x => `| ${periodLabel(r.period)} ${line(x, names)}`));
+      .map(x => `| ${disbursementPeriodLabel(r.period, r.fileName)} ${line(x, names)}`));
     if (found.length === 0) return [...lines, `Không có khoản vay nào khớp "${tuKhoa}" trong các kỳ đã nạp.`].join('\n');
     return [...lines, `#### Khoản vay khớp "${tuKhoa}"`, `| Kỳ ${HEAD}`, `| --- ${SEP}`, ...found.slice(0, MAX_LIST)].join('\n');
   }
@@ -48,14 +48,14 @@ export function dinhDangThuNoGiaiNganChoAi(reports: DisbursementReport[], tuKhoa
   lines.push('', '#### Theo kỳ', '| Kỳ | Số KH | Dư nợ đầu kỳ | Giải ngân (số khoản) | Thu nợ | Dư nợ cuối kỳ | Khoản tất toán |', '| --- | --- | --- | --- | --- | --- | --- |');
   for (const r of sorted) {
     const t = disbursementTotals(r.rows);
-    lines.push(`| ${periodLabel(r.period)} | ${t.customers} | ${so(t.openingBalance)} | ${so(t.disbursed)} (${t.disbursedLoans}) | ${so(t.collected)} | ${so(t.closingBalance)} | ${t.settledLoans} |`);
+    lines.push(`| ${disbursementPeriodLabel(r.period, r.fileName)} | ${t.customers} | ${so(t.openingBalance)} | ${so(t.disbursed)} (${t.disbursedLoans}) | ${so(t.collected)} | ${so(t.closingBalance)} | ${t.settledLoans} |`);
   }
 
   const latest = sorted[sorted.length - 1];
-  const label = periodLabel(latest.period);
-  lines.push('', `#### Theo cán bộ quản lý ${label}`, '| Mã CB | Tên CB | Số KH | Giải ngân | Thu nợ | Dư nợ cuối kỳ | Tăng/(giảm) |', '| --- | --- | --- | --- | --- | --- | --- |');
+  const label = disbursementPeriodLabel(latest.period, latest.fileName);
+  lines.push('', `#### Theo cán bộ quản lý ${label}`, '| Cán bộ quản lý | Số KH | Giải ngân | Thu nợ | Dư nợ cuối kỳ | Tăng/(giảm) |', '| --- | --- | --- | --- | --- | --- |');
   for (const s of summarizeByOfficer(latest.rows)) {
-    lines.push(`| ${s.officerCode} | ${names[s.officerCode] ?? '—'} | ${s.customers} | ${so(s.disbursed)} | ${so(s.collected)} | ${so(s.closingBalance)} | ${so(s.closingBalance - s.openingBalance)} |`);
+    lines.push(`| ${officerName(s.officerCode, names)} | ${s.customers} | ${so(s.disbursed)} | ${so(s.collected)} | ${so(s.closingBalance)} | ${so(s.closingBalance - s.openingBalance)} |`);
   }
 
   const byAmount = (pick: (r: DisbursementRow) => number) => (a: DisbursementRow, b: DisbursementRow) => pick(b) - pick(a);

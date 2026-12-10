@@ -18,6 +18,7 @@ import { downloadBytes } from '../lib/xlsExport';
 import { MIME_XLSX } from '../lib/xlsxWriter';
 import { todayIso } from '../lib/utils';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
+import { onReportSaved } from '../lib/reports/reportRefresh';
 
 /** Trạng thái bảng KQKD: bản đã lưu, bản đang sửa, quyền sửa và danh sách người được sửa (admin). */
 export function useBusinessResultSheet() {
@@ -80,6 +81,10 @@ export function useBusinessResultSheet() {
   useEffect(() => {
     savingRef.current = saving;
   }, [saving]);
+
+  useEffect(() => onReportSaved((change) => {
+    if (change.kind === 'kqkd' && !dirtyRef.current && !savingRef.current) void reload();
+  }), [reload]);
 
   useEffect(() => {
     const onVisible = () => {

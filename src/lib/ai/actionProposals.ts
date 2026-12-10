@@ -8,7 +8,8 @@ import { fetchCustomersStrictAPI, saveCustomerAPI } from '../api/customerApi';
 import { fetchProgress, saveProgress } from '../api/loanProgressApi';
 import { savePostLoanControlRecordAPI } from '../api/postLoanApi';
 import { fetchOwnTeamMembership, fetchTeams } from '../api/teamApi';
-import { appraisalExpiryDate, defaultLtvForAssetType, normalizeAssetTypeInput } from '../collateralMath';
+import { appraisalExpiryDate, defaultLtvForAssetType } from '../collateralMath';
+import { matchCollateralAssetType } from '../collateralAssetOptions';
 import { validateProgress } from '../loanProgress';
 import { normalizeSearch } from '../officialDoc/normalize';
 import { getActiveOwnerScope } from '../ownerScopeStore';
@@ -257,19 +258,19 @@ export async function prepareWriteProposal(
 
     const mode: 'create' | 'update' = existing ? 'update' : 'create';
     const rawType = cleanStr(args.loaiTaiSan);
-    const assetType = rawType ? normalizeAssetTypeInput(rawType) : existing?.AssetType ?? 'Khác';
+    const assetType = (rawType && matchCollateralAssetType(rawType)) || existing?.AssetType || '';
     const appraisedValue = cleanNum(args.giaTriDinhGia) ?? existing?.AppraisedValue;
     const rawLtv = cleanNum(args.tyLeLtv);
     const ltvPercent =
       rawLtv !== undefined
         ? rawLtv
-        : existing?.LtvPercent !== undefined && existing.LtvPercent !== null
+        : existing?.AssetType === assetType && existing?.LtvPercent !== undefined && existing.LtvPercent !== null
           ? existing.LtvPercent
           : defaultLtvForAssetType(assetType);
     const appraisalDate = cleanStr(args.ngayDinhGia) ?? existing?.AppraisalDate ?? undefined;
-    const appraisalTenor = cleanNum(args.kyHanDinhGiaThang) ?? existing?.AppraisalTenorMonths ?? undefined;
+    const appraisalTenor = cleanNum(args.kyHanDinhGiaThang) ?? existing?.AppraisalTenorMonths ?? 12;
     const address = cleanStr(args.diaChiTaiSan) ?? cleanStr(args.diaChi) ?? existing?.Address ?? undefined;
-    const note = cleanStr(args.ghiChu) ?? existing?.Note ?? undefined;
+    const newAddress = cleanStr(args.diaChiMoi) ?? existing?.NewAddress ?? undefined;
     const computedExpiry = appraisalDate ? appraisalExpiryDate({ AppraisalDate: appraisalDate, AppraisalTenorMonths: appraisalTenor ?? null }) : null;
 
     if (mode === 'create' && appraisedValue === undefined) {
@@ -284,31 +285,25 @@ export async function prepareWriteProposal(
       ...(appraisedValue !== undefined ? { AppraisedValue: appraisedValue } : {}),
       LtvPercent: ltvPercent,
       ...(address !== undefined ? { Address: address } : {}),
+      ...(newAddress !== undefined ? { NewAddress: newAddress } : {}),
       ...(appraisalDate !== undefined ? { AppraisalDate: appraisalDate } : {}),
       ...(appraisalTenor !== undefined ? { AppraisalTenorMonths: appraisalTenor } : {}),
       ...(computedExpiry ? { AppraisalExpiryDate: computedExpiry } : {}),
-      ...(note !== undefined ? { Note: note } : {}),
     };
 
     const fields: AiProposalField[] = [
-      { key: 'CustomerName', label: 'Chủ tài sản', value: `${owner.FullName} (${owner.CifKh})`, editable: false },
-      { key: 'AssetCode', label: 'Mã chứng thư / TSĐB', value: payload.AssetCode ?? '', previousValue: existing?.AssetCode ?? undefined, editable: true },
-      { key: 'AssetType', label: 'Loại tài sản', value: payload.AssetType ?? '', previousValue: existing?.AssetType, editable: true },
+      { key: 'CustomerName', label: 'Khách hàng sở hữu / CIF', value: `${owner.FullName} (${owner.CifKh})`, editable: false },
+      { key: 'AssetCode', label: 'Mã TSBĐ / Số Giấy Chứng Nhận', value: payload.AssetCode ?? '', previousValue: existing?.AssetCode ?? undefined, editable: true },
+      { key: 'AssetType', label: 'Phân loại Tài sản bảo đảm', value: assetType, previousValue: existing?.AssetType, editable: true },
+      { key: 'Address', label: 'Địa chỉ / Vị trí / Mô tả tài sản', value: address ?? '', previousValue: existing?.Address ?? undefined, editable: true },
+      { key: 'NewAddress', label: 'Địa chỉ mới', value: newAddress ?? '', previousValue: existing?.NewAddress ?? undefined, editable: true },
       ...(payload.AppraisedValue !== undefined
         ? [{ key: 'AppraisedValue', label: 'Giá trị định giá (VNĐ)', value: String(payload.AppraisedValue), previousValue: existing?.AppraisedValue !== undefined ? String(existing.AppraisedValue) : undefined, editable: true, inputType: 'number' as const }]
         : []),
-      { key: 'LtvPercent', label: 'Tỷ lệ LTV (%)', value: String(payload.LtvPercent ?? 0), previousValue: existing?.LtvPercent !== undefined ? String(existing.LtvPercent) : undefined, editable: true, inputType: 'number' },
-      ...(payload.Address !== undefined
-        ? [{ key: 'Address', label: 'Địa chỉ / Mô tả tài sản', value: String(payload.Address), previousValue: existing?.Address ?? undefined, editable: true }]
-        : []),
-      ...(payload.AppraisalDate !== undefined
-        ? [{ key: 'AppraisalDate', label: 'Ngày định giá', value: String(payload.AppraisalDate), previousValue: existing?.AppraisalDate ?? undefined, editable: true }]
-        : []),
+      { key: 'LtvPercent', label: 'Tỷ lệ LTV áp dụng (%)', value: assetType || rawLtv !== undefined ? String(ltvPercent) : '', previousValue: existing?.LtvPercent !== undefined ? String(existing.LtvPercent) : undefined, editable: true, inputType: 'number' },
+      { key: 'AppraisalDate', label: 'Ngày định giá', value: appraisalDate ?? '', previousValue: existing?.AppraisalDate ?? undefined, editable: true },
       ...(payload.AppraisalTenorMonths !== undefined
-        ? [{ key: 'AppraisalTenorMonths', label: 'Thời hạn ĐG (tháng)', value: String(payload.AppraisalTenorMonths), previousValue: existing?.AppraisalTenorMonths !== undefined && existing.AppraisalTenorMonths !== null ? String(existing.AppraisalTenorMonths) : undefined, editable: true, inputType: 'number' as const }]
-        : []),
-      ...(payload.Note !== undefined
-        ? [{ key: 'Note', label: 'Ghi chú', value: String(payload.Note), previousValue: existing?.Note ?? undefined, editable: true, inputType: 'textarea' as const }]
+        ? [{ key: 'AppraisalTenorMonths', label: 'Thời hạn định giá (Tháng)', value: String(payload.AppraisalTenorMonths), previousValue: existing?.AppraisalTenorMonths !== undefined && existing.AppraisalTenorMonths !== null ? String(existing.AppraisalTenorMonths) : undefined, editable: true, inputType: 'number' as const }]
         : []),
     ];
 
@@ -572,6 +567,12 @@ export function updateProposalFieldValue(
   const fields = proposal.fields.map((f) => (f.key === fieldKey ? { ...f, value: rawValue } : f));
   const payload = { ...proposal.payload };
 
+  if (proposal.target === 'tai-san-bao-dam' && fieldKey === 'AssetType') {
+    const ltv = defaultLtvForAssetType(rawValue);
+    return { ...proposal, fields: fields.map((field) => field.key === 'LtvPercent' ? { ...field, value: String(ltv) } : field),
+      payload: { ...payload, AssetType: rawValue, LtvPercent: ltv }, error: null };
+  }
+
   if (targetField.inputType === 'number') {
     const trimmed = rawValue.trim();
     if (!trimmed) {
@@ -612,10 +613,11 @@ export async function executeAiWriteProposal(
 
   if (proposal.target === 'tai-san-bao-dam') {
     const payload = { ...(proposal.payload as Partial<Collateral>) };
-    if (payload.AppraisalDate) {
-      const exp = appraisalExpiryDate(payload);
-      if (exp) payload.AppraisalExpiryDate = exp;
-    }
+    delete payload.Note;
+    if (!payload.AssetType) throw new Error('Chọn phân loại tài sản bảo đảm trước khi lưu.');
+    if (payload.AppraisedValue === undefined || payload.AppraisedValue <= 0) throw new Error('Nhập giá trị định giá lớn hơn 0.');
+    payload.Value = payload.AppraisedValue;
+    payload.AppraisalExpiryDate = payload.AppraisalDate ? appraisalExpiryDate(payload) : null;
     const saved = await saveCollateral(payload);
     return {
       summary:

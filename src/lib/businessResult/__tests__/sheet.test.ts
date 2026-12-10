@@ -6,6 +6,7 @@ import {
   applyDefaultHidden, hiddenMainRowCount, hiddenRowIds, moveColumn, parseKqkdInput, removeColumn, rowNumbers, setCell, visibleRows,
 } from '../sheet';
 import { buildKqkdWorkbook } from '../exportXlsx';
+import { buildKqkdPrintHtml } from '../exportPrint';
 
 function valueAt(sheet: KqkdSheet, rowId: string, colId: string): number | null {
   const row = sheet.rows.find(r => r.id === rowId)!;
@@ -106,6 +107,21 @@ describe('ẩn dòng', () => {
     const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
     expect(text(buildKqkdWorkbook(s))).not.toContain('Thu bảo lãnh');
     expect(text(buildKqkdWorkbook(s, { includeHidden: true }))).toContain('Thu bảo lãnh');
+  });
+
+  it('giữ số CASA cuối ngày cũ trong dữ liệu nhưng bỏ khỏi bảng và bản xuất', () => {
+    const sheet = defaultKqkdSheet();
+    const casa = sheet.rows.find(row => row.id === 'casa')!;
+    const archived = { ...casa, id: 'casaCuoiNgay', label: 'CASA cuối ngày' };
+    sheet.rows.splice(sheet.rows.indexOf(casa) + 1, 0, archived);
+
+    expect(visibleRows(sheet, { includeHidden: true })).not.toContain(archived);
+    expect(rowNumbers(sheet, { includeHidden: true }).get(archived.id)).toBeNull();
+    expect(sheet.rows).toContain(archived);
+    const workbook = new TextDecoder().decode(buildKqkdWorkbook(sheet, { includeHidden: true }));
+    expect(workbook).toContain('CASA bình quân');
+    expect(workbook).not.toContain('CASA cuối ngày');
+    expect(buildKqkdPrintHtml(sheet)).not.toContain('CASA cuối ngày');
   });
 
   it('dữ liệu lưu có hidden sai kiểu thì báo lỗi', () => {

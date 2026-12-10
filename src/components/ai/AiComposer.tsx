@@ -20,6 +20,7 @@ interface AiComposerProps {
    * `appendices` là phụ lục (PDF, ảnh) của thư mục văn thư đã thả vào; AI chỉ đọc tệp chính, phụ lục chỉ được lưu.
    */
   onSend: (message: string, attachments?: AiAttachment[], intent?: AttachmentIntentId, formFiles?: File[], appendices?: File[]) => void;
+  onImportReports?: (files: readonly File[]) => Promise<void>;
   /** Hiện lựa chọn "Thêm văn bản mới" (tài khoản được thêm văn bản vào Văn thư). */
   canRecord?: boolean;
   /** Hiện lựa chọn "Nhập công văn lãi suất" (admin). */
@@ -42,6 +43,7 @@ export interface AiComposerHandle {
 
 export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function AiComposer({
   onSend,
+  onImportReports,
   canRecord = false,
   canEditRates = false,
   onStop,
@@ -68,6 +70,8 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
+  const reportFilesOnly = Boolean(onImportReports && sheets.length > 0 && sheets.every((file) => /\.(csv|xlsx|xls)$/i.test(file.name))
+    && !attachments.length && !words.length && !forms.length && !attachedDoc);
 
   // Tự động chỉnh độ cao textarea
   useEffect(() => {
@@ -90,6 +94,20 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
 
   const handleSend = async () => {
     const hasText = Boolean(text.trim());
+    if (isStreaming || isReadingFiles) return;
+    if (!hasText && reportFilesOnly && onImportReports) {
+      setUploadError(null);
+      setIsReadingFiles(true);
+      try {
+        await onImportReports(sheets);
+        setSheets([]);
+      } catch (error) {
+        setUploadError(error instanceof Error ? error.message : 'Không đọc được tệp báo cáo.');
+      } finally {
+        setIsReadingFiles(false);
+      }
+      return;
+    }
     // Có tệp mà chưa gõ gì: phải chọn một việc ở dải lựa chọn, không tự gửi câu hỏi mặc định
     if (!hasText || isStreaming) return;
     // Biểu mẫu chỉ dùng được khi thêm văn bản mới; không lẳng lặng bỏ chúng khỏi câu hỏi
@@ -285,7 +303,7 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
     setFolder(null);
   };
 
-  const canSend = Boolean(text.trim()) && !isStreaming && !isReadingFiles;
+  const canSend = Boolean(text.trim() || reportFilesOnly) && !isStreaming && !isReadingFiles;
   // Phụ lục theo thứ tự tự nhiên của tên tệp
   const appendices = folder ? (planFolderBundle(folder.name, folder.readable, folder.main)?.appendices ?? []) : [];
   const pairingProblem = formPairingProblem(forms.length, attachments.length);
@@ -481,9 +499,15 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
       )}
 
       {/* Chọn việc cần làm với tệp vừa đính kèm */}
-      {(attachments.length > 0 || sheets.length > 0 || words.length > 0) && !pairingProblem && intents.length > 0 && (
+      {(attachments.length > 0 || sheets.length > 0 || words.length > 0) && !pairingProblem && (intents.length > 0 || (reportFilesOnly && !text.trim())) && (
         <div role="group" aria-label="Chọn việc cần làm với tệp" className="mb-2 max-w-3xl mx-auto flex flex-wrap items-center gap-2 text-xs">
           <span className="text-slate-500 dark:text-slate-400">Bạn muốn làm gì với tệp này?</span>
+          {reportFilesOnly && !text.trim() && (
+            <button type="button" disabled={!canSend} onClick={() => void handleSend()}
+              className="rounded-lg border border-line px-2.5 py-1 font-medium text-ink hover:bg-panel-muted disabled:opacity-40">
+              Tổng hợp báo cáo
+            </button>
+          )}
           {intents.map((i) => (
             <button
               key={i.id}

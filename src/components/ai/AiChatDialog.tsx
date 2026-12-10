@@ -14,7 +14,13 @@ import { AiRateProgramCard } from './AiRateProgramCard';
 import { useAiRateProposals } from '../../hooks/useAiRateProposals';
 import { AiCreditProposalCard } from './AiCreditProposalCard';
 import { useAiAssistant } from '../../hooks/useAiAssistant';
-import { AVAILABLE_AI_MODELS } from '../../lib/ai/geminiClient';
+import { canOpenScreen } from '../../lib/modules';
+import { AiKqkdImportCard } from './AiKqkdImportCard';
+import { AiDisbursementImportCard } from './AiDisbursementImportCard';
+import { AiLoanTrackingImportCard } from './AiLoanTrackingImportCard';
+import { useAiKqkdImport } from '../../hooks/useAiKqkdImport';
+import { useAiDisbursementImport } from '../../hooks/useAiDisbursementImport';
+import { useAiLoanTrackingImport } from '../../hooks/useAiLoanTrackingImport';
 import { useAiDocProposals } from '../../hooks/useAiDocProposals';
 import { useAiCreditProposals } from '../../hooks/useAiCreditProposals';
 import { useAiMemories } from '../../hooks/useAiMemories';
@@ -62,6 +68,23 @@ export function AiChatDialog({
   const modulesCtx = useOptionalModules();
   const allowedModules = modulesCtx ? (modulesCtx.ready ? modulesCtx.allowed : []) : undefined;
   const userId = user?.id ?? null;
+  const kqkd = useAiKqkdImport(userId, can('report.editAll'));
+  const disbursements = useAiDisbursementImport(userId);
+  const canImportKqkd = Boolean(userId && allowedModules && canOpenScreen(allowedModules, 'reports', modulesCtx?.disabledFeatures));
+  const canImportLoanTracking = canImportKqkd && can('report.editAll');
+  const loanTracking = useAiLoanTrackingImport(userId, canImportLoanTracking);
+  const [draftKey, setDraftKey] = useState(0);
+  const draftRevision = useRef(0);
+  const importReports = async (files: readonly File[]) => {
+    const { splitChatReportFiles } = await import('../../lib/reports/splitChatReportFiles');
+    const reports = await splitChatReportFiles(files);
+    if (draftRevision.current !== draftKey) return;
+    if (reports.loanTracking && !canImportLoanTracking) throw new Error('Bạn không có quyền nạp báo cáo khoản vay.');
+    if (reports.loanTracking) await loanTracking.prepare(reports.loanTracking);
+    if (draftRevision.current !== draftKey) return;
+    if (reports.kqkd.length) await kqkd.prepare(reports.kqkd);
+    if (draftRevision.current === draftKey && reports.disbursements.length) disbursements.prepare(reports.disbursements);
+  };
   const memory = useAiMemories(userId);
   const actions = useAiWriteProposals({ userId, userDisplayName: user?.email ?? null });
   // Chat riêng theo tài khoản: nhân viên khác đăng nhập trên cùng máy không thấy chat của nhau
@@ -92,6 +115,19 @@ export function AiChatDialog({
     assistant.setAttachedDoc(initialAttachedDoc);
   }
 
+  function resetChatDraft() {
+    draftRevision.current += 1;
+    setDraftKey(draftRevision.current);
+    kqkd.reset();
+    disbursements.reset();
+    loanTracking.reset();
+  }
+
+  function startNewChat() {
+    resetChatDraft();
+    assistant.createNewThread();
+  }
+
   if (!isOpen) return null;
 
   const chatContent = (
@@ -116,14 +152,6 @@ export function AiChatDialog({
             <div className="min-w-0">
               <div className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
                 <span className="truncate">Trợ lý Felix</span>
-                <select
-                  value={assistant.model}
-                  onChange={(e) => assistant.setModel(e.target.value)}
-                  className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-teal-500/10 text-teal-800 dark:text-teal-300 border border-teal-500/30 cursor-pointer focus:outline-hidden shrink-0"
-                  title="Chọn mô hình AI"
-                >
-                  {AVAILABLE_AI_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-                </select>
               </div>
               {(assistant.attachedDoc || liveFinancialProfile) && (
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[200px] sm:max-w-xs">
@@ -155,7 +183,7 @@ export function AiChatDialog({
 
           <button
             type="button"
-            onClick={() => assistant.createNewThread()}
+            onClick={startNewChat}
             className="p-1.5 text-slate-500 hover:text-teal-700 dark:hover:text-teal-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors flex items-center gap-1 text-xs shrink-0 cursor-pointer"
             title="Tạo cuộc trò chuyện mới"
           >
@@ -204,7 +232,11 @@ export function AiChatDialog({
                         ? 'bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 font-medium'
                         : 'hover:bg-slate-200/50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
                     }`}
-                    onClick={() => assistant.selectThread(t.id)}
+                    onClick={() => {
+                      if (t.id === assistant.activeThreadId) return;
+                      resetChatDraft();
+                      assistant.selectThread(t.id);
+                    }}
                   >
                     <div className="flex items-center gap-2 truncate pr-1">
                       <MessageSquare className="w-3.5 h-3.5 shrink-0 opacity-60" />
@@ -214,6 +246,7 @@ export function AiChatDialog({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
+                        if (t.id === assistant.activeThreadId) resetChatDraft();
                         assistant.deleteThread(t.id);
                       }}
                       className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 transition-opacity"
@@ -252,11 +285,14 @@ export function AiChatDialog({
             isStreaming={assistant.isStreaming}
             streamingText={assistant.streamingText}
             statusText={assistant.statusText}
-            scrollKey={[...actions.proposals, ...docs.proposals, ...credit.proposals, ...rate.proposals].map((p) => `${p.id}:${p.status}`).join('|')}
+            scrollKey={[...actions.proposals, ...docs.proposals, ...credit.proposals, ...rate.proposals].map((p) => `${p.id}:${p.status}`).join('|') + (kqkd.proposal?.periods.map((period) => period.day).join('|') ?? '') + disbursements.reports.map((report) => report.fileName).join('|')}
             onRefreshAnswer={(id) => void assistant.refreshAnswer(id)}
             onSelectPrompt={(p) => assistant.sendMessage(p)}
             onClearHistory={assistant.clearMessages}
             footer={[
+              ...(kqkd.proposal ? [<AiKqkdImportCard key="kqkd-import" state={kqkd} />] : []),
+              ...(loanTracking.draft ? [<AiLoanTrackingImportCard key="loan-tracking-import" state={loanTracking} />] : []),
+              ...disbursements.reports.map((report) => <AiDisbursementImportCard key={report.period} report={report} state={disbursements} />),
               ...actions.proposals.map((p) => (
                 <AiActionProposalCard
                   key={p.id}
@@ -310,10 +346,13 @@ export function AiChatDialog({
           )}
 
           <AiComposer
+            key={draftKey}
             ref={composerRef}
             canRecord={recordAllowed}
             canEditRates={isAdmin}
+            onImportReports={canImportKqkd ? importReports : undefined}
             onSend={(msg, atts, intent, formFiles, appendices) => {
+              if (draftRevision.current !== draftKey) return;
               // "Thêm văn bản mới": AI chỉ trích các trường để người dùng xem rồi xác nhận, không trả lời trong chat
               if (intent === 'record') {
                 if (atts) docs.propose(atts, formFiles ?? [], appendices ?? []);

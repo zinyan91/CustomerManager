@@ -1,15 +1,15 @@
 ---
 id: tro-ly-ai
 tieuDe: Trợ lý AI
-moTa: Kích hoạt khóa Gemini, bộ nhớ dài hạn, tra cứu và đề xuất thao tác dữ liệu
+moTa: Quyền dùng Antigravity, bộ nhớ dài hạn, tra cứu và đề xuất thao tác dữ liệu
 nhom: Hệ thống
-tuKhoa: [trợ lý ai, kích hoạt, đổi khóa, gemini, bộ nhớ, quyền hạn, cập nhật]
+tuKhoa: [trợ lý ai, antigravity, quyền truy cập, bộ nhớ, quyền hạn, cập nhật]
 trang: [/admin/ai]
-nguon: [src/lib/ai/geminiClient.ts, src/lib/ai/geminiJson.ts, src/lib/ai/geminiProxyClient.ts, src/lib/ai/userMemory.ts, src/lib/ai/actionProposals.ts, src/lib/api/aiConfigApi.ts, src/hooks/useAiKeyConfig.ts, src/components/views/AiConfigView.tsx]
+nguon: [src/lib/ai/geminiClient.ts, src/lib/ai/geminiJson.ts, src/lib/ai/geminiProxyClient.ts, src/lib/ai/userMemory.ts, src/lib/ai/actionProposals.ts, src/lib/api/aiConfigApi.ts, src/components/views/AiConfigView.tsx]
 ---
 # Trợ lý AI
 
-Mọi lượt chat và đọc tài liệu đi qua Supabase Edge Function `gemini-proxy` bằng phiên đăng nhập hiện tại; trình duyệt không giữ hay gửi khóa Gemini.
+Chat và đọc tài liệu đi qua Supabase Edge Function `gemini-proxy`. Function xác thực phiên đăng nhập và chuyển yêu cầu của tài khoản được cấp quyền tới Antigravity trên máy A.
 
 ## Phạm vi trả lời và quyền hạn
 - Trợ lý AI trả lời tự do cả câu hỏi chuyên môn ngân hàng lẫn các chủ đề ngoài hệ thống (công nghệ, lập trình, Excel, soạn thảo, dịch thuật, đời sống) không gò trong `tri-thuc`.
@@ -20,5 +20,5 @@ Mọi lượt chat và đọc tài liệu đi qua Supabase Edge Function `gemini
 - Tài khoản đăng nhập có thể lưu ghi chú dài hạn xuyên suốt các đoạn chat qua nút Bộ nhớ hoặc dặn AI ghi nhớ (`quanLyBoNho`).
 - Khi yêu cầu tạo/sửa dữ liệu (khách hàng, TSĐB, tiến độ hồ sơ, kiểm soát sau vay, blog), AI lập thẻ chờ duyệt (`deXuatCapNhatDuLieu`) và chỉ ghi CSDL sau khi người dùng bấm **Xác nhận lưu**.
 
-## Kích hoạt và đổi khóa (/admin/ai)
-- Chỉ Master Admin mở được mục Quản trị → Trợ lý AI; khóa được kiểm tra với Google rồi lưu vào `SystemSecrets`.
+## Quản trị Trợ lý AI
+- Master Admin xem phạm vi cấp quyền Antigravity tại Quản trị → Trợ lý AI.

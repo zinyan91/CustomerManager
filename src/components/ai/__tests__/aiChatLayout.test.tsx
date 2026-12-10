@@ -1,8 +1,20 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 
-vi.mock('../../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'user-test' }, can: () => false }) }));
+const reportMocks = vi.hoisted(() => ({ split: vi.fn(), save: vi.fn(), canEdit: vi.fn(), loanStamp: vi.fn(), saveLoan: vi.fn() }));
+vi.mock('../../../lib/reports/splitChatReportFiles', () => ({ splitChatReportFiles: reportMocks.split }));
+vi.mock('../../../context/ModulesContext', () => ({
+  useOptionalModules: () => ({ ready: true, allowed: ['tools'] }),
+}));
+vi.mock('../../../lib/api/disbursementReportApi', () => ({ saveDisbursementReportAPI: reportMocks.save }));
+vi.mock('../../../lib/api/loanTrackingApi', () => ({
+  fetchLoanTrackingUploadStamp: reportMocks.loanStamp,
+  saveLoanTrackingReport: reportMocks.saveLoan,
+}));
+vi.mock('../../../lib/api/customerNameApi', () => ({ fetchCustomerNamesByCifAPI: async () => new Map() }));
+
+vi.mock('../../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'user-test' }, can: reportMocks.canEdit }) }));
 
 vi.mock('../../../hooks/useAiAssistant', () => ({
   useAiAssistant: () => ({
@@ -18,12 +30,92 @@ import { AiMarkdownMessage } from '../AiMarkdownMessage';
 
 beforeEach(() => {
   localStorage.clear();
+  reportMocks.canEdit.mockReset().mockReturnValue(false);
+  reportMocks.loanStamp.mockReset();
+  reportMocks.saveLoan.mockReset().mockResolvedValue(undefined);
   Object.defineProperty(window, 'innerWidth', { value: 1600, configurable: true });
 });
 afterEach(cleanup);
 
 const aside = () => screen.getByRole('complementary', { name: /Trợ lý Felix/ });
 const handle = () => screen.getByRole('separator', { name: /độ rộng khung chat/ });
+
+describe('Nạp báo cáo khoản vay trong Felix', () => {
+  const row = { account: '00012', unitCode: '001', customerCode: '123', customerName: 'Khách hàng' };
+
+  function sendLoanFile() {
+    reportMocks.split.mockResolvedValue({
+      kqkd: [], disbursements: [], loanTracking: { filenames: ['khoan-vay.xlsx'], rows: [row] },
+    });
+    fireEvent.change(screen.getByLabelText('Tải văn bản, ảnh hoặc biểu mẫu lên'), {
+      target: { files: [new File(['mẫu'], 'khoan-vay.xlsx')] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tổng hợp báo cáo' }));
+  }
+
+  it('xác nhận trước khi thay báo cáo đã nạp trong ngày', async () => {
+    reportMocks.canEdit.mockImplementation(capability => capability === 'report.editAll');
+    const previousUpload = '2026-12-10T03:10:00.000Z';
+    reportMocks.loanStamp.mockResolvedValue(previousUpload);
+    render(<AiChatDialog isOpen onClose={() => {}} />);
+    sendLoanFile();
+    fireEvent.click(await screen.findByRole('button', { name: 'Nạp lại báo cáo' }));
+    expect(reportMocks.saveLoan).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Nạp lại' }));
+    await screen.findByText('Đã lưu vào báo cáo.');
+    expect(reportMocks.saveLoan).toHaveBeenCalledWith(expect.any(String), 'khoan-vay.xlsx', [row], previousUpload);
+  });
+
+  it('chặn đọc metadata và lưu khi tài khoản thiếu quyền', async () => {
+    render(<AiChatDialog isOpen onClose={() => {}} />);
+    sendLoanFile();
+    expect(await screen.findByText('Bạn không có quyền nạp báo cáo khoản vay.')).toBeTruthy();
+    expect(reportMocks.loanStamp).not.toHaveBeenCalled();
+  });
+});
+
+describe('Đoạn chat mới', () => {
+  const oldReport = { period: '2026-12-09', fileName: 'ln003.csv', rows: [] };
+
+  function attachCsv() {
+    fireEvent.change(screen.getByLabelText('Tải văn bản, ảnh hoặc biểu mẫu lên'), {
+      target: { files: [new File(['mẫu'], 'ln003.csv')] },
+    });
+  }
+
+  it('bỏ bộ chọn model, xóa tệp ở ô soạn và bản xem trước chưa lưu', async () => {
+    reportMocks.split.mockResolvedValue({ kqkd: [], disbursements: [oldReport] });
+    render(<AiChatDialog isOpen onClose={() => {}} />);
+    expect(screen.queryByTitle('Chọn mô hình AI')).toBeNull();
+    attachCsv();
+    fireEvent.click(screen.getByRole('button', { name: 'Tổng hợp báo cáo' }));
+    await screen.findByRole('region', { name: 'Xem trước Thu nợ – Giải ngân' });
+    attachCsv();
+    expect(screen.getByRole('button', { name: 'Tổng hợp báo cáo' })).toBeTruthy();
+
+    fireEvent.click(screen.getByTitle('Tạo cuộc trò chuyện mới'));
+
+    expect(screen.queryByRole('region', { name: 'Xem trước Thu nợ – Giải ngân' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tổng hợp báo cáo' })).toBeNull();
+    expect(reportMocks.save).not.toHaveBeenCalled();
+  });
+
+  it('bỏ kết quả đọc tệp trả về sau khi mở đoạn chat mới', async () => {
+    let finishParsing!: (result: { kqkd: File[]; disbursements: typeof oldReport[] }) => void;
+    const parsing = new Promise<{ kqkd: File[]; disbursements: typeof oldReport[] }>(resolve => {
+      finishParsing = resolve;
+    });
+    reportMocks.split.mockClear().mockReturnValueOnce(parsing);
+    render(<AiChatDialog isOpen onClose={() => {}} />);
+    attachCsv();
+    fireEvent.click(screen.getByRole('button', { name: 'Tổng hợp báo cáo' }));
+    await waitFor(() => expect(reportMocks.split).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByTitle('Tạo cuộc trò chuyện mới'));
+    await act(async () => finishParsing({ kqkd: [], disbursements: [oldReport] }));
+
+    expect(screen.queryByRole('region', { name: 'Xem trước Thu nợ – Giải ngân' })).toBeNull();
+  });
+});
 
 describe('Khung chat AI - đổi độ rộng', () => {
   it('mở với độ rộng mặc định và có thanh kéo ở mép', () => {

@@ -9,7 +9,6 @@ import { Button } from '../ui/Button';
 import { Input, Select, controlClass } from '../ui/Field';
 import { BusinessResultTable } from './BusinessResultTable';
 import { BusinessResultEditorsPanel } from './BusinessResultEditorsPanel';
-import { BusinessResultImport } from './BusinessResultImport';
 import { BusinessResultVisibilityPicker } from './BusinessResultVisibilityPicker';
 import { useBusinessResultColumnVisibility } from '../../hooks/useBusinessResultColumnVisibility';
 
@@ -32,7 +31,6 @@ export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }:
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState<Adding>(null);
   const [showEditors, setShowEditors] = useState(false);
-  const [showImport, setShowImport] = useState(false);
   const [label, setLabel] = useState('');
   const [dateIso, setDateIso] = useState('');
   const [minuend, setMinuend] = useState('');
@@ -140,12 +138,6 @@ export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }:
               Sửa bảng
             </Button>
           )}
-          {ctrl.canEdit && (
-            <Button size="sm" variant="secondary" disabled={ctrl.saving || ctrl.loading} aria-expanded={showImport}
-              onClick={() => setShowImport(value => !value)}>
-              Nhập CSV/Excel
-            </Button>
-          )}
           {ctrl.canEdit && !isEditing && ctrl.neverSaved && (
             <Button size="sm" loading={ctrl.saving} onClick={() => void handleSave()} leftIcon={<Save className="w-3.5 h-3.5" />}>
               Lưu
@@ -173,14 +165,6 @@ export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }:
       </div>
 
       {showEditors && ctrl.isAdmin && <BusinessResultEditorsPanel editors={ctrl.editors} />}
-      {showImport && ctrl.canEdit && (
-        <BusinessResultImport sheet={sheet} onClose={() => setShowImport(false)} onApply={(transform, deposits) => {
-          ctrl.edit(transform, deposits);
-          setEditing(true);
-          setAdding(null);
-          setShowImport(false);
-        }} />
-      )}
 
       {ctrl.actionError && (
         <div role="alert" className="px-4 py-3 text-neg flex flex-wrap items-center gap-3">

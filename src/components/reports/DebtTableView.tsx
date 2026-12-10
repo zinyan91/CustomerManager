@@ -2,6 +2,7 @@ import type { KeyboardEvent } from 'react';
 import type { DebtCellTone, DebtColKind, DebtTable } from '../../lib/debtReport/tables';
 import { debtCellTone, formatDebtCell, totalLabelSpan } from '../../lib/debtReport/tables';
 import { fmtNumber } from '../../lib/utils';
+import { ReportTableViewport } from './ReportTableViewport';
 
 interface Props {
   table: DebtTable;
@@ -49,7 +50,7 @@ export function DebtTableView({ table, label, emptyText, onRowClick, rowLabel }:
   const span = totalLabelSpan(table);
   const stickyCol = table.columns.findIndex(c => c.kind === 'text');
   return (
-    <div className="report-table-scroll bg-panel">
+    <ReportTableViewport label={label}>
       <table aria-label={label} className="table-fintech w-full text-xs">
         <thead>
           <tr>
@@ -137,6 +138,6 @@ export function DebtTableView({ table, label, emptyText, onRowClick, rowLabel }:
           </tr>
         </tbody>
       </table>
-    </div>
+    </ReportTableViewport>
   );
 }

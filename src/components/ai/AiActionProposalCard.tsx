@@ -1,5 +1,6 @@
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import type { AiWriteProposal } from '../../types/ai';
+import { CollateralAssetTypeOptions } from '../collateral/CollateralAssetTypeOptions';
 
 interface AiActionProposalCardProps {
   proposal: AiWriteProposal;
@@ -73,7 +74,16 @@ export function AiActionProposalCard({
                   </div>
                 )}
                 {isEditable && field.editable ? (
-                  field.inputType === 'textarea' ? (
+                  proposal.target === 'tai-san-bao-dam' && field.key === 'AssetType' ? (
+                    <select
+                      id={`prop_${proposal.id}_${field.key}`}
+                      value={field.value}
+                      onChange={(e) => onEditField(proposal.id, field.key, e.target.value)}
+                      className="w-full px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs focus:outline-hidden focus:border-teal-600"
+                    >
+                      <CollateralAssetTypeOptions currentValue={field.value} />
+                    </select>
+                  ) : field.inputType === 'textarea' ? (
                     <textarea
                       id={`prop_${proposal.id}_${field.key}`}
                       rows={2}

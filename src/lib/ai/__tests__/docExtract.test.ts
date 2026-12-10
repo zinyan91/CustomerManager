@@ -121,9 +121,9 @@ describe('extractOfficialDocFields', () => {
 
   it('chưa có khóa Gemini phía máy chủ (428) thì báo rõ và không thử model dự phòng', async () => {
     const fetchFn = vi.fn(async () =>
-      new Response(JSON.stringify({ error: { code: 'GEMINI_NOT_CONFIGURED', message: 'Chưa kích hoạt' } }), { status: 428 }),
+      new Response(JSON.stringify({ error: { code: 'AI_NOT_CONFIGURED', message: 'Chưa kích hoạt' } }), { status: 428 }),
     ) as unknown as typeof fetch;
-    await expect(extractOfficialDocFields(att, 'm1', fetchFn)).rejects.toThrow(/Chưa kích hoạt khóa Gemini/);
+    await expect(extractOfficialDocFields(att, 'm1', fetchFn)).rejects.toThrow(/Chưa cấu hình kết nối Antigravity/);
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 });

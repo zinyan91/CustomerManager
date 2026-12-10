@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import * as XLSX from 'xlsx';
 import { useLoanTrackingReport } from '../useLoanTrackingReport';
 import { useLeaderReports } from '../useLeaderReports';
 import { useDepartmentAlerts } from '../useDepartmentAlerts';
+import { useAiLoanTrackingImport } from '../useAiLoanTrackingImport';
+import { splitChatReportFiles } from '../../lib/reports/splitChatReportFiles';
+import { loanTrackingUploadDate } from '../../lib/loanTracking/uploadDate';
+import { LoanTrackingWorkspace } from '../../components/reports/LoanTrackingWorkspace';
 
 const mocks = vi.hoisted(() => ({
   fetchCustomerNamesByCifAPI: vi.fn(),
@@ -12,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   fetchLoanTrackingRows: vi.fn(),
   fetchLoanTrackingRowsWithKunn: vi.fn(),
   saveLoanTrackingReport: vi.fn(),
+  fetchLoanTrackingUploadStamp: vi.fn(),
   fetchDebtReportsAPI: vi.fn(),
   fetchDisbursementReportsAPI: vi.fn(),
   fetchLoanOfficersAPI: vi.fn(),
@@ -26,6 +32,7 @@ vi.mock('../../lib/api/loanTrackingApi', () => ({
   fetchLoanTrackingRows: mocks.fetchLoanTrackingRows,
   fetchLoanTrackingRowsWithKunn: mocks.fetchLoanTrackingRowsWithKunn,
   saveLoanTrackingReport: mocks.saveLoanTrackingReport,
+  fetchLoanTrackingUploadStamp: mocks.fetchLoanTrackingUploadStamp,
 }));
 vi.mock('../../lib/api/debtReportApi', () => ({
   fetchDebtReportsAPI: mocks.fetchDebtReportsAPI,
@@ -45,10 +52,14 @@ vi.mock('../../context/AuthContext', () => ({
 vi.mock('../../context/ModulesContext', () => ({
   useOptionalModules: () => ({ disabledFeatures: [] }),
 }));
+vi.mock('../useReportOfficers', () => ({
+  useReportOfficers: () => ({ codes: new Map([['3151561', 'CB1']]), names: { CB1: 'Cán bộ 1' }, loading: false, error: '' }),
+}));
 
 beforeEach(() => {
   mocks.fetchCustomerNamesByCifAPI.mockReset().mockResolvedValue(new Map([['3151561', 'Nguyễn Thị Tuyết Vân']]));
-  mocks.fetchLoanTrackingPeriods.mockReset().mockResolvedValue([{ period: '2026-12-09', rowCount: 2 }]);
+  mocks.fetchLoanTrackingPeriods.mockReset().mockResolvedValue([{ period: '2026-12-09', rowCount: 2, uploadedAt: '2026-12-09T17:05:00Z' }]);
+  mocks.fetchLoanTrackingUploadStamp.mockReset().mockResolvedValue(null);
   mocks.fetchLoanTrackingRows.mockReset().mockResolvedValue([
     {
       unitCode: '001', account: '10001', customerCode: '003151561', customerName: 'NGUYEN THI TUYET VAN',
@@ -86,10 +97,21 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Ánh xạ tên KH có dấu theo CIF trên các hook báo cáo & tổng quan', () => {
-  it('useLoanTrackingReport: đổi tên theo CIF khi tải kỳ đã lưu và trước khi lưu file nạp mới', async () => {
-    const { result } = renderHook(() => useLoanTrackingReport());
-    await waitFor(() => expect(result.current.rows).toHaveLength(2));
-    expect(result.current.rows.map(r => r.customerName)).toEqual(['Nguyễn Thị Tuyết Vân', 'KHACH KHONG CO']);
+  it('hiện ngày nạp và bảng khoản vay có số quy đổi, tên cán bộ', async () => {
+    render(<MemoryRouter><LoanTrackingWorkspace /></MemoryRouter>);
+    const table = within(await screen.findByRole('table'));
+    expect(within(screen.getByRole('combobox', { name: 'Kỳ đã nạp' })).getByRole('option', { name: '10/12/2026' })).toBeTruthy();
+    expect(table.getByRole('columnheader', { name: 'Dư nợ quy đổi' })).toBeTruthy();
+    expect(table.getByText('Cán bộ 1')).toBeTruthy();
+    expect(table.queryByText('CB1')).toBeNull();
+    expect(table.queryByRole('columnheader', { name: 'Dư nợ TCBS' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Nạp file Excel' })).toBeNull();
+  });
+
+  it('lưu báo cáo từ Felix theo ngày nạp, chuẩn hóa tên theo CIF và tải lại kỳ vừa lưu', async () => {
+    const { result } = renderHook(() => ({ report: useLoanTrackingReport(), assistant: useAiLoanTrackingImport('admin-1', true) }));
+    await waitFor(() => expect(result.current.report.rows).toHaveLength(2));
+    expect(result.current.report.rows.map(r => r.customerName)).toEqual(['Nguyễn Thị Tuyết Vân', 'KHACH KHONG CO']);
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
@@ -98,17 +120,19 @@ describe('Ánh xạ tên KH có dấu theo CIF trên các hook báo cáo & tổn
     ]), 'Sheet1');
     const file = new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer], 'kv.xlsx');
 
-    act(() => {
-      result.current.setImportDate('2026-12-08');
-      result.current.setFile(file);
-    });
-    await act(async () => {
-      await result.current.importReport(false);
-    });
+    const { loanTracking } = await splitChatReportFiles([file]);
+    const today = loanTrackingUploadDate();
+    await act(() => result.current.assistant.prepare(loanTracking!));
+    expect(result.current.assistant.draft?.period).toBe(today);
+    mocks.fetchLoanTrackingPeriods.mockResolvedValue([{ period: today, rowCount: 1, uploadedAt: new Date().toISOString() }]);
+    await act(() => result.current.assistant.save());
 
     expect(mocks.saveLoanTrackingReport).toHaveBeenCalledTimes(1);
     const savedRows = mocks.saveLoanTrackingReport.mock.calls[0][2] as { customerName: string }[];
     expect(savedRows[0].customerName).toBe('Nguyễn Thị Tuyết Vân');
+    expect(mocks.saveLoanTrackingReport).toHaveBeenCalledWith(today, 'kv.xlsx', expect.any(Array), null);
+    await waitFor(() => expect(mocks.fetchLoanTrackingPeriods).toHaveBeenCalledTimes(2));
+    expect(result.current.report.selectedPeriod).toBe(today);
   });
 
   it('useLeaderReports: đổi tên có dấu theo CIF trong dữ liệu thu nợ giải ngân trên Tổng quan', async () => {

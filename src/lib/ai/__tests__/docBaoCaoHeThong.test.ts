@@ -204,8 +204,8 @@ describe('dinhDangThuNoGiaiNganChoAi', () => {
   it('tổng theo kỳ, theo cán bộ, liệt kê giải ngân, tất toán, thu nợ một phần', () => {
     const s = dinhDangThuNoGiaiNganChoAi(disbursementReports(), '', OFFICERS);
     expect(s).toContain('| T11/2026 | 3 | 1.200 | 150 (1) | 300 | 1.050 | 1 |');
-    expect(s).toContain('| 005331002 | NGUYỄN CHÍ CƯỜNG | 2 | 150 | 100 | 1.050 | 50 |');
-    expect(s).toContain('| TDCN | NGUYỄN CHÍ CƯỜNG |');
+    expect(s).toContain('| NGUYỄN CHÍ CƯỜNG | 2 | 150 | 100 | 1.050 | 50 |');
+    expect(s).toContain('| 11/05/2027 | NGUYỄN CHÍ CƯỜNG |');
     expect(s).toContain('#### Giải ngân T11/2026 (1 khoản)');
     expect(s).toContain('#### Tất toán T11/2026 (1 khoản)');
     expect(s).toContain('#### Thu nợ một phần T11/2026 (1 khoản)');
@@ -232,7 +232,7 @@ describe('dinhDangThuNoGiaiNganChoAi', () => {
     })[TEN_CONG_CU_BAO_CAO];
     const res = (await tool({ phanMuc: 'thu-no-giai-ngan' })) as { noiDung: string };
     // Không đọc được danh mục cán bộ thì vẫn có báo cáo, cột cán bộ hiện mã.
-    expect(res.noiDung).toContain('| TDCN | 005331002 |');
+    expect(res.noiDung).toContain('| 11/05/2027 | 005331002 |');
     expect(fetchKqkd).not.toHaveBeenCalled();
     expect(fetchDebtReports).not.toHaveBeenCalled();
     expect(res.noiDung).toContain('### Thu nợ giải ngân');

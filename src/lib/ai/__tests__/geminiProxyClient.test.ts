@@ -57,8 +57,8 @@ describe('geminiProxyClient', () => {
   });
 
   it('tách được code và message từ các dạng payload lỗi proxy', () => {
-    expect(parseProxyErrorPayload('{"error":{"code":"GEMINI_NOT_CONFIGURED","message":"Chưa kích hoạt"}}')).toEqual({
-      code: 'GEMINI_NOT_CONFIGURED',
+    expect(parseProxyErrorPayload('{"error":{"code":"AI_NOT_CONFIGURED","message":"Chưa kích hoạt"}}')).toEqual({
+      code: 'AI_NOT_CONFIGURED',
       message: 'Chưa kích hoạt',
     });
     expect(parseProxyErrorPayload('{"code":"NOT_FOUND","message":"Function not found"}')).toEqual({

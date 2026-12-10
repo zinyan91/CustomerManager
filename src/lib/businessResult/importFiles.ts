@@ -1,3 +1,4 @@
+import { readReportWorkbook } from '../reports/readReportWorkbook';
 import * as XLSX from 'xlsx';
 import { normalizeHeader, toIsoDate } from '../debtReport/parseWorkbook';
 import { normalizeCif } from '../loanTracking/management';
@@ -6,7 +7,7 @@ import { isDebitReportCard, readCardReportRow, type CardReportRow } from '../car
 type Event = { id: string; day: string };
 export type KqkdImportFile =
   | { kind: 'debt'; total: number }
-  | { kind: 'deposit'; term: number; casa: number; day: string; customerCifs?: string[] }
+  | { kind: 'deposit'; total: number; casaAverage: number; day: string; customerCifs?: string[] }
   | { kind: 'customers'; events: Event[] }
   | { kind: 'cards'; count: number; unknownPlans: string[]; rows: CardReportRow[]; closedCardIds: string[]; closedCount: number };
 
@@ -42,24 +43,6 @@ function readDay(value: unknown) {
   return result;
 }
 
-function csvText(buffer: Uint8Array): string {
-  if (buffer[0] === 0xff && buffer[1] === 0xfe) return new TextDecoder('utf-16le').decode(buffer);
-  if (buffer[0] === 0xfe && buffer[1] === 0xff) return new TextDecoder('utf-16be').decode(buffer);
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
-  } catch {
-    return new TextDecoder('windows-1258').decode(buffer);
-  }
-}
-
-function typedBook(buffer: Uint8Array, name: string) {
-  if (!/\.csv$/i.test(name)) return XLSX.read(buffer, { type: 'array' });
-  const csv = csvText(buffer);
-  const first = csv.split(/\r?\n/, 1)[0];
-  const FS = first.includes('\t') ? '\t' : first.includes(';') ? ';' : ',';
-  return XLSX.read(csv, { type: 'string', raw: true, FS });
-}
-
 function getKind(headers: string[]) {
   if (headers.includes('PRODUC PLAN') && headers.includes('APPROVED DATE')) return 'cards';
   if (headers.includes('OPENDDATE') && headers.some(h => /^MA KHACH HANG$|^MA KH$|^CIF$/.test(h))) return 'customers';
@@ -69,7 +52,7 @@ function getKind(headers: string[]) {
 }
 
 export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFile {
-  const book = typedBook(buffer, name);
+  const book = readReportWorkbook(buffer, name);
   const recognized = book.SheetNames.flatMap(sheet => {
     const rows = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[sheet], { header: 1, raw: true, defval: '', blankrows: true });
     const index = rows.slice(0, 15).findIndex(row => getKind(row.map(normalizeHeader)));
@@ -80,8 +63,7 @@ export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFil
   const kind = getKind(headers)!;
   const get = (row: unknown[], ...keys: string[]) => row[headers.findIndex(header => keys.includes(header))];
   let total = 0;
-  let term = 0;
-  let casa = 0;
+  let casaAverage = 0;
   const days = new Set<string>();
   const events: Event[] = [];
   const cardIds = new Set<string>();
@@ -108,8 +90,8 @@ export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFil
             const cif = normalizeCif(text(get(row, 'MA KHACH HANG', 'MA KH', 'CIF')));
             if (/^[1-9]\d*$/.test(cif)) depositCifs.add(cif);
           }
-          if (termProducts.has(product)) term += balance;
-          else casa += balance;
+          total += balance;
+          if (!termProducts.has(product)) casaAverage += balance;
           break;
         }
         case 'customers': {
@@ -148,7 +130,7 @@ export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFil
     case 'debt': return { kind, total };
     case 'deposit': {
       if (days.size !== 1) throw new Error(`${name}: cần đúng một ngày báo cáo huy động.`);
-      return { kind, term, casa, day: [...days][0],
+      return { kind, total, casaAverage, day: [...days][0],
         ...(hasDepositCifColumn ? { customerCifs: [...depositCifs].sort() } : {}) };
     }
     case 'customers': return { kind, events };

@@ -50,10 +50,11 @@ export function DashboardDisbursementConsole({ data, officers, namesOnly = false
   const pick = (f: DisbursementFilter) => () => setFilter(f);
   return (
     <>
-      <div role="group" aria-label="Số liệu thu nợ giải ngân" className="grid gap-3 p-4 grid-cols-2 lg:grid-cols-4">
+      <div role="group" aria-label="Số liệu thu nợ giải ngân" className="grid grid-cols-2 gap-3 p-4 md:grid-cols-3 xl:grid-cols-5">
         <KpiCard hue="debt" label="Dư nợ đầu kỳ" value={money(totals.openingBalance)} onClick={pick('all')} />
-        <KpiCard hue="pos" label="Giải ngân" value={money(totals.disbursed)} subtext={`${totals.disbursedLoans} khoản`} onClick={pick('disbursed')} className={filter === 'disbursed' ? 'outline outline-2 outline-offset-2 outline-accent' : ''} />
-        <KpiCard hue="warn" label="Thu nợ" value={money(totals.collected)} subtext={`${totals.settledLoans} khoản tất toán`} onClick={pick('collected')} className={filter === 'collected' ? 'outline outline-2 outline-offset-2 outline-accent' : ''} />
+        <KpiCard hue="pos" label="Giải ngân" value={money(totals.disbursed)} onClick={pick('disbursed')} className={filter === 'disbursed' ? 'outline outline-2 outline-offset-2 outline-accent' : ''} />
+        <KpiCard hue="warn" label="Thu nợ" value={money(totals.collected)} onClick={pick('collected')} className={filter === 'collected' ? 'outline outline-2 outline-offset-2 outline-accent' : ''} />
+        <KpiCard hue="accent" label="Tất toán" value={`${fmtNumber(totals.settledLoans, '0')} khoản`} onClick={pick('settled')} className={filter === 'settled' ? 'outline outline-2 outline-offset-2 outline-accent' : ''} />
         <KpiCard hue="accent" label="Dư nợ cuối kỳ" value={money(totals.closingBalance)} subtext={`${totals.customers} KH`} onClick={pick('all')} />
       </div>
       <ReportFilterBar

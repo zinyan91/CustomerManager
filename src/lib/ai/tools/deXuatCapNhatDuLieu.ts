@@ -5,6 +5,7 @@ import {
   type WriteProposalDeps,
 } from '../actionProposals';
 import type { ToolTable } from '../toolLoop';
+import { collateralAssetTypeValues } from '../../collateralAssetOptions';
 
 export const TEN_CONG_CU_CAP_NHAT = 'deXuatCapNhatDuLieu';
 
@@ -34,14 +35,14 @@ export const KHAI_BAO_CONG_CU_CAP_NHAT = {
       xepHangTinDung: { type: 'STRING', description: 'Xếp hạng tín dụng.' },
       trangThaiCic: { type: 'STRING', description: 'Trạng thái CIC.' },
       collateralId: { type: 'NUMBER', description: 'ID tài sản bảo đảm nếu sửa bản ghi cũ.' },
-      maTaiSan: { type: 'STRING', description: 'Mã chứng thư / mã tài sản bảo đảm.' },
-      loaiTaiSan: { type: 'STRING', description: 'Loại tài sản (Bất động sản đất ở, Phương tiện vận tải, Tiền gửi / STK...).' },
+      maTaiSan: { type: 'STRING', description: 'Mã TSBĐ hoặc số giấy chứng nhận.' },
+      loaiTaiSan: { type: 'STRING', enum: collateralAssetTypeValues, description: 'Phân loại theo danh mục tab TSBĐ. Bỏ trống nếu tài liệu chưa xác định phân loại. Mô tả đất ở hoặc nhà ở chưa đủ để xác định Loại 1–4.' },
       giaTriDinhGia: { type: 'NUMBER', description: 'Giá trị định giá tài sản (VNĐ).' },
       tyLeLtv: { type: 'NUMBER', description: 'Tỷ lệ LTV (%).' },
       diaChiTaiSan: { type: 'STRING', description: 'Địa chỉ hoặc mô tả tài sản bảo đảm.' },
+      diaChiMoi: { type: 'STRING', description: 'Địa chỉ mới của tài sản nếu tài liệu ghi rõ.' },
       ngayDinhGia: { type: 'STRING', description: 'Ngày định giá (YYYY-MM-DD).' },
       kyHanDinhGiaThang: { type: 'NUMBER', description: 'Thời hạn hiệu lực định giá (số tháng).' },
-      ghiChu: { type: 'STRING', description: 'Ghi chú tài sản.' },
       entryId: { type: 'STRING', description: 'ID dòng tiến độ hồ sơ nếu cập nhật dòng cũ.' },
       thang: { type: 'STRING', description: 'Tháng báo cáo tiến độ (YYYY-MM).' },
       loaiKhachHang: { type: 'STRING', description: '"new" hoặc "existing" (cho tiến độ hồ sơ).' },

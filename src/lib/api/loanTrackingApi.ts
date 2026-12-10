@@ -9,10 +9,12 @@ export async function fetchLoanTrackingPeriods(): Promise<LoanTrackingPeriod[]> 
   const periods: LoanTrackingPeriod[] = [];
   const pageSize = 500;
   for (let start = 0; ; start += pageSize) {
-    const { data, error } = await table().select('Period, RowCount')
+    const { data, error } = await table().select('Period, RowCount, UploadedAt')
       .order('Period', { ascending: false }).range(start, start + pageSize - 1);
     if (error) throw new Error(error.message);
-    periods.push(...data.map(row => ({ period: row.Period as string, rowCount: row.RowCount as number })));
+    periods.push(...data.map(row => ({
+      period: row.Period as string, rowCount: row.RowCount as number, uploadedAt: row.UploadedAt as string,
+    })));
     if (data.length < pageSize) return periods;
   }
 }
@@ -51,12 +53,18 @@ export async function fetchLoanTrackingRowsWithKunn(period: string): Promise<Loa
   });
 }
 
-export async function saveLoanTrackingReport(period: string, fileName: string, rows: LoanTrackingRow[], replace: boolean) {
-  const values = { FileName: fileName, Rows: rows };
-  const { data, error } = replace
-    ? await table().update(values).eq('Period', period).select('Period').maybeSingle()
-    : await table().insert({ Period: period, ...values }).select('Period').single();
-  if (error?.code === '23505') throw new Error('Ngày chốt đã có báo cáo. Làm mới danh sách trước khi nạp lại.');
+export async function fetchLoanTrackingUploadStamp(period: string): Promise<string | null> {
+  const { data, error } = await table().select('UploadedAt').eq('Period', period).maybeSingle();
   if (error) throw new Error(error.message);
-  if (!data) throw new Error('Không tìm thấy kỳ báo cáo để cập nhật.');
+  return data?.UploadedAt ?? null;
+}
+
+export async function saveLoanTrackingReport(period: string, fileName: string, rows: LoanTrackingRow[], previousUpload: string | null) {
+  const values = { FileName: fileName, Rows: rows };
+  const { data, error } = previousUpload
+    ? await table().update(values).eq('Period', period).eq('UploadedAt', previousUpload).select('Period').maybeSingle()
+    : await table().insert({ Period: period, ...values }).select('Period').single();
+  if (error?.code === '23505') throw new Error('Ngày nạp đã có báo cáo. Hãy gửi lại tệp để xem bản mới nhất trước khi thay thế.');
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error('Báo cáo đã thay đổi. Hãy gửi lại tệp trước khi thay thế.');
 }

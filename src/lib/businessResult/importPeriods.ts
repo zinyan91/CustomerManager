@@ -4,8 +4,8 @@ import { addValueColumn, periodColumns, setCell } from './sheet';
 
 export const IMPORT_METRICS = {
   duNo: 'Dư nợ',
-  huyDong: 'Huy động FIXDEP/FIXDEPJ',
-  casaCuoiNgay: 'CASA cuối ngày',
+  huyDong: 'Huy động',
+  casa: 'CASA bình quân',
   soKh: 'Số lượng KH',
   the: 'Thẻ tín dụng',
 };
@@ -45,8 +45,8 @@ export function previewKqkdImport(sheet: KqkdSheet, day: string, files: KqkdImpo
         break;
       case 'deposit':
         if (file.day !== day) throw new Error(`Ngày báo cáo huy động là ${importDateLabel(file.day)}.`);
-        values.huyDong = million(file.term);
-        values.casaCuoiNgay = million(file.casa);
+        values.huyDong = million(file.total);
+        values.casa = million(file.casaAverage);
         break;
       case 'customers':
         accumulateCustomers(file.events);
@@ -59,7 +59,7 @@ export function previewKqkdImport(sheet: KqkdSheet, day: string, files: KqkdImpo
   }
 
   for (const metric of Object.keys(values) as Metric[]) {
-    if (metric !== 'casaCuoiNgay' && !sheet.rows.some(row => row.id === metric)) {
+    if (!sheet.rows.some(row => row.id === metric)) {
       throw new Error(`Bảng thiếu dòng ${IMPORT_METRICS[metric]}.`);
     }
   }
@@ -78,14 +78,6 @@ export function applyKqkdImport(sheet: KqkdSheet, day: string, values: Values): 
     const columns = next.columns.filter(column => column.id !== id);
     columns.splice(columns.findIndex(column => column.id === nextPeriod.id), 0, next.columns.find(column => column.id === id)!);
     next = { ...next, columns };
-  }
-  if (values.casaCuoiNgay !== undefined && !next.rows.some(row => row.id === 'casaCuoiNgay')) {
-    const rows = [...next.rows];
-    const index = rows.findIndex(row => row.id === 'casa');
-    rows.splice(index < 0 ? rows.length : index + 1, 0, {
-      id: 'casaCuoiNgay', label: IMPORT_METRICS.casaCuoiNgay, unit: 'Triệu đồng', sub: false, cumulative: false, values: {},
-    });
-    next = { ...next, rows };
   }
   for (const [key, value] of Object.entries(values)) next = setCell(next, key, id, value);
   return next;

@@ -19,7 +19,7 @@ class FatalProxyError extends Error {}
 
 /**
  * Gửi một tệp (PDF hoặc ảnh) kèm câu lệnh cho Gemini qua Edge Function proxy và lấy về chuỗi JSON thô.
- * Thử lần lượt các mô hình dự phòng; dừng ngay và ném lỗi tiếng Việt khi chưa kích hoạt khóa hoặc lỗi phiên đăng nhập.
+ * Thử lần lượt các mô hình dự phòng; dừng ngay và ném lỗi tiếng Việt khi thiếu cấu hình kết nối hoặc lỗi phiên đăng nhập.
  */
 export async function generateJsonFromAttachment({
   attachment,
@@ -68,15 +68,15 @@ export async function generateJsonFromAttachment({
       if (!res.ok) {
         const rawText = await res.text().catch(() => '');
         const { code: errorCode, message: detail } = parseProxyErrorPayload(rawText);
-        if (res.status === 428 || errorCode === 'GEMINI_NOT_CONFIGURED') {
+        if (res.status === 428 || errorCode === 'AI_NOT_CONFIGURED') {
           throw new FatalProxyError(
-            'Chưa kích hoạt khóa Gemini nên AI không đọc được tệp. Master Admin vào Quản trị → Trợ lý AI để nhập khóa.',
+            'Chưa cấu hình kết nối Antigravity trên máy A.',
           );
         }
         if (res.status === 401 && errorCode === 'AUTH_REQUIRED') {
           throw new FatalProxyError(detail || 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Hãy đăng nhập lại.');
         }
-        if (res.status === 404 && res.headers.get('X-Gemini-Upstream') !== '1' && errorCode === 'NOT_FOUND') {
+        if (res.status === 404 && errorCode === 'NOT_FOUND') {
           throw new FatalProxyError('Chưa triển khai Edge Function "gemini-proxy" trên Supabase.');
         }
         if (res.status === 503) {

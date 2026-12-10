@@ -1,3 +1,4 @@
+import { disbursementPeriodLabel } from '../disbursementReport/periodLabel';
 import type { DisbursementRow } from '../../types/disbursementReport';
 import type { DebtGroupShares } from '../debtReport/groupShares';
 import { periodLabel } from '../debtReport/transitions';
@@ -79,7 +80,7 @@ export function portfolioFromReports(
   return {
     loanMethodStats: disbursement ? loanMethodStatsFromReport(disbursement.rows) : [],
     debtGroupStats: debt ? debtGroupStatsFromShares(debt.shares) : [],
-    methodNote: disbursement ? `Thu nợ giải ngân ${periodLabel(disbursement.period)}` : 'Thu nợ giải ngân',
+    methodNote: disbursement ? `Thu nợ giải ngân ${disbursementPeriodLabel(disbursement.period)}` : 'Thu nợ giải ngân',
     groupNote: debt ? `Báo cáo nợ ${periodLabel(debt.period)}` : 'Báo cáo nợ',
     groupCountUnit: 'KH',
   };

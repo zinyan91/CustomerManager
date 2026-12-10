@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchLoanTrackingPeriods, fetchLoanTrackingRowsWithKunn, saveLoanTrackingReport } from '../lib/api/loanTrackingApi';
+import { fetchCustomerNamesByCifAPI } from '../lib/api/customerNameApi';
+import { applyCustomerNames } from '../lib/customerNames';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
 import { todayIso } from '../lib/utils';
 import type { LoanTrackingPeriod, LoanTrackingRow } from '../types/loanTracking';
@@ -16,6 +18,7 @@ export function useLoanTrackingReport() {
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState('');
   const [message, setMessage] = useState('');
+  const [customerNames, setCustomerNames] = useState<Map<string, string>>(() => new Map());
   const [refresh, setRefresh] = useState(0);
   const reload = useCallback(() => setRefresh(value => value + 1), []);
 
@@ -23,8 +26,12 @@ export function useLoanTrackingReport() {
     let active = true;
     setLoading(true);
     setLoadError('');
-    void fetchLoanTrackingPeriods().then(result => {
+    void Promise.all([
+      fetchLoanTrackingPeriods(),
+      fetchCustomerNamesByCifAPI().catch(() => new Map<string, string>()),
+    ]).then(([result, names]) => {
       if (!active) return;
+      setCustomerNames(names);
       setPeriods(result);
       selectPeriod(current => result.some(row => row.period === current) ? current : result[0]?.period ?? '');
     }).catch(error => {
@@ -60,8 +67,12 @@ export function useLoanTrackingReport() {
     setImporting(true);
     try {
       if (file.size > 10 * 1024 * 1024) throw new Error('File vượt quá 10 MB.');
-      const { parseLoanTrackingWorkbook } = await import('../lib/loanTracking/parseWorkbook');
-      const parsed = parseLoanTrackingWorkbook(await file.arrayBuffer());
+      const [{ parseLoanTrackingWorkbook }, names] = await Promise.all([
+        import('../lib/loanTracking/parseWorkbook'),
+        fetchCustomerNamesByCifAPI().catch(() => customerNames),
+      ]);
+      if (names.size > 0) setCustomerNames(names);
+      const parsed = applyCustomerNames(parseLoanTrackingWorkbook(await file.arrayBuffer()), names);
       await saveLoanTrackingReport(importDate, file.name, parsed, replace);
       setMessage(`Đã lưu ${parsed.length.toLocaleString('vi-VN')} khoản vay.`);
       setFile(null);
@@ -74,8 +85,13 @@ export function useLoanTrackingReport() {
     }
   };
 
+  const rows = useMemo(
+    () => (loaded?.period === selectedPeriod ? applyCustomerNames(loaded.rows, customerNames) : []),
+    [loaded, selectedPeriod, customerNames],
+  );
+
   return {
-    periods, selectedPeriod, selectPeriod, rows: loaded?.period === selectedPeriod ? loaded.rows : [], loading, loadError, rowError, reload,
+    periods, selectedPeriod, selectPeriod, rows, loading, loadError, rowError, reload,
     importDate, setImportDate, file, setFile, importing, importError, message, importReport,
   };
 }

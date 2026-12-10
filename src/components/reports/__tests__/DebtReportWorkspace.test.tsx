@@ -11,14 +11,23 @@ const api = vi.hoisted(() => ({
   fetchDebtReportsAPI: vi.fn(),
   saveDebtReportAPI: vi.fn(),
   deleteDebtReportAPI: vi.fn(),
+  fetchCustomerNamesByCifAPI: vi.fn(),
 }));
-vi.mock('../../../lib/api/debtReportApi', () => api);
+vi.mock('../../../lib/api/debtReportApi', () => ({
+  fetchDebtReportsAPI: api.fetchDebtReportsAPI,
+  saveDebtReportAPI: api.saveDebtReportAPI,
+  deleteDebtReportAPI: api.deleteDebtReportAPI,
+}));
+vi.mock('../../../lib/api/customerNameApi', () => ({
+  fetchCustomerNamesByCifAPI: api.fetchCustomerNamesByCifAPI,
+}));
 vi.mock('../../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u-me' }, isAdmin: false }) }));
 
 beforeEach(() => {
   api.fetchDebtReportsAPI.mockReset().mockResolvedValue([]);
   api.saveDebtReportAPI.mockReset().mockImplementation(async (r: DebtReport) => ({ ...r, uploadedAt: '2026-12-02T07:00:00Z', uploadedBy: ME }));
   api.deleteDebtReportAPI.mockReset().mockResolvedValue(undefined);
+  api.fetchCustomerNamesByCifAPI.mockReset().mockResolvedValue(new Map());
 });
 
 const HEADER = [
@@ -159,5 +168,50 @@ describe('DebtReportWorkspace', () => {
     const bad = new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer], 'sai.xlsx');
     fireEvent.change(screen.getByLabelText('Chọn file báo cáo nợ'), { target: { files: [bad] } });
     expect((await screen.findByRole('alert')).textContent).toContain('sai.xlsx');
+  });
+
+  it('nạp file và mở kỳ đã lưu đều lấy tên tiếng Việt có dấu theo CIF từ danh sách KH', async () => {
+    api.fetchCustomerNamesByCifAPI.mockResolvedValue(new Map([['1', 'Nguyễn Văn An']]));
+    api.fetchDebtReportsAPI.mockResolvedValue([
+      {
+        period: '2026-10-31',
+        fileName: 'T10.xlsx',
+        uploadedAt: '2026-11-01T00:00:00Z',
+        uploadedBy: ME,
+        rows: [
+          {
+            customerCode: '001', customerName: 'NGUYEN VAN AN', selfGroup: 1, cicGroup: 1, totalDebt: 100,
+            provisionThisMonth: 0, provisionLastMonth: 0, provisionDelta: 0, higherGroupLender: '', period: '2026-10-31',
+          },
+          {
+            customerCode: '002', customerName: 'TRAN KHONG DAU', selfGroup: 2, cicGroup: 2, totalDebt: 200,
+            provisionThisMonth: 0, provisionLastMonth: 0, provisionDelta: 0, higherGroupLender: '', period: '2026-10-31',
+          },
+        ],
+      },
+    ]);
+
+    render(<Harness />);
+    const loadedTable = await screen.findByRole('table', { name: 'Báo cáo nợ T10/2026' });
+    expect(within(loadedTable).getByText('Nguyễn Văn An')).toBeTruthy();
+    expect(within(loadedTable).getByText('TRAN KHONG DAU')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Chọn file báo cáo nợ'), {
+      target: {
+        files: [file('T11.xlsx', 46356, [['001', 'NGUYEN VAN AN', 2, 120], ['003', 'LE VAN CUONG', 1, 50]])],
+      },
+    });
+
+    const nextTable = await screen.findByRole('table', { name: 'Báo cáo nợ T11/2026' });
+    expect(within(nextTable).getByText('Nguyễn Văn An')).toBeTruthy();
+    expect(within(nextTable).getByText('LE VAN CUONG')).toBeTruthy();
+    expect((api.saveDebtReportAPI.mock.calls[0][0] as DebtReport).rows.map(r => r.customerName)).toEqual([
+      'Nguyễn Văn An',
+      'LE VAN CUONG',
+    ]);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Chuyển nhóm nợ' }));
+    const moved = await screen.findByRole('table', { name: 'Khách hàng chuyển nhóm nợ' });
+    expect(within(moved).getByText('Nguyễn Văn An')).toBeTruthy();
   });
 });

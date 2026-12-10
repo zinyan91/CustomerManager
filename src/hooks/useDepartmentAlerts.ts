@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchLoanTrackingPeriods, fetchLoanTrackingRows } from '../lib/api/loanTrackingApi';
+import { fetchCustomerNamesByCifAPI } from '../lib/api/customerNameApi';
+import { applyCustomerNames } from '../lib/customerNames';
 import { departmentOperationalAlerts, departmentRateAlerts } from '../lib/dashboard/departmentAlerts';
 import { loadAlertSnapshot } from '../lib/reports/alertLoader';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
@@ -22,8 +24,11 @@ export function useDepartmentAlerts() {
     }).catch(error => { if (active) setAlertError(reportErrorMessage(error)); });
     void fetchLoanTrackingPeriods().then(async ([latest]) => {
       if (!latest) return null;
-      const rows = await fetchLoanTrackingRows(latest.period);
-      return { period: latest.period, rows: departmentRateAlerts(rows, today) };
+      const [rows, customerNames] = await Promise.all([
+        fetchLoanTrackingRows(latest.period),
+        fetchCustomerNamesByCifAPI().catch(() => new Map<string, string>()),
+      ]);
+      return { period: latest.period, rows: departmentRateAlerts(applyCustomerNames(rows, customerNames), today) };
     }).then(result => { if (active) setRate(result); })
       .catch(error => { if (active) setRateError(reportErrorMessage(error)); });
     return () => { active = false; };

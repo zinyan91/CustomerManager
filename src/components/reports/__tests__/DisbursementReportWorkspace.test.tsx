@@ -11,8 +11,16 @@ const api = vi.hoisted(() => ({
   fetchDisbursementReportsAPI: vi.fn(),
   saveDisbursementReportAPI: vi.fn(),
   deleteDisbursementReportAPI: vi.fn(),
+  fetchCustomerNamesByCifAPI: vi.fn(),
 }));
-vi.mock('../../../lib/api/disbursementReportApi', () => api);
+vi.mock('../../../lib/api/disbursementReportApi', () => ({
+  fetchDisbursementReportsAPI: api.fetchDisbursementReportsAPI,
+  saveDisbursementReportAPI: api.saveDisbursementReportAPI,
+  deleteDisbursementReportAPI: api.deleteDisbursementReportAPI,
+}));
+vi.mock('../../../lib/api/customerNameApi', () => ({
+  fetchCustomerNamesByCifAPI: api.fetchCustomerNamesByCifAPI,
+}));
 vi.mock('../../../lib/api/loanOfficerApi', () => ({ fetchLoanOfficersAPI: async () => ({ CB1: 'NGUYỄN VĂN A' }) }));
 vi.mock('../../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u-me' }, isAdmin: false }) }));
 
@@ -20,6 +28,7 @@ beforeEach(() => {
   api.fetchDisbursementReportsAPI.mockReset().mockResolvedValue([]);
   api.saveDisbursementReportAPI.mockReset().mockImplementation(async (r: DisbursementReport) => ({ ...r, uploadedAt: '2026-12-02T07:00:00Z', uploadedBy: ME }));
   api.deleteDisbursementReportAPI.mockReset().mockResolvedValue(undefined);
+  api.fetchCustomerNamesByCifAPI.mockReset().mockResolvedValue(new Map());
 });
 afterEach(cleanup);
 
@@ -115,5 +124,37 @@ describe('DisbursementReportWorkspace', () => {
     fireEvent.change(screen.getByLabelText('Chọn file thu nợ giải ngân'), { target: { files: [f] } });
     expect((await screen.findByRole('alert')).textContent).toContain('khong-gn.xlsx');
     expect(api.saveDisbursementReportAPI).not.toHaveBeenCalled();
+  });
+
+  it('nạp file và mở kỳ đã lưu đều lấy tên tiếng Việt có dấu theo CIF từ danh sách KH', async () => {
+    api.fetchCustomerNamesByCifAPI.mockResolvedValue(new Map([['1', 'Nguyễn Văn An']]));
+    api.fetchDisbursementReportsAPI.mockResolvedValue([
+      {
+        period: '2026-10-31',
+        fileName: 't10.xlsx',
+        uploadedAt: '2026-11-01T00:00:00Z',
+        uploadedBy: ME,
+        rows: [
+          {
+            customerCode: '001', customerName: 'AN', openingBalance: 100, disbursed: 50, collected: 0, closingBalance: 150,
+            openDate: '2026-10-10', dueDate: '2027-10-10', limit: 0, loanType: 'TDCN', officerCode: 'CB1',
+          },
+        ],
+      },
+    ]);
+
+    render(<Harness />);
+    const loadedTable = await screen.findByRole('table', { name: 'Thu nợ giải ngân T10/2026' });
+    expect(within(loadedTable).getByText('Nguyễn Văn An')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Chọn file thu nợ giải ngân'), { target: { files: [file('t11.xlsx')] } });
+    const nextTable = await screen.findByRole('table', { name: 'Thu nợ giải ngân T11/2026' });
+    expect(within(nextTable).getByText('Nguyễn Văn An')).toBeTruthy();
+    expect(within(nextTable).getByText('BINH')).toBeTruthy();
+    expect((api.saveDisbursementReportAPI.mock.calls[0][0] as DisbursementReport).rows.map(r => r.customerName)).toEqual([
+      'Nguyễn Văn An',
+      'BINH',
+      'CUONG',
+    ]);
   });
 });

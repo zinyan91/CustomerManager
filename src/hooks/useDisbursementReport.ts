@@ -10,6 +10,8 @@ import {
   deleteDisbursementReportAPI, fetchDisbursementReportsAPI, saveDisbursementReportAPI, type StoredDisbursementReport,
 } from '../lib/api/disbursementReportApi';
 import { fetchLoanOfficersAPI } from '../lib/api/loanOfficerApi';
+import { fetchCustomerNamesByCifAPI } from '../lib/api/customerNameApi';
+import { applyCustomerNames } from '../lib/customerNames';
 import { officerName, type OfficerNames } from '../lib/disbursementReport/officers';
 import { MIME_XLSX } from '../lib/xlsxWriter';
 import { downloadBytes } from '../lib/xlsExport';
@@ -47,13 +49,19 @@ export function useDisbursementReport() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [officers, setOfficers] = useState<OfficerNames>({});
+  const [customerNames, setCustomerNames] = useState<Map<string, string>>(() => new Map());
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
       // Không đọc được danh mục cán bộ thì vẫn xem được báo cáo, chỉ hiện mã thay tên.
-      const [list, names] = await Promise.all([fetchDisbursementReportsAPI(), fetchLoanOfficersAPI().catch(() => ({}))]);
+      const [list, names, cNames] = await Promise.all([
+        fetchDisbursementReportsAPI(),
+        fetchLoanOfficersAPI().catch(() => ({})),
+        fetchCustomerNamesByCifAPI().catch(() => new Map<string, string>()),
+      ]);
+      setCustomerNames(cNames);
       setOfficers(names);
       setReports(list);
       setPeriod(latest(list));
@@ -73,11 +81,16 @@ export function useDisbursementReport() {
     const errors: string[] = [];
     try {
       // Thư viện đọc Excel nặng: chỉ tải khi người dùng nạp file.
-      const { parseDisbursementWorkbook } = await import('../lib/disbursementReport/parseWorkbook');
+      const [{ parseDisbursementWorkbook }, names] = await Promise.all([
+        import('../lib/disbursementReport/parseWorkbook'),
+        fetchCustomerNamesByCifAPI().catch(() => customerNames),
+      ]);
+      if (names.size > 0) setCustomerNames(names);
       for (const file of files) {
         let parsed: DisbursementReport;
         try {
-          parsed = parseDisbursementWorkbook(await file.arrayBuffer(), file.name);
+          const raw = parseDisbursementWorkbook(await file.arrayBuffer(), file.name);
+          parsed = { ...raw, rows: applyCustomerNames(raw.rows, names) };
         } catch (err) {
           errors.push(reportErrorMessage(err));
           continue;
@@ -116,7 +129,11 @@ export function useDisbursementReport() {
     if (period === target) setPeriod(latest(next));
   };
 
-  const current = reports.find(r => r.period === period) ?? null;
+  const resolvedReports = useMemo(
+    () => reports.map(r => ({ ...r, rows: applyCustomerNames(r.rows, customerNames) })),
+    [reports, customerNames],
+  );
+  const current = resolvedReports.find(r => r.period === period) ?? null;
 
   // Khoản thiếu mã cán bộ được gán theo khách hàng khi chắc chắn; dùng chung cho danh sách, bộ lọc và tổng hợp.
   const assigned = useMemo(() => (current ? fillMissingOfficers(current.rows) : []), [current]);
@@ -180,7 +197,7 @@ export function useDisbursementReport() {
   };
 
   return {
-    reports, period, setPeriod, current, filter, setFilter, query, setQuery, officer, setOfficer, officerOptions, officerSummary,
+    reports: resolvedReports, period, setPeriod, current, filter, setFilter, query, setQuery, officer, setOfficer, officerOptions, officerSummary,
     rows, table, totals, cardTotals, officerTable,
     loaded, loading, loadError, load, removing, importing, importErrors, importFiles, removeReport, actionError,
     exportExcel, exportPdf,

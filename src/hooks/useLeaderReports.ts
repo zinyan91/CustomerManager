@@ -5,6 +5,8 @@ import { fetchOwnTeamMembership } from '../lib/api/teamApi';
 import { fetchDebtReportsAPI } from '../lib/api/debtReportApi';
 import { fetchDisbursementReportsAPI } from '../lib/api/disbursementReportApi';
 import { fetchLoanOfficersAPI } from '../lib/api/loanOfficerApi';
+import { fetchCustomerNamesByCifAPI } from '../lib/api/customerNameApi';
+import { applyCustomerNames } from '../lib/customerNames';
 import type { OfficerNames } from '../lib/disbursementReport/officers';
 import {
   debtHighlight, disbursementHighlight, type DebtHighlight, type DisbursementHighlight,
@@ -61,15 +63,20 @@ export function useLeaderReports(department = false) {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [debt, disbursement, officers] = await Promise.all([
+    const [debt, disbursement, officers, customerNames] = await Promise.all([
       settle(async () => department ? null : debtHighlight(await fetchDebtReportsAPI())),
       settle(fetchDisbursementReportsAPI),
       fetchLoanOfficersAPI().catch((): OfficerNames => ({})),
+      fetchCustomerNamesByCifAPI().catch(() => new Map<string, string>()),
     ]);
+    const disbursementReports = (disbursement.data ?? []).map(r => ({
+      ...r,
+      rows: applyCustomerNames(r.rows, customerNames),
+    }));
     setReports({
       debt, officers,
-      disbursement: { data: disbursementHighlight(disbursement.data ?? []), error: disbursement.error },
-      disbursementPeriods: department ? disbursement.data ?? [] : undefined,
+      disbursement: { data: disbursementHighlight(disbursementReports), error: disbursement.error },
+      disbursementPeriods: department ? disbursementReports : undefined,
     });
     setLoading(false);
   }, [department]);

@@ -12,6 +12,8 @@ import {
 import { buildGroupSharesTable, debtGroupShares } from '../lib/debtReport/groupShares';
 import { buildDebtReportPrintHtml, buildDebtReportWorkbook, type DebtExportSection } from '../lib/debtReport/exportFiles';
 import { deleteDebtReportAPI, fetchDebtReportsAPI, saveDebtReportAPI, type StoredDebtReport } from '../lib/api/debtReportApi';
+import { fetchCustomerNamesByCifAPI } from '../lib/api/customerNameApi';
+import { applyCustomerNames } from '../lib/customerNames';
 import { MIME_XLSX } from '../lib/xlsxWriter';
 import { downloadBytes } from '../lib/xlsExport';
 import { printHtmlDoc } from '../lib/printHtmlDoc';
@@ -54,12 +56,17 @@ export function useDebtReport() {
   const [importErrors, setImportErrors] = useState<string[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [customerNames, setCustomerNames] = useState<Map<string, string>>(() => new Map());
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const list = await fetchDebtReportsAPI();
+      const [list, names] = await Promise.all([
+        fetchDebtReportsAPI(),
+        fetchCustomerNamesByCifAPI().catch(() => new Map<string, string>()),
+      ]);
+      setCustomerNames(names);
       setReports(list);
       const [latest, before] = latestPair(list);
       setPeriod(latest);
@@ -80,11 +87,16 @@ export function useDebtReport() {
     const errors: string[] = [];
     try {
       // Thư viện đọc Excel nặng: chỉ tải khi người dùng nạp file.
-      const { parseDebtReportWorkbook } = await import('../lib/debtReport/parseWorkbook');
+      const [{ parseDebtReportWorkbook }, names] = await Promise.all([
+        import('../lib/debtReport/parseWorkbook'),
+        fetchCustomerNamesByCifAPI().catch(() => customerNames),
+      ]);
+      if (names.size > 0) setCustomerNames(names);
       for (const file of files) {
         let parsed: DebtReport;
         try {
-          parsed = parseDebtReportWorkbook(await file.arrayBuffer(), file.name);
+          const raw = parseDebtReportWorkbook(await file.arrayBuffer(), file.name);
+          parsed = { ...raw, rows: applyCustomerNames(raw.rows, names) };
         } catch (err) {
           errors.push(reportErrorMessage(err));
           continue;
@@ -126,8 +138,12 @@ export function useDebtReport() {
     if (comparePeriod === target) setComparePeriod(null);
   };
 
-  const current = reports.find(r => r.period === period) ?? null;
-  const previous = comparePeriod && comparePeriod !== period ? reports.find(r => r.period === comparePeriod) ?? null : null;
+  const resolvedReports = useMemo(
+    () => reports.map(r => ({ ...r, rows: applyCustomerNames(r.rows, customerNames) })),
+    [reports, customerNames],
+  );
+  const current = resolvedReports.find(r => r.period === period) ?? null;
+  const previous = comparePeriod && comparePeriod !== period ? resolvedReports.find(r => r.period === comparePeriod) ?? null : null;
 
   const rows = useMemo(() => (current ? filterDebtRows(current.rows, filter, query) : []), [current, filter, query]);
   const table = useMemo(() => buildDebtReportTable(rows), [rows]);
@@ -222,7 +238,7 @@ export function useDebtReport() {
   };
 
   return {
-    reports, period, setPeriod, comparePeriod, setComparePeriod, current, previous,
+    reports: resolvedReports, period, setPeriod, comparePeriod, setComparePeriod, current, previous,
     filter, setFilter, query, setQuery, rows, table,
     transitions, summary, transitionFilter, setTransitionFilter, transitionTable,
     groupShares, groupedSummary, groupedSummaryTable, groupedTable, groupedFilter, setGroupedFilter,

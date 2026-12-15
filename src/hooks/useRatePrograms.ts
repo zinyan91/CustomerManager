@@ -8,9 +8,13 @@ import {
   fetchRateProgramFeeOptionsAPI, fetchRateProgramPrepaymentFeesAPI, fetchRateProgramTiersAPI,
   fetchRateProgramsAPI,
 } from '../lib/api';
-import { buildDepositRateRows, depositChannelsPresent, findActiveProgram } from '../lib/rateQuote';
+import { buildDepositRateRows, depositChannelsPresent, findActiveProgram, listSheetPrograms } from '../lib/rateQuote';
 
-export function useRatePrograms(kind: RateProgramKind, onDate: string) {
+function scoped<T extends { ProgramId: number }>(program: RateProgram | null, rows: T[]) {
+  return program ? rows.filter(row => row.ProgramId === program.Id) : [];
+}
+
+export function useRatePrograms(kind: RateProgramKind, onDate: string, sheetProgramId: number | null) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -52,23 +56,30 @@ export function useRatePrograms(kind: RateProgramKind, onDate: string) {
 
   const program = useMemo(() => findActiveProgram(programs, kind, onDate), [programs, kind, onDate]);
 
-  const scoped = <T extends { ProgramId: number }>(rows: T[]) =>
-    (program ? rows.filter(r => r.ProgramId === program.Id) : []);
-
-  const programTiers = useMemo(() => scoped(tiers), [tiers, program]);
-  const programPrepayFees = useMemo(() => scoped(prepayFees), [prepayFees, program]);
-  const programAuthorities = useMemo(() => scoped(authorities), [authorities, program]);
-  const programFeeOptions = useMemo(() => scoped(feeOptions), [feeOptions, program]);
-  const programConditions = useMemo(() => scoped(conditions), [conditions, program]);
+  const programTiers = useMemo(() => scoped(program, tiers), [tiers, program]);
+  const programPrepayFees = useMemo(() => scoped(program, prepayFees), [prepayFees, program]);
+  const programAuthorities = useMemo(() => scoped(program, authorities), [authorities, program]);
+  const programFeeOptions = useMemo(() => scoped(program, feeOptions), [feeOptions, program]);
+  const programConditions = useMemo(() => scoped(program, conditions), [conditions, program]);
 
   const depositChannels = useMemo(() => depositChannelsPresent(programTiers), [programTiers]);
   const depositRows = useMemo(() => buildDepositRateRows(programTiers), [programTiers]);
 
-  const hasFeeContent = useMemo(
-    () => programFeeOptions.length > 0
-      || programTiers.some(t => t.MinFeeRatio !== null && t.MinFeeRatio !== undefined),
-    [programFeeOptions, programTiers]
+  const sheetPrograms = useMemo(
+    () => listSheetPrograms(programs, kind, onDate, program),
+    [programs, kind, onDate, program]
   );
+  const sheetProgram = sheetPrograms.find(p => p.Id === sheetProgramId) ?? sheetPrograms[0];
+  const sheetData = useMemo(() => {
+    if (!sheetProgram || loadError) return null;
+    return {
+      program: sheetProgram,
+      tiers: scoped(sheetProgram, tiers),
+      prepaymentFees: scoped(sheetProgram, prepayFees),
+      feeOptions: scoped(sheetProgram, feeOptions),
+      conditions: scoped(sheetProgram, conditions),
+    };
+  }, [sheetProgram, loadError, tiers, prepayFees, feeOptions, conditions]);
 
   return {
     loading, loadError, reload: loadAll,
@@ -81,6 +92,6 @@ export function useRatePrograms(kind: RateProgramKind, onDate: string) {
     programConditions,
     depositChannels,
     depositRows,
-    hasFeeContent,
+    sheetPrograms, sheetData,
   };
 }

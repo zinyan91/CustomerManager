@@ -86,6 +86,16 @@ function isNum(v?: number | null): v is number {
   return v !== null && v !== undefined && !isNaN(v);
 }
 
+export function listSheetPrograms(
+  programs: RateProgram[], kind: RateProgramKind, onDate: string, active: RateProgram | null,
+): RateProgram[] {
+  if (!onDate) return [];
+  const upcoming = programs.filter(p =>
+    p.Kind === kind && p.SourceVerified && p.EffectiveFrom > onDate
+  ).sort((a, b) => a.EffectiveFrom.localeCompare(b.EffectiveFrom));
+  return active ? [active, ...upcoming] : upcoming;
+}
+
 export function findActiveProgram(
   programs: RateProgram[],
   kind: RateProgramKind,

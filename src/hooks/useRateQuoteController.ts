@@ -23,6 +23,7 @@ export function useRateQuoteController() {
   const [kind, setKind] = useState<RateProgramKind>('cho_vay_ngan_han');
   const [onDate, setOnDate] = useState(todayIso);
 
+  const [sheetProgramId, setSheetProgramId] = useState<number | null>(null);
   const [preparedBy, setPreparedBy] = useState('');
   const [exportingImage, setExportingImage] = useState(false);
   const [exportError, setExportError] = useState('');
@@ -48,28 +49,29 @@ export function useRateQuoteController() {
     setTiers, programs,
     program, programTiers, programPrepayFees,
     programAuthorities, programFeeOptions, programConditions,
-    depositChannels, depositRows, hasFeeContent,
-  } = useRatePrograms(kind, onDate);
+    depositChannels, depositRows, sheetPrograms, sheetData,
+  } = useRatePrograms(kind, onDate, sheetProgramId);
+
+  function selectSheetProgram(id: number | null) {
+    setSheetProgramId(id);
+    setExportError('');
+    setIncludeFtpInSheet(false);
+  }
 
   const lendingTiers = programTiers;
 
-  const sheetInput = useMemo(() => (program ? {
-    program,
-    tiers: programTiers,
-    prepaymentFees: programPrepayFees,
-    feeOptions: programFeeOptions,
-    conditions: programConditions,
+  const sheetInput = useMemo(() => (sheetData ? {
+    ...sheetData,
     preparedBy: preparedBy.trim() || undefined,
     logoDataUri: vietbankLogo,
     channel: null,
     includeFees: includeFeeInSheet,
     includeFtp: includeFtpInSheet,
-  } : null), [program, programTiers, programPrepayFees, programFeeOptions, programConditions,
-    preparedBy, includeFeeInSheet, includeFtpInSheet]);
+  } : null), [sheetData, preparedBy, includeFeeInSheet, includeFtpInSheet]);
 
-  const hasFtpContent = useMemo(
-    () => programTiers.some(t => t.Channel === 'ftp'),
-    [programTiers]
+  const hasFtpContent = sheetData?.tiers.some(t => t.Channel === 'ftp');
+  const hasFeeContent = !!sheetData && (
+    sheetData.feeOptions.length > 0 || sheetData.tiers.some(t => t.MinFeeRatio != null)
   );
 
   const sheetBlockers = useMemo(
@@ -185,9 +187,17 @@ export function useRateQuoteController() {
   return {
     isAdmin,
     kind,
-    setKind,
+    setKind: (value: RateProgramKind) => {
+      setKind(value);
+      selectSheetProgram(null);
+    },
     onDate,
-    setOnDate,
+    setOnDate: (value: string) => {
+      setOnDate(value);
+      selectSheetProgram(null);
+    },
+    sheetPrograms,
+    selectSheetProgram,
     preparedBy,
     setPreparedBy,
     exportingImage,

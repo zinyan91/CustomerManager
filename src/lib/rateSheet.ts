@@ -38,8 +38,9 @@ export function formatMoneyForCustomer(amount?: number | null): string {
   return `${amount.toLocaleString('vi-VN')} đồng`;
 }
 
-export function formatDateForCustomer(iso?: string | null): string {
+export function formatDateForCustomer(iso?: string | Date | null): string {
   if (!iso) return '—';
+  if (iso instanceof Date) return `${iso.getUTCDate()}/${iso.getUTCMonth() + 1}/${iso.getUTCFullYear()}`;
   const parts = iso.split('T')[0].split('-');
   if (parts.length !== 3) return iso;
   return `${parseInt(parts[2], 10)}/${parseInt(parts[1], 10)}/${parts[0]}`;
@@ -551,6 +552,8 @@ export function buildRateSheetParts(input: RateSheetInput): RateSheetParts {
       ? `<img class="logo" src="${esc(input.logoDataUri)}" alt="${esc(bankName)}" />`
       : `<div class="bank">${esc(bankName)}</div>`}
     <h1>${sheetTitleHtml(program.Name)}</h1>
+    <div>Áp dụng từ ${esc(formatDateForCustomer(program.EffectiveFrom))}${program.EffectiveTo
+      ? ` đến ${esc(formatDateForCustomer(program.EffectiveTo))}` : ''}</div>
   </header>
   <div class="accent"></div>
 

@@ -67,6 +67,7 @@ export const RateQuoteView: React.FC = () => {
     depositRows,
     hasFeeContent,
     lendingTiers,
+    sheetPrograms, sheetInput, selectSheetProgram,
     sheetBlockers,
     handleExportSheet,
     handleExportImage,
@@ -178,11 +179,11 @@ export const RateQuoteView: React.FC = () => {
               <div className="flex flex-col items-start md:items-end gap-1">
                 {program.SourceVerified ? (
                   <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-pos-soft text-pos border border-pos/30">
-                    ✓ ĐÃ ĐỐI CHIẾU VĂN BẢN GỐC
+                    ĐÃ ĐỐI CHIẾU VĂN BẢN GỐC
                   </span>
                 ) : (
                   <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-neg-soft text-neg border border-neg/30">
-                    ⚠ CHƯA ĐỐI CHIẾU VĂN BẢN GỐC
+                    CHƯA ĐỐI CHIẾU VĂN BẢN GỐC
                   </span>
                 )}
                 {program.QuotaVnd !== null && program.QuotaVnd !== undefined && (
@@ -436,13 +437,30 @@ export const RateQuoteView: React.FC = () => {
               </div>
             )}
           </div>
+        </>
+      )}
 
-          {/* Export Panel */}
+      {sheetInput && (
           <div data-workspace-panel className={`${cardBg} rounded-lg p-4 border space-y-3`}>
             <div className="font-bold text-xs tracking-tight text-accent border-b border-line pb-2 flex items-center space-x-1.5">
               <Printer className="w-4 h-4" />
               <span>XUẤT BẢNG LÃI SUẤT GỬI KHÁCH HÀNG</span>
             </div>
+
+            <label className="block min-w-0">
+              <span className={labelCls}>Chương trình xuất</span>
+              <select
+                className="w-full min-w-0 rounded-md border border-line bg-panel p-2 text-xs text-ink"
+                value={sheetInput.program.Id}
+                onChange={event => selectSheetProgram(Number(event.target.value))}
+              >
+                {sheetPrograms.map(item => (
+                  <option key={item.Id} value={item.Id}>
+                    {fmtDate(item.EffectiveFrom)} · {item.Name}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             <div className="flex flex-col md:flex-row md:items-end gap-3">
               <div className="flex-1 min-w-[200px]">
@@ -525,8 +543,9 @@ export const RateQuoteView: React.FC = () => {
               </div>
             )}
           </div>
+      )}
 
-          {/* Reference Tables */}
+      {program && (
           <RateReferenceTables
             cardBg={cardBg}
             programFeeOptions={programFeeOptions}
@@ -536,7 +555,6 @@ export const RateQuoteView: React.FC = () => {
             showFeeTable={showFeeTable}
             setShowFeeTable={setShowFeeTable}
           />
-        </>
       )}
     </div>
   );

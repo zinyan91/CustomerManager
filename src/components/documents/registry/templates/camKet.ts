@@ -5,6 +5,7 @@ import type { DocTemplate } from '../types';
 export type CamKetSpecific = Record<string, never>;
 
 export const camKetTemplate: DocTemplate<CamKetSpecific> = {
+  filename: 'BM08_Giay cam ket',
   id: 'cam_ket',
   label: 'Giấy Cam Kết',
   icon: FileSignature,

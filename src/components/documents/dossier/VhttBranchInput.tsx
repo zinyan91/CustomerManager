@@ -19,10 +19,9 @@ export const VhttBranchInput: React.FC<VhttBranchInputProps> = ({
       <select
         className={inputClassName.replace('w-full', 'w-auto shrink-0')}
         aria-label="Loại đơn vị tiếp nhận"
-        value={branchType ?? ''}
-        onChange={e => onChange({ branchType: (e.target.value || undefined) as VhttBranchType | undefined })}
+        value={branchType ?? 'PGD'}
+        onChange={e => onChange({ branchType: e.target.value as VhttBranchType })}
       >
-        <option value="">CN/PGD</option>
         <option value="CN">CN</option>
         <option value="PGD">PGD</option>
       </select>

@@ -52,7 +52,7 @@ it('Khác dossier lists deposit and loan_contract', () => {
   expect(d?.documents.map(x => x.templateId)).toEqual(['deposit', 'loan_contract']);
 });
 
-it('Vận hành tập trung dossier lists BM01, BM02, BM07, BM09, and BM11', () => {
+it('Vận hành tập trung dossier lists BM01, BM02, BM07, BM09, BM11 and BM14', () => {
   const d = DOSSIERS.find(x => x.id === 'van_hanh_tap_trung');
   expect(d).toBeDefined();
   expect(d?.label).toBe('Vận hành tập trung');
@@ -62,5 +62,6 @@ it('Vận hành tập trung dossier lists BM01, BM02, BM07, BM09, and BM11', () 
     'bm07_bien_ban_ban_giao',
     'bm09_danh_muc_ho_so',
     'bm11_tra_no_truoc_han',
+    'bm14_tra_no_truoc_han',
   ]);
 });

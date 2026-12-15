@@ -90,7 +90,7 @@ export const DossierWorkspace: React.FC<{
           {ctrl.activeTemplate.standalone ? (
             <StandaloneDocPreview
               docTitle={ctrl.activeTemplate.label}
-              docFilename={ctrl.activeTemplate.id}
+              docFilename={ctrl.activeTemplate.filename ?? ctrl.activeTemplate.id}
               docHtml={ctrl.activeHtml}
               onExportExcel={ctrl.activeTemplate.buildXlsx ? handleExportExcel : undefined}
             />
@@ -98,7 +98,7 @@ export const DossierWorkspace: React.FC<{
             <DocumentPreview
               styles={styles}
               docTitle={ctrl.activeTemplate.label}
-              docFilename={ctrl.activeTemplate.id}
+              docFilename={ctrl.activeTemplate.filename ?? ctrl.activeTemplate.id}
               docHtml={ctrl.activeHtml}
             />
           )}

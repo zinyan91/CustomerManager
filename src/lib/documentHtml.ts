@@ -67,7 +67,7 @@ export function buildGiayCamKetHtml(input: {
         </tbody>
       </table>
       <div class="bm04-footer">
-        <span class="font-italic">BM08_........./2026/QĐ-TGĐ_Giấy cam kết</span>
+        <span class="font-italic">BM08_........./2026/TB-TGĐ_Giấy cam kết</span>
         <span>Trang 1/1</span>
       </div>
     </div>

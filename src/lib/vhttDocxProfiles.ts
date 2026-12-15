@@ -24,4 +24,5 @@ export const VHTT_DOCX_PROFILES: Record<string, VhttDocxProfile> = {
   BM07: { bodySize: 20, tableSize: 20, titleSize: 24, margins: { top: 900, bottom: 461, left: 1138, right: 1008, header: 900, footer: 864 } },
   BM09: { bodySize: 20, tableSize: 20, titleSize: 24, margins: { top: 1440, bottom: 1440, left: 1440, right: 1440, header: 720, footer: 720 } },
   BM11: { bodySize: 20, tableSize: 20, titleSize: 24, margins: { top: 567, bottom: 709, left: 1310, right: 1077, header: 720, footer: 347 } },
+  BM14: { bodySize: 20, tableSize: 20, titleSize: 24, margins: { top: 567, bottom: 709, left: 1310, right: 1077, header: 720, footer: 347 } },
 };

@@ -43,6 +43,7 @@ export interface DocxRun {
 }
 
 export interface DocxParagraph {
+  keepNext?: boolean;
   kind: 'p';
   runs: DocxRun[];
   align?: DocxAlign;
@@ -67,6 +68,7 @@ export interface DocxCell {
 export interface DocxTable {
   kind: 'table';
   rows: DocxCell[][];
+  compact?: boolean;
   bordered: boolean;
 }
 
@@ -140,6 +142,7 @@ function inlineCtxOf(el: Element, ctx: InlineCtx): InlineCtx {
   if (tag === 'u') next.underline = true;
 
   for (const cls of Array.from(el.classList)) {
+    if (cls === 'checked-box') next.font = 'Segoe UI Symbol';
     if (cls === 'font-bold' || cls === 'text-bold') next.bold = true;
     if (cls === 'font-italic') next.italic = true;
     if (cls === 'uppercase') next.upper = true;
@@ -346,6 +349,7 @@ function paragraphFrom(el: Element, ctx: BlockCtx): DocxParagraph {
   const tag = el.tagName.toLowerCase();
   const merged = headingCtx(tag, blockCtxOf(el, ctx));
   const p = baseParagraph(tag, el);
+  if (el.classList.contains('keep-next')) p.keepNext = true;
   const extra = extraSpacing(el);
 
   if (merged.align) p.align = merged.align;
@@ -401,7 +405,7 @@ function tableFrom(el: Element, ctx: BlockCtx): DocxTable {
     if (cells.length > 0) rows.push(cells);
   }
 
-  return { kind: 'table', rows, bordered };
+  return { kind: 'table', rows, bordered, compact: !!el.closest('.vhtt-doc, [data-doc-section="bm04"]') };
 }
 
 function cellParagraphs(el: Element, ctx: BlockCtx): DocxParagraph[] {
@@ -555,6 +559,7 @@ const JC: Record<DocxAlign, string> = {
 export function paragraphXml(p: DocxParagraph): string {
   const props: string[] = [];
 
+  if (p.keepNext) props.push('<w:keepNext/>');
   const spacingParts: string[] = [];
   if (p.before !== undefined) spacingParts.push(`w:before="${p.before}"`);
   if (p.after !== undefined) spacingParts.push(`w:after="${p.after}"`);
@@ -607,6 +612,11 @@ function gridColumns(table: DocxTable): number[] {
   return Array.from({ length: total }, () => each);
 }
 
+const COMPACT_MARGIN = '<w:tblCellMar>'
+  + '<w:top w:w="30" w:type="dxa"/><w:left w:w="30" w:type="dxa"/>'
+  + '<w:bottom w:w="30" w:type="dxa"/><w:right w:w="30" w:type="dxa"/>'
+  + '</w:tblCellMar>';
+
 const CELL_MARGIN =
   '<w:tblCellMar>'
   + '<w:top w:w="60" w:type="dxa"/><w:left w:w="120" w:type="dxa"/>'
@@ -628,12 +638,13 @@ export function tableXml(table: DocxTable): string {
     + '<w:tblW w:w="5000" w:type="pct"/>'
     + (table.bordered ? CELL_BORDERS : '')
     + '<w:tblLayout w:type="fixed"/>'
-    + CELL_MARGIN
+    + (table.compact ? COMPACT_MARGIN : CELL_MARGIN)
     + '</w:tblPr>';
 
   const gridXml = `<w:tblGrid>${grid.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`;
 
-  const rowsXml = table.rows.map(row => {
+  const rowsXml = table.rows.map((row, index) => {
+    const header = table.compact && table.bordered && index === 0 && table.rows.length > 1;
     let at = 0;
     const cells = row.map(cell => {
       const span = cell.span || 1;
@@ -649,9 +660,9 @@ export function tableXml(table: DocxTable): string {
         + `<w:vAlign w:val="${vAlign}"/>`
         + '</w:tcPr>';
 
-      return `<w:tc>${tcPr}${cell.paragraphs.map(paragraphXml).join('')}</w:tc>`;
+      return `<w:tc>${tcPr}${cell.paragraphs.map(p => paragraphXml(header ? { ...p, keepNext: true } : p)).join('')}</w:tc>`;
     }).join('');
-    return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cells}</w:tr>`;
+    return `<w:tr><w:trPr><w:cantSplit/>${header ? '<w:tblHeader/>' : ''}</w:trPr>${cells}</w:tr>`;
   }).join('');
 
   return `<w:tbl>${props}${gridXml}${rowsXml}</w:tbl>`;

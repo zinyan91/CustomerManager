@@ -29,7 +29,7 @@ describe('Vận hành tập trung templates', () => {
       expect(text).toContain('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM');
       expect(text).toContain('Độc lập – Tự do – Hạnh phúc');
       expect(text).toContain('GIẤY ĐỀ NGHỊ GIẢI NGÂN');
-      expect(text).toContain('Kính gửi: VIETBANK – CN/PGD ………………');
+      expect(text).toContain('Kính gửi: VIETBANK – PGD Nguyễn Ảnh Thủ');
       expect(text).toContain('Tôi/Chúng tôi là:');
 
       // Thông tin KH 1
@@ -144,7 +144,7 @@ describe('Vận hành tập trung templates', () => {
       expect(text).toContain('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM');
       expect(text).toContain('Độc lập – Tự do – Hạnh phúc');
       expect(text).toContain('GIẤY ĐỀ NGHỊ TRẢ NỢ TRƯỚC HẠN');
-      expect(text).toContain('Ngân hàng TMCP Việt Nam Thương Tín (Vietbank) – CN/PGD ……');
+      expect(text).toContain('Ngân hàng TMCP Việt Nam Thương Tín (Vietbank) – PGD Nguyễn Ảnh Thủ');
       expect(text).toContain('THÔNG TIN KHÁCH HÀNG');
       expect(text).toContain('NHU CẦU KHÁCH HÀNG');
       expect(text).toContain('000000666888');
@@ -200,8 +200,8 @@ describe('BM01 — chọn Chi nhánh hoặc Phòng giao dịch thay cho "CN/PGD"
     expect(t).not.toContain('CN/PGD');
   });
 
-  it('bản nháp cũ chưa có loại đơn vị thì giữ nguyên "CN/PGD" như trước', () => {
-    expect(kinhGui({ branchType: undefined, branchName: 'Sài Gòn' })).toContain('VIETBANK – CN/PGD Sài Gòn');
+  it('bản nháp cũ chưa có loại đơn vị thì dùng PGD như trước', () => {
+    expect(kinhGui({ branchType: undefined, branchName: 'Sài Gòn' })).toContain('VIETBANK – PGD Sài Gòn');
   });
 });
 
@@ -221,7 +221,7 @@ describe('BM11 — chọn Chi nhánh hoặc Phòng giao dịch thay cho "CN/PGD"
     expect(t).not.toContain('CN/PGD');
   });
 
-  it('bản nháp cũ chưa có loại đơn vị thì giữ nguyên "CN/PGD"', () => {
-    expect(kinhGui({ branchName: 'Sài Gòn' })).toContain('– CN/PGD Sài Gòn');
+  it('bản nháp cũ chưa có loại đơn vị thì dùng PGD', () => {
+    expect(kinhGui({ branchName: 'Sài Gòn' })).toContain('– PGD Sài Gòn');
   });
 });

@@ -13,7 +13,7 @@ import { INVENTORY_SORT_ACCESSORS, DEBT_SORT_ACCESSORS } from '../lib/inventoryL
 import { useInventoryDebts } from './useInventoryDebts';
 import { useInventoryLedgerSorts } from './useInventoryLedgerSorts';
 import {
-  fetchInventoryItemsDb, saveInventoryItemDb, saveAllInventoryItemsDb, deleteInventoryItemDb,
+  fetchInventoryCategoryCounts, fetchInventoryItemsDb, saveInventoryItemDb, saveAllInventoryItemsDb, deleteInventoryItemDb,
 } from '../lib/inventoryDb';
 import { type InventoryCategoryTemplate, type TemplateItem } from '../data/inventoryTemplates';
 import {
@@ -39,11 +39,13 @@ export function useInventoryController() {
   const [customerName, setCustomerName] = useState<string>('');
   const [recordDate, setRecordDate] = useState<string>(() => todayIso());
 
-  // Inventory items
-  const [items, setItems] = useState<InventoryItem[]>(() => {
-    const tpl = templates.find(t => t.id === 'htk-lua-gao') || templates[0];
-    return tpl ? tpl.items.map(it => ({ ...it, id: nextItemId() })) : [];
-  });
+  const [items, setItems] = useState<InventoryItem[]>([]);
+  const [counts, setCounts] = useState(new Map<string, number>());
+  const [templatesReady, setTemplatesReady] = useState(false);
+  const [applyTemplate, setApplyTemplate] = useState(false);
+  const [loadedCategory, setLoadedCategory] = useState<string | null>(null);
+  const [inventoryError, setInventoryError] = useState('');
+  const inventoryReady = loadedCategory === categoryName;
 
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -62,68 +64,105 @@ export function useInventoryController() {
     setTimeout(() => setNotification(null), type === 'error' ? 8000 : 4000);
   }, []);
 
-  // Fetch Industry Templates from Database / Supabase Cloud on mount
   useEffect(() => {
     let active = true;
-    fetchInventoryTemplatesFromCloud().then(cloudList => {
-      if (active && cloudList && cloudList.length > 0) {
-        setTemplates(cloudList);
-        if (!cloudList.some(t => t.id === selectedTemplateId)) {
-          setSelectedTemplateId(cloudList[0].id);
-          setCategoryName(cloudList[0].name);
+    fetchInventoryCategoryCounts().then(result => {
+      if (active) setCounts(current => new Map([...result, ...current]));
+    }).catch(error => {
+      if (active) showNotify('error', error.message);
+    });
+    fetchInventoryTemplatesFromCloud().then(list => {
+      if (!active) return;
+      if (list.length) {
+        setTemplates(list);
+        setSelectedTemplateId(list[0].id);
+        setCategoryName(list[0].name);
+      }
+      setTemplatesReady(true);
+    });
+    return () => { active = false; };
+  }, [showNotify]);
+
+  useEffect(() => {
+    if (inventoryReady && categoryName && (items.length || selectedTemplateId)) {
+      setCounts(previous => new Map(previous).set(categoryName, items.length));
+    }
+  }, [inventoryReady, categoryName, items.length, selectedTemplateId]);
+
+  const options = useMemo(() => [
+    ...templates.map(t => ({ id: t.id, name: t.name, count: counts.get(t.name) ?? t.items.length })),
+    ...Array.from(counts, ([name, count]) => ({ id: 'saved:' + name, name, count }))
+      .filter(row => row.count && !templates.some(t => t.name === row.name)),
+  ], [templates, counts]);
+
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const refresh = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === categoryName) setRevision(value => value + 1);
+      fetchInventoryCategoryCounts().then(setCounts).catch(error => showNotify('error', error.message));
+    };
+    window.addEventListener('inventory-saved', refresh);
+    return () => window.removeEventListener('inventory-saved', refresh);
+  }, [categoryName, showNotify]);
+
+  const selectedTemplate = templates.find(t => t.id === selectedTemplateId);
+  useEffect(() => {
+    if (!templatesReady) return;
+    let active = true;
+    setLoadedCategory(null);
+    setInventoryError('');
+    setItems([]);
+    setSearchTerm('');
+    async function load() {
+      const saved = await fetchInventoryItemsDb(categoryName);
+      if (!active) return;
+      let rows = saved;
+      if (!saved.length && selectedTemplate?.name === categoryName) {
+        rows = selectedTemplate.items.map(item => ({ ...item, id: nextItemId() }));
+        if (rows.length && applyTemplate) {
+          try {
+            await saveAllInventoryItemsDb(rows, categoryName);
+          } catch (error) {
+            if (active) showNotify('error', error instanceof Error ? error.message : String(error));
+          }
         }
       }
-    });
-    return () => { active = false; };
-  }, [selectedTemplateId]);
-
-  // Fetch Inventory items from Database on mount or category change
-  useEffect(() => {
-    let active = true;
-    fetchInventoryItemsDb(categoryName).then(dbItems => {
-      if (active && dbItems && dbItems.length > 0) {
-        setItems(dbItems);
+      if (active) {
+        setItems(rows);
+        setLoadedCategory(categoryName);
       }
+    }
+    load().catch(error => {
+      if (active) setInventoryError(error.message);
     });
     return () => { active = false; };
-  }, [categoryName]);
+  }, [templatesReady, categoryName, selectedTemplate, applyTemplate, showNotify, revision]);
 
   const handleSelectTemplate = useCallback((templateId: string) => {
-    setSelectedTemplateId(templateId);
-    const tpl = templates.find(t => t.id === templateId);
-    if (tpl) {
-      setCategoryName(tpl.name);
-      fetchInventoryItemsDb(tpl.name).then(dbItems => {
-        if (dbItems && dbItems.length > 0) {
-          setItems(dbItems);
-        } else {
-          const newItems = tpl.items.map(it => ({ ...it, id: nextItemId() }));
-          setItems(newItems);
-          saveAllInventoryItemsDb(newItems, tpl.name);
-        }
-      });
-      showNotify('success', `Đã nạp danh mục: ${tpl.name}.`);
-    }
-  }, [templates, showNotify]);
+    const template = options.find(t => t.id === templateId);
+    if (!template) return;
+    setApplyTemplate(true);
+    setSelectedTemplateId(template.id);
+    setCategoryName(template.name);
+  }, [options]);
 
   // Template CRUD actions
   const handleSaveTemplate = useCallback((name: string, tplItems: TemplateItem[], templateId?: string) => {
     let updated: InventoryCategoryTemplate[];
     if (templateId) {
       updated = updateInventoryTemplate(templateId, name, tplItems);
+      if (selectedTemplateId === templateId) setCategoryName(name.trim());
       showNotify('success', `Đã cập nhật Mẫu ngành hàng: ${name}`);
     } else {
       const res = addInventoryTemplate(name, tplItems);
       updated = res.templates;
+      setApplyTemplate(true);
       setSelectedTemplateId(res.newTemplate.id);
       setCategoryName(res.newTemplate.name);
-      const newItems = res.newTemplate.items.map(it => ({ ...it, id: nextItemId() }));
-      setItems(newItems);
-      saveAllInventoryItemsDb(newItems, res.newTemplate.name);
       showNotify('success', `Đã tạo mới Mẫu ngành hàng: ${name}`);
     }
     setTemplates(updated);
-  }, [showNotify]);
+  }, [selectedTemplateId, showNotify]);
 
   const handleDeleteTemplate = useCallback((id: string) => {
     const updated = deleteInventoryTemplate(id);
@@ -133,17 +172,9 @@ export function useInventoryController() {
       if (first) {
         setSelectedTemplateId(first.id);
         setCategoryName(first.name);
-        fetchInventoryItemsDb(first.name).then(dbItems => {
-          if (dbItems && dbItems.length > 0) {
-            setItems(dbItems);
-          } else {
-            const newItems = first.items.map(it => ({ ...it, id: nextItemId() }));
-            setItems(newItems);
-            saveAllInventoryItemsDb(newItems, first.name);
-          }
-        });
       } else {
-        setItems([]);
+        setSelectedTemplateId('');
+        setCategoryName('');
       }
     }
     showNotify('success', 'Đã xóa ngành hàng.');
@@ -155,9 +186,6 @@ export function useInventoryController() {
     if (defaultTpls[0]) {
       setSelectedTemplateId(defaultTpls[0].id);
       setCategoryName(defaultTpls[0].name);
-      const newItems = defaultTpls[0].items.map(it => ({ ...it, id: nextItemId() }));
-      setItems(newItems);
-      saveAllInventoryItemsDb(newItems, defaultTpls[0].name);
     }
     showNotify('success', 'Đã khôi phục về danh mục 8 ngành hàng mặc định.');
   }, [showNotify]);
@@ -303,11 +331,17 @@ export function useInventoryController() {
     activeSubTab,
     setActiveSubTab,
     templates,
+    inventoryReady, inventoryError, templatesReady, options,
+    canOverwrite: inventoryReady && selectedTemplate?.name === categoryName,
     isTemplateModalOpen,
     setIsTemplateModalOpen,
-    selectedTemplateId,
+    selectedTemplateId: options.find(t => t.name === categoryName)?.id ?? '',
     categoryName,
-    setCategoryName,
+    setCategoryName: (name: string) => {
+      setApplyTemplate(false);
+      setSelectedTemplateId(options.find(t => t.name === name)?.id ?? '');
+      setCategoryName(name);
+    },
     customerName,
     setCustomerName,
     recordDate,

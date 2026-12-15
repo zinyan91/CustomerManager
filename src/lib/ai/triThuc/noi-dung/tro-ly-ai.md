@@ -18,7 +18,7 @@ Chat và đọc tài liệu đi qua Supabase Edge Function `gemini-proxy`. Funct
 
 ## Bộ nhớ dài hạn và thao tác dữ liệu có xác nhận
 - Tài khoản đăng nhập có thể lưu ghi chú dài hạn xuyên suốt các đoạn chat qua nút Bộ nhớ hoặc dặn AI ghi nhớ (`quanLyBoNho`).
-- Khi yêu cầu tạo/sửa dữ liệu (khách hàng, TSĐB, tiến độ hồ sơ, kiểm soát sau vay, blog), AI lập thẻ chờ duyệt (`deXuatCapNhatDuLieu`) và chỉ ghi CSDL sau khi người dùng bấm **Xác nhận lưu**.
+- Khi yêu cầu tạo/sửa dữ liệu (khách hàng, TSĐB, tiến độ hồ sơ, kiểm soát sau vay, hàng tồn kho, blog), AI lập thẻ chờ duyệt (`deXuatCapNhatDuLieu`) và chỉ ghi CSDL sau khi người dùng bấm **Xác nhận lưu**.
 
 ## Quản trị Trợ lý AI
 - Master Admin xem phạm vi cấp quyền Antigravity tại Quản trị → Trợ lý AI.

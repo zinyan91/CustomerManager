@@ -1,3 +1,6 @@
+import { inventoryProposal, stockValidationError } from './inventoryProposal';
+import { fetchAiInventoryCatalog } from '../api/aiInventoryReadApi';
+import { saveAiInventory } from '../api/aiInventoryWriteApi';
 import type { Collateral, Customer, PostLoanControlRecord } from '../../types';
 import type { AiProposalField, AiWriteProposal, AiWriteTarget } from '../../types/ai';
 import type { BlogPost, BlogPostDraft } from '../blog/types';
@@ -21,6 +24,7 @@ export interface WritePermissions {
   canWriteCollaterals: boolean;
   canWriteLoanProgress: boolean;
   canWritePostLoan: boolean;
+  canWriteInventory?: boolean;
   canWriteBlog: boolean;
   userId?: string | null;
   userDisplayName?: string | null;
@@ -33,10 +37,12 @@ export interface WriteProposalDeps {
   fetchTeams?: typeof fetchTeams;
   fetchOwnTeamMembership?: typeof fetchOwnTeamMembership;
   fetchProgress?: typeof fetchProgress;
+  fetchInventory?: typeof fetchAiInventoryCatalog;
   fetchBlogPosts?: () => Promise<BlogPost[]>;
 }
 
 export interface ExecuteProposalDeps {
+  saveInventory?: typeof saveAiInventory;
   saveCustomer?: (c: Partial<Customer>) => Promise<Customer>;
   saveCollateral?: (c: Partial<Collateral>) => Promise<Collateral>;
   saveProgress?: (input: LoanProgressInput, existing?: LoanProgressEntry) => Promise<LoanProgressEntry>;
@@ -50,6 +56,7 @@ const TARGET_LABELS: Record<AiWriteTarget, string> = {
   'tai-san-bao-dam': 'Tài sản bảo đảm',
   'tien-do-ho-so': 'Tiến độ hồ sơ',
   'kiem-soat-sau-vay': 'Kiểm soát sau vay',
+  'hang-ton-kho': 'Hàng tồn kho',
   'blog-nghiep-vu': 'Blog nghiệp vụ',
 };
 
@@ -111,6 +118,7 @@ function normalizeTarget(raw: unknown): AiWriteTarget | null {
   if (s === 'tai-san-bao-dam' || s === 'tai san bao dam' || s === 'tsbd') return 'tai-san-bao-dam';
   if (s === 'tien-do-ho-so' || s === 'tien do ho so' || s === 'tien do') return 'tien-do-ho-so';
   if (s === 'kiem-soat-sau-vay' || s === 'kiem soat sau vay' || s === 'sau vay') return 'kiem-soat-sau-vay';
+  if (['hang-ton-kho', 'hang ton kho', 'inventory'].includes(s)) return 'hang-ton-kho';
   if (s === 'blog-nghiep-vu' || s === 'blog nghiep vu' || s === 'blog') return 'blog-nghiep-vu';
   return null;
 }
@@ -124,8 +132,13 @@ export async function prepareWriteProposal(
   if (!target) {
     return {
       error:
-        'Loại dữ liệu chưa hợp lệ. Chỉ hỗ trợ: khach-hang, tai-san-bao-dam, tien-do-ho-so, kiem-soat-sau-vay, blog-nghiep-vu.',
+        'Loại dữ liệu chưa hợp lệ. Chỉ hỗ trợ: khach-hang, tai-san-bao-dam, tien-do-ho-so, kiem-soat-sau-vay, hang-ton-kho, blog-nghiep-vu.',
     };
+  }
+
+  if (target === 'hang-ton-kho') {
+    if (!perms.canWriteInventory) return { error: 'Tài khoản không có quyền cập nhật kho.' };
+    return inventoryProposal(args, await (deps.fetchInventory ?? fetchAiInventoryCatalog)(), makeProposalId(target));
   }
 
   const getToday = deps.today ?? todayIso;
@@ -573,6 +586,11 @@ export function updateProposalFieldValue(
       payload: { ...payload, AssetType: rawValue, LtvPercent: ltv }, error: null };
   }
 
+  if (proposal.target === 'hang-ton-kho' && targetField.inputType === 'number') {
+    const value = rawValue.trim().replace(',', '.');
+    payload[fieldKey] = /^\d+(?:\.\d+)?$/.test(value) ? Number(value) : undefined;
+    return { ...proposal, fields, payload, error: null };
+  }
   if (targetField.inputType === 'number') {
     const trimmed = rawValue.trim();
     if (!trimmed) {
@@ -591,9 +609,16 @@ export function updateProposalFieldValue(
 
 export async function executeAiWriteProposal(
   proposal: AiWriteProposal,
-  opts: { userDisplayName?: string | null; deps?: ExecuteProposalDeps } = {}
+  opts: { canWriteInventory?: boolean; userDisplayName?: string | null; deps?: ExecuteProposalDeps } = {}
 ): Promise<{ summary: string }> {
   const deps = opts.deps ?? {};
+  if (proposal.target === 'hang-ton-kho') {
+    if (!opts.canWriteInventory) throw new Error('Tài khoản không có quyền cập nhật kho.');
+    const error = stockValidationError(proposal.payload);
+    if (error) throw new Error(error);
+    await (deps.saveInventory ?? saveAiInventory)(proposal);
+    return { summary: proposal.title + ' thành công.' };
+  }
   const saveCustomer = deps.saveCustomer ?? saveCustomerAPI;
   const saveCollateral = deps.saveCollateral ?? saveCollateralAPI;
   const saveLoanProgress = deps.saveProgress ?? saveProgress;

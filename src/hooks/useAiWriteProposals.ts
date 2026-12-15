@@ -5,10 +5,11 @@ import { executeAiWriteProposal, updateProposalFieldValue } from '../lib/ai/acti
 export interface UseAiWriteProposalsOptions {
   userId: string | null;
   userDisplayName?: string | null;
+  canWriteInventory?: boolean;
   onSaved?: () => void;
 }
 
-export function useAiWriteProposals({ userId, userDisplayName, onSaved }: UseAiWriteProposalsOptions) {
+export function useAiWriteProposals({ userId, userDisplayName, canWriteInventory, onSaved }: UseAiWriteProposalsOptions) {
   const [proposals, setProposals] = useState<AiWriteProposal[]>([]);
   const mountedRef = useRef(true);
   const proposalsRef = useRef<AiWriteProposal[]>([]);
@@ -45,7 +46,10 @@ export function useAiWriteProposals({ userId, userDisplayName, onSaved }: UseAiW
       );
 
       try {
-        const { summary } = await executeAiWriteProposal(current, { userDisplayName });
+        const { summary } = await executeAiWriteProposal(current, { userDisplayName, canWriteInventory });
+        if (current.target === 'hang-ton-kho') {
+          window.dispatchEvent(new CustomEvent('inventory-saved', { detail: current.payload.CategoryName }));
+        }
         if (!mountedRef.current) return;
         setProposals((prev) =>
           prev.map((p) => (p.id === proposalId ? { ...p, status: 'saved', summary, error: null } : p))
@@ -59,7 +63,7 @@ export function useAiWriteProposals({ userId, userDisplayName, onSaved }: UseAiW
         );
       }
     },
-    [userDisplayName, onSaved]
+    [userDisplayName, canWriteInventory, onSaved]
   );
 
   const dismissProposal = useCallback((proposalId: string) => {

@@ -1,3 +1,4 @@
+import { foldSearch } from '../../lib/textFold';
 import { forwardRef, useImperativeHandle, useState, useRef, useEffect } from 'react';
 import { Send, Square, Paperclip, X, FileText, ChevronDown, Image as ImageIcon, AlertCircle, Archive, FileSpreadsheet, Folder, FolderUp } from 'lucide-react';
 import type { DispatchDocument } from '../../types/dispatch';
@@ -20,6 +21,7 @@ interface AiComposerProps {
    * `appendices` là phụ lục (PDF, ảnh) của thư mục văn thư đã thả vào; AI chỉ đọc tệp chính, phụ lục chỉ được lưu.
    */
   onSend: (message: string, attachments?: AiAttachment[], intent?: AttachmentIntentId, formFiles?: File[], appendices?: File[]) => void;
+  onImportInventory?: (files: readonly File[], required: boolean) => Promise<boolean>;
   onImportReports?: (files: readonly File[]) => Promise<void>;
   /** Hiện lựa chọn "Thêm văn bản mới" (tài khoản được thêm văn bản vào Văn thư). */
   canRecord?: boolean;
@@ -43,6 +45,7 @@ export interface AiComposerHandle {
 
 export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function AiComposer({
   onSend,
+  onImportInventory,
   onImportReports,
   canRecord = false,
   canEditRates = false,
@@ -70,6 +73,8 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
+  const stockFilesOnly = Boolean(onImportInventory && sheets.length && sheets.every(file => /\.(xls|xlsx|xlsm)$/i.test(file.name))
+    && !attachments.length && !words.length && !forms.length && !attachedDoc);
   const reportFilesOnly = Boolean(onImportReports && sheets.length > 0 && sheets.every((file) => /\.(csv|xlsx|xls)$/i.test(file.name))
     && !attachments.length && !words.length && !forms.length && !attachedDoc);
 
@@ -92,9 +97,27 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
     }
   };
 
-  const handleSend = async () => {
+  const handleSend = async (intent?: 'stock' | 'report') => {
     const hasText = Boolean(text.trim());
     if (isStreaming || isReadingFiles) return;
+    const request = foldSearch(text);
+    const stockRequest = /\b(cap nhat|ghi de|nap|them|dong bo|nhap file|nhap hang|nhap du lieu)\b/.test(request);
+    if (intent !== 'report' && stockFilesOnly && onImportInventory && (!hasText || stockRequest || intent === 'stock')) {
+      setUploadError(null);
+      setIsReadingFiles(true);
+      try {
+        if (await onImportInventory(sheets, intent === 'stock' || (!hasText && !reportFilesOnly) || (stockRequest && request.includes('kho')))) {
+          setSheets([]);
+          setText('');
+          return;
+        }
+      } catch (error) {
+        setUploadError(error instanceof Error ? error.message : 'Không đọc được bảng tồn kho.');
+        return;
+      } finally {
+        setIsReadingFiles(false);
+      }
+    }
     if (!hasText && reportFilesOnly && onImportReports) {
       setUploadError(null);
       setIsReadingFiles(true);
@@ -303,7 +326,7 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
     setFolder(null);
   };
 
-  const canSend = Boolean(text.trim() || reportFilesOnly) && !isStreaming && !isReadingFiles;
+  const canSend = Boolean(text.trim() || reportFilesOnly || stockFilesOnly) && !isStreaming && !isReadingFiles;
   // Phụ lục theo thứ tự tự nhiên của tên tệp
   const appendices = folder ? (planFolderBundle(folder.name, folder.readable, folder.main)?.appendices ?? []) : [];
   const pairingProblem = formPairingProblem(forms.length, attachments.length);
@@ -499,11 +522,17 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
       )}
 
       {/* Chọn việc cần làm với tệp vừa đính kèm */}
-      {(attachments.length > 0 || sheets.length > 0 || words.length > 0) && !pairingProblem && (intents.length > 0 || (reportFilesOnly && !text.trim())) && (
+      {(attachments.length > 0 || sheets.length > 0 || words.length > 0) && !pairingProblem && (intents.length > 0 || stockFilesOnly || (reportFilesOnly && !text.trim())) && (
         <div role="group" aria-label="Chọn việc cần làm với tệp" className="mb-2 max-w-3xl mx-auto flex flex-wrap items-center gap-2 text-xs">
           <span className="text-slate-500 dark:text-slate-400">Bạn muốn làm gì với tệp này?</span>
+          {stockFilesOnly && (
+            <button type="button" disabled={!canSend} onClick={() => void handleSend('stock')}
+              className="rounded-lg border border-line px-2.5 py-1 font-medium text-ink hover:bg-panel-muted disabled:opacity-40">
+              Cập nhật hàng tồn kho
+            </button>
+          )}
           {reportFilesOnly && !text.trim() && (
-            <button type="button" disabled={!canSend} onClick={() => void handleSend()}
+            <button type="button" disabled={!canSend} onClick={() => void handleSend('report')}
               className="rounded-lg border border-line px-2.5 py-1 font-medium text-ink hover:bg-panel-muted disabled:opacity-40">
               Tổng hợp báo cáo
             </button>

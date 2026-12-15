@@ -208,4 +208,12 @@ describe('streamGeminiContent với công cụ tri thức', () => {
     const names = body.tools[0].functionDeclarations.map((d: { name: string }) => d.name);
     expect(names).toEqual(['traCuuHeThong', 'traCuuLaiSuatVaCof', 'traCuuQuyDinhNghiepVu', 'traCuuVanThu']);
   });
+  it('tài khoản chỉ có quyền kho nhận cả công cụ đọc và đề xuất ghi', async () => {
+    m.kho.mockResolvedValue([CHU_DE]);
+    const f = vi.fn(async () => khoiSse(parts([{ text: 'ok' }])));
+    vi.stubGlobal('fetch', f);
+    await gom({ currentPath: '/tools/inventory', allowedModules: ['inventory'], userId: 'u-1', onProposeAction: vi.fn() });
+    const names = bodyCuaLanGoi(f, 0).tools[0].functionDeclarations.map((tool: { name: string }) => tool.name);
+    expect(names).toEqual(expect.arrayContaining(['docDanhMucCrm', 'deXuatCapNhatDuLieu']));
+  });
 });

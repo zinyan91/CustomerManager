@@ -1,3 +1,4 @@
+import { inventoryCatalogTool } from './tools/inventoryCatalogTool';
 import type { AiAttachment, AiChatMessage, AiMemoryItem, AiWriteProposal } from '../../types/ai';
 import type { DispatchDocumentType } from '../../types/dispatch';
 import type { SystemContextData } from './systemContext';
@@ -165,6 +166,7 @@ KIẾN THỨC NGHIỆP VỤ CẦN NẮM (là nền tảng, không phải giới 
 
 13. TRUNG TÂM BÁO CÁO ĐƠN VỊ (/tools/reports, /hub/reports):
    - Gồm 6 phần dữ liệu vận hành của đơn vị: Theo dõi đến hạn (kỳ due, KUNN, HĐTD, định giá TSBĐ), Danh mục đang vay & huy động (Vay có TSBĐ, Chi tiết KUNN – TSBĐ, Vay cầm cố, Huy động), Danh mục & tổng hợp xuất Excel, Báo cáo nợ (file nợ nhóm hằng tháng: nhóm nợ, dư nợ, trích lập dự phòng, khách hàng chuyển nhóm giữa các tháng), Thu nợ giải ngân (file biến động dư nợ hằng tháng: giải ngân, thu nợ, tất toán, dư nợ đầu/cuối kỳ, theo cán bộ quản lý) và bảng Kết quả kinh doanh đơn vị (KQKD).
+   - Với hàng tồn kho, nhận diện nhóm, mã, tên, đơn vị, đơn giá và số lượng từ tin nhắn hoặc tệp. Đọc docDanhMucCrm với phanHe=inventory trước khi cập nhật. Với Excel nhiều mặt hàng, dùng chức năng Cập nhật hàng tồn kho trong khung đính kèm để xem trước và xác nhận một lần, không lập thẻ riêng từng dòng. Khi người dùng yêu cầu ghi một mặt hàng, gọi deXuatCapNhatDuLieu với loaiDuLieu=hang-ton-kho. Phân biệt nhập thêm với thay tổng nhập. Không đoán trường thiếu, không lấy tồn cuối làm tồn đầu. Nếu không rõ nhóm, mã hay cách ghi thì hỏi lại. Chỉ báo đã đề xuất cho đến khi người dùng xác nhận lưu.
    - Khi người dùng yêu cầu đọc /reports, /tools/reports, /hub/reports, Trung tâm báo cáo, KQKD đơn vị, theo dõi đến hạn, danh mục đang vay, nhóm nợ / nợ xấu / chuyển nhóm nợ / trích lập dự phòng, giải ngân / thu nợ / tất toán trong tháng (hoặc đang mở trang báo cáo), gọi công cụ ${TEN_CONG_CU_BAO_CAO} để lấy số liệu thật mới nhất; nếu hỏi riêng một khách hàng/số HĐ/chỉ tiêu thì truyền tham số tuKhoa. Không nhầm trang này với BCTC doanh nghiệp (B01a/B02).
 
 14. TỆP KHÁCH HÀNG THẬT & TEAM KPI (/customers, /team-kpi, /loan-progress):
@@ -405,11 +407,12 @@ export async function* streamGeminiContent(
   const canWriteCollaterals = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'collaterals', disabled);
   const canWriteLoanProgress = allowAppTools && hasModuleScope && canOpenPath(allowedModules, '/loan-progress', disabled) && Boolean(extras.userId);
   const canWritePostLoan = canReadPostLoan;
+  const canWriteInventory = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'inventory', disabled);
   const canWriteBlog = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'blog', disabled);
   const canProposeWrite =
     allowAppTools &&
     Boolean(extras.onProposeAction) &&
-    (canWriteCustomers || canWriteCollaterals || canWriteLoanProgress || canWritePostLoan || canWriteBlog);
+    (canWriteCustomers || canWriteCollaterals || canWriteLoanProgress || canWritePostLoan || canWriteBlog || canWriteInventory);
   const canUseMemory = allowAppTools && Boolean(extras.userId);
 
   let kho: ChuDe[] = [];
@@ -460,6 +463,7 @@ ${docContext}`;
   const depth = extras.depth ?? reasoningDepthFor(lastQuestion);
 
   const functionDeclarations = [
+    ...(canWriteInventory ? [inventoryCatalogTool.declaration] : []),
     ...(coTriThuc ? KHAI_BAO_CONG_CU.functionDeclarations : []),
     ...(canReadReports ? [KHAI_BAO_CONG_CU_BAO_CAO] : []),
     ...(canReadCustomers ? [KHAI_BAO_CONG_CU_KHACH_HANG] : []),
@@ -472,6 +476,7 @@ ${docContext}`;
   ];
   const hasTools = functionDeclarations.length > 0;
   const toolHandlers: ToolTable = {
+    ...(canWriteInventory ? inventoryCatalogTool.handlers : {}),
     ...(coTriThuc ? taoCongCuTriThuc(taiKhoTriThuc) : {}),
     ...(canReadReports ? taoCongCuDocBaoCao({ canReadReports }) : {}),
     ...(canReadCustomers ? taoCongCuKhachHang({ canReadCustomers }) : {}),
@@ -489,6 +494,7 @@ ${docContext}`;
             canWriteLoanProgress,
             canWritePostLoan,
             canWriteBlog,
+            canWriteInventory,
             userId: extras.userId,
             userDisplayName: extras.userDisplayName,
           },

@@ -1,3 +1,4 @@
+import { INVENTORY_TEMPLATES } from '../../data/inventoryTemplates';
 import { describe, it, expect } from 'vitest';
 import * as XLSX from 'xlsx';
 import {
@@ -90,4 +91,15 @@ describe('bản in Hàng tồn kho & Công nợ', () => {
     const body = html.slice(html.indexOf('<tbody>'), html.indexOf('</tbody>'));
     expect(body.lastIndexOf('<tr')).toBe(body.indexOf('<tr class="total">'));
   });
+});
+
+it.each(INVENTORY_TEMPLATES)('đọc lại đúng hàng của $name ở cả hai cách xuất', template => {
+  const ledger = { ...data, items: template.items.map((item, i) => ({ ...item, id: String(i) })) };
+  const context = { categoryName: template.name, recordDate: '2026-12-15' };
+  for (const bytes of [buildInventoryLedgerTabXlsx('inventory', ledger, context), buildInventoryLedgerWorkbookXlsx(ledger, context)]) {
+    const book = XLSX.read(bytes, { type: 'array' });
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[book.SheetNames[0]], { header: 1 });
+    expect(rows.filter(row => template.items.some(item => item.name === row[1])).map(row => row[1]))
+      .toEqual(template.items.map(item => item.name));
+  }
 });

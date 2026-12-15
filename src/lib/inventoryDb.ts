@@ -1,3 +1,4 @@
+import { allPages } from './api/paging';
 import { supabase } from './supabase';
 import type { InventoryItem } from './inventory';
 
@@ -11,15 +12,11 @@ function safeLocalStorage() {
 
 export async function fetchInventoryItemsDb(categoryName?: string): Promise<InventoryItem[]> {
   try {
-    let query = supabase.from('InventoryItems').select('*');
-    if (categoryName) {
-      query = query.eq('CategoryName', categoryName);
-    }
-    const timeoutPromise = new Promise<{ data: null; error: Error }>((_, reject) =>
-      setTimeout(() => reject(new Error('Supabase fetch timeout')), 2500)
-    );
-    const { data, error } = (await Promise.race([query, timeoutPromise])) as any;
-    if (error) throw error;
+    const data = await allPages((from, to) => {
+      const query = supabase.from('InventoryItems').select('*');
+      if (categoryName !== undefined) query.eq('CategoryName', categoryName);
+      return query.order('Id').range(from, to);
+    });
     if (data) {
       const items: InventoryItem[] = data.map((d: any) => ({
         id: d.Id,
@@ -34,13 +31,14 @@ export async function fetchInventoryItemsDb(categoryName?: string): Promise<Inve
 
       const storage = safeLocalStorage();
       if (storage) {
-        if (!categoryName) {
+        if (categoryName === undefined) {
           storage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(items));
         }
       }
       return items;
     }
   } catch (err) {
+    if (categoryName !== undefined) throw err;
     console.warn('Supabase fetchInventoryItemsDb warning (using local fallback):', err);
   }
 
@@ -98,30 +96,21 @@ export async function saveInventoryItemDb(item: InventoryItem, categoryName = 'H
 }
 
 export async function saveAllInventoryItemsDb(items: InventoryItem[], categoryName = 'HTK Lúa Gạo'): Promise<void> {
-  const storage = safeLocalStorage();
-  if (storage) {
-    storage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(items));
-  }
+  const payload = items.map(item => ({
+    Id: item.id,
+    CategoryName: categoryName,
+    Code: item.code,
+    Name: item.name,
+    Unit: item.unit,
+    UnitPrice: item.unitPrice,
+    BeginningQty: item.beginningQty,
+    ImportQty: item.importQty,
+    ExportQty: item.exportQty,
+    UpdatedAt: new Date().toISOString(),
+  }));
 
-  try {
-    const payload = items.map(item => ({
-      Id: item.id,
-      CategoryName: categoryName,
-      Code: item.code,
-      Name: item.name,
-      Unit: item.unit,
-      UnitPrice: item.unitPrice,
-      BeginningQty: item.beginningQty,
-      ImportQty: item.importQty,
-      ExportQty: item.exportQty,
-      UpdatedAt: new Date().toISOString(),
-    }));
-
-    const { error } = await supabase.from('InventoryItems').upsert(payload);
-    if (error) console.warn('Supabase upsert all InventoryItems warning:', error);
-  } catch (err) {
-    console.warn('Supabase saveAllInventoryItemsDb error:', err);
-  }
+  const { error } = await supabase.from('InventoryItems').upsert(payload);
+  if (error) throw new Error(error.message);
 }
 
 export async function deleteInventoryItemDb(itemId: string): Promise<void> {
@@ -145,4 +134,12 @@ export async function deleteInventoryItemDb(itemId: string): Promise<void> {
   } catch (err) {
     console.warn('Supabase deleteInventoryItemDb error:', err);
   }
+}
+
+export async function fetchInventoryCategoryCounts() {
+  const rows = await allPages<{ CategoryName: string }>((from, to) =>
+    supabase.from('InventoryItems').select('CategoryName').order('Id').range(from, to));
+  const counts = new Map<string, number>();
+  for (const { CategoryName: name } of rows) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return counts;
 }

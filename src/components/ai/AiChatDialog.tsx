@@ -1,3 +1,5 @@
+import { useAiInventoryImport } from '../../hooks/useAiInventoryImport';
+import { AiInventoryImportCard } from './AiInventoryImportCard';
 import { useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import {
@@ -70,6 +72,8 @@ export function AiChatDialog({
   const userId = user?.id ?? null;
   const kqkd = useAiKqkdImport(userId, can('report.editAll'));
   const disbursements = useAiDisbursementImport(userId);
+  const canImportInventory = Boolean(userId && allowedModules && canOpenScreen(allowedModules, 'inventory', modulesCtx?.disabledFeatures));
+  const inventory = useAiInventoryImport(userId, canImportInventory);
   const canImportKqkd = Boolean(userId && allowedModules && canOpenScreen(allowedModules, 'reports', modulesCtx?.disabledFeatures));
   const canImportLoanTracking = canImportKqkd && can('report.editAll');
   const loanTracking = useAiLoanTrackingImport(userId, canImportLoanTracking);
@@ -86,7 +90,7 @@ export function AiChatDialog({
     if (draftRevision.current === draftKey && reports.disbursements.length) disbursements.prepare(reports.disbursements);
   };
   const memory = useAiMemories(userId);
-  const actions = useAiWriteProposals({ userId, userDisplayName: user?.email ?? null });
+  const actions = useAiWriteProposals({ userId, userDisplayName: user?.email ?? null, canWriteInventory: canImportInventory });
   // Chat riêng theo tài khoản: nhân viên khác đăng nhập trên cùng máy không thấy chat của nhau
   const assistant = useAiAssistant(userId, {
     liveFinancialProfile,
@@ -118,6 +122,7 @@ export function AiChatDialog({
   function resetChatDraft() {
     draftRevision.current += 1;
     setDraftKey(draftRevision.current);
+    inventory.reset();
     kqkd.reset();
     disbursements.reset();
     loanTracking.reset();
@@ -285,11 +290,12 @@ export function AiChatDialog({
             isStreaming={assistant.isStreaming}
             streamingText={assistant.streamingText}
             statusText={assistant.statusText}
-            scrollKey={[...actions.proposals, ...docs.proposals, ...credit.proposals, ...rate.proposals].map((p) => `${p.id}:${p.status}`).join('|') + (kqkd.proposal?.periods.map((period) => period.day).join('|') ?? '') + disbursements.reports.map((report) => report.fileName).join('|')}
+            scrollKey={(inventory.preview?.filename ?? '') + [...actions.proposals, ...docs.proposals, ...credit.proposals, ...rate.proposals].map((p) => `${p.id}:${p.status}`).join('|') + (kqkd.proposal?.periods.map((period) => period.day).join('|') ?? '') + disbursements.reports.map((report) => report.fileName).join('|')}
             onRefreshAnswer={(id) => void assistant.refreshAnswer(id)}
             onSelectPrompt={(p) => assistant.sendMessage(p)}
             onClearHistory={assistant.clearMessages}
             footer={[
+              ...(inventory.preview && canImportInventory ? [<AiInventoryImportCard key="inventory-import" state={inventory} />] : []),
               ...(kqkd.proposal ? [<AiKqkdImportCard key="kqkd-import" state={kqkd} />] : []),
               ...(loanTracking.draft ? [<AiLoanTrackingImportCard key="loan-tracking-import" state={loanTracking} />] : []),
               ...disbursements.reports.map((report) => <AiDisbursementImportCard key={report.period} report={report} state={disbursements} />),
@@ -350,6 +356,7 @@ export function AiChatDialog({
             ref={composerRef}
             canRecord={recordAllowed}
             canEditRates={isAdmin}
+            onImportInventory={canImportInventory ? inventory.prepare : undefined}
             onImportReports={canImportKqkd ? importReports : undefined}
             onSend={(msg, atts, intent, formFiles, appendices) => {
               if (draftRevision.current !== draftKey) return;

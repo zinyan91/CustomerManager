@@ -12,15 +12,25 @@ export const TEN_CONG_CU_CAP_NHAT = 'deXuatCapNhatDuLieu';
 export const KHAI_BAO_CONG_CU_CAP_NHAT = {
   name: TEN_CONG_CU_CAP_NHAT,
   description:
-    'Tạo thẻ đề xuất thêm mới hoặc cập nhật dữ liệu trong hệ thống CustomerManager (Khách hàng, Tài sản bảo đảm, Báo cáo tiến độ hồ sơ, Kiểm soát sau vay, Blog nghiệp vụ). Công cụ này CHỈ tạo thẻ xem trước chờ người dùng kiểm tra và bấm "Xác nhận lưu" — tuyệt đối không tự ý lưu vào CSDL.',
+    'Tạo thẻ đề xuất thêm mới hoặc cập nhật dữ liệu trong hệ thống CustomerManager (Hàng tồn kho, Khách hàng, Tài sản bảo đảm, Báo cáo tiến độ hồ sơ, Kiểm soát sau vay, Blog nghiệp vụ). Công cụ này CHỈ tạo thẻ xem trước chờ người dùng kiểm tra và bấm "Xác nhận lưu" — tuyệt đối không tự ý lưu vào CSDL.',
   parameters: {
     type: 'OBJECT',
     properties: {
       loaiDuLieu: {
         type: 'STRING',
         description:
-          'Bắt buộc. Chọn một trong: "khach-hang", "tai-san-bao-dam", "tien-do-ho-so", "kiem-soat-sau-vay", "blog-nghiep-vu".',
+          'Bắt buộc. Chọn một trong: "khach-hang", "tai-san-bao-dam", "tien-do-ho-so", "kiem-soat-sau-vay", "blog-nghiep-vu", "hang-ton-kho".',
       },
+      thaoTacKho: { type: 'STRING', enum: ['them', 'cap-nhat'], description: 'Mỗi lần một mặt hàng. Chỉ thêm khi người dùng yêu cầu thêm mới. Ghi đè bằng cap-nhat, chỉ truyền trường cần đổi và khóa nhận diện.' },
+      nhomHang: { type: 'STRING', description: 'Tên nhóm trong kho, ví dụ HTK Spa.' },
+      maHang: { type: 'STRING' },
+      tenHang: { type: 'STRING' },
+      doiTenThanh: { type: 'STRING', description: 'Tên mới nếu người dùng yêu cầu đổi tên hàng.' },
+      donViTinh: { type: 'STRING' },
+      donGia: { type: 'NUMBER' },
+      tonDauKy: { type: 'NUMBER' },
+      nhapTrongKy: { type: 'NUMBER', description: 'Tổng lượng nhập trong kỳ sau cập nhật.' },
+      xuatTrongKy: { type: 'NUMBER', description: 'Tổng lượng xuất trong kỳ sau cập nhật.' },
       customerId: { type: 'NUMBER', description: 'ID khách hàng nếu đã biết.' },
       cif: { type: 'STRING', description: 'Mã CIF khách hàng.' },
       hoTen: { type: 'STRING', description: 'Họ tên khách hàng.' },

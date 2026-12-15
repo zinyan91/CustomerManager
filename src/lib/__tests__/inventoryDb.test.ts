@@ -8,6 +8,8 @@ vi.mock('../supabase', () => {
   const chain: any = {
     select: () => chain,
     eq: () => chain,
+    order: () => chain,
+    range: () => chain,
     delete: () => chain,
     upsert: () => Promise.resolve(failResult),
     then: (onFulfilled: any, onRejected?: any) =>
@@ -73,4 +75,8 @@ describe('inventoryDb store and API fallback', () => {
     items = await fetchInventoryItemsDb();
     expect(items.find(i => i.id === 'inv-test-2')).toBeFalsy();
   });
+});
+
+it('không dùng bộ nhớ đệm chung khi đọc nhóm thất bại', async () => {
+  await expect(fetchInventoryItemsDb('HTK Spa')).rejects.toThrow('CSDL khong kha dung');
 });

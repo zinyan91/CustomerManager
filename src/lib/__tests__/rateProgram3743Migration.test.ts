@@ -45,8 +45,15 @@ describe('3743/2026/TB-TGĐ', () => {
         const conditions = await children<RateProgramCondition>('Conditions');
         const html = buildRateSheetParts({ program, tiers, conditions }).bodyHtml;
         expect(html).toContain(short ? 'CASA' : '30 ngày');
-        if (short) expect(html).toContain('0,3 điểm phần trăm');
-        else {
+        if (short) {
+          expect(html).toContain('0,3 điểm phần trăm');
+          expect(html).toContain('Chọn một trong hai điều kiện');
+          expect(html).toContain('Thu phí');
+          expect(html).toContain('Phong tỏa CASA');
+          expect(html).toContain('0,5%');
+          expect(html).toContain('2 triệu đồng');
+          expect(html).not.toContain('Doanh thu phí dịch vụ tối thiểu');
+        } else {
           expect(Number(program.FloatingSpreadAnnual)).toBe(.035);
           expect(program.RateResetMonths).toBe(3);
           expect(html).not.toContain('0,3 điểm phần trăm');
@@ -57,4 +64,3 @@ describe('3743/2026/TB-TGĐ', () => {
     }
   }, 60_000);
 });
-

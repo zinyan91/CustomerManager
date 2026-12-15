@@ -1,3 +1,6 @@
+import {
+  CASA_HOLD_MINIMUM, CASA_HOLD_RATIO, CASA_HOLD_TERM, hasCasaAlternative, participationConditions,
+} from './rateParticipation';
 import type {
   RateProgram, RateProgramTier, RateProgramPrepaymentFee,
   RateProgramFeeOption, RateProgramCondition, DepositChannel, DepositPayoutMode,
@@ -125,6 +128,13 @@ export function findRateSheetBlockers(input: RateSheetInput): RateSheetBlocker[]
     });
   }
 
+  if (hasCasaAlternative(program)) {
+    const { fee, casa } = participationConditions(input.conditions ?? []);
+    if (!fee?.Content || !casa?.Content || relevant.some(t => !isNum(t.MinFeeRatio))) {
+      blockers.push({ message: 'Thiếu điều kiện thu phí hoặc phong tỏa CASA.' });
+    }
+  }
+
   const missingFees = (input.prepaymentFees || []).filter(f => !isNum(f.FeeRatio));
   if (missingFees.length > 0) {
     blockers.push({
@@ -192,6 +202,39 @@ function lendingRateTable(input: RateSheetInput): string {
       <tbody>${rows}</tbody>
     </table>
     ${resetNote}`;
+}
+
+function participationTable(input: RateSheetInput): string {
+  const { fee, casa, common } = participationConditions(input.conditions ?? []);
+  const rows = input.tiers.map(t => `
+    <tr>
+      <td class="mid strong">${esc(t.PackageCode)}</td>
+      <td>${esc(t.Label)}</td>
+      <td class="num rate">${formatRateForCustomer(t.RateAnnual)}</td>
+    </tr>`).join('');
+  const fees = input.tiers.map(t => `
+    <div class="fee-line"><span>${esc(t.PackageCode)}</span><strong>${formatRateForCustomer(t.MinFeeRatio)}</strong></div>`).join('');
+  return `
+    <h2>Lãi suất tối thiểu cố định suốt thời gian vay</h2>
+    <table>
+      <thead><tr><th class="mid">Gói</th><th>Thời gian nhận nợ</th><th class="num">Lãi suất (%/năm)</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    ${common.map(c => `<p><strong>${esc(c.Heading)}</strong> · ${esc(c.Content)}</p>`).join('')}
+    <h2>Chọn một trong hai điều kiện</h2>
+    <table class="alternatives">
+      <thead><tr><th>Thu phí</th><th>Phong tỏa CASA</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Doanh số phí tối thiểu trên số tiền giải ngân${fees}</td>
+          <td><strong>${formatRateForCustomer(CASA_HOLD_RATIO)} số tiền giải ngân</strong>
+            <p>Tối thiểu ${CASA_HOLD_MINIMUM / 1_000_000} triệu đồng</p>
+            <p>${CASA_HOLD_TERM}</p>
+          </td>
+        </tr>
+        <tr><td>${esc(fee?.Content)}</td><td>${esc(casa?.Content)}</td></tr>
+      </tbody>
+    </table>`;
 }
 
 function tierFeeTable(input: RateSheetInput): string {
@@ -442,6 +485,10 @@ function prepaymentBlock(input: RateSheetInput): string {
   const fees = input.prepaymentFees || [];
   if (fees.length === 0) return '';
 
+  if (hasCasaAlternative(input.program) && fees.length === 1 && fees[0].FeeRatio === 0) {
+    return '<h2>Phí trả nợ trước hạn</h2><p>Miễn phí</p>';
+  }
+
   const notes = fees
     .filter(f => f.Note)
     .map(f => `<p>${esc(f.Note)}</p>`)
@@ -486,9 +533,10 @@ export function buildRateSheetParts(input: RateSheetInput): RateSheetParts {
   const bankName = input.bankName || 'VIETBANK';
   const isDeposit = program.Kind === 'huy_dong';
 
+  const hasChoice = hasCasaAlternative(program);
   const body = isDeposit
     ? depositRateTable(input) + ftpRateTable(input)
-    : lendingRateTable(input);
+    : hasChoice ? participationTable(input) : lendingRateTable(input);
 
   const pageMinHeight = isDeposit ? SHEET_MIN_HEIGHT_MM.landscape : SHEET_MIN_HEIGHT_MM.portrait;
 
@@ -515,6 +563,11 @@ export function buildRateSheetParts(input: RateSheetInput): RateSheetParts {
   }
   h2::after { content: ""; flex: 1; height: 1px; background: #d5deea; }
   p { margin: 3px 0; }
+  .alternatives { table-layout: fixed; }
+  .alternatives th { font-size: 11pt; text-align: center; }
+  .alternatives td { vertical-align: top; }
+  .alternatives strong { font-size: 11pt; color: #0d3f8a; }
+  .fee-line { display: flex; justify-content: space-between; }
   .scope p { color: #374151; }
   table {
     width: 100%; border-collapse: collapse; page-break-inside: avoid;
@@ -563,10 +616,10 @@ export function buildRateSheetParts(input: RateSheetInput): RateSheetParts {
     : ''}
 
   ${body}
-  ${isDeposit ? '' : tierFeeTable(input)}
+  ${isDeposit || hasChoice ? '' : tierFeeTable(input)}
   ${feeOptionsBlock(input)}
   ${prepaymentBlock(input)}
-  ${conditionsBlock(input)}
+  ${hasChoice ? '' : conditionsBlock(input)}
   </main>
 
   ${input.preparedBy

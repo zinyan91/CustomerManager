@@ -1,3 +1,4 @@
+import { hasCasaAlternative, participationQuote } from '../lib/rateParticipation';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useRatePrograms } from './useRatePrograms';
@@ -30,6 +31,7 @@ export function useRateQuoteController() {
 
   const [selectedTierId, setSelectedTierId] = useState<number | null>(null);
   const [amountStr, setAmountStr] = useState('1.000.000.000');
+  const [previewAmountStr, setPreviewAmountStr] = useState<string | null>(null);
   const [tenorStr, setTenorStr] = useState('6');
   const [baseRateStr, setBaseRateStr] = useState('7.50');
   const [casaStr, setCasaStr] = useState('');
@@ -54,23 +56,30 @@ export function useRateQuoteController() {
 
   function selectSheetProgram(id: number | null) {
     setSheetProgramId(id);
+    setPreviewAmountStr(null);
     setExportError('');
     setIncludeFtpInSheet(false);
   }
 
   const lendingTiers = programTiers;
+  const amount = parseMoneyInput(amountStr);
+  const participation = hasCasaAlternative(program)
+    ? participationQuote(programTiers, programConditions, amount) : null;
+  const sheetHasChoice = hasCasaAlternative(sheetData?.program);
+  const previewParticipation = sheetData && sheetHasChoice && sheetData.program.Id !== program?.Id
+    ? participationQuote(sheetData.tiers, sheetData.conditions, parseMoneyInput(previewAmountStr ?? amountStr)) : null;
 
   const sheetInput = useMemo(() => (sheetData ? {
     ...sheetData,
     preparedBy: preparedBy.trim() || undefined,
     logoDataUri: vietbankLogo,
     channel: null,
-    includeFees: includeFeeInSheet,
+    includeFees: sheetHasChoice || includeFeeInSheet,
     includeFtp: includeFtpInSheet,
-  } : null), [sheetData, preparedBy, includeFeeInSheet, includeFtpInSheet]);
+  } : null), [sheetData, sheetHasChoice, preparedBy, includeFeeInSheet, includeFtpInSheet]);
 
   const hasFtpContent = sheetData?.tiers.some(t => t.Channel === 'ftp');
-  const hasFeeContent = !!sheetData && (
+  const hasFeeContent = !sheetHasChoice && !!sheetData && (
     sheetData.feeOptions.length > 0 || sheetData.tiers.some(t => t.MinFeeRatio != null)
   );
 
@@ -127,14 +136,13 @@ export function useRateQuoteController() {
     setSaveMsg('');
   }, [selectedTier]);
 
-  const amount = parseMoneyInput(amountStr);
   const tenorMonths = parseInt(tenorStr, 10) || 0;
   const baseRate = baseRateStr.trim() === '' ? null : (parseFloat(baseRateStr) || 0) / 100;
   const casaAverage = casaStr.trim() === '' ? null : parseMoneyInput(casaStr);
   const depositDays = parseInt(depositDaysStr, 10) || 0;
 
   const warnings = useMemo(
-    () => collectQuoteWarnings({ program, tier: selectedTier, onDate, loanTenorMonths: tenorMonths }),
+    () => collectQuoteWarnings({ program, tier: selectedTier, onDate, loanTenorMonths: hasCasaAlternative(program) ? null : tenorMonths }),
     [program, selectedTier, onDate, tenorMonths]
   );
   const blocked = hasBlockingWarning(warnings);
@@ -242,6 +250,8 @@ export function useRateQuoteController() {
     depositRows,
     hasFeeContent,
     lendingTiers,
+    participation, previewParticipation,
+    previewAmountStr: previewAmountStr ?? amountStr, setPreviewAmountStr,
     sheetInput,
     sheetBlockers,
     handleExportSheet,

@@ -1,5 +1,6 @@
 import React from 'react';
 import { UI } from '../../lib/uiClasses';
+import { RateParticipationTabs } from '../rate/RateParticipationTabs';
 import { RateTierTable } from '../rate/RateTierTable';
 import { RateReferenceTables } from '../rate/RateReferenceTables';
 import { RateProgramAdminPanel } from '../rate/RateProgramAdminPanel';
@@ -67,6 +68,8 @@ export const RateQuoteView: React.FC = () => {
     depositRows,
     hasFeeContent,
     lendingTiers,
+    participation, previewParticipation,
+    previewAmountStr, setPreviewAmountStr,
     sheetPrograms, sheetInput, selectSheetProgram,
     sheetBlockers,
     handleExportSheet,
@@ -238,7 +241,17 @@ export const RateQuoteView: React.FC = () => {
             </div>
           )}
 
-          {/* Rate Tier Table */}
+          {participation ? (
+            <div data-workspace-panel className={`${cardBg} rounded-lg border border-line p-4`}>
+              <RateParticipationTabs
+                quote={participation}
+                amount={amountStr}
+                onAmountChange={setAmountStr}
+                selectedId={selectedTierId}
+                onSelect={setSelectedTierId}
+              />
+            </div>
+          ) : (
           <RateTierTable
             cardBg={cardBg}
             kind={kind}
@@ -249,6 +262,7 @@ export const RateQuoteView: React.FC = () => {
             selectedTierId={selectedTierId}
             setSelectedTierId={setSelectedTierId}
           />
+          )}
 
           {/* Admin Rate Edit */}
           {isAdmin && selectedTier && (
@@ -285,7 +299,7 @@ export const RateQuoteView: React.FC = () => {
             </div>
           )}
 
-          {/* Quote & Calculator Panel */}
+          {!participation && (
           <div data-workspace-panel className={`${cardBg} rounded-lg p-4 border space-y-4`}>
             <div className="font-bold text-xs tracking-tight text-accent border-b border-line pb-2">
               {kind === 'huy_dong' ? 'TÍNH LÃI TIỀN GỬI DỰ KIẾN' : 'CHÀO LÃI SUẤT & PHÍ DỊCH VỤ'}
@@ -437,6 +451,7 @@ export const RateQuoteView: React.FC = () => {
               </div>
             )}
           </div>
+          )}
         </>
       )}
 
@@ -461,6 +476,14 @@ export const RateQuoteView: React.FC = () => {
                 ))}
               </select>
             </label>
+
+            {previewParticipation && (
+              <RateParticipationTabs
+                quote={previewParticipation}
+                amount={previewAmountStr}
+                onAmountChange={setPreviewAmountStr}
+              />
+            )}
 
             <div className="flex flex-col md:flex-row md:items-end gap-3">
               <div className="flex-1 min-w-[200px]">
@@ -549,7 +572,7 @@ export const RateQuoteView: React.FC = () => {
           <RateReferenceTables
             cardBg={cardBg}
             programFeeOptions={programFeeOptions}
-            programConditions={programConditions}
+            programConditions={participation ? [] : programConditions}
             programPrepayFees={programPrepayFees}
             programAuthorities={programAuthorities}
             showFeeTable={showFeeTable}

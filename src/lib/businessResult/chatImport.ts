@@ -1,15 +1,33 @@
+import * as XLSX from 'xlsx';
+import { readReportWorkbook } from '../reports/readReportWorkbook';
+import { parseIncome } from './incomeExpense';
 import { todayIso } from '../utils';
 import { parseKqkdImport, readImportDate } from './importFiles';
 import { applyKqkdImport, previewKqkdImport } from './importPeriods';
-import type { KqkdRecord } from '../../types/businessResult';
+import type { KqkdRecord, IncomeReport } from '../../types/businessResult';
 
 export async function prepareKqkdChatImport(files: readonly File[], record: KqkdRecord, includeDepositClassification: boolean) {
   const reports = [];
+  const incomes: IncomeReport[] = [];
   for (const file of files) {
     if (file.size > 10 * 1024 * 1024) throw new Error(`${file.name}: file vượt 10 MB.`);
-    const report = parseKqkdImport(new Uint8Array(await file.arrayBuffer()), file.name);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const book = readReportWorkbook(bytes, file.name);
     const dates = new Set([...file.name.matchAll(/(?<!\d)20\d{6}(?!\d)/g)]
       .flatMap(([match]) => readImportDate(match) ?? []));
+    const matches = book.SheetNames.filter(n => String(book.Sheets[n].A2?.v).trim().toUpperCase() === 'BÁO CÁO NHANH THU NHẬP CHI PHÍ');
+    if (matches.length) {
+      const day = [...dates][0];
+      if (matches.length !== 1 || dates.size !== 1 || day > todayIso()) throw new Error(file.name + ': cần một bảng thu chi và một ngày chốt YYYYMMDD hợp lệ trong tên tệp.');
+      const ws = book.Sheets[matches[0]];
+      if (Object.values(ws).some(cell => cell.t === 'e')) throw new Error(file.name + ': bảng có ô lỗi Excel.');
+      const income = parseIncome(XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, blankrows: true }))!;
+      const same = (r: IncomeReport) => r.day === day && r.code === income.code;
+      if (incomes.some(same)) throw new Error('Trùng báo cáo thu chi cùng đơn vị và ngày chốt.');
+      incomes.push({ ...income, day });
+      continue;
+    }
+    const report = parseKqkdImport(bytes, file.name, book);
     const day = report.kind === 'deposit' ? report.day : dates.size === 1 ? [...dates][0] : undefined;
     reports.push({ name: file.name, report, day, ambiguous: report.kind !== 'deposit' && dates.size > 1 });
   }
@@ -40,5 +58,8 @@ export async function prepareKqkdChatImport(files: readonly File[], record: Kqkd
     if (deposit?.customerCifs && includeDepositClassification) depositReports.push({ day, cifs: deposit.customerCifs });
     periods.push({ day, preview, filenames: group.map(({ name }) => name) });
   }
-  return { periods, sheet, depositReports, version: record.version };
+  const previous = sheet.incomeReports ?? [];
+  const replaced = previous.filter(r => incomes.some(i => i.day === r.day && i.code === r.code));
+  if (incomes.length) sheet = { ...sheet, incomeReports: [...incomes, ...previous.filter(r => !replaced.includes(r))].sort((a,b) => b.day.localeCompare(a.day)) };
+  return { incomes, replaced, periods, sheet, depositReports, version: record.version };
 }

@@ -30,3 +30,4 @@ Số liệu thật và báo cáo vận hành tín dụng của đơn vị, khác
 6. **Kết quả kinh doanh (KQKD)**: Bảng chỉ tiêu kinh doanh lưu CSDL (`BusinessResultSheets`): Dư nợ, Huy động, Thẻ, BHNT/PNT, Số KH, CASA, TOI, LNTT, Lợi nhuận theo mốc ngày. Thu phí, Thu nhập lãi/dịch vụ đang ẩn.
    - Cột chênh lệch (`+/- tuần`, `+/- ...`) chọn theo chiều `Từ mốc → Đến mốc` và tính `Đến mốc − Từ mốc`.
    - Cột `GAP 2026` tính bằng `KH 2026 − Thực hiện` (dòng lũy kế cộng các mốc; dòng số dư lấy mốc cuối).
+7. **Thu nhập và chi phí** (`?tab=thu-chi`). Gọi `docTrungTamBaoCao` với `phanMuc="thu-chi"` để đọc 12 tháng và lũy kế năm theo đơn vị. Đặt `tuKhoa` bằng ngày chốt YYYY-MM-DD nếu cần kỳ cũ. Để cập nhật, đính kèm Excel báo cáo nhanh thu nhập chi phí có ngày YYYYMMDD trong tên tệp, kiểm tra đơn vị và chọn **Lưu vào báo cáo**.

@@ -51,8 +51,7 @@ function getKind(headers: string[]) {
   return null;
 }
 
-export function parseKqkdImport(buffer: Uint8Array, name: string): KqkdImportFile {
-  const book = readReportWorkbook(buffer, name);
+export function parseKqkdImport(buffer: Uint8Array, name: string, book = readReportWorkbook(buffer, name)): KqkdImportFile {
   const recognized = book.SheetNames.flatMap(sheet => {
     const rows = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[sheet], { header: 1, raw: true, defval: '', blankrows: true });
     const index = rows.slice(0, 15).findIndex(row => getKind(row.map(normalizeHeader)));

@@ -238,3 +238,15 @@ describe('dinhDangThuNoGiaiNganChoAi', () => {
     expect(res.noiDung).toContain('### Thu nợ giải ngân');
   });
 });
+
+it('đọc thu chi theo ngày chốt và giữ giá trị 0', async () => {
+  const record = kqkdRecord();
+  record.sheet.incomeReports = ['2026-11-30','2026-10-31'].map(day => ({
+    day, unit:'PGD', code:'01', rows:[{label:'Thu',values:[0,null,-1]}],
+  }));
+  const tool = taoCongCuDocBaoCao({canReadReports:true,fetchKqkd:async () => record})[TEN_CONG_CU_BAO_CAO];
+  const res = await tool({phanMuc:'thu-chi',tuKhoa:'2026-10-31'}) as {noiDung:string};
+  expect(res.noiDung).toContain('Thu|0||-1');
+  expect(res.noiDung).toContain('2026-10-31');
+  expect(res.noiDung).not.toContain('2026-11-30');
+});

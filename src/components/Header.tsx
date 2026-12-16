@@ -1,7 +1,8 @@
 import { useCallback, memo } from 'react';
 import { useNavigate } from 'react-router';
 import { useTheme } from '../context/ThemeContext';
-import { Sun, Moon, Menu, X, Search, LayoutGrid } from 'lucide-react';
+import { Sun, Moon, Menu, X, Search } from 'lucide-react';
+import { HeaderAppSwitcher } from './header/HeaderAppSwitcher';
 import { Logo } from './Logo';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LanguageContext';
@@ -108,9 +109,7 @@ export const Header = memo<HeaderProps>(({ appName, notifications, onToggleMobil
         )}
 
         {notifications}
-        <a href="https://apps.felixhome.tech/" aria-label="Ứng dụng" className="p-2 text-ink-muted hover:text-accent">
-          <LayoutGrid className="size-4" aria-hidden="true" />
-        </a>
+        <HeaderAppSwitcher current={appName} />
         {LANG_SWITCH_ENABLED && (
           <div
             className="hidden sm:inline-flex rounded-xl border border-line/60 bg-surface/60 p-0.5 overflow-hidden"

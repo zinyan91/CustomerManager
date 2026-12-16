@@ -89,13 +89,20 @@ it('không còn nút Office trong CRM', () => {
   expect(screen.queryByRole('link', { name: /Office/ })).toBeNull();
 });
 
-it('ẩn Office khi tài khoản bị tắt chức năng cuối cùng', () => {
-  state.disabled = ['dispatches'];
+it('mở trực tiếp bốn ứng dụng khác từ CRM và đóng bằng Escape', () => {
   dungLen();
-  expect(screen.queryByRole('link', { name: /Office/ })).toBeNull();
-  expect(screen.getByRole('link', { name: 'Ứng dụng' }).getAttribute('href')).toBe('https://apps.felixhome.tech/');
+  const button = screen.getByRole('button', { name: 'Ứng dụng' });
+  fireEvent.click(button);
+  const menu = within(screen.getByRole('dialog', { name: 'Chuyển ứng dụng' }));
+  expect(menu.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual([
+    'https://office.felixhome.tech/',
+    'https://tracuu.felixhome.tech/',
+    'https://docs.felixhome.tech/',
+    'https://reports.felixhome.tech/',
+  ]);
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(button.getAttribute('aria-expanded')).toBe('false');
 });
-
 describe('Header mới — gọn tài khoản, Quản trị, bỏ Trực tuyến', () => {
   it('không còn hiển thị nút hay chữ Trực tuyến', () => {
     dungLen();

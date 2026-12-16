@@ -706,7 +706,7 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
             <div className="flex items-center justify-between mb-2">
               <span className="text-sm font-bold text-slate-800 dark:text-slate-200">Kho</span>
               {canConfigure && (
-                <a href={`${ROUTE_OF.admin}/storage`} target="_blank" rel="noopener noreferrer" aria-label="Cấu hình kho lưu trữ" className={iconBtn}>
+                <a href={`${import.meta.env.MODE === 'office' ? 'https://crm.felixhome.tech' : ''}${ROUTE_OF.admin}/storage`} target="_blank" rel="noopener noreferrer" aria-label="Cấu hình kho lưu trữ" className={iconBtn}>
                   <Settings className="w-4 h-4" />
                 </a>
               )}

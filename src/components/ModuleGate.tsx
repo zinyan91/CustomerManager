@@ -4,11 +4,20 @@ import { Loader2 } from 'lucide-react';
 import { useModules } from '../context/ModulesContext';
 import { canOpenPath, landingPath } from '../lib/modules';
 
-/** Chặn tuyến thuộc module tài khoản không có: chuyển về màn đầu tiên được phép. Không thay cho RLS, chỉ để người dùng không rơi vào màn trống. */
-export function ModuleGate({ children, accessPath }: { children: ReactNode; accessPath?: string }) {
-  const { allowed, disabledFeatures, ready, error, reload } = useModules();
+export function ModuleGate({ children }: { children: ReactNode }) {
+  const { allowed, disabledFeatures } = useModules();
   const { pathname } = useLocation();
+  return (
+    <ModulesReady>
+      {canOpenPath(allowed, pathname, disabledFeatures)
+        ? children
+        : <Navigate to={landingPath(allowed, disabledFeatures)} replace />}
+    </ModulesReady>
+  );
+}
 
+export function ModulesReady({ children }: { children: ReactNode }) {
+  const { ready, error, reload } = useModules();
   if (error) {
     return (
       <div className="flex flex-col items-center gap-3 py-16 text-center" role="alert">
@@ -32,9 +41,5 @@ export function ModuleGate({ children, accessPath }: { children: ReactNode; acce
     );
   }
 
-  if (!canOpenPath(allowed, accessPath ?? pathname, disabledFeatures)) {
-    if (accessPath) return <p role="alert" className="p-6">Tài khoản chưa được cấp quyền sử dụng ứng dụng này.</p>;
-    return <Navigate to={landingPath(allowed, disabledFeatures)} replace />;
-  }
   return <>{children}</>;
 }

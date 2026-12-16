@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it } from 'vitest';
 import { useDocumentDossierController } from '../../hooks/useDocumentDossierController';
 import { DossierNavigation } from '../documents/dossier/DossierNavigation';
+import { TEMPLATE_BY_ID } from '../documents/registry/templates';
 import { DOSSIERS } from '../documents/registry/dossiers';
 
 function Fixture() {
@@ -18,11 +19,11 @@ afterEach(cleanup);
 describe('horizontal dossier navigation',()=>{
   it('exposes every dossier and its templates without another tree or side rail',()=>{
     const {container}=render(<Fixture />);
-    expect(within(screen.getByLabelText('Bộ hồ sơ')).getAllByRole('option')).toHaveLength(DOSSIERS.length);
+    expect(within(screen.getByLabelText('Bộ hồ sơ')).getAllByRole('tab')).toHaveLength(DOSSIERS.length);
     for(const dossier of DOSSIERS){
-      fireEvent.change(screen.getByLabelText('Bộ hồ sơ'),{target:{value:dossier.id}});
-      expect(within(screen.getByLabelText('Biểu mẫu')).getAllByRole('option').map(option=>(option as HTMLOptionElement).value))
-        .toEqual(dossier.documents.map(doc=>doc.templateId));
+      fireEvent.click(screen.getByRole('tab',{name:dossier.label}));
+      expect(within(screen.getByLabelText('Biểu mẫu')).getAllByRole('button').map(button=>button.textContent))
+        .toEqual(dossier.documents.map(doc=>TEMPLATE_BY_ID[doc.templateId].label));
     }
     expect(container.querySelector('nav,aside,[role="tree"]')).toBeNull();
   });
@@ -30,22 +31,22 @@ describe('horizontal dossier navigation',()=>{
     render(<Fixture />);
     expect((screen.getByRole('button',{name:'Biểu mẫu trước'}) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button',{name:'Biểu mẫu tiếp theo'}));
-    expect((screen.getByLabelText('Biểu mẫu') as HTMLSelectElement).value).toBe('bang_ke');
-    fireEvent.change(screen.getByLabelText('Biểu mẫu'),{target:{value:'cam_ket'}});
+    expect(screen.getByTestId('selection').textContent?.split(':')[1]).toBe('bang_ke');
+    fireEvent.click(screen.getByRole('button',{name:'Giấy Cam Kết'}));
     const include=screen.getByRole('checkbox',{name:/Gồm/}) as HTMLInputElement;
     fireEvent.click(include);
     expect(include.checked).toBe(false);
-    expect((screen.getByLabelText('Biểu mẫu') as HTMLSelectElement).value).toBe('sale_contract');
-    expect(within(screen.getByLabelText('Biểu mẫu')).getByRole('option',{name:'Giấy Cam Kết'})).toBeTruthy();
+    expect(screen.getByTestId('selection').textContent?.split(':')[1]).toBe('sale_contract');
+    expect(within(screen.getByLabelText('Biểu mẫu')).getByRole('button',{name:'Giấy Cam Kết'})).toBeTruthy();
   });
   it('preserves separate form state when switching dossiers',()=>{
     render(<Fixture />);
     fireEvent.change(screen.getByLabelText('Tên thử'),{target:{value:'Bộ giải ngân'}});
-    fireEvent.change(screen.getByLabelText('Bộ hồ sơ'),{target:{value:'sua_chua_nha'}});
+    fireEvent.click(screen.getByRole('tab',{name:'Hồ sơ sửa chữa nhà'}));
     fireEvent.change(screen.getByLabelText('Tên thử'),{target:{value:'Bộ sửa nhà'}});
-    fireEvent.change(screen.getByLabelText('Bộ hồ sơ'),{target:{value:'giai_ngan'}});
+    fireEvent.click(screen.getByRole('tab',{name:'Hồ sơ giải ngân'}));
     expect((screen.getByLabelText('Tên thử') as HTMLInputElement).value).toBe('Bộ giải ngân');
-    fireEvent.change(screen.getByLabelText('Bộ hồ sơ'),{target:{value:'sua_chua_nha'}});
+    fireEvent.click(screen.getByRole('tab',{name:'Hồ sơ sửa chữa nhà'}));
     expect((screen.getByLabelText('Tên thử') as HTMLInputElement).value).toBe('Bộ sửa nhà');
   });
 });

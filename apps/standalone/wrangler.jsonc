@@ -1,18 +1,57 @@
 {
-  "name":"felixhome-standalone",
-  "compatibility_date":"2026-06-01",
-  "workers_dev":false,
-  "preview_urls":false,
-  "env":{
-    "blog":{
-      "name":"felixhome-blog",
-      "routes":[{"pattern":"blog.felixhome.tech","custom_domain":true}],
-      "assets":{"directory":"./dist/blog"}
+  "name": "felixhome-standalone",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "env": {
+    "blog": {
+      "name": "felixhome-blog",
+      "routes": [
+        {
+          "pattern": "blog.felixhome.tech",
+          "custom_domain": true
+        }
+      ],
+      "main": "redirect-blog.js"
     },
-    "docs":{
-      "name":"felixhome-docs",
-      "routes":[{"pattern":"docs.felixhome.tech","custom_domain":true}],
-      "assets":{"directory":"./dist/docs"}
+    "docs": {
+      "name": "felixhome-docs",
+      "routes": [
+        {
+          "pattern": "docs.felixhome.tech",
+          "custom_domain": true
+        }
+      ],
+      "assets": {
+        "directory": "./dist/docs",
+        "not_found_handling": "single-page-application"
+      }
+    },
+    "office": {
+      "name": "felixhome-office",
+      "routes": [
+        {
+          "pattern": "office.felixhome.tech",
+          "custom_domain": true
+        }
+      ],
+      "assets": {
+        "directory": "./dist/office",
+        "not_found_handling": "single-page-application"
+      }
+    },
+    "tracuu": {
+      "name": "felixhome-tracuu",
+      "routes": [
+        {
+          "pattern": "tracuu.felixhome.tech",
+          "custom_domain": true
+        }
+      ],
+      "assets": {
+        "directory": "./dist/tracuu",
+        "not_found_handling": "single-page-application"
+      }
     }
   }
 }

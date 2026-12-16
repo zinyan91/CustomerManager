@@ -86,7 +86,17 @@ test("Bảng văn thư giữ bộ lọc và phân trang, chặn liên kết bả
 test("Liên kết Blog cũ chuyển đến tên miền mới", async () => {
   const response = await worker.fetch(new Request("https://workspace.test/screen?id=blog"), {});
   expect(response.status).toBe(302);
-  expect(response.headers.get("location")).toBe("https://blog.felixhome.tech/");
+  expect(response.headers.get("location")).toBe("https://office.felixhome.tech/blog");
+});
+
+test.each([
+  ["/", "office.felixhome.tech/"],
+  ["/screen?id=storage", "office.felixhome.tech/storage"],
+  ["/screen?id=cof", "tracuu.felixhome.tech/cof"],
+  ["/screen?id=https://example.org", "office.felixhome.tech/"],
+])("Chuyển đường dẫn cũ %s", async (path, destination) => {
+  const result = await worker.fetch(new Request("https://workspace.test" + path), {});
+  expect(result.headers.get("location")).toBe("https://" + destination);
 });
 
 test("Blog đã tách, Tra cứu có sáu mục theo quyền", async () => {

@@ -2,7 +2,7 @@ import { useCallback, memo } from 'react';
 import { useNavigate } from 'react-router';
 import { useTheme } from '../context/ThemeContext';
 import { useOptionalModules } from '../context/ModulesContext';
-import { canOpenWorkspace } from '../lib/workspaceNavigation';
+import { canOpenOffice } from '../lib/workspaceNavigation';
 import { Sun, Moon, Menu, X, Search, ExternalLink, LayoutGrid } from 'lucide-react';
 import { Logo } from './Logo';
 import { useAuth } from '../context/AuthContext';
@@ -13,17 +13,18 @@ import { HeaderAdminMenu } from './header/HeaderAdminMenu';
 import { HeaderAccountMenu } from './header/HeaderAccountMenu';
 
 interface HeaderProps {
+  appName?: string;
   onToggleMobileMenu?: () => void;
   onOpenCommandPalette?: () => void;
   isMobileMenuOpen?: boolean;
   showUserScope?: boolean;
 }
 
-export const Header = memo<HeaderProps>(({ onToggleMobileMenu, onOpenCommandPalette, isMobileMenuOpen = false, showUserScope = true }) => {
+export const Header = memo<HeaderProps>(({ appName, onToggleMobileMenu, onOpenCommandPalette, isMobileMenuOpen = false, showUserScope = true }) => {
   const { theme, toggleTheme } = useTheme();
   const { signOut } = useAuth();
   const modules = useOptionalModules();
-  const showWorkspace = modules?.ready && canOpenWorkspace(modules.allowed, modules.disabledFeatures);
+  const showOffice = !appName && modules?.ready && canOpenOffice(modules.allowed, modules.disabledFeatures);
   const { lang, setLang, t } = useLang();
   const confirm = useConfirm();
 
@@ -54,26 +55,26 @@ export const Header = memo<HeaderProps>(({ onToggleMobileMenu, onOpenCommandPale
     <header className="fixed top-0 left-0 right-0 z-40 h-[56px] px-4 md:px-6 flex items-center justify-between gap-3 bg-panel border-b border-line/70 shadow-xs">
       {/* Trái: Nút menu mobile + Thương hiệu */}
       <div className="flex items-center gap-3 min-w-0">
-        <button
+        {onToggleMobileMenu && <button
           type="button"
           onClick={onToggleMobileMenu}
           className={`md:hidden ${iconButton}`}
           aria-label={isMobileMenuOpen ? t('header.closeMenu') : t('header.openMenu')}
         >
           {isMobileMenuOpen ? <X className="w-4 h-4 text-accent" /> : <Menu className="w-4 h-4" />}
-        </button>
+        </button>}
 
         <button
           type="button"
-          onClick={() => navigate('/dashboard')}
+          onClick={() => navigate(appName ? '/' : '/dashboard')}
           className="flex min-w-0 items-center gap-2.5 cursor-pointer text-left focus-visible:outline-none"
-          title="Trang chủ / Tổng quan CRM"
+          title={appName ? undefined : 'Trang chủ / Tổng quan CRM'}
         >
           <div className="relative inline-flex shrink-0">
-            <Logo className="w-8 h-8" />
+            <Logo title={appName} className="w-8 h-8" />
           </div>
           <h1 className="text-xs sm:text-sm font-bold uppercase tracking-[0.14em] text-ink truncate hover:text-accent transition-colors">
-            {t('header.title')}
+            {appName ?? t('header.title')}
           </h1>
         </button>
       </div>
@@ -113,19 +114,19 @@ export const Header = memo<HeaderProps>(({ onToggleMobileMenu, onOpenCommandPale
         <a href="https://apps.felixhome.tech/" aria-label="Ứng dụng" className="p-2 text-ink-muted hover:text-accent">
           <LayoutGrid className="size-4" aria-hidden="true" />
         </a>
-        {showWorkspace && (
+        {showOffice && (
           <a
-            href="https://workspace.felixhome.tech/"
+            href="https://office.felixhome.tech/"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Mở Workspace trong tab mới"
+            aria-label="Mở Office trong tab mới"
             className="inline-flex items-center gap-1.5 rounded-xl border border-accent/30 bg-accent-soft p-2 lg:px-3 text-xs font-semibold text-accent hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
           >
             <ExternalLink className="size-4" aria-hidden="true" />
-            <span className="hidden lg:inline">Workspace</span>
+            <span className="hidden lg:inline">Office</span>
           </a>
         )}
-        <HeaderAdminMenu />
+        {!appName && <HeaderAdminMenu />}
 
         {LANG_SWITCH_ENABLED && (
           <div

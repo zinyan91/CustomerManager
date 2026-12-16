@@ -1,44 +1,57 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
+import { ChevronLeft, ChevronRight, FileText } from 'lucide-react';
 import type { useDocumentDossierController } from '../../../hooks/useDocumentDossierController';
 import { TEMPLATE_BY_ID } from '../registry/templates';
-import { Field, Select } from '../../ui/Field';
 import { Button } from '../../ui/Button';
+import { WorkspaceTabs } from '../../ui/WorkspaceTabs';
 
-export function DossierNavigation({ctrl, treeNavigation = false, leading}:{ctrl:ReturnType<typeof useDocumentDossierController>; treeNavigation?:boolean; leading?:ReactNode}) {
-  const included = ctrl.visibleDocs.filter(doc=>!ctrl.isExcluded(doc.templateId));
-  const index = included.findIndex(doc=>doc.templateId===ctrl.state.activeDocId);
-  const optional = ctrl.visibleDocs.filter(doc=>doc.optional);
-  return <div className="border-b border-line/60 bg-surface/40">
-    <div className="flex flex-wrap items-end gap-3 p-3">
-      {leading}
-      {treeNavigation ? <div className="flex-1 min-w-0 self-center font-semibold text-ink">{ctrl.activeTemplate.label.replace(/^\d+\.\s*/, '')}</div> : <>
-      <Field label="Bộ hồ sơ" htmlFor="dossier-select" className="w-full sm:w-60">
-        <Select id="dossier-select" value={ctrl.state.activeDossierId} onChange={event=>ctrl.selectDossier(event.target.value)}>
-          {ctrl.dossiers.map(dossier=><option key={dossier.id} value={dossier.id}>{dossier.label}</option>)}
-        </Select>
-      </Field>
-      <Field label="Biểu mẫu" htmlFor="dossier-template-select" className="flex-1 min-w-0 w-full sm:w-auto">
-        <Select id="dossier-template-select" value={ctrl.state.activeDocId} onChange={event=>ctrl.selectDoc(event.target.value)}>
-          {ctrl.visibleDocs.map(doc=><option key={doc.templateId} value={doc.templateId}>
-            {TEMPLATE_BY_ID[doc.templateId]?.label ?? doc.templateId}
-          </option>)}
-        </Select>
-      </Field>
-      </>}
-      <div className="flex gap-1">
-        <Button variant="secondary" disabled={index<=0} aria-label="Biểu mẫu trước"
-          onClick={()=>ctrl.selectDoc(included[index-1].templateId)}><ChevronLeft className="w-4 h-4" /></Button>
-        <Button variant="secondary" disabled={index>=included.length-1} aria-label="Biểu mẫu tiếp theo"
-          onClick={()=>ctrl.selectDoc(included[index+1].templateId)}><ChevronRight className="w-4 h-4" /></Button>
+export function DossierNavigation({ ctrl }: { ctrl: ReturnType<typeof useDocumentDossierController> }) {
+  const included = ctrl.visibleDocs.filter(doc => !ctrl.isExcluded(doc.templateId));
+  const index = included.findIndex(doc => doc.templateId === ctrl.state.activeDocId);
+  const selected = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const button = selected.current;
+    const ribbon = button?.parentElement?.parentElement;
+    if (button && ribbon) {
+      const item = button.getBoundingClientRect();
+      const bar = ribbon.getBoundingClientRect();
+      if (item.left < bar.left || item.right > bar.right) {
+        ribbon.scrollLeft += item.left - bar.left - (bar.width - item.width) / 2;
+      }
+    }
+  }, [ctrl.state.activeDocId, ctrl.activeDossier.id]);
+
+  return (
+    <div className="border-b border-line bg-panel">
+      <WorkspaceTabs tabs={ctrl.dossiers} active={ctrl.activeDossier.id} onSelect={ctrl.selectDossier}
+        label="Bộ hồ sơ" idPrefix="dossier" />
+      <div className="flex items-center gap-1 px-2 py-2">
+        <Button variant="secondary" disabled={index <= 0} aria-label="Biểu mẫu trước"
+          onClick={() => ctrl.selectDoc(included[index - 1].templateId)}><ChevronLeft size={16} /></Button>
+        <div role="group" aria-label="Biểu mẫu" className="flex flex-1 min-w-0 overflow-x-auto divide-x divide-line">
+          {ctrl.visibleDocs.map(({ templateId, optional }) => {
+            const active = ctrl.state.activeDocId === templateId;
+            const label = TEMPLATE_BY_ID[templateId].label;
+            const excluded = ctrl.isExcluded(templateId);
+            return (
+              <div key={templateId} className="flex items-center px-1.5 shrink-0">
+                <button type="button" ref={active ? selected : null} disabled={excluded}
+                  aria-pressed={active} onClick={() => ctrl.selectDoc(templateId)}
+                  className="flex flex-col items-center justify-center gap-1 min-h-14 px-3 rounded-lg text-xs font-semibold text-ink-muted hover:bg-surface aria-pressed:bg-accent-soft aria-pressed:text-accent disabled:line-through disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed">
+                  <FileText size={18} aria-hidden />
+                  {label}
+                </button>
+                {optional && <label className="flex p-2 cursor-pointer">
+                  <input type="checkbox" aria-label={`Gồm ${label} (${ctrl.activeDossier.label})`}
+                    checked={!excluded} onChange={() => ctrl.toggleOptional(templateId)} className="size-4 accent-accent" />
+                </label>}
+              </div>
+            );
+          })}
+        </div>
+        <Button variant="secondary" disabled={index >= included.length - 1} aria-label="Biểu mẫu tiếp theo"
+          onClick={() => ctrl.selectDoc(included[index + 1].templateId)}><ChevronRight size={16} /></Button>
       </div>
     </div>
-    {!treeNavigation && optional.length>0 && <div className="flex flex-wrap gap-3 px-3 pb-3">
-      {optional.map(doc=><label key={doc.templateId} className="flex items-center gap-2 text-xs text-ink-muted cursor-pointer">
-        <input type="checkbox" checked={!ctrl.isExcluded(doc.templateId)} onChange={()=>ctrl.toggleOptional(doc.templateId)}
-          className="accent-accent" />
-        Gồm {TEMPLATE_BY_ID[doc.templateId]?.label ?? doc.templateId}
-      </label>)}
-    </div>}
-  </div>;
+  );
 }

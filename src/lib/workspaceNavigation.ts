@@ -1,6 +1,7 @@
+import { applicationPages } from './applications';
 import { NAV_ITEMS, type ScreenId, type NavItem } from './navigation';
 import { HUB_TASKS } from './hubTasks';
-import { canOpenPath, canOpenScreen, type ModuleId } from './modules';
+import { canOpenPath, type ModuleId } from './modules';
 import { parseCustomerPath, screenPathFor } from './customerRoutes';
 import { screenIdOfPath } from './routes';
 import {
@@ -142,8 +143,8 @@ const portalSections = WORKSPACE_SECTIONS.filter(section =>
   section.id === 'dispatch' || section.id === 'storage' || section.id === 'reference',
 );
 
-export function canOpenWorkspace(allowed: readonly ModuleId[], disabled: readonly string[] = []): boolean {
-  return portalSections.some(section => section.items.some(id => id !== 'blog' && canOpenScreen(allowed, id, disabled)));
+export function canOpenOffice(allowed: readonly ModuleId[], disabled: readonly string[] = []): boolean {
+  return applicationPages('office', allowed, disabled).length > 0;
 }
 
 export function crmNavigationSections(...args: Parameters<typeof visibleWorkspaceSections>): WorkspaceSection[] {

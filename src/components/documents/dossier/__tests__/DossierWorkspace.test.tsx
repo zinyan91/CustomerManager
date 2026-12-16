@@ -16,7 +16,7 @@ describe('DossierWorkspace', () => {
   it('ô chọn và bản xem trước khớp biểu mẫu đang mở', () => {
     render(<Harness />);
     expect(screen.getByRole('heading', { name: 'HĐ Mua Bán Hàng Hóa' })).toBeTruthy();
-    expect((screen.getByLabelText('Biểu mẫu') as HTMLSelectElement).value).toBe('sale_contract');
+    expect(screen.getByRole('button', { name: 'HĐ Mua Bán Hàng Hóa', pressed: true })).toBeTruthy();
   });
 
   it('navigates with next and prev buttons', () => {
@@ -24,7 +24,7 @@ describe('DossierWorkspace', () => {
     const nextBtn = screen.getByRole('button', { name: 'Biểu mẫu tiếp theo' });
     fireEvent.click(nextBtn);
     expect(screen.getByRole('heading', { name: 'Bảng Kê Bán Hàng' })).toBeTruthy();
-    expect((screen.getByLabelText('Biểu mẫu') as HTMLSelectElement).value).toBe('bang_ke');
+    expect(screen.getByRole('button', { name: 'Bảng Kê Bán Hàng', pressed: true })).toBeTruthy();
 
     const prevBtn = screen.getByRole('button', { name: 'Biểu mẫu trước' });
     fireEvent.click(prevBtn);
@@ -40,8 +40,8 @@ describe('DossierWorkspace', () => {
 
   it('chọn bộ hồ sơ ngay trên thanh ngang', () => {
     render(<Harness />);
-    fireEvent.change(screen.getByLabelText('Bộ hồ sơ'),{target:{value:'cho_thue'}});
-    expect((screen.getByLabelText('Bộ hồ sơ') as HTMLSelectElement).value).toBe('cho_thue');
+    fireEvent.click(screen.getByRole('tab', { name: 'Hồ sơ cho thuê' }));
+    expect(screen.getByRole('tab', { name: 'Hồ sơ cho thuê', selected: true })).toBeTruthy();
   });
 });
 
@@ -64,7 +64,7 @@ describe('DossierWorkspace — ‹ › bỏ qua giấy tờ đã loại', () => 
     fireEvent.click(next);
     fireEvent.click(next);
     expect(screen.getByRole('heading', { name: 'Đề Nghị TT (Bảng Kê)' })).toBeTruthy();
-    expect((screen.getByLabelText('Biểu mẫu') as HTMLSelectElement).value).toBe('payment_request_bang_ke');
+    expect(screen.getByRole('button', { name: 'Đề Nghị TT (Bảng Kê)', pressed: true })).toBeTruthy();
     expect((next as HTMLButtonElement).disabled).toBe(true);
   });
 });

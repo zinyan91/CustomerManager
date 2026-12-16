@@ -84,18 +84,18 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-it('mở Workspace trong tab trình duyệt mới khi có quyền Văn thư', () => {
+it('mở Office trong tab trình duyệt mới khi có quyền Văn thư', () => {
   dungLen();
-  const link = screen.getByRole('link', { name: /Workspace/ });
-  expect(link.getAttribute('href')).toBe('https://workspace.felixhome.tech/');
+  const link = screen.getByRole('link', { name: /Office/ });
+  expect(link.getAttribute('href')).toBe('https://office.felixhome.tech/');
   expect(link.getAttribute('target')).toBe('_blank');
   expect(link.getAttribute('rel')).toContain('noopener');
 });
 
-it('ẩn Workspace khi tài khoản bị tắt chức năng cuối cùng', () => {
+it('ẩn Office khi tài khoản bị tắt chức năng cuối cùng', () => {
   state.disabled = ['dispatches'];
   dungLen();
-  expect(screen.queryByRole('link', { name: /Workspace/ })).toBeNull();
+  expect(screen.queryByRole('link', { name: /Office/ })).toBeNull();
   expect(screen.getByRole('link', { name: 'Ứng dụng' }).getAttribute('href')).toBe('https://apps.felixhome.tech/');
 });
 

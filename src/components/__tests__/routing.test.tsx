@@ -137,7 +137,7 @@ describe('App thật — mỗi đường dẫn trong ROUTE_OF dựng đúng màn
   }
 
   it.each([
-    [ROUTE_OF.blog, 'https://blog.felixhome.tech/'],
+    [ROUTE_OF.blog, 'https://office.felixhome.tech/blog'],
     [ROUTE_OF.templates, 'https://docs.felixhome.tech/'],
     ['/hub/documents', 'https://docs.felixhome.tech/'],
   ])('chuyển %s sang ứng dụng riêng', (path, href) => {

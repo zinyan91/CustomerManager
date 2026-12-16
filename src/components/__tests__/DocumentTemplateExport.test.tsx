@@ -80,13 +80,9 @@ describe('Soạn biểu mẫu — tải Word', () => {
       const user = userEvent.setup();
 
       const dossierName = TEMPLATE_DOSSIER_MAP[tpl.id];
-      const tree = within(screen.getByRole('navigation', { name: 'Bộ hồ sơ' }));
-      if (dossierName) {
-        const back = tree.queryByRole('button', { name: 'Về danh sách bộ hồ sơ' });
-        if (back) await user.click(back);
-        await user.click(tree.getByRole('button', { name: dossierName }));
-      }
-      await user.click(tree.getByRole('button', { name: tpl.label.replace(/^\d+\.\s*/, '') }));
+      if (dossierName) await user.click(screen.getByRole('tab', { name: dossierName }));
+      const ribbon = within(screen.getByRole('group', { name: 'Biểu mẫu' }));
+      await user.click(ribbon.getByRole('button', { name: tpl.label.replace(/^\d+\.\s*/, '') }));
 
       const preview = document.querySelector('.a4-sheet-container') as HTMLElement;
       const onScreen = flat(preview.textContent || '');

@@ -14,9 +14,7 @@ import { todayIso } from '../../../lib/utils';
 export const DossierWorkspace: React.FC<{
   styles: UiClasses;
   ctrl: ReturnType<typeof useDocumentDossierController>;
-  treeNavigation?: boolean;
-  leading?: React.ReactNode;
-}> = ({ styles, ctrl, treeNavigation, leading }) => {
+}> = ({ styles, ctrl }) => {
   const SpecificForm = SPECIFIC_FORM_BY_ID[ctrl.state.activeDocId];
 
   const handleExportExcel = () => {
@@ -33,9 +31,9 @@ export const DossierWorkspace: React.FC<{
 
   return (
     <div className="space-y-0">
-      <DossierNavigation ctrl={ctrl} treeNavigation={treeNavigation} leading={leading} />
+      <DossierNavigation ctrl={ctrl} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-line/60">
+      <div role="tabpanel" id={`dossier-panel-${ctrl.activeDossier.id}`} aria-labelledby={`dossier-tab-${ctrl.activeDossier.id}`} className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-line/60">
         <div className="lg:col-span-6 lg:self-start p-4 sm:p-6 bg-panel/30 space-y-4">
           {ctrl.state.activeDossierId === 'van_hanh_tap_trung' ? (
             SpecificForm ? (

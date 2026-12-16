@@ -72,7 +72,7 @@ function OpenApplication({ href }: { href: string }) {
 export function App() {
   return (
     <Routes>
-      <Route path={ROUTE_OF.blog} element={<OpenApplication href="https://blog.felixhome.tech/" />} />
+      <Route path={ROUTE_OF.blog} element={<OpenApplication href="https://office.felixhome.tech/blog" />} />
       <Route path={ROUTE_OF.templates} element={<OpenApplication href="https://docs.felixhome.tech/" />} />
       <Route path="/hub/documents" element={<OpenApplication href="https://docs.felixhome.tech/" />} />
       {/* Giao diện CRM chính có Sidebar hệ thống */}

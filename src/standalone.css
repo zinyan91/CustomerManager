@@ -1,2 +1,6 @@
 @import "./index.css";
 @source "./";
+
+.office-files > div {
+  height: calc(100dvh - 111px);
+}

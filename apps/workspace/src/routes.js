@@ -13,8 +13,13 @@ import { readTable } from "./tables.js";
 const json = (body) => Response.json(body);
 export async function route(req, env) {
   const { pathname: path, origin, searchParams: p } = new URL(req.url);
-  if (path === "/screen" && p.get("id") === "blog")
-    return Response.redirect("https://blog.felixhome.tech/", 302);
+  if (path === "/" || path === "/index.html" || path === "/screen" || path === "/screen.html") {
+    const id = p.get("id");
+    if (["mdsdv", "card-policies", "service-fees", "rate-quote", "cof", "quiz-bank"].includes(id))
+      return Response.redirect("https://tracuu.felixhome.tech/" + id, 302);
+    const tab = ["dispatches", "storage", "blog"].includes(id) ? id : "";
+    return Response.redirect("https://office.felixhome.tech/" + tab, 302);
+  }
   if (!path.startsWith("/api/")) return env.ASSETS.fetch(req);
   if (req.method === "POST" && ["/api/login", "/api/logout", "/api/refresh"].includes(path)) {
     if (

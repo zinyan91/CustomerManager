@@ -3,12 +3,13 @@ import { PANEL } from '../../lib/uiClasses';
 import { DebtReportMetadata } from './DebtReportMetadata';
 import { EmptyState, ErrorState, LoadingState } from '../ui/FeedbackStates';
 
-const columns = [
+const allColumns = [
   { key: 'group1', label: 'Nhóm 1', colorClass: 'text-g1' },
   { key: 'group2', label: 'Nhóm 2', colorClass: 'text-g2' },
   { key: 'group3', label: 'Nhóm 3', colorClass: 'text-g3' },
   { key: 'group4', label: 'Nhóm 4', colorClass: 'text-g4' },
   { key: 'group5', label: 'Nhóm 5', colorClass: 'text-g5' },
+  { key: 'unclassified', label: 'Chưa phân nhóm', colorClass: 'text-ink-muted' },
   { key: 'total', label: 'Tổng', colorClass: 'font-semibold text-accent' },
 ] as const;
 
@@ -22,6 +23,7 @@ interface Props {
 }
 
 export function DepartmentOfficerDebtPanel({ data, period, loading, error, formatMoney }: Props) {
+  const columns = allColumns.filter(column => column.key !== 'unclassified' || data?.totals.unclassified !== undefined);
   return (
     <section aria-labelledby="department-officer-debt" className={`${PANEL} border-t-2 border-t-kpi-cust min-w-0 overflow-hidden`}>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
@@ -49,7 +51,7 @@ export function DepartmentOfficerDebtPanel({ data, period, loading, error, forma
                   <tr key={row.code} className="group border-t border-line hover:bg-surface">
                     <th scope="row" className="sticky left-0 min-w-28 bg-panel px-4 py-2.5 text-left font-medium group-hover:bg-surface">{row.name}</th>
                     {columns.map(({ key, colorClass }) => {
-                      const val = row[key];
+                      const val = row[key] ?? 0;
                       const isZeroGroup = key !== 'total' && val === 0;
                       return (
                         <td key={key} className="whitespace-nowrap px-4 py-2.5 text-right">
@@ -66,7 +68,7 @@ export function DepartmentOfficerDebtPanel({ data, period, loading, error, forma
                 <tr>
                   <th scope="row" className="sticky left-0 whitespace-nowrap bg-panel-muted px-4 py-2.5 text-left">TỔNG CỘNG</th>
                   {columns.map(({ key, colorClass }) => {
-                    const val = data.totals[key];
+                    const val = data.totals[key] ?? 0;
                     const isZeroGroup = key !== 'total' && val === 0;
                     return (
                       <td key={key} className="whitespace-nowrap px-4 py-2.5 text-right">

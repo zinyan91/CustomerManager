@@ -37,8 +37,8 @@ export function useAiKqkdImport(userId: string | null, canEditAll: boolean) {
     setSaving(true);
     setError('');
     try {
-      const { sheet, version, depositReports } = current.proposal;
-      await saveKqkdSheetAPI(sheet, version, depositReports);
+      const { sheet, version, depositReports, debtReports } = current.proposal;
+      await saveKqkdSheetAPI(sheet, version, depositReports, debtReports);
       notifyReportSaved({ kind: 'kqkd' });
       if (currentUser.current === current.owner && revision.current === started) setSaved(true);
     } catch (cause) {

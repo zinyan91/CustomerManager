@@ -73,7 +73,7 @@ export function DepartmentDashboardView() {
       <div className="grid min-w-0 gap-4 px-4 py-4">
         <DepartmentSummaryKpis
           officerDebt={data.officerDebt}
-          debtPeriod={data.debt?.period}
+          debtPeriod={data.officerPeriod}
           depositBalance={depositBalance}
           disbursement={disbursement}
           alertsState={alertsState}
@@ -90,7 +90,7 @@ export function DepartmentDashboardView() {
         </div>
         <DepartmentOfficerDebtPanel
           data={data.officerDebt}
-          period={data.debt?.period}
+          period={data.officerPeriod}
           loading={data.loading || leader.loading}
           error={data.error || leader.reports?.disbursement.error || ''}
           formatMoney={money.format}

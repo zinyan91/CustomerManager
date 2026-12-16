@@ -1,3 +1,4 @@
+import type { DepartmentDebtImport } from '../../types/businessResult';
 import { readReportWorkbook } from '../reports/readReportWorkbook';
 import * as XLSX from 'xlsx';
 import { normalizeHeader, toIsoDate } from '../debtReport/parseWorkbook';
@@ -6,7 +7,7 @@ import { isDebitReportCard, readCardReportRow, type CardReportRow } from '../car
 
 type Event = { id: string; day: string };
 export type KqkdImportFile =
-  | { kind: 'debt'; total: number }
+  | { kind: 'debt'; total: number; rows: DepartmentDebtImport['rows'] }
   | { kind: 'deposit'; total: number; casaAverage: number; day: string; customerCifs?: string[] }
   | { kind: 'customers'; events: Event[] }
   | { kind: 'cards'; count: number; unknownPlans: string[]; rows: CardReportRow[]; closedCardIds: string[]; closedCount: number };
@@ -62,6 +63,7 @@ export function parseKqkdImport(buffer: Uint8Array, name: string, book = readRep
   const kind = getKind(headers)!;
   const get = (row: unknown[], ...keys: string[]) => row[headers.findIndex(header => keys.includes(header))];
   let total = 0;
+  const debtRows: DepartmentDebtImport['rows'] = [];
   let casaAverage = 0;
   const days = new Set<string>();
   const events: Event[] = [];
@@ -77,9 +79,17 @@ export function parseKqkdImport(buffer: Uint8Array, name: string, book = readRep
     if (!row.some(value => text(value))) return;
     try {
       switch (kind) {
-        case 'debt':
-          total += readMoney(get(row, 'SODUQUYDOI'));
+        case 'debt': {
+          const totalDebt = readMoney(get(row, 'SODUQUYDOI'));
+          total += totalDebt;
+          if (!totalDebt) break;
+          const customerCode = normalizeCif(text(get(row, 'MA KHACH HANG', 'MA KH', 'CIF')));
+          const officerCode = text(get(row, 'UDF QLTK', 'MANV QLTK'));
+          const group = ['NN THAM CHIEU CIC', 'NN VB TU PHAN LOAI', 'NHOMNO KT']
+            .map(key => Number(text(get(row, key)))).find(n => Number.isInteger(n) && n >= 1 && n <= 5) ?? 0;
+          debtRows.push({ customerCode, officerCode, group, totalDebt });
           break;
+        }
         case 'deposit': {
           const product = text(get(row, 'LOAI SAN PHAM')).toUpperCase();
           if (!product) throw new Error('Thiếu loại sản phẩm.');
@@ -126,7 +136,7 @@ export function parseKqkdImport(buffer: Uint8Array, name: string, book = readRep
   });
 
   switch (kind) {
-    case 'debt': return { kind, total };
+    case 'debt': return { kind, total, rows: debtRows };
     case 'deposit': {
       if (days.size !== 1) throw new Error(`${name}: cần đúng một ngày báo cáo huy động.`);
       return { kind, total, casaAverage, day: [...days][0],

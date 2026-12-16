@@ -67,6 +67,11 @@ export interface KqkdRecord {
   version: number | null;
   updatedAt: string | null;
 }
+export interface DepartmentDebtImport {
+  day: string;
+  rows: { customerCode: string; officerCode: string; group: number; totalDebt: number }[];
+}
+
 export interface DepositClassificationReport {
   day: string;
   cifs: string[];

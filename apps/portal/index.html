@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Ứng dụng · FelixHome</title>
+  <link rel="icon" href="/felix.png">
+  <link rel="stylesheet" href="/font.css">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/preferences.js"></script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <div class="brand"><img src="/felix.png" alt="" width="44" height="44">FelixHome</div>
+      <button id="theme" aria-label="Chế độ tối" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main>
+    <div class="heading">
+      <h1>Ứng dụng</h1>
+      <div role="group" aria-label="Kiểu hiển thị" hidden>
+        <button id="grid" aria-label="Dạng lưới" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+        </button>
+        <button id="list" aria-label="Dạng danh sách" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13"/></svg>
+        </button>
+      </div>
+    </div>
+    <nav aria-label="Ứng dụng FelixHome"><!-- apps --></nav>
+  </main>
+</body>
+</html>

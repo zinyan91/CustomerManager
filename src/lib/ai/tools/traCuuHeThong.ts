@@ -1,5 +1,6 @@
 import { danhSachChuDe, dungBanDo, traChuDe, type ChuDe } from '../triThuc/phanTichTriThuc';
 import type { ToolTable } from '../toolLoop';
+import { ROUTE_OF, screenIdOfPath } from '../../routes';
 
 export const TEN_CONG_CU = 'traCuuHeThong';
 
@@ -62,4 +63,16 @@ Công cụ không có chủ đề phù hợp thì nói hệ thống chưa có m�
 Câu hỏi nghiệp vụ chung hoặc câu hỏi ngoài hệ thống không liên quan tới cách dùng giao diện CustomerManager thì không cần gọi công cụ.
 Các chủ đề:
 ${dungBanDo(kho)}`;
+}
+
+export function chonTriThucTrucTiep(kho: ChuDe[], cauHoi: string, duongDan: string): ChuDe[] {
+  const theoCauHoi = traChuDe(kho, cauHoi);
+  if (theoCauHoi.length) return theoCauHoi;
+  const manHinh = screenIdOfPath(duongDan);
+  const diaChiChuan = manHinh ? ROUTE_OF[manHinh] : duongDan;
+  return kho.filter((c) => c.trang.includes(diaChiChuan) || c.trang.includes(duongDan)).slice(0, 1);
+}
+
+export function dungTriThucTrucTiep(kho: ChuDe[], lienQuan: ChuDe[]): string {
+  return `Dùng tài liệu CRM bên dưới khi liên quan. Chỉ gọi ${TEN_CONG_CU} khi cần tìm thêm chủ đề. Với số liệu, trạng thái và hồ sơ thực tế, hãy tra công cụ dữ liệu đúng phạm vi trước khi trả lời. Nêu nguồn hoặc màn hình và kỳ dữ liệu nếu có. Nếu thiếu dữ liệu hoặc quyền truy cập, nói rõ phần nào còn thiếu.\n${lienQuan.map((c) => `${c.tieuDe} (${c.trang.join(', ')}):\n${c.noiDung}`).join('\n\n')}\nDanh mục tri thức:\n${dungBanDo(kho)}`;
 }

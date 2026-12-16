@@ -181,3 +181,34 @@ describe('Bản xem trước và in PDF của 5 mẫu dùng Arial 10pt như bả
     expect(VHTT_STYLES).toMatch(/\.vhtt-doc \{[^}]*font-family: 'Times New Roman'/);
   });
 });
+
+describe('Tải Word theo mẫu gốc', () => {
+  it.each([
+    ['bm01_de_nghi_giai_ngan', 'BM01_Giấy đề nghị giải ngân'],
+    ['bm02_to_trinh_giai_ngan', 'BM02_Tờ trình giải ngân'],
+    ['cam_ket', 'BM08_Giay cam ket'],
+    ['bm14_tra_no_truoc_han', 'BM14_Giấy đề nghị trả nợ trước hạn'],
+  ])('%s giữ tên và bảng trong Word', (id, filename) => {
+    const t = TEMPLATE_BY_ID[id];
+    expect(t.filename).toBe(filename);
+    const xml = zipPart(htmlToDocx(t.buildHtml(emptyCommon(), t.specificDefaults)), 'word/document.xml');
+    expect(xml).toContain('<w:cantSplit/>');
+    expect(xml).toContain('<w:left w:w="30" w:type="dxa"/>');
+    if (id.startsWith('bm14')) {
+      expect(xml).toContain('CKS.CBBH');
+      expect(xml).not.toContain('tất toán Sổ tiết kiệm');
+      expect(xml.match(/<w:tbl>/g)).toHaveLength(3);
+    }
+  });
+
+  it.each(['cash', 'transfer'])('BM01 đánh dấu %s', disbursementMethod => {
+    const t = TEMPLATE_BY_ID.bm01_de_nghi_giai_ngan;
+    const xml = zipPart(htmlToDocx(t.buildHtml(emptyCommon(), {
+      ...t.specificDefaults, disbursementMethod, loanContractNo: 'HD-123', loanContractDate: '2026-12-15',
+    })), 'word/document.xml');
+    expect(xml.match(/☑/g)).toHaveLength(1);
+    expect(xml).toContain('Segoe UI Symbol');
+    expect(xml).toContain(disbursementMethod === 'cash' ? 'Nhận tiền mặt' : 'Chuyển khoản');
+    expect(xml).toContain('HD-123 ngày 15/12/2026');
+  });
+});

@@ -352,7 +352,7 @@ h3, h4, h5, h6 {
  */
 .report-table-scroll {
   overflow: auto;
-  max-height: calc(100dvh - 11rem);
+  max-height: max(8rem, var(--report-table-max-height, calc(100dvh - 11rem)));
   overscroll-behavior-x: contain;
 }
 
@@ -360,6 +360,23 @@ h3, h4, h5, h6 {
   position: sticky;
   top: 0;
   z-index: 20;
+}
+
+.report-table-fit {
+  position: relative;
+  overscroll-behavior-y: contain;
+}
+
+.report-table-fit::-webkit-scrollbar:horizontal {
+  height: 12px;
+}
+
+.report-table-fit::-webkit-scrollbar-thumb:horizontal {
+  background: var(--t-ink-faint);
+}
+
+.report-table-fit::-webkit-scrollbar-thumb:horizontal:hover {
+  background: var(--t-ink-muted);
 }
 
 /* FinTech Next-Gen Table System */

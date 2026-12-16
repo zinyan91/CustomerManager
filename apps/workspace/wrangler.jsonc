@@ -1,0 +1,27 @@
+{
+  "name": "felixhome-workspace-portal",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "workspace.felixhome.tech",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "rules": [
+    {
+      "type": "Data",
+      "globs": [
+        "**/felix-icon-192.png"
+      ],
+      "fallthrough": true
+    }
+  ]
+}

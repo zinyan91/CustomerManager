@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { FileSpreadsheet, FileText, Trash2, Upload } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { FileSpreadsheet, FileText, Trash2 } from 'lucide-react';
 import type { DisbursementReportController } from '../../hooks/useDisbursementReport';
 import type { StoredDisbursementReport } from '../../lib/api/disbursementReportApi';
-import { periodLabel } from '../../lib/debtReport/transitions';
+import { disbursementPeriodLabel } from '../../lib/disbursementReport/periodLabel';
 import { DISBURSEMENT_FILTER_LABELS, type DisbursementFilter } from '../../lib/disbursementReport/summary';
 import { fmtNumber } from '../../lib/utils';
 import { useAuth } from '../../context/AuthContext';
@@ -28,7 +28,6 @@ const FILTER_TONES: Record<DisbursementFilter, ControlTone> = {
 };
 const money = (n: number) => fmtNumber(n, '0');
 
-/** Ô chọn cán bộ quản lý; dùng chung lựa chọn cho bộ lọc danh sách và 4 thẻ ở Tổng hợp. */
 function OfficerSelect({ ctrl }: Props) {
   return (
     <Select
@@ -44,7 +43,6 @@ function OfficerSelect({ ctrl }: Props) {
 }
 
 export function DisbursementReportWorkspace({ ctrl }: Props) {
-  const fileRef = useRef<HTMLInputElement>(null);
   const [view, setView] = useState<View>('list');
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const { current, reports, loaded, load, totals } = ctrl;
@@ -62,28 +60,12 @@ export function DisbursementReportWorkspace({ ctrl }: Props) {
     <section aria-label="Thu nợ giải ngân" className="divide-y divide-line">
       <div data-workspace-panel className="flex flex-wrap items-end justify-between gap-3 px-4 py-3 bg-panel">
         <div className="flex flex-wrap items-end gap-2">
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".xlsx,.xls"
-            multiple
-            hidden
-            aria-label="Chọn file thu nợ giải ngân"
-            onChange={e => {
-              const files = Array.from(e.target.files ?? []);
-              e.target.value = '';
-              void ctrl.importFiles(files);
-            }}
-          />
-          <Button variant="secondary" loading={ctrl.importing} onClick={() => fileRef.current?.click()} leftIcon={<Upload className="w-4 h-4" />}>
-            Nạp file Excel
-          </Button>
           {reports.length > 0 && (
             <div className="flex items-end gap-1.5">
               <label className="space-y-1 w-32">
                 <span className="block text-[11px] text-ink-muted">Kỳ báo cáo</span>
                 <Select value={ctrl.period ?? ''} onChange={e => ctrl.setPeriod(e.target.value)}>
-                  {reports.map(r => <option key={r.period} value={r.period}>{periodLabel(r.period)}</option>)}
+                  {reports.map(r => <option key={r.period} value={r.period}>{disbursementPeriodLabel(r.period, r.fileName)}</option>)}
                 </Select>
               </label>
               {current && canRemove(current) && (
@@ -92,8 +74,8 @@ export function DisbursementReportWorkspace({ ctrl }: Props) {
                   variant="ghost"
                   disabled={ctrl.removing === current.period}
                   onClick={() => setConfirmRemove(current.period)}
-                  aria-label={`Bỏ kỳ ${periodLabel(current.period)}`}
-                  title={`Xóa kỳ ${periodLabel(current.period)}`}
+                  aria-label={`Bỏ kỳ ${disbursementPeriodLabel(current.period, current.fileName)}`}
+                  title={`Xóa kỳ ${disbursementPeriodLabel(current.period, current.fileName)}`}
                   className="h-[34px] text-ink-muted hover:text-neg"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -114,18 +96,17 @@ export function DisbursementReportWorkspace({ ctrl }: Props) {
           <Button size="sm" variant="secondary" onClick={() => void load()}>Tải lại</Button>
         </div>
       )}
-      {ctrl.importErrors.map((msg, i) => <div key={i} role="alert" className="px-4 py-2 text-neg">{msg}</div>)}
       {ctrl.actionError && <div role="alert" className="px-4 py-2 text-neg">{ctrl.actionError}</div>}
 
       {!current && ctrl.loading ? (
         <div role="status" className="p-4 text-ink-muted">Đang tải báo cáo thu nợ giải ngân đã lưu…</div>
       ) : !current || !cards ? (
-        <div className="p-4 text-ink-muted">Chưa có báo cáo thu nợ giải ngân. Nạp file Excel của các tháng để xem.</div>
+        <div className="p-4 text-ink-muted">Chưa có báo cáo thu nợ giải ngân.</div>
       ) : (
         <>
           <div role="tablist" aria-label="Phần thu nợ giải ngân" className="flex flex-wrap items-center gap-1 px-4 border-b border-line bg-surface">
             <button type="button" role="tab" aria-selected={view === 'list'} onClick={() => setView('list')} className={subTabClass(view === 'list')}>
-              Danh sách {periodLabel(current.period)}
+              Danh sách {disbursementPeriodLabel(current.period, current.fileName)}
             </button>
             <button type="button" role="tab" aria-selected={view === 'summary'} onClick={() => setView('summary')} className={subTabClass(view === 'summary')}>
               Tổng hợp
@@ -150,23 +131,24 @@ export function DisbursementReportWorkspace({ ctrl }: Props) {
                   className="w-full sm:w-64"
                 />
               </div>
-              <DebtTableView table={ctrl.table} label={`Thu nợ giải ngân ${periodLabel(current.period)}`} emptyText="Không có khoản vay nào phù hợp bộ lọc." />
+              <DebtTableView table={ctrl.table} label={`Thu nợ giải ngân ${disbursementPeriodLabel(current.period, current.fileName)}`} emptyText="Không có khoản vay nào phù hợp bộ lọc." />
             </div>
           ) : (
             <div role="tabpanel" aria-label="Tổng hợp thu nợ giải ngân" className="divide-y divide-line">
               <div className="space-y-3 p-4 bg-surface">
                 <OfficerSelect ctrl={ctrl} />
-                <div role="group" aria-label="Số liệu tổng hợp" className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+                <div role="group" aria-label="Số liệu tổng hợp" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
                   <KpiCard hue="debt" label="Dư nợ đầu kỳ" value={money(cards.openingBalance)} />
                   <KpiCard hue="pos" label="Giải ngân" value={money(cards.disbursed)} onClick={() => { ctrl.setFilter('disbursed'); setView('list'); }} />
                   <KpiCard hue="warn" label="Thu nợ" value={money(cards.collected)} onClick={() => { ctrl.setFilter('collected'); setView('list'); }} />
+                  <KpiCard hue="accent" label="Tất toán" value={`${fmtNumber(cards.settledLoans, '0')} khoản`} onClick={() => { ctrl.setFilter('settled'); setView('list'); }} />
                   <KpiCard hue="accent" label="Dư nợ cuối kỳ" value={money(cards.closingBalance)} />
                 </div>
               </div>
               {ctrl.officerTable && (
                 <DebtTableView
                   table={ctrl.officerTable}
-                  label={`Thu nợ giải ngân ${periodLabel(current.period)} theo cán bộ quản lý`}
+                  label={`Thu nợ giải ngân ${disbursementPeriodLabel(current.period, current.fileName)} theo cán bộ quản lý`}
                   emptyText="Không có dữ liệu."
                   onRowClick={i => {
                     ctrl.setOfficer(ctrl.officerSummary[i].officerCode);
@@ -184,7 +166,7 @@ export function DisbursementReportWorkspace({ ctrl }: Props) {
         open={confirmRemove !== null}
         tone="danger"
         title="Xóa kỳ thu nợ giải ngân"
-        message={confirmRemove ? `Xóa báo cáo thu nợ giải ngân ${periodLabel(confirmRemove)} khỏi hệ thống? Mọi người sẽ không còn thấy kỳ này; muốn xem lại phải nạp lại file.` : ''}
+        message={confirmRemove ? `Xóa báo cáo thu nợ giải ngân ${disbursementPeriodLabel(confirmRemove)} khỏi hệ thống? Mọi người sẽ không còn thấy kỳ này; muốn xem lại phải nạp lại file.` : ''}
         confirmText="Xóa"
         onCancel={() => setConfirmRemove(null)}
         onConfirm={() => {

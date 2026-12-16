@@ -8,8 +8,8 @@ export type ManagedLoanRow = LoanTrackingRow & { officerCode: string; officerNam
 export const loanDateLabel = (iso: string | null) => iso ? iso.split('-').reverse().join('/') : '—';
 
 export const LOAN_HEADERS = [
-  'Đơn vị', 'Số tài khoản', 'Mã KH', 'Khách hàng', 'Mã CBQL', 'Cán bộ quản lý',
-  'Dư nợ TCBS', 'Dư nợ quy đổi', 'Lãi suất', 'Ngày đáo hạn', 'Ngày điều chỉnh lãi', 'Ngày đến hạn kỳ sau',
+  'Đơn vị', 'Số tài khoản', 'Mã KH', 'Khách hàng', 'Cán bộ quản lý',
+  'Dư nợ quy đổi', 'Lãi suất', 'Ngày đáo hạn', 'Ngày điều chỉnh lãi', 'Ngày đến hạn kỳ sau',
   'Số giấy nhận nợ',
 ];
 
@@ -26,12 +26,11 @@ export function maturityDateCell(value: string | null, today: string, highlight 
 }
 
 export function summarizeLoansByOfficer(rows: readonly ManagedLoanRow[]) {
-  const grouped = new Map<string, { code: string; name: string; count: number; balance: number; convertedBalance: number }>();
+  const grouped = new Map<string, { code: string; name: string; count: number; convertedBalance: number }>();
   for (const row of rows) {
     const code = row.officerCode;
-    const total = grouped.get(code) ?? { code, name: row.officerName, count: 0, balance: 0, convertedBalance: 0 };
+    const total = grouped.get(code) ?? { code, name: row.officerName || code, count: 0, convertedBalance: 0 };
     total.count += 1;
-    total.balance += row.balance ?? 0;
     total.convertedBalance += row.convertedBalance ?? 0;
     grouped.set(code, total);
   }
@@ -40,40 +39,37 @@ export function summarizeLoansByOfficer(rows: readonly ManagedLoanRow[]) {
 
 export function buildLoanTrackingWorkbook(rows: readonly ManagedLoanRow[], today: string) {
   const groups = summarizeLoansByOfficer(rows);
-  const balance = groups.reduce((sum, group) => sum + group.balance, 0);
   const convertedBalance = groups.reduce((sum, group) => sum + group.convertedBalance, 0);
   return buildMultiSheetXlsx([
     {
       name: 'Khoản vay',
-      colWidths: [12, 22, 16, 34, 14, 27, 19, 19, 12, 16, 18, 18, 27],
+      colWidths: [12, 22, 16, 34, 27, 19, 12, 16, 18, 18, 27],
       rowHeights: { 1: 32 },
-      merges: [`A${rows.length + 2}:F${rows.length + 2}`],
+      merges: [`A${rows.length + 2}:E${rows.length + 2}`],
       rows: [
         header(LOAN_HEADERS),
         ...rows.map(r => [
           cell(r.unitCode), cell(displayLoanTrackingCode(r.account, 'account')), cell(displayLoanTrackingCode(r.customerCode, 'cif')),
-          cell(r.customerName), cell(r.officerCode), cell(r.officerName),
-          numeric(r.balance), numeric(r.convertedBalance), numeric(r.rate === null ? null : r.rate / 100, percent),
+          cell(r.customerName), cell(r.officerName || r.officerCode),
+          numeric(r.convertedBalance), numeric(r.rate === null ? null : r.rate / 100, percent),
           maturityDateCell(r.maturity, today), maturityDateCell(r.nextRateDate, today), maturityDateCell(r.nextDueDate, today),
           cell(r.kunn?.number ?? ''),
         ]),
         [
-          cell('TỔNG CỘNG', ST_TOTAL.label), ...Array.from({ length: 5 }, () => cell('', ST_TOTAL.blank)),
-          numeric(balance, ST_TOTAL.money), numeric(convertedBalance, ST_TOTAL.money),
+          cell('TỔNG CỘNG', ST_TOTAL.label), ...Array.from({ length: 4 }, () => cell('', ST_TOTAL.blank)),
+          numeric(convertedBalance, ST_TOTAL.money),
           ...Array.from({ length: 5 }, () => cell('', ST_TOTAL.blank)),
         ],
       ],
     },
     {
       name: 'Theo cán bộ',
-      colWidths: [16, 30, 14, 20, 20],
+      colWidths: [30, 14, 20],
       rowHeights: { 1: 32 },
-      merges: [`A${groups.length + 2}:B${groups.length + 2}`],
       rows: [
-        header(['Mã CBQL', 'Cán bộ quản lý', 'Số khoản vay', 'Dư nợ TCBS', 'Dư nợ quy đổi']),
-        ...groups.map(r => [cell(r.code), cell(r.name), numeric(r.count), numeric(r.balance), numeric(r.convertedBalance)]),
-        [cell('TỔNG CỘNG', ST_TOTAL.label), cell('', ST_TOTAL.blank), numeric(rows.length, ST_TOTAL.money),
-          numeric(balance, ST_TOTAL.money), numeric(convertedBalance, ST_TOTAL.money)],
+        header(['Cán bộ quản lý', 'Số khoản vay', 'Dư nợ quy đổi']),
+        ...groups.map(r => [cell(r.name), numeric(r.count), numeric(r.convertedBalance)]),
+        [cell('TỔNG CỘNG', ST_TOTAL.label), numeric(rows.length, ST_TOTAL.money), numeric(convertedBalance, ST_TOTAL.money)],
       ],
     },
   ]);

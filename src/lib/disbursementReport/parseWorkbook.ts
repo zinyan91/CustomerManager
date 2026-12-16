@@ -1,6 +1,8 @@
 import * as XLSX from 'xlsx';
 import type { DisbursementReport, DisbursementRow } from '../../types/disbursementReport';
 import { lastDayOfMonthIso, normalizeHeader, toAmount, toIsoDate } from '../debtReport/parseWorkbook';
+import { readReportWorkbook } from '../reports/readReportWorkbook';
+import { readImportDate } from '../businessResult/importFiles';
 
 /** Tiêu đề cột trong file gốc (đã bỏ dấu); tìm theo tên, không theo vị trí. */
 const HEADERS = {
@@ -55,15 +57,19 @@ function inferPeriod(rows: DisbursementRow[]): string | null {
 
 /** Đọc sheet đầu tiên của file thu nợ – giải ngân. Ném lỗi dễ hiểu nếu file không đúng khuôn. */
 export function parseDisbursementWorkbook(buffer: ArrayBuffer, fileName: string): DisbursementReport {
-  const workbook = XLSX.read(buffer, { type: 'array' });
+  const report = tryParseDisbursementWorkbook(buffer, fileName);
+  if (!report) throw new Error(`Tệp "${fileName}" không có cột "Mã khách hàng" và "DUCUOI" — không phải báo cáo thu nợ giải ngân.`);
+  return report;
+}
+
+export function tryParseDisbursementWorkbook(buffer: ArrayBuffer, fileName: string): DisbursementReport | null {
+  const workbook = readReportWorkbook(new Uint8Array(buffer), fileName);
   const sheetName = workbook.SheetNames[0];
   if (!sheetName) throw new Error(`Tệp "${fileName}" không có sheet nào.`);
   const rows = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[sheetName], { header: 1, raw: true, defval: '' });
 
   const headerIndex = findHeaderRow(rows);
-  if (headerIndex < 0) {
-    throw new Error(`Tệp "${fileName}" không có cột "Mã khách hàng" và "DUCUOI" — không phải báo cáo thu nợ giải ngân.`);
-  }
+  if (headerIndex < 0) return null;
   const header = rows[headerIndex].map(normalizeHeader);
   const col = {} as Record<HeaderKey, number>;
   for (const key of Object.keys(HEADERS) as HeaderKey[]) col[key] = header.indexOf(HEADERS[key]);
@@ -71,7 +77,7 @@ export function parseDisbursementWorkbook(buffer: ArrayBuffer, fileName: string)
   if (missing.length > 0) throw new Error(`Tệp "${fileName}" thiếu cột: ${missing.map(k => HEADERS[k]).join(', ')}.`);
 
   const cell = (r: unknown[], key: HeaderKey): unknown => (col[key] < 0 ? '' : r[col[key]]);
-  const text = (r: unknown[], key: HeaderKey) => String(cell(r, key) ?? '').trim();
+  const text = (r: unknown[], key: HeaderKey) => String(cell(r, key) ?? '').trim().replace(/^="([^"]*)"$/, '$1');
   const result: DisbursementRow[] = [];
   for (const r of rows.slice(headerIndex + 1)) {
     const code = text(r, 'code');
@@ -92,7 +98,9 @@ export function parseDisbursementWorkbook(buffer: ArrayBuffer, fileName: string)
   }
   if (result.length === 0) throw new Error(`Tệp "${fileName}" không có dòng khoản vay nào.`);
 
-  const period = inferPeriod(result);
+  const encodedDay = /(?:^|_)LN003\s*_\d+_(20\d{6})(?=_|\.)/i.exec(fileName)?.[1];
+  const reportDay = encodedDay ? readImportDate(encodedDay) : null;
+  const period = reportDay ?? inferPeriod(result);
   if (!period) {
     throw new Error(`Không xác định được kỳ của tệp "${fileName}": không có khoản giải ngân nào trong kỳ (cột CREDIT).`);
   }

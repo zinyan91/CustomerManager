@@ -31,7 +31,7 @@ export interface Bm01Specific {
   authDocDate?: string;
 
   // Kính gửi & Ngày tháng
-  branchType?: Bm01BranchType; // 'CN' = Chi nhánh, 'PGD' = Phòng giao dịch; bỏ trống = bản nháp cũ, ghi 'CN/PGD'
+  branchType?: Bm01BranchType; // 'CN' = Chi nhánh, 'PGD' = Phòng giao dịch
   branchName?: string;
   docPlace?: string;
   docDate?: string;
@@ -80,7 +80,8 @@ export const defaultBm01Specific: Bm01Specific = {
   repPosition: '',
   authDocNo: '',
   authDocDate: '',
-  branchName: '',
+  branchType: 'PGD',
+  branchName: 'Nguyễn Ảnh Thủ',
   docPlace: '',
   docDate: '',
   loanContractNo: '',
@@ -141,7 +142,8 @@ export function buildBm01Html(common?: DossierCommon, specific?: Bm01Specific): 
 
   // Kính gửi & Ngày tháng
   const donVi = vhttBranchUnit(s.branchType);
-  const branchText = s.branchName ? `VIETBANK – ${donVi} ${s.branchName}` : `VIETBANK – ${donVi} ………………`;
+  const branchName = s.branchName ?? (donVi === 'PGD' ? 'Nguyễn Ảnh Thủ' : '');
+  const branchText = branchName ? `VIETBANK – ${donVi} ${branchName}` : `VIETBANK – ${donVi} ………………`;
   const docDateVal = s.docDate || common?.contractDate || '';
   const placeVal = s.docPlace || '……………..';
   let dateLine = '<em>……………..,</em><em> </em><em>ngày</em><em>……</em><em>tháng</em><em> ……..</em><em>năm</em><em>…….</em>';
@@ -282,7 +284,7 @@ export function buildBm01Html(common?: DossierCommon, specific?: Bm01Specific): 
 <table class="table-borderless">
 <tbody>
   <tr>
-    <td colspan="3"><p class="p-left">${headerTitle}</p></td>
+    <td colspan="3"><p class="p-left"><span class="checked-box">☑</span> ${headerTitle}</p></td>
   </tr>
   <tr>
     <td style="width: 32%;"><p class="p-left">Số tiền</p></td>
@@ -324,7 +326,7 @@ export function buildBm01Html(common?: DossierCommon, specific?: Bm01Specific): 
 <table class="table-borderless">
 <tbody>
   <tr>
-    <td colspan="3"><p class="p-left"><strong>Nhận tiền mặt:</strong></p></td>
+    <td colspan="3"><p class="p-left"><span class="checked-box">☑</span> <strong>Nhận tiền mặt:</strong></p></td>
   </tr>
   <tr>
     <td style="width: 32%;"><p class="p-left">Số tiền</p></td>
@@ -364,7 +366,7 @@ ${VHTT_STYLES}
 <p class="p-left">Tôi/Chúng tôi là:</p>
 ${customerTableHtml}
 
-<p class="p-left">Tôi/Chúng tôi đề nghị Vietbank giải ngân theo Hợp đồng tín dụng số ${s.loanContractNo || '………………'} ngày ${s.loanContractDate || '……./……/…………'}; thông tin cụ thể như sau:</p>
+<p class="p-left">Tôi/Chúng tôi đề nghị Vietbank giải ngân theo Hợp đồng tín dụng số ${s.loanContractNo || '………………'} ngày ${s.loanContractDate?.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1') || '……./……/…………'}; thông tin cụ thể như sau:</p>
 ${disbursementTableHtml}
 
 <p class="p-left">Tôi/chúng tôi đề nghị Vietbank trích tiền từ tài khoản thanh toán số ${feeAcc} của tôi/chúng tôi để thu các khoản phí phát sinh liên quan đến việc giải ngân tiền cho bên thụ hưởng nêu trên.</p>
@@ -396,6 +398,7 @@ ${disbursementTableHtml}
 }
 
 export const bm01DeNghiGiaiNganTemplate: DocTemplate<Bm01Specific> = {
+  filename: 'BM01_Giấy đề nghị giải ngân',
   id: 'bm01_de_nghi_giai_ngan',
   label: 'BM01 - Giấy đề nghị giải ngân',
   icon: Banknote,

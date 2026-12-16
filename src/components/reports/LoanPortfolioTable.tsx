@@ -3,6 +3,7 @@ import type { PortfolioCell, PortfolioColKind, PortfolioTable } from '../../lib/
 import { PORTFOLIO_FROZEN_COLUMNS } from '../../lib/reports/loanPortfolioTables';
 import type { PortfolioTone } from '../../lib/reports/portfolioTone';
 import { fmtDecimals, fmtNumber } from '../../lib/utils';
+import { ReportTableViewport } from './ReportTableViewport';
 
 const FROZEN_WIDTHS_REM = [3, 7, 14];
 
@@ -62,7 +63,7 @@ export function LoanPortfolioTable({ table }: Props) {
   };
 
   return (
-    <div className="report-table-scroll bg-panel">
+    <ReportTableViewport label="Bảng danh mục đang vay">
       <table className="table-fintech w-full text-xs">
         <thead>
           <tr>
@@ -103,6 +104,6 @@ export function LoanPortfolioTable({ table }: Props) {
           </tr>
         </tbody>
       </table>
-    </div>
+    </ReportTableViewport>
   );
 }

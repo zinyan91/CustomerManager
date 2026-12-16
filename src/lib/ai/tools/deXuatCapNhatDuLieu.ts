@@ -5,21 +5,32 @@ import {
   type WriteProposalDeps,
 } from '../actionProposals';
 import type { ToolTable } from '../toolLoop';
+import { collateralAssetTypeValues } from '../../collateralAssetOptions';
 
 export const TEN_CONG_CU_CAP_NHAT = 'deXuatCapNhatDuLieu';
 
 export const KHAI_BAO_CONG_CU_CAP_NHAT = {
   name: TEN_CONG_CU_CAP_NHAT,
   description:
-    'Tạo thẻ đề xuất thêm mới hoặc cập nhật dữ liệu trong hệ thống CustomerManager (Khách hàng, Tài sản bảo đảm, Báo cáo tiến độ hồ sơ, Kiểm soát sau vay, Blog nghiệp vụ). Công cụ này CHỈ tạo thẻ xem trước chờ người dùng kiểm tra và bấm "Xác nhận lưu" — tuyệt đối không tự ý lưu vào CSDL.',
+    'Tạo thẻ đề xuất thêm mới hoặc cập nhật dữ liệu trong hệ thống CustomerManager (Hàng tồn kho, Khách hàng, Tài sản bảo đảm, Báo cáo tiến độ hồ sơ, Kiểm soát sau vay, Blog nghiệp vụ). Công cụ này CHỈ tạo thẻ xem trước chờ người dùng kiểm tra và bấm "Xác nhận lưu" — tuyệt đối không tự ý lưu vào CSDL.',
   parameters: {
     type: 'OBJECT',
     properties: {
       loaiDuLieu: {
         type: 'STRING',
         description:
-          'Bắt buộc. Chọn một trong: "khach-hang", "tai-san-bao-dam", "tien-do-ho-so", "kiem-soat-sau-vay", "blog-nghiep-vu".',
+          'Bắt buộc. Chọn một trong: "khach-hang", "tai-san-bao-dam", "tien-do-ho-so", "kiem-soat-sau-vay", "blog-nghiep-vu", "hang-ton-kho".',
       },
+      thaoTacKho: { type: 'STRING', enum: ['them', 'cap-nhat'], description: 'Mỗi lần một mặt hàng. Chỉ thêm khi người dùng yêu cầu thêm mới. Ghi đè bằng cap-nhat, chỉ truyền trường cần đổi và khóa nhận diện.' },
+      nhomHang: { type: 'STRING', description: 'Tên nhóm trong kho, ví dụ HTK Spa.' },
+      maHang: { type: 'STRING' },
+      tenHang: { type: 'STRING' },
+      doiTenThanh: { type: 'STRING', description: 'Tên mới nếu người dùng yêu cầu đổi tên hàng.' },
+      donViTinh: { type: 'STRING' },
+      donGia: { type: 'NUMBER' },
+      tonDauKy: { type: 'NUMBER' },
+      nhapTrongKy: { type: 'NUMBER', description: 'Tổng lượng nhập trong kỳ sau cập nhật.' },
+      xuatTrongKy: { type: 'NUMBER', description: 'Tổng lượng xuất trong kỳ sau cập nhật.' },
       customerId: { type: 'NUMBER', description: 'ID khách hàng nếu đã biết.' },
       cif: { type: 'STRING', description: 'Mã CIF khách hàng.' },
       hoTen: { type: 'STRING', description: 'Họ tên khách hàng.' },
@@ -34,14 +45,14 @@ export const KHAI_BAO_CONG_CU_CAP_NHAT = {
       xepHangTinDung: { type: 'STRING', description: 'Xếp hạng tín dụng.' },
       trangThaiCic: { type: 'STRING', description: 'Trạng thái CIC.' },
       collateralId: { type: 'NUMBER', description: 'ID tài sản bảo đảm nếu sửa bản ghi cũ.' },
-      maTaiSan: { type: 'STRING', description: 'Mã chứng thư / mã tài sản bảo đảm.' },
-      loaiTaiSan: { type: 'STRING', description: 'Loại tài sản (Bất động sản đất ở, Phương tiện vận tải, Tiền gửi / STK...).' },
+      maTaiSan: { type: 'STRING', description: 'Mã TSBĐ hoặc số giấy chứng nhận.' },
+      loaiTaiSan: { type: 'STRING', enum: collateralAssetTypeValues, description: 'Phân loại theo danh mục tab TSBĐ. Bỏ trống nếu tài liệu chưa xác định phân loại. Mô tả đất ở hoặc nhà ở chưa đủ để xác định Loại 1–4.' },
       giaTriDinhGia: { type: 'NUMBER', description: 'Giá trị định giá tài sản (VNĐ).' },
       tyLeLtv: { type: 'NUMBER', description: 'Tỷ lệ LTV (%).' },
       diaChiTaiSan: { type: 'STRING', description: 'Địa chỉ hoặc mô tả tài sản bảo đảm.' },
+      diaChiMoi: { type: 'STRING', description: 'Địa chỉ mới của tài sản nếu tài liệu ghi rõ.' },
       ngayDinhGia: { type: 'STRING', description: 'Ngày định giá (YYYY-MM-DD).' },
       kyHanDinhGiaThang: { type: 'NUMBER', description: 'Thời hạn hiệu lực định giá (số tháng).' },
-      ghiChu: { type: 'STRING', description: 'Ghi chú tài sản.' },
       entryId: { type: 'STRING', description: 'ID dòng tiến độ hồ sơ nếu cập nhật dòng cũ.' },
       thang: { type: 'STRING', description: 'Tháng báo cáo tiến độ (YYYY-MM).' },
       loaiKhachHang: { type: 'STRING', description: '"new" hoặc "existing" (cho tiến độ hồ sơ).' },

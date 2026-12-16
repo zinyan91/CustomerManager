@@ -4,7 +4,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import * as XLSX from 'xlsx';
 import type { DisbursementReport } from '../../../types/disbursementReport';
 import { useDisbursementReport } from '../../../hooks/useDisbursementReport';
+import { useAiDisbursementImport } from '../../../hooks/useAiDisbursementImport';
 import { DisbursementReportWorkspace } from '../DisbursementReportWorkspace';
+import { AiComposer } from '../../ai/AiComposer';
+import { AiDisbursementImportCard } from '../../ai/AiDisbursementImportCard';
+import { notifyReportSaved } from '../../../lib/reports/reportRefresh';
+import { splitChatReportFiles } from '../../../lib/reports/splitChatReportFiles';
 
 const ME = 'u-me';
 const api = vi.hoisted(() => ({
@@ -12,7 +17,11 @@ const api = vi.hoisted(() => ({
   saveDisbursementReportAPI: vi.fn(),
   deleteDisbursementReportAPI: vi.fn(),
   fetchCustomerNamesByCifAPI: vi.fn(),
+  download: vi.fn(),
+  print: vi.fn(() => true),
 }));
+vi.mock('../../../lib/xlsExport', () => ({ downloadBytes: api.download }));
+vi.mock('../../../lib/printHtmlDoc', () => ({ printHtmlDoc: api.print }));
 vi.mock('../../../lib/api/disbursementReportApi', () => ({
   fetchDisbursementReportsAPI: api.fetchDisbursementReportsAPI,
   saveDisbursementReportAPI: api.saveDisbursementReportAPI,
@@ -29,6 +38,8 @@ beforeEach(() => {
   api.saveDisbursementReportAPI.mockReset().mockImplementation(async (r: DisbursementReport) => ({ ...r, uploadedAt: '2026-12-02T07:00:00Z', uploadedBy: ME }));
   api.deleteDisbursementReportAPI.mockReset().mockResolvedValue(undefined);
   api.fetchCustomerNamesByCifAPI.mockReset().mockResolvedValue(new Map());
+  api.download.mockClear();
+  api.print.mockClear();
 });
 afterEach(cleanup);
 
@@ -49,11 +60,56 @@ function Harness() {
   return <DisbursementReportWorkspace ctrl={useDisbursementReport()} />;
 }
 
+function WithFelix() {
+  const state = useAiDisbursementImport(ME);
+  return <>
+    <Harness />
+    <AiComposer onSend={vi.fn()} onStop={vi.fn()} isStreaming={false} attachedDoc={null}
+      onRemoveAttachedDoc={vi.fn()} onImportReports={async files => {
+        const { disbursements } = await splitChatReportFiles(files);
+        state.prepare(disbursements);
+      }} />
+    {state.reports.map(report => <AiDisbursementImportCard key={report.period} report={report} state={state} />)}
+  </>;
+}
+
+function attach(file: File) {
+  fireEvent.change(screen.getByLabelText('Tải văn bản, ảnh hoặc biểu mẫu lên'), { target: { files: [file] } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tổng hợp báo cáo' }));
+}
+
+async function saveThroughFelix(name: string) {
+  api.saveDisbursementReportAPI.mockImplementation(async (report: DisbursementReport) => {
+    const stored = { ...report, uploadedAt: '2026-12-02T07:00:00Z', uploadedBy: ME };
+    api.fetchDisbursementReportsAPI.mockResolvedValue([stored]);
+    return stored;
+  });
+  attach(file(name));
+  fireEvent.click(await screen.findByRole('button', { name: 'Lưu vào báo cáo' }));
+  await screen.findByText('Đã lưu vào báo cáo.');
+}
+
 describe('DisbursementReportWorkspace', () => {
-  it('nạp file: lưu kỳ T11, danh sách có TỔNG CỘNG, lọc giải ngân, tổng hợp theo cán bộ', async () => {
+  it('tải lại và chọn kỳ vừa được lưu từ Felix', async () => {
     render(<Harness />);
+    await screen.findByText(/Chưa có báo cáo thu nợ giải ngân/);
+    api.fetchDisbursementReportsAPI.mockResolvedValue([{ period: '2026-12-31', fileName: 'ln003.csv', rows: [], uploadedBy: ME }]);
+    notifyReportSaved({ kind: 'disbursement', period: '2026-12-31' });
+    await screen.findByRole('option', { name: 'T12/2026' });
+    expect(api.fetchDisbursementReportsAPI).toHaveBeenCalledTimes(2);
+  });
+  it('nạp file: lưu kỳ T11, danh sách có TỔNG CỘNG, lọc giải ngân, tổng hợp theo cán bộ', async () => {
+    render(<WithFelix />);
     expect(await screen.findByText(/Chưa có báo cáo thu nợ giải ngân/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Chọn file thu nợ giải ngân'), { target: { files: [file('bat ky ten gi.xlsx')] } });
+    expect(screen.queryByRole('button', { name: 'Nạp CSV/Excel' })).toBeNull();
+    await saveThroughFelix('bat ky ten gi.xlsx');
+    const card = within(screen.getByRole('region', { name: 'Xem trước Thu nợ – Giải ngân' }));
+    fireEvent.click(card.getByRole('button', { name: 'Xuất Excel' }));
+    const book = XLSX.read(api.download.mock.calls[0][0]);
+    expect(book.SheetNames).toEqual(['Thu no giai ngan T11-2026', 'Theo can bo T11-2026']);
+    expect(XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]], { header: 1 }).flat()).toContain('001');
+    fireEvent.click(card.getByRole('button', { name: 'Xuất PDF' }));
+    expect(api.print).toHaveBeenCalledWith(expect.stringContaining('TỔNG CỘNG'), 'Thu_no_giai_ngan_2026-11-30');
 
     const table = await screen.findByRole('table', { name: 'Thu nợ giải ngân T11/2026' });
     const rows = within(table).getAllByRole('row');
@@ -67,19 +123,19 @@ describe('DisbursementReportWorkspace', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Tổng hợp' }));
     const byOfficer = screen.getByRole('table', { name: 'Thu nợ giải ngân T11/2026 theo cán bộ quản lý' });
-    expect(within(byOfficer).getByText('CB1')).toBeTruthy();
+    expect(within(byOfficer).queryByText('CB1')).toBeNull();
     expect(within(byOfficer).getByText('NGUYỄN VĂN A')).toBeTruthy();
     expect(within(byOfficer).getByText('(Chưa gán)')).toBeTruthy();
   });
 
   it('ô chọn cán bộ lọc danh sách; bấm dòng ở Tổng hợp mở danh sách của cán bộ đó', async () => {
-    render(<Harness />);
+    render(<WithFelix />);
     await screen.findByText(/Chưa có báo cáo/);
-    fireEvent.change(screen.getByLabelText('Chọn file thu nợ giải ngân'), { target: { files: [file('t11.xlsx')] } });
+    await saveThroughFelix('t11.xlsx');
     const table = await screen.findByRole('table', { name: 'Thu nợ giải ngân T11/2026' });
 
     const select = screen.getByRole('combobox', { name: 'Cán bộ quản lý' }) as HTMLSelectElement;
-    expect([...select.options].map(o => o.text)).toEqual(['Tất cả cán bộ', 'NGUYỄN VĂN A (CB1)', '(Chưa gán)']);
+    expect([...select.options].map(o => o.text)).toEqual(['Tất cả cán bộ', 'NGUYỄN VĂN A', '(Chưa gán)']);
     fireEvent.change(select, { target: { value: 'CB1' } });
     await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(4));
     expect(within(table).queryByText('CUONG')).toBeNull();
@@ -92,10 +148,10 @@ describe('DisbursementReportWorkspace', () => {
     expect((screen.getByRole('combobox', { name: 'Cán bộ quản lý' }) as HTMLSelectElement).value).toBe('(Chưa gán)');
   });
 
-  it('Tổng hợp: chọn cán bộ thì 4 thẻ hiện số của cán bộ đó, dùng chung lựa chọn với danh sách', async () => {
-    render(<Harness />);
+  it('Tổng hợp: thẻ Tất toán tách riêng và mở đúng danh sách theo cán bộ', async () => {
+    render(<WithFelix />);
     await screen.findByText(/Chưa có báo cáo/);
-    fireEvent.change(screen.getByLabelText('Chọn file thu nợ giải ngân'), { target: { files: [file('t11.xlsx')] } });
+    await saveThroughFelix('t11.xlsx');
     await screen.findByRole('table', { name: 'Thu nợ giải ngân T11/2026' });
     fireEvent.click(screen.getByRole('tab', { name: 'Tổng hợp' }));
 
@@ -109,19 +165,23 @@ describe('DisbursementReportWorkspace', () => {
     expect(card('Dư nợ đầu kỳ')).toContain('200');
     expect(card('Giải ngân')).toContain('150');
     expect(card('Thu nợ')).toContain('200');
+    expect(card('Tất toán')).toContain('1 khoản');
     expect(card('Dư nợ cuối kỳ')).toContain('150');
 
-    fireEvent.click(screen.getByRole('tab', { name: /Danh sách/ }));
+    fireEvent.click(within(cards).getByText('Tất toán'));
     expect((screen.getByRole('combobox', { name: 'Cán bộ quản lý' }) as HTMLSelectElement).value).toBe('CB1');
+    const table = screen.getByRole('table', { name: 'Thu nợ giải ngân T11/2026' });
+    expect(within(table).getByText('BINH')).toBeTruthy();
+    expect(within(table).queryByText('AN')).toBeNull();
   });
 
   it('file không có khoản giải ngân thì báo lỗi, không lưu', async () => {
-    render(<Harness />);
+    render(<WithFelix />);
     await screen.findByText(/Chưa có báo cáo/);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([HEADER, ['003', 'CUONG', 1000, 0, 100, 900, 46108, 46400, 0, '', '']]), 'S');
     const f = new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer], 'khong-gn.xlsx');
-    fireEvent.change(screen.getByLabelText('Chọn file thu nợ giải ngân'), { target: { files: [f] } });
+    attach(f);
     expect((await screen.findByRole('alert')).textContent).toContain('khong-gn.xlsx');
     expect(api.saveDisbursementReportAPI).not.toHaveBeenCalled();
   });
@@ -143,11 +203,11 @@ describe('DisbursementReportWorkspace', () => {
       },
     ]);
 
-    render(<Harness />);
+    render(<WithFelix />);
     const loadedTable = await screen.findByRole('table', { name: 'Thu nợ giải ngân T10/2026' });
     expect(within(loadedTable).getByText('Nguyễn Văn An')).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Chọn file thu nợ giải ngân'), { target: { files: [file('t11.xlsx')] } });
+    await saveThroughFelix('t11.xlsx');
     const nextTable = await screen.findByRole('table', { name: 'Thu nợ giải ngân T11/2026' });
     expect(within(nextTable).getByText('Nguyễn Văn An')).toBeTruthy();
     expect(within(nextTable).getByText('BINH')).toBeTruthy();

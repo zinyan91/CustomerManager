@@ -132,6 +132,7 @@ export type AiWriteTarget =
   | 'tai-san-bao-dam'
   | 'tien-do-ho-so'
   | 'kiem-soat-sau-vay'
+  | 'hang-ton-kho'
   | 'blog-nghiep-vu';
 
 export type AiWriteProposalStatus = 'pending' | 'saving' | 'saved' | 'error';

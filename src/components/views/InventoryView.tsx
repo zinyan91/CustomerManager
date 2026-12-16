@@ -22,6 +22,7 @@ export const InventoryView: React.FC = () => {
     activeSubTab,
     setActiveSubTab,
     templates,
+    inventoryReady, inventoryError, templatesReady, options, canOverwrite,
     isTemplateModalOpen,
     setIsTemplateModalOpen,
     selectedTemplateId,
@@ -83,14 +84,14 @@ export const InventoryView: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
           <div className="flex items-center space-x-2">
             <Package className="w-5 h-5 text-accent" />
-            <span className="font-bold text-sm text-ink">Quản lý Kiểm kê Hàng tồn kho & Công nợ</span>
+            <h1 className="font-bold text-lg text-ink">Kiểm kê hàng tồn kho và công nợ</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => handleExportExcel('tab')}
-              className="bg-pos hover:opacity-90 text-white font-bold px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition-all shadow-xs"
+              disabled={activeSubTab === 'inventory' && !inventoryReady} onClick={() => handleExportExcel('tab')}
+              className="bg-pos hover:opacity-90 text-surface font-bold px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition-colors shadow-xs"
             >
               <FileSpreadsheet className="w-4 h-4" />
               <span>Xuất Excel bảng này</span>
@@ -98,8 +99,8 @@ export const InventoryView: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => handleExportExcel('all')}
-              className="border border-pos/40 text-pos hover:bg-pos-soft font-bold px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition-all"
+              disabled={!inventoryReady} onClick={() => handleExportExcel('all')}
+              className="border border-pos/40 text-pos hover:bg-pos-soft font-bold px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition-colors"
             >
               <FileSpreadsheet className="w-4 h-4" />
               <span>Xuất Excel cả 3 bảng</span>
@@ -107,8 +108,8 @@ export const InventoryView: React.FC = () => {
 
             <button
               type="button"
-              onClick={handlePrintHtml}
-              className="bg-accent hover:opacity-90 text-accent-ink font-bold px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition-all shadow-xs"
+              disabled={activeSubTab === 'inventory' && !inventoryReady} onClick={handlePrintHtml}
+              className="bg-accent hover:opacity-90 text-accent-ink font-bold px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition-colors shadow-xs"
             >
               <Printer className="w-4 h-4" />
               <span>In / Xuất PDF bảng này</span>
@@ -120,7 +121,7 @@ export const InventoryView: React.FC = () => {
         <div className="flex flex-wrap gap-2 border-b border-line pb-2">
           <button
             onClick={() => setActiveSubTab('inventory')}
-            className={`px-4 py-2 rounded-lg font-bold text-xs flex items-center space-x-2 transition-all ${activeSubTab === 'inventory'
+            className={`px-4 py-2 rounded-lg font-bold text-xs flex items-center space-x-2 transition-colors ${activeSubTab === 'inventory'
               ? 'bg-accent text-accent-ink shadow-xs'
               : 'bg-panel-muted text-ink-muted hover:text-ink'
               }`}
@@ -131,7 +132,7 @@ export const InventoryView: React.FC = () => {
 
           <button
             onClick={() => setActiveSubTab('receivables')}
-            className={`px-4 py-2 rounded-lg font-bold text-xs flex items-center space-x-2 transition-all ${activeSubTab === 'receivables'
+            className={`px-4 py-2 rounded-lg font-bold text-xs flex items-center space-x-2 transition-colors ${activeSubTab === 'receivables'
               ? 'bg-accent text-accent-ink shadow-xs'
               : 'bg-panel-muted text-ink-muted hover:text-ink'
               }`}
@@ -142,7 +143,7 @@ export const InventoryView: React.FC = () => {
 
           <button
             onClick={() => setActiveSubTab('payables')}
-            className={`px-4 py-2 rounded-lg font-bold text-xs flex items-center space-x-2 transition-all ${activeSubTab === 'payables'
+            className={`px-4 py-2 rounded-lg font-bold text-xs flex items-center space-x-2 transition-colors ${activeSubTab === 'payables'
               ? 'bg-accent text-accent-ink shadow-xs'
               : 'bg-panel-muted text-ink-muted hover:text-ink'
               }`}
@@ -172,27 +173,28 @@ export const InventoryView: React.FC = () => {
                 <label className={`block mb-1 ${UI.labelStyle}`}>Chọn Mẫu Ngành hàng Chuẩn</label>
                 <div className="flex items-center space-x-1.5">
                   <select
-                    value={selectedTemplateId}
+                    disabled={!templatesReady} value={selectedTemplateId}
                     onChange={e => handleSelectTemplate(e.target.value)}
                     className={`w-full rounded-md p-2 font-semibold text-accent ${UI.inputStyle}`}
                   >
-                    {templates.map(t => (
+                    {!selectedTemplateId && <option value="">{categoryName}</option>}
+                    {options.map(t => (
                       <option key={t.id} value={t.id}>
-                        {t.name} ({t.items.length} mặt hàng)
+                        {t.name} ({t.count} mặt hàng)
                       </option>
                     ))}
                   </select>
                   <button
-                    onClick={() => setIsTemplateModalOpen(true)}
-                    className="p-2 rounded-md border border-line bg-panel hover:bg-panel-muted text-accent font-bold transition-all shrink-0"
+                    disabled={!templatesReady} onClick={() => setIsTemplateModalOpen(true)}
+                    className="p-2 rounded-md border border-line bg-panel hover:bg-panel-muted text-accent font-bold transition-colors shrink-0"
                     title="Quản lý / Chỉnh sửa Ngành hàng mẫu"
                   >
                     <Settings2 className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
-                    onClick={handleOverwriteTemplate}
-                    className="p-2 rounded-md border border-line bg-panel hover:bg-panel-muted text-accent font-bold transition-all shrink-0"
+                    disabled={!canOverwrite} onClick={handleOverwriteTemplate}
+                    className="p-2 rounded-md border border-line bg-panel hover:bg-panel-muted text-accent font-bold transition-colors shrink-0"
                     title="Lưu bảng hiện tại đè lên mẫu này"
                     aria-label="Lưu bảng hiện tại đè lên mẫu này"
                   >
@@ -205,7 +207,7 @@ export const InventoryView: React.FC = () => {
                 <label className={`block mb-1 ${UI.labelStyle}`}>Tên Nhóm / Loại Hàng hóa</label>
                 <input
                   type="text"
-                  value={categoryName}
+                  disabled={!templatesReady} value={categoryName}
                   onChange={e => setCategoryName(e.target.value)}
                   className={`w-full rounded-md p-2 font-semibold ${UI.inputStyle}`}
                 />
@@ -222,7 +224,7 @@ export const InventoryView: React.FC = () => {
             </div>
 
             {/* Form Add New Item */}
-            <form data-workspace-panel onSubmit={handleAddItem} className="bg-panel border border-line p-3 rounded-lg space-y-2">
+            <form inert={!inventoryReady} data-workspace-panel onSubmit={handleAddItem} className="bg-panel border border-line p-3 rounded-lg space-y-2">
               <div className="font-bold text-xs text-ink flex items-center space-x-1.5">
                 <Plus className="w-4 h-4 text-accent" />
                 <span>Thêm Sản phẩm / Hàng hóa mới vào danh mục</span>
@@ -307,7 +309,7 @@ export const InventoryView: React.FC = () => {
                 <span className="text-ink-faint">Tồn cuối kỳ: <strong className="text-accent font-mono">{fmtNumber(summary.totalEndingQty)}</strong> sản phẩm</span>
                 <span className="text-ink-faint">Tổng giá trị: <strong className="text-pos font-mono text-sm">{fmtMoney(summary.totalEndingValue)}</strong></span>
                 <button
-                  onClick={clearAllItems}
+                  disabled={!inventoryReady} onClick={clearAllItems}
                   className="text-neg hover:underline text-xs flex items-center space-x-1 font-semibold ml-2"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -316,14 +318,14 @@ export const InventoryView: React.FC = () => {
               </div>
             </div>
 
-            <InventoryItemsTable
+            {inventoryError ? <div role="alert" className="text-neg">{inventoryError}</div> : inventoryReady && <InventoryItemsTable
               items={filteredItems}
               summary={summary}
               sort={inventorySort}
               onSort={toggleInventorySort}
               onUpdate={updateItem}
               onRemove={removeItem}
-            />
+            />}
           </div>
         )}
 

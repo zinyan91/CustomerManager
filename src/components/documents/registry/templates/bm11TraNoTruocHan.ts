@@ -5,7 +5,7 @@ import { vhttBranchUnit, type VhttBranchType } from './vhttBranch';
 
 export interface Bm11Specific {
   // Cơ quan & Ngày tháng
-  branchType?: VhttBranchType; // 'CN' = Chi nhánh, 'PGD' = Phòng giao dịch; bỏ trống = bản nháp cũ, ghi 'CN/PGD'
+  branchType?: VhttBranchType; // 'CN' = Chi nhánh, 'PGD' = Phòng giao dịch
   branchName?: string;
   docPlace?: string;
   docDate?: string;
@@ -36,7 +36,8 @@ export interface Bm11Specific {
 }
 
 export const defaultBm11Specific: Bm11Specific = {
-  branchName: '',
+  branchType: 'PGD',
+  branchName: 'Nguyễn Ảnh Thủ',
   docPlace: '',
   docDate: '',
   customerName: '',
@@ -68,11 +69,12 @@ function formatBm11Date(place?: string, dateStr?: string): string {
   return `${p}, ngày ${parts[2]} tháng ${parts[1]} năm ${parts[0]}`;
 }
 
-export function buildBm11Html(common?: DossierCommon, specific?: Bm11Specific): string {
+export function buildBm11Html(common?: DossierCommon, specific?: Bm11Specific, isBm14 = false): string {
   const s = specific || defaultBm11Specific;
   const dateLine = formatBm11Date(s.docPlace, s.docDate || common?.contractDate);
   const donVi = vhttBranchUnit(s.branchType);
-  const branchText = `Ngân hàng TMCP Việt Nam Thương Tín (Vietbank) <strong>– </strong>${donVi} ${s.branchName || '……'}`;
+  const branchName = s.branchName ?? (donVi === 'PGD' ? 'Nguyễn Ảnh Thủ' : '');
+  const branchText = `Ngân hàng TMCP Việt Nam Thương Tín (Vietbank) <strong>– </strong>${donVi} ${branchName || '……'}`;
 
   const customerName = s.customerName || common?.partyA?.name || '……………………………………………………………………………………………….…..';
   const cccd = s.cccd || common?.partyA?.cccd || '…………………….';
@@ -82,7 +84,7 @@ export function buildBm11Html(common?: DossierCommon, specific?: Bm11Specific): 
   const phone = s.phone || '…………………………………….';
   const cif = s.cif || common?.partyA?.cif || '…………………………………………..';
 
-  const accNo1 = s.accNo1 || common?.bank?.accNo || '000000666888';
+  const accNo1 = s.accNo1 || common?.bank?.accNo || (isBm14 ? '…………………………..' : '000000666888');
   const accType1 = s.accType1 || 'Tài khoản tiền gửi';
   const accNote1 = s.accNote1 || '&nbsp;';
 
@@ -98,7 +100,7 @@ export function buildBm11Html(common?: DossierCommon, specific?: Bm11Specific): 
 
   return `
 ${VHTT_STYLES}
-<div class="vhtt-doc" data-vhtt-form="BM11">
+<div class="vhtt-doc" data-vhtt-form="${isBm14 ? 'BM14' : 'BM11'}">
 <p class="p-center"><strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong></p>
 <p class="p-center"><strong>Độc</strong><strong> </strong><strong>lập</strong><strong> – </strong><strong>Tự</strong><strong> do – </strong><strong>Hạnh</strong><strong> </strong><strong>phúc</strong></p>
 <p class="p-right empty-p">&nbsp;</p>
@@ -106,11 +108,12 @@ ${VHTT_STYLES}
 <p class="p-center"><strong>GIẤY ĐỀ NGHỊ TRẢ NỢ TRƯỚC HẠN</strong></p>
 <p class="p-center"><u><em>Kính</em></u><u><em> </em></u><u><em>gửi</em></u><em>:</em> ${branchText}</p>
 <p class="p-center empty-p">&nbsp;</p>
-<p class="p-left" style="margin-left:22.5pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">I.</span><u><strong>THÔNG TIN </strong></u><u><strong>KHÁCH HÀNG</strong></u>:</p>
+<p class="p-left keep-next" style="margin-left:22.5pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">I.</span><u><strong>THÔNG TIN </strong></u><u><strong>KHÁCH HÀNG</strong></u>:</p>
 <p class="p-left" style="margin-left:21.3pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">1.</span>Tên Khách hàng: ${customerName}</p>
 <p class="p-left" style="margin-left:21.3pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">2.</span>CCCD/CMND/CNĐKKD/CNĐKDN: ${cccd} Ngày cấp: ${cccdDate} Nơi cấp: ${cccdPlace}</p>
 <p class="p-left" style="margin-left:21.3pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">3.</span>Địa chỉ: ${address} Số điện thoại: ${phone}</p>
-<p class="p-left" style="margin-left:22.5pt; text-indent:-20.8pt;"><span class="li-num" style="width:20.8pt">II.</span><u><strong>NHU CẦU </strong></u><u><strong>KHÁCH HÀNG</strong></u><u><strong>:</strong></u></p>
+<p class="p-left keep-next" style="margin-left:22.5pt; text-indent:-20.8pt;"><span class="li-num" style="width:20.8pt">II.</span><u><strong>NHU CẦU </strong></u><u><strong>KHÁCH HÀNG</strong></u><u><strong>:</strong></u></p>
+${isBm14 ? `<p class="p-left">1. Đề nghị Vietbank trích từ Tài khoản thanh toán (TKTT) số ${accNo1} để thu nợ trước hạn cho (các) khoản vay cụ thể như sau:</p>` : `
 <p class="p-left" style="margin-left:22.5pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">1.</span>Đề nghị Vietbank trích từ Tài khoản thanh toán (TKTT) và/hoặc tất toán Sổ tiết kiệm/Tài khoản tiền gửi như sau:</p>
 <table class="table-bordered">
 <tbody>
@@ -137,16 +140,17 @@ ${VHTT_STYLES}
 
 <p class="p-left empty-p">&nbsp;</p>
 <p class="p-left">để thu nợ trước hạn cho (các) khoản vay cụ thể như sau: </p>
+`}
 <p class="p-right"><em>Đ</em><em>ơn</em><em> </em><em>vị</em><em> </em><em>tính</em><em>: </em><em>đồng</em></p>
 <table class="table-bordered">
 <tbody>
   <tr>
-    <td><p class="p-center"><strong>STT</strong></p></td>
-    <td><p class="p-center"><strong>Hợp</strong><strong> </strong><strong>đồng</strong><strong> </strong><strong>tín</strong><strong> </strong><strong>dụng</strong></p></td>
-    <td><p class="p-center"><strong>Giấy</strong><strong> </strong><strong>nhận</strong><strong> </strong><strong>nợ</strong></p></td>
-    <td><p class="p-center"><strong>Số</strong><strong> </strong><strong>tài</strong><strong> </strong><strong>khoản</strong><strong> </strong><strong>vay</strong></p></td>
-    <td><p class="p-center"><strong>Số</strong><strong> </strong><strong>tiền</strong><strong> </strong><strong>gốc</strong></p></td>
-    <td><p class="p-center"><strong>Số</strong><strong> </strong><strong>tiền</strong><strong> </strong><strong>lãi</strong></p></td>
+    <td style="width: 6%;"><p class="p-center"><strong>STT</strong></p></td>
+    <td style="width: 21%;"><p class="p-center"><strong>Hợp</strong><strong> </strong><strong>đồng</strong><strong> </strong><strong>tín</strong><strong> </strong><strong>dụng</strong></p></td>
+    <td style="width: 23%;"><p class="p-center"><strong>Giấy</strong><strong> </strong><strong>nhận</strong><strong> </strong><strong>nợ</strong></p></td>
+    <td style="width: 18%;"><p class="p-center"><strong>Số</strong><strong> </strong><strong>tài</strong><strong> </strong><strong>khoản</strong><strong> </strong><strong>vay</strong></p></td>
+    <td style="width: 17%;"><p class="p-center"><strong>Số</strong><strong> </strong><strong>tiền</strong><strong> </strong><strong>gốc</strong></p></td>
+    <td style="width: 15%;"><p class="p-center"><strong>Số</strong><strong> </strong><strong>tiền</strong><strong> </strong><strong>lãi</strong></p></td>
   </tr>
   <tr>
     <td><p class="p-center">1</p></td>
@@ -205,7 +209,7 @@ ${VHTT_STYLES}
 </table>
 
 <p class="p-left">(*) Người đề nghị ghi rõ các nội dung khác liên quan đến việc thu nợ (nếu có)</p>
-<p class="p-left" style="margin-left:36pt; text-indent:-26.4pt;"><span class="li-num" style="width:26.4pt">III.</span><u><strong>PHẦN XÁC NHẬN CỦA NGÂN HÀNG</strong></u></p>
+<p class="p-left keep-next" style="margin-left:36pt; text-indent:-26.4pt;"><span class="li-num" style="width:26.4pt">III.</span><u><strong>PHẦN XÁC NHẬN CỦA NGÂN HÀNG</strong></u></p>
 <p class="p-left" style="margin-left:36pt; text-indent:-18pt;"><span class="li-num" style="width:18pt">-</span>Mã CIF: ${cif}</p>
 <p class="p-left" style="margin-left:36pt; text-indent:-18pt;"><span class="li-num" style="width:18pt">-</span>Xác nhận thu nợ theo đề nghị của khách hàng</p>
 <p class="p-left" style="margin-left:36pt; text-indent:-18pt;"><span class="li-num" style="width:18pt">-</span>Mức phí /phạt liên quan (**):....................................</p>
@@ -215,8 +219,8 @@ ${VHTT_STYLES}
 <table class="table-borderless" style="page-break-inside: avoid; margin-top: 10pt;">
 <tbody>
   <tr>
-    <td style="width: 33%; text-align: center;"><p class="p-center"><strong>GIAO DỊCH VIÊN</strong></p><div style="height: 45px;"></div></td>
-    <td style="width: 33%; text-align: center;"><p class="p-center"><strong>CẤP KIỂM SOÁT</strong></p><div style="height: 45px;"></div></td>
+    <td style="width: 33%; text-align: center;"><p class="p-center"><strong>${isBm14 ? 'CBBH' : 'GIAO DỊCH VIÊN'}</strong></p><div style="height: 45px;"></div></td>
+    <td style="width: 33%; text-align: center;"><p class="p-center"><strong>${isBm14 ? 'CKS.CBBH' : 'CẤP KIỂM SOÁT'}</strong></p><div style="height: 45px;"></div></td>
     <td style="width: 34%; text-align: center;"><p class="p-center"><strong>TRƯỞNG ĐƠN VỊ</strong></p><div style="height: 45px;"></div></td>
   </tr>
 </tbody>
@@ -225,7 +229,7 @@ ${VHTT_STYLES}
 <p class="p-left"><em> (**) : Ghi rõ mức phí / phạt áp dụng phù hợp qui định / phê duyệt của cấp có thẩm quyền.</em></p>
 
 <div class="vhtt-footer">
-  <span class="vhtt-footer-left"><em>BM11_.............../2026/TB-TGĐ_Giấy đề nghị trả nợ trước hạn vay CC TG. CCTG VB</em></span>
+  <span class="vhtt-footer-left"><em>${isBm14 ? 'BM14_...............2026/TB-TGĐ_Giấy đề nghị trả nợ trước hạn' : 'BM11_.............../2026/TB-TGĐ_Giấy đề nghị trả nợ trước hạn vay CC TG. CCTG VB'}</em></span>
   <span class="vhtt-footer-right"><em>Trang 1/1</em></span>
 </div>
 </div>
@@ -234,8 +238,16 @@ ${VHTT_STYLES}
 
 export const bm11TraNoTruocHanTemplate: DocTemplate<Bm11Specific> = {
   id: 'bm11_tra_no_truoc_han',
-  label: 'BM11 - Giấy đề nghị trả nợ trước hạn',
+  label: 'BM11 - Trả nợ trước hạn khoản vay cầm cố tiền gửi',
   icon: Clock,
   specificDefaults: defaultBm11Specific,
   buildHtml: buildBm11Html,
+};
+
+export const bm14TraNoTruocHanTemplate: DocTemplate<Bm11Specific> = {
+  ...bm11TraNoTruocHanTemplate,
+  id: 'bm14_tra_no_truoc_han',
+  label: 'BM14 - Giấy đề nghị trả nợ trước hạn',
+  filename: 'BM14_Giấy đề nghị trả nợ trước hạn',
+  buildHtml: (common, specific) => buildBm11Html(common, specific, true),
 };

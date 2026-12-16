@@ -1,3 +1,4 @@
+import { incomeText } from '../../businessResult/incomeExpense';
 import { fetchKqkdSheetAPI } from '../../api/businessResultApi';
 import { fetchDebtReportsAPI } from '../../api/debtReportApi';
 import { fetchDisbursementReportsAPI } from '../../api/disbursementReportApi';
@@ -23,7 +24,7 @@ function moTaSoNgayConLai(daysLeft: number | null | undefined): string {
 
 export const TEN_CONG_CU_BAO_CAO = 'docTrungTamBaoCao';
 
-export type PhanMucBaoCao = 'tat-ca' | 'kqkd' | 'den-han' | 'danh-muc' | 'bao-cao-no' | 'thu-no-giai-ngan';
+export type PhanMucBaoCao = 'tat-ca' | 'thu-chi' | 'kqkd' | 'den-han' | 'danh-muc' | 'bao-cao-no' | 'thu-no-giai-ngan';
 
 export const KHAI_BAO_CONG_CU_BAO_CAO = {
   name: TEN_CONG_CU_BAO_CAO,
@@ -35,7 +36,7 @@ export const KHAI_BAO_CONG_CU_BAO_CAO = {
       phanMuc: {
         type: 'STRING',
         description:
-          'Phần báo cáo cần đọc: "tat-ca" (mặc định), "kqkd" (Kết quả kinh doanh đơn vị), "den-han" (Theo dõi đến hạn), hoặc "danh-muc" (Danh mục đang vay & huy động), hoặc "bao-cao-no" (Báo cáo nợ nhóm: phân bố nhóm, nợ xấu, chuyển nhóm, dự phòng), hoặc "thu-no-giai-ngan" (Thu nợ giải ngân: giải ngân, thu nợ, tất toán, dư nợ đầu/cuối kỳ, theo cán bộ).',
+          'Phần báo cáo cần đọc: "tat-ca" (mặc định), "thu-chi" (Báo cáo nhanh thu nhập và chi phí, lợi nhuận trước thuế, DPRR theo tháng và lũy kế năm. Dùng tuKhoa dạng YYYY-MM-DD để chọn ngày chốt, mặc định kỳ mới nhất), "kqkd" (Kết quả kinh doanh đơn vị), "den-han" (Theo dõi đến hạn), hoặc "danh-muc" (Danh mục đang vay & huy động), hoặc "bao-cao-no" (Báo cáo nợ nhóm: phân bố nhóm, nợ xấu, chuyển nhóm, dự phòng), hoặc "thu-no-giai-ngan" (Thu nợ giải ngân: giải ngân, thu nợ, tất toán, dư nợ đầu/cuối kỳ, theo cán bộ).',
       },
       tuKhoa: {
         type: 'STRING',
@@ -56,7 +57,7 @@ const chuanHoa = (v: unknown) => String(v ?? '').toLocaleLowerCase('vi').trim();
 
 export function chonPhanMucBaoCao(raw: unknown): PhanMucBaoCao {
   const s = chuanHoa(raw);
-  if (s === 'kqkd' || s === 'den-han' || s === 'danh-muc' || s === 'bao-cao-no' || s === 'thu-no-giai-ngan' || s === 'tat-ca') return s;
+  if (s === 'thu-chi' || s === 'kqkd' || s === 'den-han' || s === 'danh-muc' || s === 'bao-cao-no' || s === 'thu-no-giai-ngan' || s === 'tat-ca') return s;
   return 'tat-ca';
 }
 
@@ -202,7 +203,7 @@ export function taoCongCuDocBaoCao(deps: BaoCaoToolDeps): ToolTable {
       const phanMuc = chonPhanMucBaoCao(args.phanMuc);
       const tuKhoa = typeof args.tuKhoa === 'string' ? args.tuKhoa.trim() : '';
 
-      const canKqkd = phanMuc === 'tat-ca' || phanMuc === 'kqkd';
+      const canKqkd = phanMuc === 'tat-ca' || phanMuc === 'kqkd' || phanMuc === 'thu-chi';
       const canAlerts = phanMuc === 'tat-ca' || phanMuc === 'den-han';
       const canPortfolio = phanMuc === 'tat-ca' || phanMuc === 'danh-muc';
       const canDebt = phanMuc === 'tat-ca' || phanMuc === 'bao-cao-no';
@@ -241,7 +242,14 @@ export function taoCongCuDocBaoCao(deps: BaoCaoToolDeps): ToolTable {
         else if (disbursementRes) parts.push(`Lỗi nạp Thu nợ giải ngân: ${disbursementRes.error}`);
       }
       if (canKqkd) {
-        if (kqkdRes?.ok) parts.push(dinhDangKqkdChoAi(kqkdRes.data, tuKhoa));
+        if (kqkdRes?.ok) {
+          const reports = kqkdRes.data.sheet.incomeReports;
+          if (phanMuc === 'thu-chi') parts.push(incomeText(reports, /^\d{4}-\d{2}-\d{2}$/.test(tuKhoa) ? tuKhoa : ''));
+          else {
+            parts.push(dinhDangKqkdChoAi(kqkdRes.data, tuKhoa));
+            if (reports?.length) parts.push('Ngày chốt thu nhập và chi phí (thu-chi): ' + [...new Set(reports.map(r => r.day))].join(', '));
+          }
+        }
         else if (kqkdRes) parts.push(`Lỗi nạp Kết quả kinh doanh (KQKD): ${kqkdRes.error}`);
       }
 

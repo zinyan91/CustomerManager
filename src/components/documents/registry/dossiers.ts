@@ -57,6 +57,7 @@ export const DOSSIERS: Dossier[] = [
       { templateId: 'bm07_bien_ban_ban_giao' },
       { templateId: 'bm09_danh_muc_ho_so' },
       { templateId: 'bm11_tra_no_truoc_han' },
+      { templateId: 'bm14_tra_no_truoc_han' },
     ],
   },
   {

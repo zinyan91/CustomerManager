@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { fetchLoanTrackingPeriods, fetchLoanTrackingRowsWithKunn, saveLoanTrackingReport } from '../lib/api/loanTrackingApi';
+import { fetchLoanTrackingPeriods, fetchLoanTrackingRowsWithKunn } from '../lib/api/loanTrackingApi';
 import { fetchCustomerNamesByCifAPI } from '../lib/api/customerNameApi';
 import { applyCustomerNames } from '../lib/customerNames';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
-import { todayIso } from '../lib/utils';
+import { onReportSaved } from '../lib/reports/reportRefresh';
 import type { LoanTrackingPeriod, LoanTrackingRow } from '../types/loanTracking';
 
 export function useLoanTrackingReport() {
@@ -13,14 +13,13 @@ export function useLoanTrackingReport() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [rowError, setRowError] = useState('');
-  const [importDate, setImportDate] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const [importing, setImporting] = useState(false);
-  const [importError, setImportError] = useState('');
-  const [message, setMessage] = useState('');
   const [customerNames, setCustomerNames] = useState<Map<string, string>>(() => new Map());
-  const [refresh, setRefresh] = useState(0);
-  const reload = useCallback(() => setRefresh(value => value + 1), []);
+  const [refresh, setRefresh] = useState<{ period?: string }>({});
+  const reload = useCallback(() => setRefresh({}), []);
+
+  useEffect(() => onReportSaved(change => {
+    if (change.kind === 'loan-tracking') setRefresh({ period: change.period });
+  }), []);
 
   useEffect(() => {
     let active = true;
@@ -33,7 +32,7 @@ export function useLoanTrackingReport() {
       if (!active) return;
       setCustomerNames(names);
       setPeriods(result);
-      selectPeriod(current => result.some(row => row.period === current) ? current : result[0]?.period ?? '');
+      selectPeriod(current => result.find(row => row.period === (refresh.period ?? current))?.period ?? result[0]?.period ?? '');
     }).catch(error => {
       if (active) setLoadError(reportErrorMessage(error));
     }).finally(() => {
@@ -56,35 +55,6 @@ export function useLoanTrackingReport() {
     return () => { active = false; };
   }, [selectedPeriod, refresh]);
 
-  const importReport = async (replace: boolean) => {
-    if (!file || !importDate || importing) return;
-    setImportError('');
-    setMessage('');
-    if (importDate > todayIso()) {
-      setImportError('Ngày chốt số liệu không được sau hôm nay.');
-      return;
-    }
-    setImporting(true);
-    try {
-      if (file.size > 10 * 1024 * 1024) throw new Error('File vượt quá 10 MB.');
-      const [{ parseLoanTrackingWorkbook }, names] = await Promise.all([
-        import('../lib/loanTracking/parseWorkbook'),
-        fetchCustomerNamesByCifAPI().catch(() => customerNames),
-      ]);
-      if (names.size > 0) setCustomerNames(names);
-      const parsed = applyCustomerNames(parseLoanTrackingWorkbook(await file.arrayBuffer()), names);
-      await saveLoanTrackingReport(importDate, file.name, parsed, replace);
-      setMessage(`Đã lưu ${parsed.length.toLocaleString('vi-VN')} khoản vay.`);
-      setFile(null);
-      selectPeriod(importDate);
-      reload();
-    } catch (error) {
-      setImportError(reportErrorMessage(error));
-    } finally {
-      setImporting(false);
-    }
-  };
-
   const rows = useMemo(
     () => (loaded?.period === selectedPeriod ? applyCustomerNames(loaded.rows, customerNames) : []),
     [loaded, selectedPeriod, customerNames],
@@ -92,6 +62,5 @@ export function useLoanTrackingReport() {
 
   return {
     periods, selectedPeriod, selectPeriod, rows, loading, loadError, rowError, reload,
-    importDate, setImportDate, file, setFile, importing, importError, message, importReport,
   };
 }

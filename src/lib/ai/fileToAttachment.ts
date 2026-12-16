@@ -1,3 +1,4 @@
+import { startPdfIndex } from './pdfAttachments';
 import type { AiAttachment } from '../../types/ai';
 
 export const SUPPORTED_AI_MIME_TYPES = [
@@ -99,7 +100,7 @@ export async function fileToAiAttachment(file: File): Promise<AiAttachment> {
 
   const id = `att_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
-  return {
+  const attachment = {
     id,
     name: file.name,
     mimeType,
@@ -107,6 +108,8 @@ export async function fileToAiAttachment(file: File): Promise<AiAttachment> {
     base64Data: rawBase64,
     previewUrl: mimeType.startsWith('image/') ? dataUrl : undefined,
   };
+  startPdfIndex(attachment);
+  return attachment;
 }
 
 /**

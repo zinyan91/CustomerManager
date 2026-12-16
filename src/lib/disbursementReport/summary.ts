@@ -120,15 +120,14 @@ export function buildDisbursementTable(rows: DisbursementRow[], names: OfficerNa
       { header: 'Ngày mở', kind: 'date' },
       { header: 'Ngày đáo hạn', kind: 'date' },
       { header: 'Hạn mức', kind: 'money' },
-      { header: 'Loại vay', kind: 'text' },
       { header: 'Cán bộ quản lý', kind: 'text' },
     ],
     rows: rows.map((r, i) => [
       i + 1, r.customerCode, r.customerName, r.openingBalance, r.disbursed, r.collected, r.closingBalance,
-      r.openDate, r.dueDate, r.limit, r.loanType, officerName(r.officerCode, names),
+      r.openDate, r.dueDate, r.limit, officerName(r.officerCode, names),
     ]),
     // Hạn mức lặp lại trên từng khoản của cùng hợp đồng nên không cộng.
-    totals: [null, null, null, t.openingBalance, t.disbursed, t.collected, t.closingBalance, null, null, null, null, null],
+    totals: [null, null, null, t.openingBalance, t.disbursed, t.collected, t.closingBalance, null, null, null, null],
   };
 }
 
@@ -138,14 +137,13 @@ export function buildDisbursementTable(rows: DisbursementRow[], names: OfficerNa
  */
 export function buildOfficerTable(list: OfficerSummary[], total: DisbursementTotals, names: OfficerNames = {}): DebtTable {
   const line = (label: string | null, s: DisbursementTotals): DebtCell[] => [
-    label, (label && names[label]) ?? null, s.customers, s.disbursedLoans, s.settledLoans, s.openingBalance, s.disbursed, s.collected,
+    label === null ? null : officerName(label, names), s.customers, s.disbursedLoans, s.settledLoans, s.openingBalance, s.disbursed, s.collected,
     s.closingBalance, s.closingBalance - s.openingBalance,
   ];
   const totals = line(null, total);
   return {
     columns: [
-      { header: 'Mã CB quản lý', kind: 'code' },
-      { header: 'Tên cán bộ', kind: 'text' },
+      { header: 'Cán bộ quản lý', kind: 'text' },
       { header: 'Số KH', kind: 'count' },
       { header: 'Khoản giải ngân', kind: 'count' },
       { header: 'Khoản tất toán', kind: 'count' },

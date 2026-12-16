@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { dateBucket, uniqueOfficerByCif } from '../management';
+import { loanTrackingPeriodOptions, loanTrackingUploadDate } from '../uploadDate';
 
 describe('theo dõi khoản vay', () => {
+  it('hiện ngày nạp theo giờ Việt Nam và vẫn phân biệt hai kỳ nạp cùng ngày', () => {
+    expect(loanTrackingUploadDate('2026-12-09T17:00:00.000Z')).toBe('2026-12-10');
+    expect(loanTrackingPeriodOptions([
+      { period: '2026-12-08', uploadedAt: '2026-12-09T17:00:00.000Z', rowCount: 5 },
+      { period: '2026-12-09', uploadedAt: '2026-12-10T00:00:00.000Z', rowCount: 6 },
+      { period: '2026-12-07', uploadedAt: '2026-12-07T00:00:00.000Z', rowCount: 6 },
+    ])).toEqual([
+      { value: '2026-12-08', label: '10/12/2026 (kỳ 08/12/2026)' },
+      { value: '2026-12-09', label: '10/12/2026 (kỳ 09/12/2026)' },
+      { value: '2026-12-07', label: '07/12/2026' },
+    ]);
+  });
   it('áp dụng đúng các mốc ngày từ gần nhất đến xa nhất', () => {
     const today = '2026-12-01';
     const dates = [null, '2026-11-30', today, '2026-12-02', '2026-12-06', '2026-12-07',

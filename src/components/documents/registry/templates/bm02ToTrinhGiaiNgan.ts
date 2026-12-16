@@ -96,7 +96,7 @@ ${VHTT_STYLES}
 
 <p class="p-center"><strong>TỜ TRÌNH GIẢI NGÂN</strong></p>
 <p class="p-center"><em>${timeText}</em></p>
-<p class="p-left" style="margin-left:15.2pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">I.</span><u><strong>THÔNG TIN </strong></u><u><strong>KHÁCH HÀNG</strong></u>:</p>
+<p class="p-left keep-next" style="margin-left:15.2pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">I.</span><u><strong>THÔNG TIN </strong></u><u><strong>KHÁCH HÀNG</strong></u>:</p>
 <p class="p-left" style="margin-left:28.4pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">1.</span>Tên Khách hàng: ${customerName} CIF: ${cif}</p>
 <p class="p-left" style="margin-left:28.4pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">2.</span>CNĐKKD/CNĐKDN: ${regNo}</p>
 <p class="p-left" style="margin-left:28.4pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">3.</span>Nhu cầu khách hàng của lần giải ngân này:</p>
@@ -156,17 +156,17 @@ ${VHTT_STYLES}
 <p class="p-left" style="margin-left:25.1pt; text-indent:-18pt;"><span class="li-num" style="width:18pt">-</span>Tỷ trọng doanh thu của các ngành nghề kinh doanh của Khách hàng:</p>
 <p class="p-left">+ Ngành nghề: …….. /% doanh thu theo BCTC gần nhất</p>
 <p class="p-left">+ Ngành nghề: …….. /% doanh thu theo BCTC gần nhất</p>
-<p class="p-left" style="margin-left:20.8pt; text-indent:-20.8pt;"><span class="li-num" style="width:20.8pt">II.</span><u><strong>SƠ LƯỢC KHOẢN CẤP TÍN DỤNG VÀ ĐỀ XUẤT GIẢI NGÂN</strong></u></p>
+<p class="p-left keep-next" style="margin-left:20.8pt; text-indent:-20.8pt;"><span class="li-num" style="width:20.8pt">II.</span><u><strong>SƠ LƯỢC KHOẢN CẤP TÍN DỤNG VÀ ĐỀ XUẤT GIẢI NGÂN</strong></u></p>
 <p class="p-left" style="margin-left:28.4pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">1.</span><strong>Sơ lược khoản cấp tín dụng</strong><strong>:</strong></p>
-<p class="p-left" style="margin-left:35.5pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">a.</span><u><strong>Quan hệ tín dụng của khách hàng tại Vietbank và các Tổ chức tín dụng khác: </strong></u></p>
+<p class="p-left keep-next" style="margin-left:35.5pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">a.</span><u><strong>Quan hệ tín dụng của khách hàng tại Vietbank và các Tổ chức tín dụng khác: </strong></u></p>
 <p class="p-left">Theo thông tin hệ thống Vietbank và CIC ngày…../…../……:</p>
 <p class="p-left">☐ Không phát sinh nợ từ nhóm 2 trở lên.</p>
 <p class="p-left">☐ Có phát sinh nợ (từ nhóm 2 trở lên).</p>
 <p class="p-left"><em><strong>Lưu ý:</strong></em><em> Trường hợp có phát sinh nợ từ nhóm 2 </em><em>tại thời điểm giải ngân</em><em>, </em><em>TTKD</em><em> </em><em>nêu thông tin liên quan về việc phê duyệt giải ngân, ví dụ như đã được phê duyệt giải ngân theo</em><em> Văn bản/Biên bản họp/Thông báo kết quả phê duyệt cấp tín dụng/giải ngân </em><em>số …</em><em> </em><em>ngày</em><em> </em><em>.</em><em>.</em><em>./</em><em>.</em><em>../…</em><em>…</em></p>
 <p class="p-left empty-p">&nbsp;</p>
 <p class="p-left"><br/></p>
-<p class="p-left" style="margin-left:35.5pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">b.</span><u><strong>Hạn mức tín dụng</strong></u><u><strong>:</strong></u></p>
-<p class="p-left"><strong>Tổng mức cấp tín dụng tối đa:</strong><strong> ……………..</strong><strong> đồng</strong></p>
+<p class="p-left keep-next" style="margin-left:35.5pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">b.</span><u><strong>Hạn mức tín dụng</strong></u><u><strong>:</strong></u></p>
+<p class="p-left keep-next"><strong>Tổng mức cấp tín dụng tối đa:</strong><strong> ……………..</strong><strong> đồng</strong></p>
 <table class="table-bordered">
 <tbody>
   <tr>
@@ -227,7 +227,7 @@ ${VHTT_STYLES}
 </tbody>
 </table>
 
-<p class="p-left" style="margin-left:35.5pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">c.</span><u><strong>Tài sản bảo đảm</strong></u><strong>:</strong></p>
+<p class="p-left keep-next" style="margin-left:35.5pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">c.</span><u><strong>Tài sản bảo đảm</strong></u><strong>:</strong></p>
 <p class="p-right"><em>ĐVT: ………..</em></p>
 <table class="table-bordered">
 <tbody>
@@ -283,7 +283,7 @@ ${VHTT_STYLES}
 <p class="p-left">*<u><em><strong>Ghi chú</strong></em></u><strong>:</strong> </p>
 <p class="p-left"><em>Trường hợp thời điểm giải ngân nếu giá trị TSBĐ có biến động giảm (căn cứ theo KQĐG hoặc thông tin từ chương trình định giá AVM) thì </em><em>TTKD</em><em> cập nhật phần “Giá trị TS khả dụng” giảm tương ứng để đảm bảo kiểm soát tỷ lệ LTV theo đúng phê duyệt.</em></p>
 <p class="p-left"><em>T</em><em>rường hợp </em><em>có KQĐG</em><em> và/hoặc mua Bảo hiểm (nếu có)</em><em> mới</em><em> thì </em><em>TTKD</em><em> cập nhật lại theo KQĐG và/hoặc HS Bảo hiểm mới nhất để đảm bảo phù hợp theo Quy định và/hoặc Phê duyệt/Sản phẩm</em><em><strong> </strong></em><em>hiệu lực từng thời kỳ</em><em>.</em></p>
-<p class="p-left" style="margin-left:35.5pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">d.</span><u><strong>Tình hình thực hiện các phê duyệt</strong></u><u><strong> (nêu rõ các điều kiện phê duyệt chưa thực hiện)</strong></u><strong>:</strong></p>
+<p class="p-left keep-next" style="margin-left:35.5pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">d.</span><u><strong>Tình hình thực hiện các phê duyệt</strong></u><u><strong> (nêu rõ các điều kiện phê duyệt chưa thực hiện)</strong></u><strong>:</strong></p>
 <table class="table-bordered">
 <tbody>
   <tr>
@@ -374,8 +374,8 @@ ${VHTT_STYLES}
 </table>
 
 <p class="p-left"><strong>Nhận xét:</strong>  ☐ Đã thực hiện đầy đủ                ☐ Chưa thực hiện đầy đủ</p>
-<p class="p-left" style="margin-left:35.5pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">e.</span><u><strong>Các nội dung khác</strong></u><u><strong> (nếu có)</strong></u><strong>: </strong><em>(Tùy hồ sơ cụ thể </em><em>TTKD</em><em> cần trình bày bổ sung chi tiết/diễn giải thêm cho các nội dung phía trên hoặc nội dung khác)</em></p>
-<p class="p-left" style="margin-left:28.4pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">2.</span><u><strong>Đ</strong></u><u><strong>ề x</strong></u><u><strong>uất</strong></u><u><strong> giải ngân</strong></u><strong>: </strong></p>
+<p class="p-left keep-next" style="margin-left:35.5pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">e.</span><u><strong>Các nội dung khác</strong></u><u><strong> (nếu có)</strong></u><strong>: </strong><em>(Tùy hồ sơ cụ thể </em><em>TTKD</em><em> cần trình bày bổ sung chi tiết/diễn giải thêm cho các nội dung phía trên hoặc nội dung khác)</em></p>
+<p class="p-left keep-next" style="margin-left:28.4pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">2.</span><u><strong>Đ</strong></u><u><strong>ề x</strong></u><u><strong>uất</strong></u><u><strong> giải ngân</strong></u><strong>: </strong></p>
 <p class="p-left" style="margin-left:35.5pt; text-indent:-15.2pt;"><span class="li-num" style="width:15.2pt">a.</span><strong>Cho vay</strong></p>
 <p class="p-left" style="margin-left:21.3pt; text-indent:-21.3pt;"><span class="li-num" style="width:21.3pt">-</span>Số tiền đề nghị giải ngân: ……………..đồng <em>(Bằng chữ: ……………..</em><em>đồng</em><em>)</em></p>
 <p class="p-left" style="margin-left:21.3pt; text-indent:-21.3pt;"><span class="li-num" style="width:21.3pt">-</span>Mục đích vay: </p>
@@ -447,7 +447,7 @@ ${VHTT_STYLES}
 <p class="p-left" style="margin-left:57.3pt; text-indent:-18pt;"><span class="li-num" style="width:18pt">+</span>Bên thụ hưởng: </p>
 <p class="p-left" style="margin-left:57.3pt; text-indent:-18pt;"><span class="li-num" style="width:18pt">+</span>Số tài khoản: </p>
 <p class="p-left" style="margin-left:57.3pt; text-indent:-18pt;"><span class="li-num" style="width:18pt">+</span>Ngân hàng thụ hưởng: </p>
-<p class="p-left" style="margin-left:21.3pt; text-indent:-21.3pt;"><span class="li-num" style="width:21.3pt">-</span>Phương thức trả nợ: </p>
+<p class="p-left keep-next" style="margin-left:21.3pt; text-indent:-21.3pt;"><span class="li-num" style="width:21.3pt">-</span>Phương thức trả nợ: </p>
 <p class="p-left" style="margin-left:57.3pt; text-indent:-18pt;"><span class="li-num" style="width:18pt">+</span>Trả gốc:</p>
 <p class="p-left">☐ Không ân hạn☐ Ân hạntháng</p>
 <p class="p-left">☐ Cuối kỳ☐ Định kỳ ngày ……. hàng tháng</p>
@@ -511,6 +511,7 @@ ${VHTT_STYLES}
 }
 
 export const bm02ToTrinhGiaiNganTemplate: DocTemplate<Bm02Specific> = {
+  filename: 'BM02_Tờ trình giải ngân',
   id: 'bm02_to_trinh_giai_ngan',
   label: 'BM02 - Tờ trình giải ngân',
   icon: FileText,

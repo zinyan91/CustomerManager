@@ -1,3 +1,4 @@
+import { IncomeWorkspace } from '../reports/IncomeWorkspace';
 import { lazy, Suspense, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { BarChart3, FileSpreadsheet } from 'lucide-react';
@@ -23,10 +24,11 @@ import { Button } from '../ui/Button';
 
 const LoanTrackingWorkspace = lazy(() => import('../reports/LoanTrackingWorkspace').then(module => ({ default: module.LoanTrackingWorkspace })));
 
-type ReportTab = 'alerts' | 'portfolio' | 'debt' | 'disbursement' | 'kqkd' | 'loan-tracking';
+type ReportTab = 'alerts' | 'portfolio' | 'debt' | 'disbursement' | 'kqkd' | 'thu-chi' | 'loan-tracking';
 
 const TABS: WorkspaceTab<ReportTab>[] = [
   { id: 'kqkd', label: 'Báo cáo nhanh kinh doanh', tone: 'accent' },
+  { id: 'thu-chi', label: 'Thu nhập và chi phí', tone: 'pos' },
   { id: 'debt', label: 'Báo cáo nợ', tone: 'neg' },
   { id: 'portfolio', label: 'Danh mục đang vay', tone: 'cust' },
   { id: 'disbursement', label: 'Thu nợ giải ngân', tone: 'pos' },
@@ -85,6 +87,7 @@ export function ReportCenterView() {
         <WorkspaceTabs tabs={tabs} active={tab} onSelect={selectTab} label="Nhóm báo cáo" idPrefix={idPrefix} />
         {tab !== 'kqkd' && (
           <div role="tabpanel" id={`${idPrefix}-panel-${tab}`} aria-labelledby={`${idPrefix}-tab-${tab}`}>
+            {tab === 'thu-chi' && <IncomeWorkspace />}
             {tab === 'alerts' && <AlertReportWorkspace ctrl={alerts} />}
             {tab === 'portfolio' && <LoanPortfolioWorkspace ctrl={portfolio} />}
             {tab === 'debt' && <DebtReportWorkspace ctrl={debt} requestedPeriod={params.get('period')} />}

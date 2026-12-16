@@ -70,6 +70,7 @@ export interface Attachment {
 }
 
 export interface DocTemplate<S> {
+  filename?: string;
   id: string;
   label: string;
   icon: ComponentType<{ className?: string; size?: number }>;

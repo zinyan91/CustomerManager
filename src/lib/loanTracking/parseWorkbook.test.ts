@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
 import { parseLoanTrackingWorkbook } from './parseWorkbook';
 import { buildLoanTrackingWorkbook } from './exportWorkbook';
+import { splitChatReportFiles } from '../reports/splitChatReportFiles';
 
 const headers = [
   'Mã đơn vị', 'Mã khách hàng', 'Tên khách hàng', 'Số Tài khoản', 'Lãi suất',
@@ -23,6 +24,41 @@ describe('đọc file theo dõi khoản vay', () => {
     const sheet = XLSX.read(bytes, { type: 'array' }).Sheets['Khoản vay'];
     expect(sheet.B2).toMatchObject({ t: 's', v: '000000000456' });
     expect(sheet.C2).toMatchObject({ t: 's', v: '000000123' });
+  });
+
+  it('nhận diện file khoản vay trong đợt đính kèm cùng báo cáo khác', async () => {
+    const loan = new File([workbook([headers, row])], 'khoan-vay.xlsx');
+    const kqkd = new File(['SODUQUYDOI\n1000'], 'kqkd.csv');
+    expect(await splitChatReportFiles([loan, kqkd])).toMatchObject({
+      kqkd: [kqkd], disbursements: [],
+      loanTracking: { filenames: ['khoan-vay.xlsx'], rows: [{ account: '00012', rate: 0, convertedBalance: 0 }] },
+    });
+  });
+
+  it('gộp tệp khoản vay khác tài khoản và báo rõ nếu hai tệp trùng nhau', async () => {
+    const first = new File([workbook([headers, row])], 'first.xlsx');
+    const different = new File([workbook([headers, [...row.slice(0, 3), '00013', ...row.slice(4)]])], 'different.xlsx');
+    const duplicate = new File([workbook([headers, row])], 'duplicate.xlsx');
+    const { loanTracking } = await splitChatReportFiles([first, different]);
+    expect(loanTracking?.rows.map(loan => loan.account)).toEqual(['00012', '00013']);
+    await expect(splitChatReportFiles([first, duplicate])).rejects.toThrow('duplicate.xlsx: Số tài khoản 00012 bị trùng');
+  });
+
+  it('giữ đúng cột quy đổi, tên cán bộ và dòng tổng trong hai sheet', () => {
+    const [loan] = parseLoanTrackingWorkbook(workbook([headers, row]));
+    const book = XLSX.read(buildLoanTrackingWorkbook([
+      { ...loan, balance: 10, convertedBalance: 25, officerCode: 'CB1', officerName: 'Nguyễn Văn An' },
+    ], '2026-12-07'), { type: 'array' });
+    for (const name of book.SheetNames) {
+      const cells = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[name], { header: 1 });
+      expect(cells[0]).not.toContain('Dư nợ TCBS');
+      expect(cells[0]).not.toContain('Mã CBQL');
+      expect(cells[1]).toContain('Nguyễn Văn An');
+      expect(cells[1]).not.toContain('CB1');
+      const column = cells[0].indexOf('Dư nợ quy đổi');
+      expect(cells[1][column]).toBe(25);
+      expect(cells[2][column]).toBe(25);
+    }
   });
 
   it('giữ số tài khoản, lãi suất 0, số dư quy đổi và ngày kiểu Excel', () => {

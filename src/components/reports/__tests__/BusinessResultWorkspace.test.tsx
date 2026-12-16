@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { KqkdRecord, KqkdSheet } from '../../../types/businessResult';
+import { notifyReportSaved } from '../../../lib/reports/reportRefresh';
 
 const h = vi.hoisted(() => ({
   fetchSheet: vi.fn(),
@@ -58,6 +59,16 @@ function Harness({ dashboard = false }: { dashboard?: boolean }) {
   const ctrl = useBusinessResultSheet();
   return <BusinessResultWorkspace ctrl={ctrl} dashboard={dashboard} />;
 }
+
+it('đọc lại bảng KQKD sau khi Felix lưu số liệu', async () => {
+  render(<Harness />);
+  await screen.findByText('25/11/2026');
+  const sheet = makeSheet();
+  sheet.columns.push({ id: 'c20261209', kind: 'value', label: '09/12/2026' });
+  h.fetchSheet.mockResolvedValue({ sheet, version: 4, updatedAt: null });
+  notifyReportSaved({ kind: 'kqkd' });
+  expect(await screen.findByText('09/12/2026')).toBeTruthy();
+});
 
 beforeEach(() => {
   const entries = new Map<string, string>();
@@ -259,7 +270,7 @@ describe('BusinessResultWorkspace', () => {
     const dashboard = within(getByTestId('dashboard'));
     await dashboard.findByRole('columnheader', { name: '31/10/2026' });
     expect(dashboard.getByRole('button', { name: 'Hiển thị bảng' })).toBeTruthy();
-    expect(dashboard.getByRole('button', { name: 'Nhập CSV/Excel' })).toBeTruthy();
+    expect(dashboard.queryByRole('button', { name: 'Nhập CSV/Excel' })).toBeNull();
     expect(dashboard.getByRole('button', { name: 'Xuất Excel' })).toBeTruthy();
 
     fireEvent.click(reportCenter.getByRole('button', { name: 'Hiển thị bảng' }));

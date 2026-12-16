@@ -15,7 +15,7 @@ import { bm01DeNghiGiaiNganTemplate } from './bm01DeNghiGiaiNgan';
 import { bm02ToTrinhGiaiNganTemplate } from './bm02ToTrinhGiaiNgan';
 import { bm07BienBanBanGiaoTemplate } from './bm07BienBanBanGiao';
 import { bm09DanhMucHoSoTemplate } from './bm09DanhMucHoSo';
-import { bm11TraNoTruocHanTemplate } from './bm11TraNoTruocHan';
+import { bm11TraNoTruocHanTemplate, bm14TraNoTruocHanTemplate } from './bm11TraNoTruocHan';
 
 import { leaseWarehouseTemplate } from './leaseWarehouse';
 import { loanContractTemplate } from './loanContract';
@@ -46,6 +46,7 @@ export const TEMPLATE_BY_ID: Record<string, DocTemplate<any>> = {
   [bm02ToTrinhGiaiNganTemplate.id]: bm02ToTrinhGiaiNganTemplate,
   [bm07BienBanBanGiaoTemplate.id]: bm07BienBanBanGiaoTemplate,
   [bm09DanhMucHoSoTemplate.id]: bm09DanhMucHoSoTemplate,
+  [bm14TraNoTruocHanTemplate.id]: bm14TraNoTruocHanTemplate,
   [bm11TraNoTruocHanTemplate.id]: bm11TraNoTruocHanTemplate,
   [ccDanhMucTemplate.id]: ccDanhMucTemplate,
   [ccToTrinhTemplate.id]: ccToTrinhTemplate,

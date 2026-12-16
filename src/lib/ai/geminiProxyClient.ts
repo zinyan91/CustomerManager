@@ -45,6 +45,20 @@ export function parseProxyErrorPayload(rawText: string): ProxyErrorPayload {
   }
 }
 
+export function classifyGeminiFailure(response: Response, code?: string) {
+  const { status } = response;
+  const authRequired = status === 401;
+  const notConfigured = status === 428 || code === 'AI_NOT_CONFIGURED';
+  const proxyMissing = status === 404 && code === 'NOT_FOUND';
+  const modelGone = status === 404 && !proxyMissing;
+  const transient = status === 408 || status === 429 || status >= 500;
+  return { authRequired, notConfigured, proxyMissing, modelGone, transient };
+}
+
+export function isGeminiTimeout(error: unknown): boolean {
+  return error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError');
+}
+
 export async function resolveGeminiProxyEndpoint(
   model: string,
   method: GeminiProxyMethod,

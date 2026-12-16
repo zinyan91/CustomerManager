@@ -1,8 +1,8 @@
+import { disbursementPeriodLabel } from '../../lib/disbursementReport/periodLabel';
 import type { ReactNode } from 'react';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { PANEL } from '../../lib/uiClasses';
-import { periodLabel } from '../../lib/debtReport/transitions';
 import { reportCenterTabPath } from '../../lib/routes';
 import type { Block, LeaderReports } from '../../hooks/useLeaderReports';
 import { useBusinessResultSheet, type BusinessResultController } from '../../hooks/useBusinessResultSheet';
@@ -121,7 +121,7 @@ export function DashboardLeaderReports({ reports, loading, onReload, structure, 
 
       {!department && reports?.debt.error && <p role="alert" className="text-xs text-neg">Báo cáo nợ: {reports.debt.error}</p>}
 
-      <ReportPanel title="Thu nợ giải ngân" period={!department && disb ? periodLabel(disb.period) : null} tab="disbursement" block={reports?.disbursement} loading={loading} empty="Chưa nạp kỳ thu nợ giải ngân nào." showReportLink={showReportLink} borderToneClass="border-t-2 border-t-pos">
+      <ReportPanel title="Thu nợ giải ngân" period={!department && disb ? disbursementPeriodLabel(disb.period) : null} tab="disbursement" block={reports?.disbursement} loading={loading} empty="Chưa nạp kỳ thu nợ giải ngân nào." showReportLink={showReportLink} borderToneClass="border-t-2 border-t-pos">
         {d => <>
           {department && <div className="px-4 pt-3"><DebtReportMetadata period={d.period} /></div>}
           <DashboardDisbursementConsole data={d} officers={reports?.officers ?? {}} namesOnly={department} />

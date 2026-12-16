@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Workspace · Felix Home</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="icon" href="/felix-icon-192.png" />
+  </head>
+  <body class="locked">
+    <section id="session" role="status" aria-label="Đang kiểm tra phiên">
+      <img src="/felix-icon-192.png" width="44" height="44" alt="" />
+      <p hidden></p>
+      <button hidden>Thử lại</button>
+    </section>
+    <section id="login" hidden>
+      <form id="signin">
+        <div class="brand">
+          <img
+            alt=""
+            width="46"
+            height="46"
+            src="/felix-icon-192.png"
+          />Workspace
+        </div>
+        <h1>Đăng nhập</h1>
+        <label for="account">Tài khoản CRM</label>
+        <div class="field">
+          <span id="accountIcon"></span
+          ><input
+            id="account"
+            name="username"
+            autocomplete="username"
+            autocapitalize="none"
+            required
+          />
+        </div>
+        <label for="password">Mật khẩu</label>
+        <div class="field">
+          <span id="lockIcon"></span
+          ><input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+          /><button
+            id="reveal"
+            type="button"
+            aria-label="Hiện mật khẩu"
+          ></button>
+        </div>
+        <p role="alert"></p>
+        <button type="submit" disabled>Đăng nhập</button>
+      </form>
+    </section>
+
+    <header>
+      <div class="identity">
+        <div id="toggle"></div>
+        <button class="brand" data-a="home">
+          <img src="/felix-icon-192.png" width="32" height="32" alt="" />Workspace
+        </button>
+      </div>
+      <button id="command" data-a="new" aria-label="Tìm chức năng">
+        <span>Tìm chức năng</span><kbd>Ctrl K</kbd>
+      </button>
+      <div id="user"></div>
+    </header>
+    <aside id="sidebar">
+      <div class="drawerTitle">Workspace<button data-a="toggle" aria-label="Đóng menu"></button></div>
+      <nav aria-label="Phân hệ"></nav>
+    </aside>
+    <button id="shade" data-a="toggle" aria-label="Đóng menu" hidden></button>
+    <div id="desk">
+      <div class="tabstrip">
+        <section id="tabs" aria-label="Tab làm việc"></section>
+        <div id="add"></div>
+      </div>
+      <main>
+        <section id="home">
+          <div class="content">
+            <div class="heading">
+              <h1>Trang chủ</h1>
+              <form role="search">
+                <input
+                  id="search"
+                  type="search"
+                  placeholder="Tìm chức năng"
+                  aria-label="Tìm chức năng"
+                  autocomplete="off"
+                /><kbd>Ctrl K</kbd>
+              </form>
+            </div>
+            <div id="results"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+    <dialog aria-label="Mở chức năng">
+      <div class="dialogTitle"><h2>Mở chức năng</h2></div>
+      <form role="search">
+        <input
+          id="quick"
+          autofocus
+          type="search"
+          aria-label="Tìm chức năng"
+          placeholder="Tìm chức năng"
+          autocomplete="off"
+        />
+      </form>
+      <div id="choices"></div>
+    </dialog>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

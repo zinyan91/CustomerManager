@@ -3,9 +3,10 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Plus, X } from 'lucide-r
 import type { KqkdColumn, KqkdRow, KqkdSheet } from '../../types/businessResult';
 import {
   addRow, cellValue, formatKqkdNumber, moveColumn, moveRow, parseKqkdInput, periodColumns,
-  hiddenRowIds, isComputedKqkdCell, removeColumn, removeRow, rowNumbers, setCell, updateColumn, updateRow,
+  hiddenRowIds, isComputedKqkdCell, removeColumn, removeRow, rowNumbers, setCell, updateColumn, updateRow, visibleRows,
 } from '../../lib/businessResult/sheet';
 import { fmtDecimals, parseDecimalNumber } from '../../lib/utils';
+import { ReportTableViewport } from './ReportTableViewport';
 
 interface Props {
   sheet: KqkdSheet;
@@ -204,11 +205,12 @@ function RowCells({ sheet, columns, row, editing, onEdit }: {
 export function BusinessResultTable({ sheet, editing, showHidden = false, hiddenColumns, allowRowVisibility = true, onEdit }: Props) {
   const nums = rowNumbers(sheet, { includeHidden: showHidden });
   const hidden = hiddenRowIds(sheet);
-  const rows = sheet.rows.flatMap((row, index) => showHidden || !hidden.has(row.id) ? [{ row, index }] : []);
+  const shown = new Set(visibleRows(sheet, { includeHidden: showHidden }));
+  const rows = sheet.rows.flatMap((row, index) => shown.has(row) ? [{ row, index }] : []);
   const visible = sheet.columns.flatMap((col, index) => hiddenColumns?.has(col.id) ? [] : [{ col, index }]);
   const columns = visible.map(({ col }) => col);
   return (
-    <div className="report-table-scroll bg-panel">
+    <ReportTableViewport label="Bảng kết quả kinh doanh">
       <table data-kqkd-table className="table-fintech w-full text-xs">
         <thead>
           <tr>
@@ -270,6 +272,6 @@ export function BusinessResultTable({ sheet, editing, showHidden = false, hidden
           })}
         </tbody>
       </table>
-    </div>
+    </ReportTableViewport>
   );
 }

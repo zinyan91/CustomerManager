@@ -15,4 +15,10 @@ export interface LoanTrackingRow {
 export interface LoanTrackingPeriod {
   period: string;
   rowCount: number;
+  uploadedAt: string;
+}
+
+export interface LoanTrackingImport {
+  filenames: string[];
+  rows: LoanTrackingRow[];
 }

@@ -8,6 +8,8 @@ import {
 } from '../summary';
 import { assertDisbursementRows } from '../validate';
 import { buildOfficerNames, officerName } from '../officers';
+import { splitChatReportFiles } from '../../reports/splitChatReportFiles';
+import { disbursementPeriodLabel } from '../periodLabel';
 
 it('tra được tên cán bộ theo CIF có hoặc không có số 0 đầu, giữ đúng mã khi có trùng', () => {
   const names = buildOfficerNames([
@@ -50,6 +52,16 @@ const LINES: Line[] = [
 ];
 
 describe('parseDisbursementWorkbook', () => {
+  it('nhận CSV LN003 trong Felix, giữ CIF và dùng ngày báo cáo khi chỉ có thu nợ', async () => {
+    const file = new File([
+      '\uFEFFMã khách hàng,Tên khách hàng,DUDAU,CREDIT,DEBIT,DUCUOI,Ngày mở,MANV_QLTK\n="000123",Khách mẫu,1000,0,250,750,11/11/2026,="000456"',
+    ], 'TUNGNT12002_2002_LN_LN003 _0002_20261209_10122026110900.csv');
+    const batch = await splitChatReportFiles([file, new File(['SODUQUYDOI\n1000'], 'du-no.csv')]);
+    expect(batch.kqkd.map(({ name }) => name)).toEqual(['du-no.csv']);
+    expect(batch.disbursements).toMatchObject([{ period: '2026-12-09', rows: [{ customerCode: '000123', officerCode: '000456', collected: 250 }] }]);
+    expect(disbursementPeriodLabel(batch.disbursements[0].period)).toBe('09/12/2026');
+    expect(disbursementTotals(batch.disbursements[0].rows)).toMatchObject({ openingBalance: 1000, disbursed: 0, collected: 250, closingBalance: 750 });
+  });
   it('đọc các cột tô vàng theo tên; kỳ là tháng mở của các khoản giải ngân', () => {
     const r = parseDisbursementWorkbook(workbook(LINES), 'thu no - giai ngan.xlsx');
     expect(r.period).toBe('2026-11-30');
@@ -110,8 +122,8 @@ describe('tổng hợp', () => {
     expect(filled[5]).toMatchObject({ customerCode: '003194799', officerCode: '005218997' });
     expect(filled[8].officerCode).toBe('');
     expect(filled[3].officerCode).toBe('');
-    expect(buildDisbursementTable([filled[5]], NAMES).rows[0][11]).toBe('005218997');
-    expect(buildDisbursementTable([filled[1]], NAMES).rows[0][11]).toBe('NGUYỄN CHÍ CƯỜNG');
+    expect(buildDisbursementTable([filled[5]], NAMES).rows[0][10]).toBe('005218997');
+    expect(buildDisbursementTable([filled[1]], NAMES).rows[0][10]).toBe('NGUYỄN CHÍ CƯỜNG');
   });
 
   it('theo cán bộ quản lý: chưa gán xếp cuối, có tăng/giảm và hàng TỔNG CỘNG', () => {
@@ -122,9 +134,9 @@ describe('tổng hợp', () => {
       [NO_OFFICER, 1, 0],
     ]);
     const t = buildOfficerTable(list, disbursementTotals(rows()), NAMES);
-    expect(t.rows[0]).toEqual(['005331002', 'NGUYỄN CHÍ CƯỜNG', 2, 2, 0, 1_500, 200, 0, 1_700, 200]);
-    expect(t.rows[2].slice(0, 2)).toEqual([NO_OFFICER, null]);
-    expect(t.totals).toEqual([null, null, 4, 2, 1, 2_715, 200, 315, 2_600, -115]);
+    expect(t.rows[0]).toEqual(['NGUYỄN CHÍ CƯỜNG', 2, 2, 0, 1_500, 200, 0, 1_700, 200]);
+    expect(t.rows[2][0]).toBe(NO_OFFICER);
+    expect(t.totals).toEqual([null, 4, 2, 1, 2_715, 200, 315, 2_600, -115]);
   });
 
   it('theo cán bộ: KH có khoản vay ở hai cán bộ chỉ đếm một lần ở dòng TỔNG CỘNG', () => {
@@ -132,15 +144,15 @@ describe('tổng hợp', () => {
     const shared = base.map((r, i) => (i === 0 ? { ...r, customerCode: base[1].customerCode, officerCode: '005218997' } : r));
     const list = summarizeByOfficer(shared);
     expect(list.reduce((a, s) => a + s.customers, 0)).toBeGreaterThan(3);
-    expect(buildOfficerTable(list, disbursementTotals(shared)).totals[2]).toBe(3);
+    expect(buildOfficerTable(list, disbursementTotals(shared)).totals[1]).toBe(3);
   });
 
   it('bảng danh sách: không cộng hạn mức; cột cán bộ hiện tên, mã chưa có tên thì hiện mã', () => {
     const t = buildDisbursementTable(rows(), NAMES);
-    expect(t.rows[1][11]).toBe('NGUYỄN CHÍ CƯỜNG');
-    expect(buildDisbursementTable([{ ...rows()[1], officerCode: '009999999' }], NAMES).rows[0][11]).toBe('009999999');
+    expect(t.rows[1][10]).toBe('NGUYỄN CHÍ CƯỜNG');
+    expect(buildDisbursementTable([{ ...rows()[1], officerCode: '009999999' }], NAMES).rows[0][10]).toBe('009999999');
     expect(filterDisbursementRows(rows(), { filter: 'all', query: 'chi cuong', officer: null, names: NAMES })).toHaveLength(3);
-    expect(t.totals).toEqual([null, null, null, 2_715, 200, 315, 2_600, null, null, null, null, null]);
+    expect(t.totals).toEqual([null, null, null, 2_715, 200, 315, 2_600, null, null, null, null]);
   });
 });
 

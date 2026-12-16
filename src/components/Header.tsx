@@ -1,7 +1,9 @@
 import { useCallback, memo } from 'react';
 import { useNavigate } from 'react-router';
 import { useTheme } from '../context/ThemeContext';
-import { Sun, Moon, Menu, X, Search } from 'lucide-react';
+import { useOptionalModules } from '../context/ModulesContext';
+import { canOpenWorkspace } from '../lib/workspaceNavigation';
+import { Sun, Moon, Menu, X, Search, ExternalLink } from 'lucide-react';
 import { Logo } from './Logo';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LanguageContext';
@@ -20,6 +22,8 @@ interface HeaderProps {
 export const Header = memo<HeaderProps>(({ onToggleMobileMenu, onOpenCommandPalette, isMobileMenuOpen = false, showUserScope = true }) => {
   const { theme, toggleTheme } = useTheme();
   const { signOut } = useAuth();
+  const modules = useOptionalModules();
+  const showWorkspace = modules?.ready && canOpenWorkspace(modules.allowed, modules.disabledFeatures);
   const { lang, setLang, t } = useLang();
   const confirm = useConfirm();
 
@@ -106,6 +110,18 @@ export const Header = memo<HeaderProps>(({ onToggleMobileMenu, onOpenCommandPale
           </button>
         )}
 
+        {showWorkspace && (
+          <a
+            href="https://workspace.felixhome.tech/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Mở Workspace trong tab mới"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-accent/30 bg-accent-soft p-2 lg:px-3 text-xs font-semibold text-accent hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <ExternalLink className="size-4" aria-hidden="true" />
+            <span className="hidden lg:inline">Workspace</span>
+          </a>
+        )}
         <HeaderAdminMenu />
 
         {LANG_SWITCH_ENABLED && (

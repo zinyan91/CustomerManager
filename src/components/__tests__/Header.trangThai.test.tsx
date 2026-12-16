@@ -10,6 +10,7 @@ import { Header } from '../Header';
 
 const state = vi.hoisted(() => ({
   role: 'user' as AppRole,
+  disabled: [] as string[],
   signOut: vi.fn(),
   confirmResult: true,
   selectedUserId: 'all',
@@ -68,7 +69,12 @@ function dungLen(path = '/dashboard', showUserScope = true) {
   );
 }
 
+vi.mock('../../context/ModulesContext', () => ({
+  useOptionalModules: () => ({ ready: true, allowed: ['dispatch'], disabledFeatures: state.disabled }),
+}));
+
 beforeEach(() => {
+  state.disabled = [];
   state.role = 'user';
   state.confirmResult = true;
   state.selectedUserId = 'all';
@@ -77,6 +83,20 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+it('mở Workspace trong tab trình duyệt mới khi có quyền Văn thư', () => {
+  dungLen();
+  const link = screen.getByRole('link', { name: /Workspace/ });
+  expect(link.getAttribute('href')).toBe('https://workspace.felixhome.tech/');
+  expect(link.getAttribute('target')).toBe('_blank');
+  expect(link.getAttribute('rel')).toContain('noopener');
+});
+
+it('ẩn Workspace khi tài khoản bị tắt chức năng cuối cùng', () => {
+  state.disabled = ['dispatches'];
+  dungLen();
+  expect(screen.queryByRole('link', { name: /Workspace/ })).toBeNull();
+});
 
 describe('Header mới — gọn tài khoản, Quản trị, bỏ Trực tuyến', () => {
   it('không còn hiển thị nút hay chữ Trực tuyến', () => {

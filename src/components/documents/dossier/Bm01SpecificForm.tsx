@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import { DocumentContractInput } from './DocumentContractInput';
+import React, { useEffect, useMemo } from 'react';
 import type { DossierCommon } from '../registry/types';
 import type {
   Bm01Specific,
@@ -9,21 +10,20 @@ import type {
 import { CustomerPicker } from '../../ui/CustomerPicker';
 import { VhttBranchInput } from './VhttBranchInput';
 import { DateInput } from '../../DateInput';
-import { fetchCustomersAPI } from '../../../lib/api';
+import { useDocumentCustomer } from '../../../hooks/useDocumentCustomer';
 import { formatMoneyInput } from '../../../lib/utils';
 import { moneyTextToWords } from '../../../lib/numberToWords';
 import { splitNumberList } from '../../../lib/customerValidation';
 import { BANK_LIST } from '../../../lib/documentOptions';
-import type { Customer } from '../../../types';
 
-const INPUT = 'w-full rounded-xl p-2.5 border border-line/70 bg-surface/80 focus:border-accent text-xs';
-const LABEL = 'block mb-1 text-[11px] font-semibold text-ink-muted';
+const INPUT = 'w-full rounded-xl p-2.5 border border-line/70 bg-surface/80 focus:border-accent text-[13px]';
+const LABEL = 'block mb-1 text-[13px] font-semibold text-ink-muted';
 
 const Group: React.FC<{ title: string; accent?: string; children: React.ReactNode }> = ({
   title, accent = 'border-accent/40 text-accent', children,
 }) => (
   <div className={`pl-3.5 border-l-2 ${accent.split(' ')[0]} space-y-2.5`}>
-    <div className={`text-[11px] font-bold uppercase tracking-wider mb-2 ${accent.split(' ')[1] ?? 'text-accent'}`}>
+    <div className={`text-[13px] font-bold mb-2 ${accent.split(' ')[1] ?? 'text-accent'}`}>
       {title}
     </div>
     {children}
@@ -35,12 +35,8 @@ export const Bm01SpecificForm: React.FC<{
   specific: Bm01Specific;
   patch: (p: Partial<Bm01Specific>) => void;
 }> = ({ common, specific, patch }) => {
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
-
-  useEffect(() => {
-    fetchCustomersAPI().then(setCustomers).catch(() => {});
-  }, []);
+  const { customers, customerError, selectedCustomerId, setSelectedCustomerId, contractCustomerId } =
+    useDocumentCustomer(specific?.cif1 || common?.partyA?.cif);
 
   const activeCustomer = useMemo(() => {
     if (selectedCustomerId !== null) {
@@ -106,6 +102,7 @@ export const Bm01SpecificForm: React.FC<{
 
   const handleSelectCustomer = (id: number | null) => {
     setSelectedCustomerId(id);
+    if (id === null) patch({ loanContractNo: '', loanContractDate: '' });
     if (id !== null) {
       const c = customers.find(item => item.Id === id);
       if (c) {
@@ -116,6 +113,7 @@ export const Bm01SpecificForm: React.FC<{
         );
         const accs = c.AccountNumber ? splitNumberList(c.AccountNumber) : [];
         patch({
+          ...(id !== contractCustomerId ? { loanContractNo: '', loanContractDate: '' } : {}),
           customerType: isMarried ? 'married' : 'single',
           name1: c.FullName,
           cif1: c.CifKh,
@@ -210,6 +208,7 @@ export const Bm01SpecificForm: React.FC<{
               onSelectCustomer={handleSelectCustomer}
               placeholder="— Tìm theo tên, CIF, SĐT để điền hồ sơ —"
             />
+            {customerError && <div role="alert" className="text-neg">{customerError}</div>}
           </div>
 
             <div className="space-y-3 pt-1">
@@ -253,7 +252,7 @@ export const Bm01SpecificForm: React.FC<{
                       className={`${INPUT} font-mono`}
                       placeholder="VD: 000001"
                       value={specific?.cif1 ?? common?.partyA?.cif ?? ''}
-                      onChange={e => patch({ cif1: e.target.value })}
+                      onChange={e => { setSelectedCustomerId(null); patch({ cif1: e.target.value, loanContractNo: '', loanContractDate: '' }); }}
                     />
                   </div>
                   <div>
@@ -313,11 +312,11 @@ export const Bm01SpecificForm: React.FC<{
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label className={LABEL}>Hợp đồng tín dụng số</label>
-            <input
+            <DocumentContractInput
+              customerId={contractCustomerId}
               className={`${INPUT} font-mono`}
-              placeholder="VD: 123/2026/HĐTD-VB"
               value={specific?.loanContractNo ?? ''}
-              onChange={e => patch({ loanContractNo: e.target.value })}
+              onChange={value => patch({ loanContractNo: value })}
             />
           </div>
           <div>
@@ -334,6 +333,7 @@ export const Bm01SpecificForm: React.FC<{
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
+              aria-pressed={method === 'transfer'}
               onClick={() => patch({ disbursementMethod: 'transfer' })}
               className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all text-center ${
                 method === 'transfer'
@@ -341,10 +341,11 @@ export const Bm01SpecificForm: React.FC<{
                   : 'bg-surface/70 text-ink-muted border-line/70 hover:border-accent'
               }`}
             >
-              🏦 Chuyển khoản
+              <span aria-hidden="true">{method === 'transfer' ? '☑' : '☐'}</span> Chuyển khoản
             </button>
             <button
               type="button"
+              aria-pressed={method === 'cash'}
               onClick={() => patch({ disbursementMethod: 'cash' })}
               className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all text-center ${
                 method === 'cash'
@@ -352,7 +353,7 @@ export const Bm01SpecificForm: React.FC<{
                   : 'bg-surface/70 text-ink-muted border-line/70 hover:border-accent'
               }`}
             >
-              💵 Nhận tiền mặt
+              <span aria-hidden="true">{method === 'cash' ? '☑' : '☐'}</span> Nhận tiền mặt
             </button>
           </div>
         </div>

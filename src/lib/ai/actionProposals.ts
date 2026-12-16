@@ -1,14 +1,20 @@
+import { matchIntake, missingFields } from './customerIntake';
+import { saveAiCustomer } from '../api/aiCustomerApi';
+import { inventoryProposal, stockValidationError } from './inventoryProposal';
+import { fetchAiInventoryCatalog } from '../api/aiInventoryReadApi';
+import { saveAiInventory } from '../api/aiInventoryWriteApi';
 import type { Collateral, Customer, PostLoanControlRecord } from '../../types';
 import type { AiProposalField, AiWriteProposal, AiWriteTarget } from '../../types/ai';
 import type { BlogPost, BlogPostDraft } from '../blog/types';
 import { CASE_TYPES, LOAN_TERMS, PROGRESS_STAGES, type LoanProgressEntry, type LoanProgressInput } from '../../types/loanProgress';
 import { createBlogPostAPI, fetchBlogPostsAPI, updateBlogPostAPI } from '../api/blogApi';
 import { fetchCollateralsByCustomerAPI, saveCollateralAPI } from '../api/collateralApi';
-import { fetchCustomersStrictAPI, saveCustomerAPI } from '../api/customerApi';
+import { fetchCustomersStrictAPI } from '../api/customerApi';
 import { fetchProgress, saveProgress } from '../api/loanProgressApi';
 import { savePostLoanControlRecordAPI } from '../api/postLoanApi';
 import { fetchOwnTeamMembership, fetchTeams } from '../api/teamApi';
-import { appraisalExpiryDate, defaultLtvForAssetType, normalizeAssetTypeInput } from '../collateralMath';
+import { appraisalExpiryDate, defaultLtvForAssetType } from '../collateralMath';
+import { matchCollateralAssetType } from '../collateralAssetOptions';
 import { validateProgress } from '../loanProgress';
 import { normalizeSearch } from '../officialDoc/normalize';
 import { getActiveOwnerScope } from '../ownerScopeStore';
@@ -20,6 +26,7 @@ export interface WritePermissions {
   canWriteCollaterals: boolean;
   canWriteLoanProgress: boolean;
   canWritePostLoan: boolean;
+  canWriteInventory?: boolean;
   canWriteBlog: boolean;
   userId?: string | null;
   userDisplayName?: string | null;
@@ -32,11 +39,14 @@ export interface WriteProposalDeps {
   fetchTeams?: typeof fetchTeams;
   fetchOwnTeamMembership?: typeof fetchOwnTeamMembership;
   fetchProgress?: typeof fetchProgress;
+  fetchInventory?: typeof fetchAiInventoryCatalog;
   fetchBlogPosts?: () => Promise<BlogPost[]>;
 }
 
 export interface ExecuteProposalDeps {
-  saveCustomer?: (c: Partial<Customer>) => Promise<Customer>;
+  fetchCustomers?: () => Promise<Customer[]>;
+  saveInventory?: typeof saveAiInventory;
+  saveCustomer?: typeof saveAiCustomer;
   saveCollateral?: (c: Partial<Collateral>) => Promise<Collateral>;
   saveProgress?: (input: LoanProgressInput, existing?: LoanProgressEntry) => Promise<LoanProgressEntry>;
   savePostLoan?: (rec: Partial<PostLoanControlRecord>) => Promise<PostLoanControlRecord>;
@@ -49,6 +59,7 @@ const TARGET_LABELS: Record<AiWriteTarget, string> = {
   'tai-san-bao-dam': 'Tài sản bảo đảm',
   'tien-do-ho-so': 'Tiến độ hồ sơ',
   'kiem-soat-sau-vay': 'Kiểm soát sau vay',
+  'hang-ton-kho': 'Hàng tồn kho',
   'blog-nghiep-vu': 'Blog nghiệp vụ',
 };
 
@@ -110,6 +121,7 @@ function normalizeTarget(raw: unknown): AiWriteTarget | null {
   if (s === 'tai-san-bao-dam' || s === 'tai san bao dam' || s === 'tsbd') return 'tai-san-bao-dam';
   if (s === 'tien-do-ho-so' || s === 'tien do ho so' || s === 'tien do') return 'tien-do-ho-so';
   if (s === 'kiem-soat-sau-vay' || s === 'kiem soat sau vay' || s === 'sau vay') return 'kiem-soat-sau-vay';
+  if (['hang-ton-kho', 'hang ton kho', 'inventory'].includes(s)) return 'hang-ton-kho';
   if (s === 'blog-nghiep-vu' || s === 'blog nghiep vu' || s === 'blog') return 'blog-nghiep-vu';
   return null;
 }
@@ -123,8 +135,13 @@ export async function prepareWriteProposal(
   if (!target) {
     return {
       error:
-        'Loại dữ liệu chưa hợp lệ. Chỉ hỗ trợ: khach-hang, tai-san-bao-dam, tien-do-ho-so, kiem-soat-sau-vay, blog-nghiep-vu.',
+        'Loại dữ liệu chưa hợp lệ. Chỉ hỗ trợ: khach-hang, tai-san-bao-dam, tien-do-ho-so, kiem-soat-sau-vay, hang-ton-kho, blog-nghiep-vu.',
     };
+  }
+
+  if (target === 'hang-ton-kho') {
+    if (!perms.canWriteInventory) return { error: 'Tài khoản không có quyền cập nhật kho.' };
+    return inventoryProposal(args, await (deps.fetchInventory ?? fetchAiInventoryCatalog)(), makeProposalId(target));
   }
 
   const getToday = deps.today ?? todayIso;
@@ -142,22 +159,14 @@ export async function prepareWriteProposal(
     const customers = await getCustomers();
     const customerId = cleanNum(args.customerId);
     const cif = cleanStr(args.cif);
-    const hoTen = cleanStr(args.hoTen);
-    const cccd = cleanStr(args.cccd);
-    const match = findTargetCustomer(customers, { customerId, cif, cccd });
-    if (match.ambiguous) {
-      return { error: 'Có nhiều khách hàng khớp từ khóa, hãy nêu rõ mã CIF hoặc CCCD để tránh sửa nhầm.' };
-    }
-
+    const hoTen = cleanStr(args.hoTen) ?? cleanStr(args.tenKhachHang);
+    const match = matchIntake(customers, { Id: customerId, CifKh: cif, FullName: hoTen, NationalId: cleanStr(args.cccd) });
+    if (match.error) return { error: match.error };
     const existing = match.customer;
-    const mode: 'create' | 'update' = existing ? 'update' : 'create';
-    if (mode === 'create' && (!cif || !hoTen)) {
-      return { error: 'Để tạo khách hàng mới cần đủ ít nhất Mã CIF (`cif`) và Họ tên (`hoTen`).' };
-    }
-
-    const payload: Partial<Customer> = existing
-      ? { Id: existing.Id, CifKh: cif ?? existing.CifKh, FullName: hoTen ?? existing.FullName }
-      : { CifKh: cif!, FullName: hoTen!, MaritalStatus: cleanStr(args.tinhTrangHonNhan) ?? 'Độc thân' };
+    const mode = existing ? 'update' : 'create';
+    let payload: Partial<Customer> = existing
+      ? { Id: existing.Id, FullName: existing.FullName, CifKh: cif }
+      : { CifKh: cif ?? '', FullName: hoTen, MaritalStatus: cleanStr(args.tinhTrangHonNhan) ?? '' };
 
     const assignStr = (argKey: string, col: keyof Customer) => {
       const val = cleanStr(args[argKey]);
@@ -180,6 +189,12 @@ export async function prepareWriteProposal(
 
     const thuNhap = cleanNum(args.thuNhapThang);
     if (thuNhap !== undefined) payload.MonthlyIncome = thuNhap;
+
+    if (existing) {
+      const changes = missingFields(payload, existing);
+      if (!Object.keys(changes).length) return { error: 'Không có trường trống cần bổ sung.' };
+      payload = { Id: existing.Id, FullName: existing.FullName, ...changes };
+    }
 
     const fieldSpecs: Array<{ key: keyof Customer; label: string; inputType?: 'text' | 'number'; editable?: boolean }> = [
       { key: 'CifKh', label: 'Mã CIF', editable: true },
@@ -206,7 +221,7 @@ export async function prepareWriteProposal(
         label: spec.label,
         value: String(nextVal),
         previousValue: prevVal !== undefined && prevVal !== null ? String(prevVal) : undefined,
-        editable: spec.editable,
+        editable: spec.key === 'FullName' && existing ? false : spec.editable,
         inputType: spec.inputType ?? 'text',
       });
     }
@@ -217,7 +232,7 @@ export async function prepareWriteProposal(
         target,
         targetLabel: TARGET_LABELS[target],
         mode,
-        title: `${mode === 'create' ? 'Tạo khách hàng mới' : 'Cập nhật khách hàng'}: ${payload.FullName} (${payload.CifKh})`,
+        title: `${mode === 'create' ? 'Tạo khách hàng mới' : 'Cập nhật khách hàng'}: ${payload.FullName}${payload.CifKh ? ' (' + payload.CifKh + ')' : ''}`,
         fields,
         payload: payload as Record<string, unknown>,
         status: 'pending',
@@ -257,19 +272,19 @@ export async function prepareWriteProposal(
 
     const mode: 'create' | 'update' = existing ? 'update' : 'create';
     const rawType = cleanStr(args.loaiTaiSan);
-    const assetType = rawType ? normalizeAssetTypeInput(rawType) : existing?.AssetType ?? 'Khác';
+    const assetType = (rawType && matchCollateralAssetType(rawType)) || existing?.AssetType || '';
     const appraisedValue = cleanNum(args.giaTriDinhGia) ?? existing?.AppraisedValue;
     const rawLtv = cleanNum(args.tyLeLtv);
     const ltvPercent =
       rawLtv !== undefined
         ? rawLtv
-        : existing?.LtvPercent !== undefined && existing.LtvPercent !== null
+        : existing?.AssetType === assetType && existing?.LtvPercent !== undefined && existing.LtvPercent !== null
           ? existing.LtvPercent
           : defaultLtvForAssetType(assetType);
     const appraisalDate = cleanStr(args.ngayDinhGia) ?? existing?.AppraisalDate ?? undefined;
-    const appraisalTenor = cleanNum(args.kyHanDinhGiaThang) ?? existing?.AppraisalTenorMonths ?? undefined;
+    const appraisalTenor = cleanNum(args.kyHanDinhGiaThang) ?? existing?.AppraisalTenorMonths ?? 12;
     const address = cleanStr(args.diaChiTaiSan) ?? cleanStr(args.diaChi) ?? existing?.Address ?? undefined;
-    const note = cleanStr(args.ghiChu) ?? existing?.Note ?? undefined;
+    const newAddress = cleanStr(args.diaChiMoi) ?? existing?.NewAddress ?? undefined;
     const computedExpiry = appraisalDate ? appraisalExpiryDate({ AppraisalDate: appraisalDate, AppraisalTenorMonths: appraisalTenor ?? null }) : null;
 
     if (mode === 'create' && appraisedValue === undefined) {
@@ -284,31 +299,25 @@ export async function prepareWriteProposal(
       ...(appraisedValue !== undefined ? { AppraisedValue: appraisedValue } : {}),
       LtvPercent: ltvPercent,
       ...(address !== undefined ? { Address: address } : {}),
+      ...(newAddress !== undefined ? { NewAddress: newAddress } : {}),
       ...(appraisalDate !== undefined ? { AppraisalDate: appraisalDate } : {}),
       ...(appraisalTenor !== undefined ? { AppraisalTenorMonths: appraisalTenor } : {}),
       ...(computedExpiry ? { AppraisalExpiryDate: computedExpiry } : {}),
-      ...(note !== undefined ? { Note: note } : {}),
     };
 
     const fields: AiProposalField[] = [
-      { key: 'CustomerName', label: 'Chủ tài sản', value: `${owner.FullName} (${owner.CifKh})`, editable: false },
-      { key: 'AssetCode', label: 'Mã chứng thư / TSĐB', value: payload.AssetCode ?? '', previousValue: existing?.AssetCode ?? undefined, editable: true },
-      { key: 'AssetType', label: 'Loại tài sản', value: payload.AssetType ?? '', previousValue: existing?.AssetType, editable: true },
+      { key: 'CustomerName', label: 'Khách hàng sở hữu / CIF', value: `${owner.FullName} (${owner.CifKh})`, editable: false },
+      { key: 'AssetCode', label: 'Mã TSBĐ / Số Giấy Chứng Nhận', value: payload.AssetCode ?? '', previousValue: existing?.AssetCode ?? undefined, editable: true },
+      { key: 'AssetType', label: 'Phân loại Tài sản bảo đảm', value: assetType, previousValue: existing?.AssetType, editable: true },
+      { key: 'Address', label: 'Địa chỉ / Vị trí / Mô tả tài sản', value: address ?? '', previousValue: existing?.Address ?? undefined, editable: true },
+      { key: 'NewAddress', label: 'Địa chỉ mới', value: newAddress ?? '', previousValue: existing?.NewAddress ?? undefined, editable: true },
       ...(payload.AppraisedValue !== undefined
         ? [{ key: 'AppraisedValue', label: 'Giá trị định giá (VNĐ)', value: String(payload.AppraisedValue), previousValue: existing?.AppraisedValue !== undefined ? String(existing.AppraisedValue) : undefined, editable: true, inputType: 'number' as const }]
         : []),
-      { key: 'LtvPercent', label: 'Tỷ lệ LTV (%)', value: String(payload.LtvPercent ?? 0), previousValue: existing?.LtvPercent !== undefined ? String(existing.LtvPercent) : undefined, editable: true, inputType: 'number' },
-      ...(payload.Address !== undefined
-        ? [{ key: 'Address', label: 'Địa chỉ / Mô tả tài sản', value: String(payload.Address), previousValue: existing?.Address ?? undefined, editable: true }]
-        : []),
-      ...(payload.AppraisalDate !== undefined
-        ? [{ key: 'AppraisalDate', label: 'Ngày định giá', value: String(payload.AppraisalDate), previousValue: existing?.AppraisalDate ?? undefined, editable: true }]
-        : []),
+      { key: 'LtvPercent', label: 'Tỷ lệ LTV áp dụng (%)', value: assetType || rawLtv !== undefined ? String(ltvPercent) : '', previousValue: existing?.LtvPercent !== undefined ? String(existing.LtvPercent) : undefined, editable: true, inputType: 'number' },
+      { key: 'AppraisalDate', label: 'Ngày định giá', value: appraisalDate ?? '', previousValue: existing?.AppraisalDate ?? undefined, editable: true },
       ...(payload.AppraisalTenorMonths !== undefined
-        ? [{ key: 'AppraisalTenorMonths', label: 'Thời hạn ĐG (tháng)', value: String(payload.AppraisalTenorMonths), previousValue: existing?.AppraisalTenorMonths !== undefined && existing.AppraisalTenorMonths !== null ? String(existing.AppraisalTenorMonths) : undefined, editable: true, inputType: 'number' as const }]
-        : []),
-      ...(payload.Note !== undefined
-        ? [{ key: 'Note', label: 'Ghi chú', value: String(payload.Note), previousValue: existing?.Note ?? undefined, editable: true, inputType: 'textarea' as const }]
+        ? [{ key: 'AppraisalTenorMonths', label: 'Thời hạn định giá (Tháng)', value: String(payload.AppraisalTenorMonths), previousValue: existing?.AppraisalTenorMonths !== undefined && existing.AppraisalTenorMonths !== null ? String(existing.AppraisalTenorMonths) : undefined, editable: true, inputType: 'number' as const }]
         : []),
     ];
 
@@ -572,6 +581,17 @@ export function updateProposalFieldValue(
   const fields = proposal.fields.map((f) => (f.key === fieldKey ? { ...f, value: rawValue } : f));
   const payload = { ...proposal.payload };
 
+  if (proposal.target === 'tai-san-bao-dam' && fieldKey === 'AssetType') {
+    const ltv = defaultLtvForAssetType(rawValue);
+    return { ...proposal, fields: fields.map((field) => field.key === 'LtvPercent' ? { ...field, value: String(ltv) } : field),
+      payload: { ...payload, AssetType: rawValue, LtvPercent: ltv }, error: null };
+  }
+
+  if (proposal.target === 'hang-ton-kho' && targetField.inputType === 'number') {
+    const value = rawValue.trim().replace(',', '.');
+    payload[fieldKey] = /^\d+(?:\.\d+)?$/.test(value) ? Number(value) : undefined;
+    return { ...proposal, fields, payload, error: null };
+  }
   if (targetField.inputType === 'number') {
     const trimmed = rawValue.trim();
     if (!trimmed) {
@@ -590,10 +610,17 @@ export function updateProposalFieldValue(
 
 export async function executeAiWriteProposal(
   proposal: AiWriteProposal,
-  opts: { userDisplayName?: string | null; deps?: ExecuteProposalDeps } = {}
+  opts: { canWriteInventory?: boolean; userDisplayName?: string | null; deps?: ExecuteProposalDeps } = {}
 ): Promise<{ summary: string }> {
   const deps = opts.deps ?? {};
-  const saveCustomer = deps.saveCustomer ?? saveCustomerAPI;
+  if (proposal.target === 'hang-ton-kho') {
+    if (!opts.canWriteInventory) throw new Error('Tài khoản không có quyền cập nhật kho.');
+    const error = stockValidationError(proposal.payload);
+    if (error) throw new Error(error);
+    await (deps.saveInventory ?? saveAiInventory)(proposal);
+    return { summary: proposal.title + ' thành công.' };
+  }
+
   const saveCollateral = deps.saveCollateral ?? saveCollateralAPI;
   const saveLoanProgress = deps.saveProgress ?? saveProgress;
   const savePostLoan = deps.savePostLoan ?? savePostLoanControlRecordAPI;
@@ -601,21 +628,26 @@ export async function executeAiWriteProposal(
   const updateBlog = deps.updateBlogPost ?? updateBlogPostAPI;
 
   if (proposal.target === 'khach-hang') {
-    const saved = await saveCustomer(proposal.payload as Partial<Customer>);
-    return {
-      summary:
-        proposal.mode === 'create'
-          ? `Đã tạo khách hàng mới ${saved.FullName} (CIF: ${saved.CifKh}).`
-          : `Đã cập nhật khách hàng ${saved.FullName} (CIF: ${saved.CifKh}).`,
-    };
+    const input = proposal.payload as Partial<Customer>;
+    const rows = await (deps.fetchCustomers ?? (() => fetchCustomersStrictAPI({ includeArchived: true })))();
+    const { customer, error } = matchIntake(rows, input);
+    if (error) throw new Error(error);
+    if (!!customer !== (proposal.mode === 'update') || customer?.Id !== input.Id) {
+      throw new Error('Danh sách khách hàng đã thay đổi. Vui lòng lập lại đề xuất.');
+    }
+    const data = customer ? missingFields(input, customer) : { ...input, CifKh: input.CifKh?.trim() ?? '' };
+    if (customer && !Object.keys(data).length) throw new Error('Không có trường trống cần bổ sung.');
+    const saved = await (deps.saveCustomer ?? saveAiCustomer)(data, customer);
+    return { summary: `Đã ${customer ? 'bổ sung thông tin cho' : 'tạo'} khách hàng ${saved.FullName}.` };
   }
 
   if (proposal.target === 'tai-san-bao-dam') {
     const payload = { ...(proposal.payload as Partial<Collateral>) };
-    if (payload.AppraisalDate) {
-      const exp = appraisalExpiryDate(payload);
-      if (exp) payload.AppraisalExpiryDate = exp;
-    }
+    delete payload.Note;
+    if (!payload.AssetType) throw new Error('Chọn phân loại tài sản bảo đảm trước khi lưu.');
+    if (payload.AppraisedValue === undefined || payload.AppraisedValue <= 0) throw new Error('Nhập giá trị định giá lớn hơn 0.');
+    payload.Value = payload.AppraisedValue;
+    payload.AppraisalExpiryDate = payload.AppraisalDate ? appraisalExpiryDate(payload) : null;
     const saved = await saveCollateral(payload);
     return {
       summary:

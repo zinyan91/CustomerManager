@@ -45,7 +45,15 @@ export interface KqkdRow {
   values: Record<string, number | null>;
 }
 
+export interface IncomeReport {
+  day: string;
+  unit: string;
+  code: string;
+  rows: { label: string; values: (number | null)[] }[];
+}
+
 export interface KqkdSheet {
+  incomeReports?: IncomeReport[];
   title: string;
   subtitle: string;
   unitNote: string;

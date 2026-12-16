@@ -45,7 +45,7 @@ export function ReportsApp() {
   const nav = <ReportsNavigation pages={pages} unread={unread} onSelect={() => { setDrawer(false); setAssistant(null); }} />;
 
   return (
-    <div className="operations-shell min-h-screen bg-panel text-ink font-app pt-[56px]">
+    <div className="operations-shell [--sidebar-width:232px] min-h-screen bg-panel text-ink font-app pt-[56px]">
       <Header appName="Trung tâm điều hành" showUserScope={pathname !== '/admin' && !pathname.startsWith('/admin/') && !inChat}
         notifications={<>
           <button type="button" aria-label="Trợ lý Felix" aria-expanded={felixOpen} onClick={toggleFelix}
@@ -59,17 +59,17 @@ export function ReportsApp() {
       {mobile ? (
         <Dialog open={drawer} onOpenChange={setDrawer}>
           <DialogContent variant="drawer" aria-describedby={undefined}
-            style={{ left: 0, right: 'auto', width: 'min(288px, 88vw)' }}>
+            style={{ left: 0, right: 'auto', width: 'min(248px, 88vw)' }}>
             <DialogTitle className="px-5 pt-5">Trung tâm điều hành</DialogTitle>
             <div className="overflow-y-auto">{nav}</div>
           </DialogContent>
         </Dialog>
       ) : (
-        <aside className="fixed top-[56px] bottom-0 left-0 w-[264px] overflow-y-auto border-r border-line bg-panel">
+        <aside className="fixed top-[56px] bottom-0 left-0 w-[var(--sidebar-width)] overflow-y-auto border-r border-line bg-panel">
           {nav}
         </aside>
       )}
-      <main key={scopeKey} className="md:ml-[264px] min-w-0">
+      <main key={scopeKey} className="md:ml-[var(--sidebar-width)] min-w-0">
         <ModulesReady>
           {error ? <ErrorState message={error} onRetry={refreshUsers} /> :
             ready ? <ReportsRoutes pages={pages} /> : <LoadingState />}

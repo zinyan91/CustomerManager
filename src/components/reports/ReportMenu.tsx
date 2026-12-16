@@ -25,11 +25,11 @@ export function ReportMenu({ title, menuId, icon: Icon, current, items, onSelect
         {title}
         <ChevronDown size={15} className={expanded ? 'ml-auto rotate-180' : 'ml-auto'} aria-hidden="true" />
       </button>
-      <div id={menuId} hidden={!expanded} className="ml-5 pl-2 border-l border-line">
+      <div id={menuId} hidden={!expanded} className="ml-4 pl-1 border-l border-line">
         {items.map(({ id, label, path }) => (
           <Link key={id} to={path} aria-current={current === id ? 'page' : undefined}
             onClick={onSelect}
-            className="flex items-center min-h-10 py-2 px-3 rounded-lg text-ink-muted hover:bg-surface aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent aria-[current=page]:font-semibold">
+            className="flex items-center min-h-10 py-2 px-2 rounded-lg text-ink-muted hover:bg-surface aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent aria-[current=page]:font-semibold">
             {label}
           </Link>
         ))}

@@ -1,3 +1,4 @@
+import { headings } from '../lib/businessResult/incomeExpense';
 import { incomeRows } from '../lib/businessResult/incomeRows';
 import { useEffect, useState } from 'react';
 import { fetchKqkdSheetAPI } from '../lib/api/businessResultApi';
@@ -44,9 +45,18 @@ export function useIncomeReports(userId: string) {
     try {
       window.localStorage.setItem(storage,JSON.stringify(ids));
     } catch (cause) {
-      console.warn('Không lưu được lựa chọn ẩn dòng trên thiết bị.', cause);
+      console.warn('Không lưu được lựa chọn hiển thị bảng trên thiết bị.', cause);
     }
   }
   const toggle = (id:string) => update(hidden.includes(id) ? hidden.filter(x => x !== id) : [...hidden,id]);
-  return { reports, report, key, select, error, toggle, rows, showAll: () => update([]) };
+  const columns = headings.slice(1).map((label, index) => {
+    const id = 'column:' + index;
+    return { id, index, label, visible: !hidden.includes(id) };
+  });
+  return {
+    reports, report, key, select, error, toggle, rows, columns,
+    visibleColumns: columns.filter(column => column.visible),
+    showAll: () => update(hidden.filter(id => id.startsWith('column:'))),
+    showAllColumns: () => update(hidden.filter(id => !id.startsWith('column:'))),
+  };
 }

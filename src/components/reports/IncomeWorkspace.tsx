@@ -16,20 +16,31 @@ export function IncomeWorkspace() {
   return <IncomeTable key={user?.id} userId={user?.id ?? ''} />;
 }
 
-function IncomeVisibility({ rows, toggle, showAll }: Pick<ReturnType<typeof useIncomeReports>, 'rows' | 'toggle' | 'showAll'>) {
+function IncomeVisibility({ rows, toggle, showAll, columns, showAllColumns }: Pick<ReturnType<typeof useIncomeReports>, 'rows' | 'toggle' | 'showAll' | 'columns' | 'showAllColumns'>) {
   return <Popover.Root>
     <Popover.Trigger asChild>
       <Button size="sm" variant="secondary" leftIcon={<Columns3 className="size-3.5" />}>Hiển thị bảng</Button>
     </Popover.Trigger>
     <Popover.Portal>
       <Popover.Content aria-label="Hiển thị bảng" align="end" sideOffset={6}
-        className="z-50 w-96 max-w-[calc(100vw-1rem)] rounded-lg border border-line bg-panel text-ink shadow-lg">
+        className="z-50 max-h-[min(80dvh,var(--radix-popover-content-available-height))] overflow-y-auto w-96 max-w-[calc(100vw-1rem)] rounded-lg border border-line bg-panel text-ink shadow-lg">
         <div className="flex items-center justify-between border-b border-line px-3 py-2">
+          <span className="text-sm font-semibold">Cột hiển thị</span>
+          <Button size="sm" variant="ghost" disabled={columns.every(column => column.visible)} onClick={showAllColumns}>Hiện tất cả cột</Button>
+        </div>
+        <div className="grid grid-cols-2 gap-x-1 p-2 sm:grid-cols-3">
+          {columns.map(column => <label key={column.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 text-xs hover:bg-accent/15">
+            <input type="checkbox" className="size-4 shrink-0 accent-accent"
+              checked={column.visible} onChange={() => toggle(column.id)} />
+            {column.label}
+          </label>)}
+        </div>
+        <div className="flex items-center justify-between border-y border-line px-3 py-2">
           <span className="text-sm font-semibold">Dòng hiển thị</span>
           <Button size="sm" variant="ghost" disabled={rows.every(row => row.visible)} onClick={showAll}>Hiện tất cả dòng</Button>
         </div>
-        <div className="max-h-[55dvh] overflow-y-auto p-1.5">
-          {rows.map(row => <label key={row.id} className={`flex items-center gap-2 rounded py-1.5 text-xs hover:bg-panel-muted ${indent[row.depth]} ${row.inherited ? 'text-ink-muted' : 'cursor-pointer'} ${row.detail ? 'italic' : 'font-semibold'}`}>
+        <div className="p-1.5">
+          {rows.map(row => <label key={row.id} className={`flex items-center gap-2 rounded py-1.5 text-xs hover:bg-accent/15 ${indent[row.depth]} ${row.inherited ? 'text-ink-muted' : 'cursor-pointer'} ${row.detail ? 'italic' : 'font-semibold'}`}>
             <input type="checkbox" className="size-4 shrink-0 accent-accent" disabled={row.inherited}
               checked={row.visible} onChange={() => toggle(row.id)} />
             {row.label}
@@ -56,20 +67,20 @@ function IncomeTable({ userId }: { userId: string }) {
             </select>}
         <span className="text-ink-muted">ĐVT: đồng</span>
       </div>
-      <IncomeVisibility rows={c.rows} toggle={c.toggle} showAll={c.showAll} />
+      <IncomeVisibility rows={c.rows} toggle={c.toggle} showAll={c.showAll} columns={c.columns} showAllColumns={c.showAllColumns} />
     </div>
     <ReportTableViewport label="Bảng thu nhập và chi phí" scrollKey={c.key(c.report)}>
       <table className="table-fintech w-full text-xs">
         <thead><tr>
-          {headings.map((h,i) => <th key={h} scope="col" className={i ? 'text-right' : 'sticky left-0 z-10 min-w-48 text-left md:min-w-80'}>{h}</th>)}
+          {[headings[0], ...c.visibleColumns.map(column => column.label)].map((h,i) => <th key={h} scope="col" className={i ? 'text-right' : 'sticky left-0 z-10 min-w-48 text-left md:min-w-80'}>{h}</th>)}
         </tr></thead>
         <tbody>{c.rows.filter(row => row.visible).map(row => {
           const tone = row.depth === 0 ? 'bg-panel-muted font-bold' : row.detail ? 'bg-panel italic' : 'bg-surface font-semibold';
-          return <tr key={row.id} className={tone}>
+          return <tr key={row.id} className={`${tone} hover:[&>td]:bg-[color-mix(in_srgb,var(--color-accent)_15%,var(--color-panel))]`}>
             <td className={`sticky left-0 z-[1] ${tone}`}>
               <div className={indent[row.depth]}>{row.label}</div>
             </td>
-            {row.values.map((v,i) => <td key={i} className="whitespace-nowrap text-right font-mono last:font-semibold">{v === null ? '—' : number.format(v)}</td>)}
+            {c.visibleColumns.map(({ id, index }) => <td key={id} className={`whitespace-nowrap text-right font-mono ${index === headings.length - 2 ? 'font-semibold' : ''}`}>{row.values[index] == null ? '—' : number.format(row.values[index])}</td>)}
           </tr>;
         })}</tbody>
       </table>

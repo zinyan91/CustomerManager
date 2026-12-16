@@ -28,9 +28,8 @@ function AppLayoutContent() {
   const screenId = workspaceItemOfPath(location.pathname)?.screenId;
   const hasContextualAi = ['dispatches', 'storage', 'corporate-financial'].includes(screenId ?? '');
   const continuousWorkspace = ['retail','dispatch','storage','documents','reference','finance','admin'].includes(section ?? '')
-    || ['customers', 'credit-contracts', 'disbursement', 'loans', 'collaterals'].includes(screenId ?? '')
-    || ['/hub/reports','/tools/reports'].includes(location.pathname.replace(/\/+$/,''));
-  const flushReport = ['/team-kpi','/kpi-forecast','/kpi-dot','/loan-progress','/dispatches','/storage'].includes(location.pathname.replace(/\/+$/,''));
+    || ['customers', 'credit-contracts', 'disbursement', 'loans', 'collaterals'].includes(screenId ?? '');
+  const flushReport = ['/kpi-forecast','/kpi-dot'].includes(location.pathname.replace(/\/+$/,''));
   const { isSecondaryCollapsed } = useSidebarCollapse();
   const navWidth = 88;
   const secondaryWidth = section === 'documents' && !isSecondaryCollapsed ? 220 : 0;

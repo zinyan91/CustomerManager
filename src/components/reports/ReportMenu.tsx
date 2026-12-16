@@ -1,8 +1,12 @@
-import { useState } from 'react';
 import { Link } from 'react-router';
 import { ChevronDown, type LucideIcon } from 'lucide-react';
 
-interface Props {
+export interface MenuControl {
+  expanded: boolean;
+  onToggle: () => void;
+}
+
+interface Props extends MenuControl {
   title: string;
   menuId: string;
   icon: LucideIcon;
@@ -11,14 +15,11 @@ interface Props {
   onSelect?: () => void;
 }
 
-export function ReportMenu({ title, menuId, icon: Icon, current, items, onSelect }: Props) {
-  const [toggle, setToggle] = useState({ current, expanded: !!current });
-  const expanded = toggle.current === current ? toggle.expanded : !!current;
-
+export function ReportMenu({ title, menuId, icon: Icon, current, items, onSelect, expanded, onToggle }: Props) {
   return (
     <div>
       <button type="button" aria-expanded={expanded} aria-controls={menuId}
-        onClick={() => setToggle({ current, expanded: !expanded })}
+        onClick={onToggle}
         className="flex min-h-11 w-full items-center gap-3 px-3 rounded-lg font-semibold text-ink-muted hover:bg-surface cursor-pointer aria-expanded:text-accent">
         <Icon size={18} aria-hidden="true" />
         {title}

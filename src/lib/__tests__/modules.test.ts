@@ -95,7 +95,7 @@ describe('chặn màn hình, tác vụ Hub và đường dẫn', () => {
   it('liệt kê mỗi chức năng cấu hình một lần và chặn đúng trang chi tiết', () => {
     const entries = Object.values(moduleFeatures(key => key)).flat();
     expect(new Set(entries.map(feature => feature.id)).size).toBe(entries.length);
-    expect(entries.some(feature => feature.id === 'reports')).toBe(true);
+    expect(entries.some(feature => ['reports', 'team-kpi', 'loan-progress'].includes(feature.id))).toBe(false);
     for (const feature of entries) expect(canOpenPath(MODULE_IDS, feature.path, [feature.id]), feature.path).toBe(false);
     expect(canOpenPath(['credit'], '/customers/17/loans/2/schedule', ['loans'])).toBe(false);
     expect(canOpenPath(['credit'], '/customers/17/profile', ['loans'])).toBe(true);

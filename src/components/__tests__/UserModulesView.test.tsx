@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { can, type Capability } from '../../lib/permissions';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { LanguageProvider } from '../../context/LanguageContext';
@@ -133,17 +133,18 @@ describe('UserModulesView', () => {
     for (const box of screen.getAllByRole('checkbox')) expect((box as HTMLInputElement).checked).toBe(true);
   });
 
-  it('lưu quyền tắt riêng Trung tâm báo cáo và giữ các chức năng cùng module', async () => {
+  it('lưu quyền tắt riêng Biểu phí dịch vụ và giữ các chức năng cùng module', async () => {
     h.byUser = { u1: ['tools'] };
     dung('u1');
     fireEvent.click(screen.getByLabelText('Chức năng trong Công cụ tính'));
-    const reports = hop('Mở Trung tâm báo cáo');
-    expect(reports.checked).toBe(true);
-    fireEvent.click(reports);
-    expect(reports.checked).toBe(false);
+    expect(screen.queryByRole('checkbox', { name: 'Mở Trung tâm báo cáo' })).toBeNull();
+    const fees = hop('Mở Biểu phí dịch vụ');
+    expect(fees.checked).toBe(true);
+    fireEvent.click(fees);
+    expect(fees.checked).toBe(false);
     expect(hop('Công cụ tính').checked).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
-    await waitFor(() => expect(h.save).toHaveBeenCalledWith('u1', ['tools'], ['reports']));
+    await waitFor(() => expect(h.save).toHaveBeenCalledWith('u1', ['tools'], ['service-fees']));
   });
 
   it('lưu lỗi thì hiện nguyên thông điệp lỗi và giữ lựa chọn đang sửa', async () => {
@@ -213,15 +214,11 @@ describe('AdminLayout', () => {
     );
   }
 
-  it.each([
-    ['master_admin', ['Tổng quan', 'Người dùng', 'Cài đặt chức năng', 'Team', 'Chuyển giao khách hàng', 'Cấu hình kho lưu trữ', 'Trợ lý AI']],
-  ])('%s thấy nội dung và thanh điều hướng quản trị theo quyền', (role, items) => {
-    h.role = role;
+  it('Admin thấy nội dung mà không lặp điều hướng ngang', () => {
+    h.role = 'master_admin';
     dungLayout();
     expect(screen.getByText('NOI-DUNG-TONG-QUAN')).toBeTruthy();
-    const nav = screen.getByRole('navigation', { name: 'Điều hướng quản trị' });
-    expect(within(nav).getAllByRole('link').map(l => l.textContent?.trim())).toEqual(items);
-    expect(within(nav).getByRole('link', { name: 'Tổng quan' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('navigation')).toBeNull();
   });
 
   it('không dựng thêm header hoặc sidebar riêng bên trong ứng dụng', () => {

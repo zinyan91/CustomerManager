@@ -108,7 +108,7 @@ export function moduleFeatures(label: (key: TranslationKey) => string): Record<M
     out[module].push({ id: item.id, path: item.path, label: label(item.labelKey) });
     seen.add(item.id);
   }
-  out.credit.push(...CREDIT_WORKSPACES);
+  out.credit.push(...CREDIT_WORKSPACES.filter(feature => feature.id === 'kpi-forecast'));
   out.tools.push(
     { id: 'service-fees', path: ROUTE_OF['service-fees'], label: 'Biểu phí dịch vụ' },
     { id: 'blog', path: ROUTE_OF.blog, label: 'Blog nghiệp vụ' },
@@ -116,7 +116,7 @@ export function moduleFeatures(label: (key: TranslationKey) => string): Record<M
   for (const task of HUB_TASKS) {
     const module = HUB_TASK_MODULE[task.id];
     const id = featureIdOfPath(task.path);
-    if (!module || !id || seen.has(id)) continue;
+    if (!module || !id || id === 'reports' || seen.has(id)) continue;
     out[module].push({ id, path: task.path, label: task.shortName });
     seen.add(id);
   }

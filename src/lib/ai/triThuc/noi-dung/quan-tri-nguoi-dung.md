@@ -10,10 +10,10 @@ nguon: [src/components/views/AdminPeopleView.tsx, src/components/views/UserManag
 
 # Người dùng và Cán bộ quản lý
 
-Trong CRM, Admin vào **Quản trị → Người dùng** để quản lý tài khoản đăng nhập, mã nhân sự và vai trò.
+Trong Trung tâm điều hành, chỉ Admin vào **Quản trị → Người dùng** để quản lý tài khoản đăng nhập, mã nhân sự và vai trò.
 
 Trên reports.felixhome.tech, Admin và SRBO vào **Nhân sự** rồi chọn **Nhân sự kinh doanh** hoặc **Nhân sự quầy** để quản lý danh mục cán bộ. Danh mục có thể gồm cán bộ chưa có tài khoản đăng nhập. Nút **Xuất Excel** tải cả hai nhóm vào hai trang tính trong cùng một tệp.
 
 # Cài đặt chức năng
 
-Vào **Quản trị → Cài đặt chức năng**, chọn tài khoản ở đầu trang rồi sửa trong bảng bên dưới. Mở rộng từng module để bật hoặc tắt riêng một chức năng, chẳng hạn Trung tâm báo cáo. Bấm **Lưu thay đổi** để áp dụng. Khi chuyển tài khoản với thay đổi chưa lưu, màn hình hỏi có muốn bỏ phần đang sửa hay không. Quyền của Admin và SRBO hiển thị ở chế độ chỉ xem.
+Vào **Quản trị → Cài đặt chức năng**, chọn tài khoản ở đầu trang rồi sửa trong bảng bên dưới. Mở rộng từng module để bật hoặc tắt riêng một chức năng, chẳng hạn Biểu phí dịch vụ. Bấm **Lưu thay đổi** để áp dụng. Khi chuyển tài khoản với thay đổi chưa lưu, màn hình hỏi có muốn bỏ phần đang sửa hay không. Quyền của Admin và SRBO hiển thị ở chế độ chỉ xem.

@@ -84,12 +84,9 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-it('mở Office trong tab trình duyệt mới khi có quyền Văn thư', () => {
+it('không còn nút Office trong CRM', () => {
   dungLen();
-  const link = screen.getByRole('link', { name: /Office/ });
-  expect(link.getAttribute('href')).toBe('https://office.felixhome.tech/');
-  expect(link.getAttribute('target')).toBe('_blank');
-  expect(link.getAttribute('rel')).toContain('noopener');
+  expect(screen.queryByRole('link', { name: /Office/ })).toBeNull();
 });
 
 it('ẩn Office khi tài khoản bị tắt chức năng cuối cùng', () => {
@@ -136,29 +133,10 @@ describe('Header mới — gọn tài khoản, Quản trị, bỏ Trực tuyến
     expect(screen.queryByRole('menuitem', { name: /Chuyển đổi tài khoản/ })).toBeNull();
   });
 
-  it('chỉ Admin thấy nút Quản trị', () => {
-    state.role = 'user';
-    dungLen();
-    expect(screen.queryByRole('button', { name: 'Quản trị' })).toBeNull();
-
-    cleanup();
+  it('ẩn Quản trị trên header CRM kể cả với Admin', () => {
     state.role = 'master_admin';
     dungLen();
-    fireEvent.click(screen.getByRole('button', { name: 'Quản trị' }));
-    const adminMenu = screen.getByRole('menu', { name: 'Quản trị hệ thống' });
-    expect(within(adminMenu).getAllByRole('menuitem').map(m => m.textContent?.trim())).toEqual([
-      'Tổng quan',
-      'Người dùng',
-      'Cài đặt chức năng',
-      'Team',
-      'Chuyển giao khách hàng',
-      'Cấu hình kho lưu trữ',
-      'Trợ lý AI',
-    ]);
-
-    fireEvent.click(within(adminMenu).getByRole('menuitem', { name: 'Người dùng' }));
-    expect(screen.getByTestId('path').textContent).toBe('/admin/users');
-
+    expect(screen.queryByRole('button', { name: 'Quản trị' })).toBeNull();
     cleanup();
     state.role = 'user_admin';
     dungLen();

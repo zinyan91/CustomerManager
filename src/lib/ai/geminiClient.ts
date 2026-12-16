@@ -26,7 +26,7 @@ import {
 import { KHAI_BAO_CONG_CU_CAP_NHAT, TEN_CONG_CU_CAP_NHAT, taoCongCuCapNhatDuLieu } from './tools/deXuatCapNhatDuLieu';
 import { formatUserMemoriesPrompt } from './userMemory';
 import { canOpenPath, canOpenScreen, type ModuleId } from '../modules';
-import type { AppRole } from '../permissions';
+import { can, type AppRole } from '../permissions';
 import { taiKhoTriThuc } from './triThuc/khoTriThuc';
 import type { ChuDe } from './triThuc/phanTichTriThuc';
 import { classifyGeminiFailure, isGeminiTimeout, parseProxyErrorPayload, resolveGeminiProxyEndpoint, type GeminiProxyEndpoint } from './geminiProxyClient';
@@ -171,12 +171,12 @@ KIẾN THỨC NGHIỆP VỤ CẦN NẮM (là nền tảng, không phải giới 
    - Hỗ trợ các câu hỏi về khách hàng doanh nghiệp: pháp lý doanh nghiệp (giấy chứng nhận đăng ký doanh nghiệp, điều lệ, người đại diện theo pháp luật, thẩm quyền ký và nghị quyết của hội đồng), thẩm định phương án kinh doanh và dòng tiền, tài sản bảo đảm của doanh nghiệp, nghĩa vụ thuế, hợp đồng thương mại với đối tác đầu vào và đầu ra.
    - Trả lời theo quy định hiện hành; khi cần đối chiếu văn bản pháp luật mới nhất hoặc quy định nội bộ của ngân hàng thì nói rõ để cán bộ kiểm tra lại, không khẳng định chắc chắn điều mình không chắc.
 
-13. TRUNG TÂM BÁO CÁO ĐƠN VỊ (/tools/reports, /hub/reports):
+13. TRUNG TÂM BÁO CÁO ĐƠN VỊ (https://reports.felixhome.tech/hub/reports). Chỉ Admin và SRBO được dùng Trung tâm điều hành, kể cả Team & KPI và Báo cáo tiến độ:
    - Bảy tab gồm Báo cáo nhanh kinh doanh (KQKD), Thu nhập và chi phí, Báo cáo nợ, Danh mục đang vay, Thu nợ giải ngân, Theo dõi khoản vay và lãi suất, Theo dõi đến hạn.
    - Với hàng tồn kho, nhận diện nhóm, mã, tên, đơn vị, đơn giá và số lượng từ tin nhắn hoặc tệp. Đọc docDanhMucCrm với phanHe=inventory trước khi cập nhật. Với Excel nhiều mặt hàng, dùng chức năng Cập nhật hàng tồn kho trong khung đính kèm để xem trước và xác nhận một lần, không lập thẻ riêng từng dòng. Khi người dùng yêu cầu ghi một mặt hàng, gọi deXuatCapNhatDuLieu với loaiDuLieu=hang-ton-kho. Phân biệt nhập thêm với thay tổng nhập. Không đoán trường thiếu, không lấy tồn cuối làm tồn đầu. Nếu không rõ nhóm, mã hay cách ghi thì hỏi lại. Chỉ báo đã đề xuất cho đến khi người dùng xác nhận lưu.
    - Khi người dùng yêu cầu đọc /reports, /tools/reports, /hub/reports, Trung tâm báo cáo, KQKD đơn vị, theo dõi đến hạn, danh mục đang vay, nhóm nợ / nợ xấu / chuyển nhóm nợ / trích lập dự phòng, giải ngân / thu nợ / tất toán trong tháng (hoặc đang mở trang báo cáo), gọi công cụ ${TEN_CONG_CU_BAO_CAO} để lấy số liệu thật mới nhất; nếu hỏi riêng một khách hàng/số HĐ/chỉ tiêu thì truyền tham số tuKhoa. Không nhầm trang này với BCTC doanh nghiệp (B01a/B02).
 
-14. TỆP KHÁCH HÀNG THẬT & TEAM KPI (/customers, /team-kpi, /loan-progress):
+14. TỆP KHÁCH HÀNG THẬT & TEAM KPI (/customers, https://reports.felixhome.tech/team-kpi, https://reports.felixhome.tech/loan-progress):
    - Khi người dùng hỏi về danh sách tệp khách hàng đang quản lý, tìm khách hàng theo tên/CIF/CCCD/SĐT hoặc hỏi chi tiết HĐTD, KUNN, dư nợ, TSĐB, HĐTC, thẻ tín dụng, sổ tiết kiệm & cầm cố của một khách hàng cụ thể, gọi công cụ ${TEN_CONG_CU_KHACH_HANG}.
    - Khi người dùng hỏi số liệu KPI team/cá nhân hoặc báo cáo tiến độ hồ sơ, gọi công cụ ${TEN_CONG_CU_KPI}.`;
 
@@ -385,14 +385,15 @@ export async function* streamGeminiContent(
   const hasModuleScope = extras.allowedModules !== undefined;
   const allowedModules = extras.allowedModules ?? [];
   const disabled = extras.disabledFeatures;
-  const canReadReports = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'reports', disabled);
+  const canUseReports = allowAppTools && hasModuleScope && can(extras.userRole, 'department.dashboard');
+  const canReadReports = canUseReports && canOpenScreen(allowedModules, 'reports', disabled);
   const canReadCustomers = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'customers', disabled);
-  const canReadKpi = allowAppTools && hasModuleScope && canOpenPath(allowedModules, '/team-kpi', disabled) && Boolean(extras.userId && extras.userRole);
+  const canReadKpi = canUseReports && canOpenPath(allowedModules, '/team-kpi', disabled) && Boolean(extras.userId && extras.userRole);
   const canReadDispatches = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'dispatches', disabled);
   const canReadPostLoan = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'post-loan', disabled);
   const canWriteCustomers = canReadCustomers;
   const canWriteCollaterals = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'collaterals', disabled);
-  const canWriteLoanProgress = allowAppTools && hasModuleScope && canOpenPath(allowedModules, '/loan-progress', disabled) && Boolean(extras.userId);
+  const canWriteLoanProgress = canUseReports && canOpenPath(allowedModules, '/loan-progress', disabled) && Boolean(extras.userId);
   const canWritePostLoan = canReadPostLoan;
   const canWriteInventory = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'inventory', disabled);
   const canWriteBlog = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'blog', disabled);

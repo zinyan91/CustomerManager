@@ -6,7 +6,7 @@ import { LanguageProvider } from '../../context/LanguageContext';
 import { SidebarCollapseProvider } from '../../context/SidebarCollapseContext';
 import { PrimaryRail } from '../PrimaryRail';
 import { MODULE_IDS } from '../../lib/modules';
-import { visibleWorkspaceSections } from '../../lib/workspaceNavigation';
+import { sidebarWorkspaceSections } from '../../lib/workspaceNavigation';
 import { APP_VERSION } from '../../lib/appVersion';
 
 vi.mock('../../context/ModulesContext', async () => {
@@ -24,7 +24,7 @@ const mount = () => render(
 );
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-const sections = visibleWorkspaceSections(MODULE_IDS, true);
+const sections = sidebarWorkspaceSections(MODULE_IDS, true);
 const multi = sections.find(s => s.items.length > 2)!;
 const single = sections.find(s => s.items.length === 1);
 const rail = () => within(screen.getByRole('navigation', { name: 'Phân hệ' }));

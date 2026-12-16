@@ -6,27 +6,31 @@ import { LoadingState } from '../ui/FeedbackStates';
 
 const Department = lazy(() => import('../views/DepartmentDashboardView').then(m => ({ default: m.DepartmentDashboardView })));
 const Team = lazy(() => import('../views/TeamKpiView').then(m => ({ default: m.TeamKpiView })));
+const Progress = lazy(() => import('../views/LoanProgressView').then(m => ({ default: m.LoanProgressView })));
 const Center = lazy(() => import('../views/ReportCenterView').then(m => ({ default: m.ReportCenterView })));
 const Chat = lazy(() => import('./ReportChat').then(m => ({ default: m.ReportChat })));
 const Rbo = lazy(() => import('../team/RboKpiReferenceTable').then(m => ({ default: m.RboKpiReferenceTable })));
 const Kpi = lazy(() => import('../views/AdminKpiDataView').then(m => ({ default: m.AdminKpiDataView })));
 const Staff = lazy(() => import('../views/AdminLoanOfficersView').then(m => ({ default: m.AdminLoanOfficersView })));
+const Admin = lazy(() => import('../admin/AdminRoutes').then(m => ({ default: m.AdminRoutes })));
 const Settings = lazy(() => import('../views/SettingsView').then(m => ({ default: m.SettingsView })));
 
 const screens = {
   department: <Department />,
   team: <Team />,
+  progress: <Progress />,
   center: <Center sidebar />,
   kpi: <Kpi reports />,
   rbo: <Rbo />,
   chat: <Chat />,
+  admin: <Admin />,
   business: <Staff key="business" group="business" />,
   transactions: <Staff key="transactions" group="transactions" />,
 };
 
 function LoanSchedule() {
-  const { pathname } = useLocation();
-  const href = 'https://crm.felixhome.tech' + pathname;
+  const { pathname, search, hash } = useLocation();
+  const href = 'https://crm.felixhome.tech' + pathname + search + hash;
   useEffect(() => { window.location.replace(href); }, [href]);
   return <a href={href}>Mở lịch trả nợ trong CRM</a>;
 }
@@ -37,8 +41,8 @@ export function ReportsRoutes({ pages }: { pages: ReportPage[] }) {
       <Routes>
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         {pages.map(page => (
-          <Route key={page.id} path={page.path} element={
-            <div className={page.path.startsWith('/admin/') ? 'admin-workspace p-4 sm:p-5' : 'workspace-continuous'}>
+          <Route key={page.id} path={page.id === 'admin' ? '/admin/*' : page.path} element={
+            <div className={page.id === 'admin' ? '' : page.path.startsWith('/admin/') ? 'admin-workspace p-4 sm:p-5' : 'workspace-continuous'}>
               {screens[page.id]}
             </div>
           } />

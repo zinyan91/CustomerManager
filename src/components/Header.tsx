@@ -1,15 +1,12 @@
 import { useCallback, memo } from 'react';
 import { useNavigate } from 'react-router';
 import { useTheme } from '../context/ThemeContext';
-import { useOptionalModules } from '../context/ModulesContext';
-import { canOpenOffice } from '../lib/workspaceNavigation';
-import { Sun, Moon, Menu, X, Search, ExternalLink, LayoutGrid } from 'lucide-react';
+import { Sun, Moon, Menu, X, Search, LayoutGrid } from 'lucide-react';
 import { Logo } from './Logo';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LanguageContext';
 import { LANGS, LANG_SWITCH_ENABLED } from '../lib/i18n';
 import { useConfirm } from '../context/ConfirmContext';
-import { HeaderAdminMenu } from './header/HeaderAdminMenu';
 import { HeaderAccountMenu } from './header/HeaderAccountMenu';
 
 interface HeaderProps {
@@ -24,8 +21,6 @@ interface HeaderProps {
 export const Header = memo<HeaderProps>(({ appName, notifications, onToggleMobileMenu, onOpenCommandPalette, isMobileMenuOpen = false, showUserScope = true }) => {
   const { theme, toggleTheme } = useTheme();
   const { signOut } = useAuth();
-  const modules = useOptionalModules();
-  const showOffice = !appName && modules?.ready && canOpenOffice(modules.allowed, modules.disabledFeatures);
   const { lang, setLang, t } = useLang();
   const confirm = useConfirm();
 
@@ -116,20 +111,6 @@ export const Header = memo<HeaderProps>(({ appName, notifications, onToggleMobil
         <a href="https://apps.felixhome.tech/" aria-label="Ứng dụng" className="p-2 text-ink-muted hover:text-accent">
           <LayoutGrid className="size-4" aria-hidden="true" />
         </a>
-        {showOffice && (
-          <a
-            href="https://office.felixhome.tech/"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Mở Office trong tab mới"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-accent/30 bg-accent-soft p-2 lg:px-3 text-xs font-semibold text-accent hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <ExternalLink className="size-4" aria-hidden="true" />
-            <span className="hidden lg:inline">Office</span>
-          </a>
-        )}
-        {!appName && <HeaderAdminMenu />}
-
         {LANG_SWITCH_ENABLED && (
           <div
             className="hidden sm:inline-flex rounded-xl border border-line/60 bg-surface/60 p-0.5 overflow-hidden"

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { NAV_ITEMS } from '../navigation';
 import { HUB_TASKS } from '../hubTasks';
 import { MODULE_IDS, canOpenPath } from '../modules';
@@ -8,32 +8,21 @@ import {
 } from '../workspaceNavigation';
 
 describe('workspace navigation', () => {
-  it('keeps Team & KPI under Overview in both development and production with credit enabled', () => {
-    expect(workspaceSectionOfPath('/team-kpi')).toBe('overview');
-    expect(workspaceSectionOfPath('/dashboard')).toBe('overview');
-    const overview = visibleWorkspaceSections(['credit'], false).find(section => section.id === 'overview')!;
-    expect(overview.items.map(item => item.id)).toEqual(['dashboard', 'team-kpi', 'kpi-forecast', 'loan-progress', 'reports']);
-    expect(workspaceItemPath(overview.items[1], 55)).toBe('/team-kpi');
-    expect(workspaceItemPath(overview.items[2], 55)).toBe('/kpi-forecast');
-    expect(workspaceItemPath(overview.items[3], 55)).toBe('/loan-progress');
-    expect(canOpenPath(['dispatch'], '/kpi-dot')).toBe(false);
-    expect(workspaceSectionOfPath('/loan-progress')).toBe('overview');
-    expect(workspaceSectionOfPath('/kpi-forecast')).toBe('overview');
-    expect(canOpenPath(['dispatch'], '/loan-progress')).toBe(false);
-    expect(canOpenPath(['dispatch'], '/team-kpi')).toBe(false);
-    expect(canOpenPath(['dispatch'], '/kpi-forecast')).toBe(false);
-    expect(visibleWorkspaceSections(['dispatch'], false).flatMap(section => section.items).some(item => item.id === 'team-kpi')).toBe(false);
-    vi.stubEnv('DEV', false);
-    try {
-      expect(visibleWorkspaceSections(MODULE_IDS, true).flatMap(section => section.items).some(item => item.id === 'team-kpi')).toBe(false);
-    } finally {
-      vi.unstubAllEnvs();
+  it('keeps forecast separate from dashboard and removes reports', () => {
+    const sections = visibleWorkspaceSections(['credit'], false);
+    expect(sections.find(s => s.id === 'overview')?.items.map(i => i.id)).toEqual(['dashboard']);
+    expect(workspaceSectionOfPath('/kpi-forecast')).toBe('forecast');
+    for (const path of ['/team-kpi', '/loan-progress', '/hub/reports', '/tools/reports']) {
+      expect(workspaceSectionOfPath(path)).toBeUndefined();
     }
+    expect(canOpenPath(['dispatch'], '/kpi-forecast')).toBe(false);
+    expect(canOpenPath(['dispatch'], '/kpi-dot')).toBe(false);
   });
   it('covers existing navigation and Hub tasks exactly once without changing their URLs', () => {
     const items = visibleWorkspaceSections(MODULE_IDS, true, false).flatMap(section => section.items);
     expect(new Set(items.map(item => item.id)).size).toBe(items.length);
     for (const source of [...NAV_ITEMS, ...HUB_TASKS]) {
+      if (source.id === 'reports') continue;
       expect(items.find(item => item.id === source.id)?.path).toBe(source.path);
     }
     for (const item of items) expect(item.screenId).toBeTruthy();
@@ -81,11 +70,6 @@ describe('workspace navigation', () => {
   it('distributes catalog tools once and keeps Reference limited to lookups',()=>{
     const sections=visibleWorkspaceSections(MODULE_IDS,false);
     expect(sections.find(section=>section.id==='reference')?.items.map(item=>item.id)).toEqual(['mdsdv','card-policies','service-fees','blog','rate-quote','cof','quiz-bank']);
-    expect(sections.find(section=>section.id==='overview')?.items.some(item=>item.id==='reports')).toBe(true);
-    expect(sections.find(section=>section.id==='finance')?.items.some(item=>item.id==='reports')).toBe(false);
-    expect(workspaceSectionOfPath('/hub/reports')).toBe('overview');
-    expect(workspaceSectionOfPath('/tools/reports')).toBe('overview');
-    expect(visibleWorkspaceSections(['tools'],false).find(section=>section.id==='overview')?.items.map(item=>item.id)).toEqual(['reports']);
     expect(sections.flatMap(section=>section.items).some(item=>item.id==='hub')).toBe(false);
     expect(legacyHubDestination(MODULE_IDS)).toBe('/hub/mdsdv');
     expect(legacyHubDestination(['quiz'])).toBe('/hub/quiz');

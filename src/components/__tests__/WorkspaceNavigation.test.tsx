@@ -123,7 +123,7 @@ describe('workspace shell navigation', () => {
     expect(await screen.findByDisplayValue('000000055')).toBeTruthy();
   });
 
-  it('excludes administration and settings from rail/sidebar while CommandPalette keeps admin search', () => {
+  it('excludes administration and settings from rail/sidebar and removes admin search', () => {
     mount('/customers', true);
     const rail = screen.getByRole('navigation', { name: 'Phân hệ' });
     expect(document.querySelector('#app-sidebar a[href="/admin"]')).toBeNull();
@@ -131,8 +131,7 @@ describe('workspace shell navigation', () => {
     expect(within(rail).queryByRole('link', { name: 'Quản trị' })).toBeNull();
     expect(within(rail).queryByRole('link', { name: 'Cài đặt' })).toBeNull();
     fireEvent.change(screen.getByPlaceholderText('Tìm kiếm phân hệ, hợp đồng, khoản vay...'), { target: { value: 'Người dùng' } });
-    fireEvent.keyDown(screen.getByPlaceholderText('Tìm kiếm phân hệ, hợp đồng, khoản vay...'), { key: 'Enter' });
-    expect(screen.getByTestId('destination').textContent).toBe('/admin/users');
+    expect(screen.queryByRole('button', { name: /Người dùng/ })).toBeNull();
   });
 
   it.each(['user_admin', 'user'] as AppRole[])('hides administrative navigation and search entries for %s', role => {
@@ -155,27 +154,6 @@ describe('workspace shell navigation', () => {
       expect(screen.getByText(/Không tìm thấy phân hệ tương ứng/)).toBeTruthy();
     }
   });
-  it('opens Team and KPI inside Overview in the sidebar without adding a rail entry', () => {
-    state.role = 'user';
-    mount('/dashboard');
-    const rail = screen.getByRole('navigation', { name: 'Phân hệ' });
-    expect(within(rail).queryByRole('link', { name: 'Team & KPI' })).toBeNull();
-    const sidebar = screen.getByRole('group', { name: 'Tổng quan' });
-    expect(within(sidebar).getAllByRole('link').map(link => link.textContent)).toEqual(['Tổng quan', 'Team & KPI', 'Dự báo KPI', 'Báo cáo tiến độ', 'Trung tâm báo cáo']);
-    fireEvent.click(within(sidebar).getByRole('link', { name: 'Team & KPI' }));
-    expect(screen.getByTestId('destination').textContent).toBe('/team-kpi');
-    expect(within(rail).getByRole('link', { name: 'Tổng quan' }).getAttribute('aria-current')).toBe('page');
-    expect(document.querySelector('#app-sidebar [aria-current="page"]')?.getAttribute('href')).toBe('/team-kpi');
-    fireEvent.click(within(sidebar).getByRole('link', { name: 'Dự báo KPI' }));
-    expect(screen.getByTestId('destination').textContent).toBe('/kpi-forecast');
-    expect(document.querySelector('#app-sidebar [aria-current="page"]')?.getAttribute('href')).toBe('/kpi-forecast');
-    fireEvent.click(within(sidebar).getByRole('link', { name: 'Báo cáo tiến độ' }));
-    expect(screen.getByTestId('destination').textContent).toBe('/loan-progress');
-    expect(within(rail).queryByRole('link', { name: 'Báo cáo tiến độ' })).toBeNull();
-    fireEvent.click(within(rail).getByRole('link', { name: 'Tổng quan' }));
-    expect(screen.getByTestId('destination').textContent).toBe('/dashboard');
-  });
-
   it.each(['master_admin', 'user_admin', 'user'] as const)('giữ cùng liên kết Tổng quan cho %s', role => {
     state.role = role;
     const { container } = mount('/dashboard');
@@ -189,20 +167,15 @@ describe('workspace shell navigation', () => {
     expect(link.getAttribute('aria-current')).toBe('page');
   });
 
-  it.each(['master_admin', 'user_admin', 'user'] as const)('đặt Trung tâm báo cáo đúng vị trí cho %s', role => {
+  it.each(['master_admin', 'user_admin', 'user'] as const)('tách Dự báo KPI và ẩn các báo cáo cho %s', role => {
     state.role = role;
     mount('/dashboard');
     const rail = screen.getByRole('navigation', { name: 'Phân hệ' });
-    const sidebar = screen.getByRole('group', { name: 'Tổng quan' });
-    expect(within(rail).queryByRole('link', { name: 'Trung tâm báo cáo' })).toBeNull();
-    const reports = within(sidebar).queryByRole('link', { name: 'Trung tâm báo cáo' });
-    if (role === 'user') {
-      fireEvent.click(reports!);
-      expect(screen.getByTestId('destination').textContent).toBe('/hub/reports');
-    } else {
-      expect(reports).toBeNull();
-      expect(within(sidebar).queryByRole('link', { name: 'Team & KPI' })).toBeNull();
+    for (const name of ['Team & KPI', 'Báo cáo tiến độ', 'Trung tâm báo cáo']) {
+      expect(screen.queryByRole('link', { name })).toBeNull();
     }
+    fireEvent.click(within(rail).getByRole('link', { name: 'Dự báo KPI' }));
+    expect(screen.getByTestId('destination').textContent).toBe('/kpi-forecast');
   });
   it.each([
     ['/tools/business-plan', 'Phân tích'], ['/tools/calculators', 'Công cụ tính toán'],

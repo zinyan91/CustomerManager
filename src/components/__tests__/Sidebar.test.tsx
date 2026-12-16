@@ -37,10 +37,10 @@ const phanHe = (nhan: string) => screen.getByRole('button', { name: nhan });
 describe('Sidebar gom phân hệ và màn con vào một cây', () => {
   it('phân hệ nhiều màn là nút mở/đóng, phân hệ một màn là liên kết thẳng', () => {
     dungLen();
-    for (const nhan of ['Tổng quan', 'Tín dụng', 'Phân tích', 'Dự toán']) {
+    for (const nhan of ['Tín dụng', 'Phân tích', 'Dự toán']) {
       expect(phanHe(nhan).getAttribute('aria-expanded'), nhan).not.toBeNull();
     }
-    for (const [nhan, href] of [['Công cụ tính toán', '/tools/calculators']]) {
+    for (const [nhan, href] of [['Tổng quan', '/dashboard'], ['Dự báo KPI', '/kpi-forecast'], ['Công cụ tính toán', '/tools/calculators']]) {
       expect(screen.getByRole('link', { name: nhan }).getAttribute('href'), nhan).toBe(href);
     }
     expect(screen.queryByRole('link', { name: 'Cài đặt' })).toBeNull();
@@ -50,7 +50,7 @@ describe('Sidebar gom phân hệ và màn con vào một cây', () => {
   it('chỉ mở phân hệ chứa màn hiện tại', () => {
     const { container } = dungLen('/customers');
     expect(phanHe('Tín dụng').getAttribute('aria-expanded')).toBe('true');
-    expect(phanHe('Tổng quan').getAttribute('aria-expanded')).toBe('false');
+    expect(phanHe('Phân tích').getAttribute('aria-expanded')).toBe('false');
     expect(container.querySelectorAll('[role="group"]')).toHaveLength(1);
     const tinDung = within(screen.getByRole('group', { name: 'Tín dụng' }));
     expect(tinDung.getByRole('link', { name: translate('vi', 'nav.customers') }).getAttribute('aria-current')).toBe('page');
@@ -70,10 +70,10 @@ describe('Sidebar gom phân hệ và màn con vào một cây', () => {
     dungLen('/customers');
     fireEvent.click(phanHe('Tín dụng'));
     expect(phanHe('Tín dụng').className).toContain('font-semibold');
-    expect(phanHe('Tổng quan').className).not.toContain('font-semibold');
+    expect(phanHe('Phân tích').className).not.toContain('font-semibold');
   });
 
-  it('không còn hiện Quản trị trong Sidebar vì đã dời lên Header', () => {
+  it('không còn hiện Quản trị trong Sidebar CRM', () => {
     dungLen('/dashboard', false);
     expect(screen.queryByRole('button', { name: 'Quản trị' })).toBeNull();
     cleanup();

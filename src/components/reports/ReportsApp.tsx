@@ -46,7 +46,7 @@ export function ReportsApp() {
 
   return (
     <div className="operations-shell min-h-screen bg-panel text-ink font-app pt-[56px]">
-      <Header appName="Trung tâm điều hành" showUserScope={!pathname.startsWith('/admin/') && !inChat}
+      <Header appName="Trung tâm điều hành" showUserScope={pathname !== '/admin' && !pathname.startsWith('/admin/') && !inChat}
         notifications={<ChatBell unread={unread} onOpen={() => setAssistant(null)} />}
         isMobileMenuOpen={drawer} onToggleMobileMenu={() => setDrawer(open => !open)} />
       {mobile ? (

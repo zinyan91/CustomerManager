@@ -3,6 +3,249 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/dispatches",
+      "destination": "https://office.felixhome.tech/dispatches",
+      "permanent": false
+    },
+    {
+      "source": "/hub/dispatches",
+      "destination": "https://office.felixhome.tech/dispatches",
+      "permanent": false
+    },
+    {
+      "source": "/storage",
+      "destination": "https://office.felixhome.tech/storage",
+      "permanent": false
+    },
+    {
+      "source": "/hub/storage",
+      "destination": "https://office.felixhome.tech/storage",
+      "permanent": false
+    },
+    {
+      "source": "/reference/blog",
+      "destination": "https://office.felixhome.tech/blog",
+      "permanent": false
+    },
+    {
+      "source": "/blog",
+      "destination": "https://office.felixhome.tech/blog",
+      "permanent": false
+    },
+    {
+      "source": "/reference/loan-purpose",
+      "destination": "https://tracuu.felixhome.tech/mdsdv",
+      "permanent": false
+    },
+    {
+      "source": "/hub/mdsdv",
+      "destination": "https://tracuu.felixhome.tech/mdsdv",
+      "permanent": false
+    },
+    {
+      "source": "/reference/card-policies",
+      "destination": "https://tracuu.felixhome.tech/card-policies",
+      "permanent": false
+    },
+    {
+      "source": "/hub/card-fees",
+      "destination": "https://tracuu.felixhome.tech/card-policies",
+      "permanent": false
+    },
+    {
+      "source": "/reference/service-fees",
+      "destination": "https://tracuu.felixhome.tech/service-fees",
+      "permanent": false
+    },
+    {
+      "source": "/tools/rate-quote",
+      "destination": "https://tracuu.felixhome.tech/rate-quote",
+      "permanent": false
+    },
+    {
+      "source": "/tools/cost-of-funds",
+      "destination": "https://tracuu.felixhome.tech/cof",
+      "permanent": false
+    },
+    {
+      "source": "/hub/cof",
+      "destination": "https://tracuu.felixhome.tech/cof",
+      "permanent": false
+    },
+    {
+      "source": "/reference/quiz",
+      "destination": "https://tracuu.felixhome.tech/quiz-bank",
+      "permanent": false
+    },
+    {
+      "source": "/hub/quiz",
+      "destination": "https://tracuu.felixhome.tech/quiz-bank",
+      "permanent": false
+    },
+    {
+      "source": "/reference/templates",
+      "destination": "https://docs.felixhome.tech/",
+      "permanent": false
+    },
+    {
+      "source": "/hub/documents",
+      "destination": "https://docs.felixhome.tech/",
+      "permanent": false
+    },
+    {
+      "source": "/department-dashboard",
+      "destination": "https://reports.felixhome.tech/dashboard",
+      "permanent": false
+    },
+    {
+      "source": "/loan-progress",
+      "destination": "https://reports.felixhome.tech/loan-progress",
+      "permanent": false
+    },
+    {
+      "source": "/admin/kpi",
+      "destination": "https://reports.felixhome.tech/admin/kpi",
+      "permanent": false
+    },
+    {
+      "source": "/admin/kpi/rbo",
+      "destination": "https://reports.felixhome.tech/admin/kpi/rbo",
+      "permanent": false
+    },
+    {
+      "source": "/admin/officers",
+      "destination": "https://reports.felixhome.tech/admin/business",
+      "permanent": false
+    },
+    {
+      "source": "/admin/business",
+      "destination": "https://reports.felixhome.tech/admin/business",
+      "permanent": false
+    },
+    {
+      "source": "/admin/transactions",
+      "destination": "https://reports.felixhome.tech/admin/transactions",
+      "permanent": false
+    },
+    {
+      "source": "/admin/users",
+      "has": [
+        {
+          "type": "query",
+          "key": "tab",
+          "value": "officers"
+        }
+      ],
+      "destination": "https://reports.felixhome.tech/admin/business",
+      "permanent": false
+    },
+    {
+      "source": "/admin/users",
+      "has": [
+        {
+          "type": "query",
+          "key": "tab",
+          "value": "transactions"
+        }
+      ],
+      "destination": "https://reports.felixhome.tech/admin/transactions",
+      "permanent": false
+    },
+    {
+      "source": "/users",
+      "has": [
+        {
+          "type": "query",
+          "key": "tab",
+          "value": "officers"
+        }
+      ],
+      "destination": "https://reports.felixhome.tech/admin/business",
+      "permanent": false
+    },
+    {
+      "source": "/users",
+      "has": [
+        {
+          "type": "query",
+          "key": "tab",
+          "value": "transactions"
+        }
+      ],
+      "destination": "https://reports.felixhome.tech/admin/transactions",
+      "permanent": false
+    },
+    {
+      "source": "/team-kpi",
+      "destination": "https://reports.felixhome.tech/team-kpi",
+      "permanent": false
+    },
+    {
+      "source": "/tools/reports",
+      "destination": "https://reports.felixhome.tech/hub/reports",
+      "permanent": false
+    },
+    {
+      "source": "/reports",
+      "destination": "https://reports.felixhome.tech/hub/reports",
+      "permanent": false
+    },
+    {
+      "source": "/hub/reports",
+      "destination": "https://reports.felixhome.tech/hub/reports",
+      "permanent": false
+    },
+    {
+      "source": "/admin",
+      "destination": "https://reports.felixhome.tech/admin",
+      "permanent": false
+    },
+    {
+      "source": "/admin/users",
+      "destination": "https://reports.felixhome.tech/admin/users",
+      "permanent": false
+    },
+    {
+      "source": "/admin/modules",
+      "destination": "https://reports.felixhome.tech/admin/modules",
+      "permanent": false
+    },
+    {
+      "source": "/admin/teams",
+      "destination": "https://reports.felixhome.tech/admin/teams",
+      "permanent": false
+    },
+    {
+      "source": "/admin/transfer",
+      "destination": "https://reports.felixhome.tech/admin/transfer",
+      "permanent": false
+    },
+    {
+      "source": "/admin/storage",
+      "destination": "https://reports.felixhome.tech/admin/storage",
+      "permanent": false
+    },
+    {
+      "source": "/admin/ai",
+      "destination": "https://reports.felixhome.tech/admin/ai",
+      "permanent": false
+    },
+    {
+      "source": "/users",
+      "destination": "https://reports.felixhome.tech/admin/users",
+      "permanent": false
+    },
+    {
+      "source": "/admin/users/:userId",
+      "destination": "https://reports.felixhome.tech/admin/users/:userId",
+      "permanent": false
+    }
   ]
 }

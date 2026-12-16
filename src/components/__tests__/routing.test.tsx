@@ -5,6 +5,7 @@ import { render, screen, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import { LanguageProvider } from '../../context/LanguageContext';
 import { ThemeProvider } from '../../context/ThemeContext';
+import { redirects } from '../../../vercel.json';
 import { ROUTE_OF, DEFAULT_ROUTE, screenIdOfPath } from '../../lib/routes';
 
 vi.mock('../../context/AuthContext', () => ({
@@ -136,10 +137,10 @@ describe('App thật — mỗi đường dẫn trong ROUTE_OF dựng đúng màn
     );
   }
 
+  const moved = redirects.filter(rule => !rule.has && !rule.source.includes(':'));
   it.each([
-    [ROUTE_OF.blog, 'https://office.felixhome.tech/blog'],
-    [ROUTE_OF.templates, 'https://docs.felixhome.tech/'],
-    ['/hub/documents', 'https://docs.felixhome.tech/'],
+    ...moved.map(rule => [rule.source, rule.destination]),
+    [ROUTE_OF.hub, 'https://tracuu.felixhome.tech/mdsdv'],
   ])('chuyển %s sang ứng dụng riêng', (path, href) => {
     const replace = vi.fn();
     vi.stubGlobal('window', Object.create(window, { location: { value: { replace } } }));
@@ -151,11 +152,11 @@ describe('App thật — mỗi đường dẫn trong ROUTE_OF dựng đúng màn
     }
   });
 
-  it.each(Object.entries(ROUTE_OF).filter(([id]) => !['blog','templates'].includes(id)))('đường dẫn %s dựng đúng màn', async (id, path) => {
+  it.each(Object.entries(ROUTE_OF).filter(([id, path]) => id !== 'hub' && !moved.some(rule => rule.source === path)))('đường dẫn %s dựng đúng màn', async (id, path) => {
     dungAppO(path);
-    expect(await screen.findByText(`MAN:${id==='hub' ? 'mdsdv' : id}`)).toBeTruthy();
+    expect(await screen.findByText(`MAN:${id}`)).toBeTruthy();
   });
-  it.each(['/hub/mdsdv','/hub/card-fees','/hub/quiz','/hub/cof','/hub/toi','/hub/estimate','/hub/reports','/dispatches','/storage'])('%s uses the shared navigation instead of the catalog shell',async path=>{
+  it.each(['/hub/toi','/hub/estimate'])('%s uses the shared navigation instead of the catalog shell',async path=>{
     const {container}=dungAppO(path);
     await screen.findByText(/^MAN:/);
     expect(container.querySelector('#app-sidebar nav')).toBeTruthy();

@@ -15,16 +15,16 @@ Chỉ Master Admin được tạo team, gán hoặc chuyển thành viên và b�
 Mỗi người chỉ có một team tại một thời điểm. Thay Leader giữ lịch sử; chuyển Leader sang team khác phải bổ nhiệm người thay trước.
 
 ## Team & KPI
-Chuyên viên mở Team & KPI trong Tổng quan của CRM. Admin và SRBO mở trên reports.felixhome.tech. Trang hiển thị 7 chỉ tiêu, tiến độ hồ sơ và xu hướng tháng, lũy kế. Thành viên xem số liệu mình, Leader xem team.
+Chỉ Admin và SRBO mở Team & KPI tại https://reports.felixhome.tech/team-kpi. Trang hiển thị 7 chỉ tiêu, tiến độ hồ sơ và xu hướng tháng, lũy kế.
 
 Admin và SRBO quản lý kỳ, giao chỉ tiêu và nhập dữ liệu mọi team tại Dữ liệu KPI trên reports.felixhome.tech.
 
 Máy chủ cho phép Leader phân bổ nhưng trang báo cáo không có biểu mẫu nhập. Hệ thống từ chối phiên bản cũ hoặc phân bổ vượt ngân sách.
 
 ## Báo cáo tiến độ
-Tổng quan → Báo cáo tiến độ: khách mới nhập tên, hiện hữu chọn KH của mình. Nhập Số tiền, Thẻ (số lượng), Phí, Bảo hiểm (tiền VND); loại hồ sơ, ngắn/dài hạn và 11 tiến độ từ nhận hồ sơ đến giải ngân. STT tự động; không tạo CIF.
+Báo cáo tiến độ tại https://reports.felixhome.tech/loan-progress dành cho Admin và SRBO. Với khách mới, nhập tên, hiện hữu chọn KH của mình. Nhập Số tiền, Thẻ (số lượng), Phí, Bảo hiểm (tiền VND); loại hồ sơ, ngắn/dài hạn và 11 tiến độ từ nhận hồ sơ đến giải ngân. STT tự động; không tạo CIF.
 
-Admin/Leader nhập, sửa theo Team và Nhân sự phụ trách được chọn; thành viên chỉ đọc team. Nhân sự lấy theo Team; đổi Team xóa lựa chọn cũ. Dòng cũ cần chọn thêm dữ liệu còn thiếu. Team & KPI tổng hợp TeamId/tháng, hiện tên nhân sự; tab nhập ẩn cột Team/nhân sự. Không cộng vào KPI tăng ròng. Giữ lịch sử và chặn ghi đè phiên bản cũ.
+Quyền nhập và sửa phụ thuộc vào vai trò Admin hoặc Leader của team. Nhân sự lấy theo Team; đổi Team xóa lựa chọn cũ. Dòng cũ cần chọn thêm dữ liệu còn thiếu. Team & KPI tổng hợp TeamId/tháng, hiện tên nhân sự; tab nhập ẩn cột Team/nhân sự. Không cộng vào KPI tăng ròng. Giữ lịch sử và chặn ghi đè phiên bản cũ.
 
 ## Nguồn kết quả
 Mẫu Excel trong Dữ liệu KPI có sẵn tài khoản, mã chỉ tiêu và loại dữ liệu. Không nhập CIF. Nhập vào sheet KPI các ô giá trị số; không dùng công thức. Loại month cho phát sinh tháng, snapshot cho quy mô dư nợ; không nhập lũy kế năm thành số tháng.

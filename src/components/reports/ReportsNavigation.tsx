@@ -1,11 +1,13 @@
+import { useState } from 'react';
 import { ReportCenterMenu } from './ReportCenterMenu';
 import { ReportMenu } from './ReportMenu';
 import { NavLink, useLocation } from 'react-router';
-import { ContactRound, LayoutDashboard, MessagesSquare, Sparkles, TableProperties, UsersRound } from 'lucide-react';
+import { ClipboardList, ContactRound, LayoutDashboard, MessagesSquare, ShieldCheck, Sparkles, TableProperties, UsersRound } from 'lucide-react';
+import { ADMIN_NAV } from '../../lib/adminNav';
 import type { ReportPage } from '../../lib/reportPages';
 
 const icons = {
-  department: LayoutDashboard, team: UsersRound,
+  department: LayoutDashboard, team: UsersRound, progress: ClipboardList,
   chat: MessagesSquare,
 };
 
@@ -18,17 +20,29 @@ interface Props {
 }
 
 export function ReportsNavigation({ pages, onSelect, unread = 0, onFelix, felixOpen }: Props) {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   const staff = pages.filter(page => page.id === 'business' || page.id === 'transactions');
   const kpi = pages.filter(page => page.id === 'kpi' || page.id === 'rbo');
-  const current = pages.find(page => page.path === pathname.replace(/\/+$/, ''))?.id ?? null;
+  const path = pathname.toLowerCase().replace(/\/+$/, '');
+  const current = pages.find(page => page.path === path)?.id ?? null;
+  const admin = ADMIN_NAV.find(item => item.path === path)?.id ?? null;
+  const active = admin ? 'admin' : current === 'rbo' ? 'kpi' : current === 'transactions' ? 'business' : current;
+  const [choice, setChoice] = useState<{ location: typeof location; id: ReportPage['id'] | null } | null>(null);
+  const open = choice?.location === location ? choice.id : active;
+  const control = (id: ReportPage['id']) => ({
+    expanded: open === id,
+    onToggle: () => setChoice({ location, id: open === id ? null : id }),
+  });
   const links = pages.map(page => {
     if (page.id === 'transactions' || page.id === 'rbo') return null;
-    if (page.id === 'business') return <ReportMenu key={page.id} title="Nhân sự" menuId="staff-menu"
+    if (page.id === 'business') return <ReportMenu key={page.id} {...control(page.id)} title="Nhân sự" menuId="staff-menu"
       icon={ContactRound} items={staff} current={staff.find(item => item.id === current)?.id ?? null} onSelect={onSelect} />;
-    if (page.id === 'kpi') return <ReportMenu key={page.id} title="Dữ liệu KPI" menuId="kpi-menu"
+    if (page.id === 'kpi') return <ReportMenu key={page.id} {...control(page.id)} title="Dữ liệu KPI" menuId="kpi-menu"
       icon={TableProperties} items={kpi} current={kpi.find(item => item.id === current)?.id ?? null} onSelect={onSelect} />;
-    if (page.id === 'center') return <ReportCenterMenu key={page.id} onSelect={onSelect} />;
+    if (page.id === 'admin') return <ReportMenu key={page.id} {...control(page.id)} title={page.label} menuId="admin-menu"
+      icon={ShieldCheck} items={ADMIN_NAV} current={admin} onSelect={onSelect} />;
+    if (page.id === 'center') return <ReportCenterMenu key={page.id} {...control(page.id)} onSelect={onSelect} />;
     const Icon = icons[page.id];
     return (
       <NavLink key={page.id} to={page.path} end onClick={onSelect}

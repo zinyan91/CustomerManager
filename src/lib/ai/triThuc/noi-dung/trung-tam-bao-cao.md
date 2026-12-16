@@ -9,7 +9,7 @@ nguon: [src/components/views/ReportCenterView.tsx, src/lib/reports/alertData.ts,
 ---
 # Trung tâm báo cáo
 
-Admin và SRBO mở Trung tâm báo cáo trên reports.felixhome.tech rồi chọn báo cáo ở thanh bên. Chuyên viên mở `/hub/reports` trong CRM với quyền `credit` hoặc `tools`. Đây là số liệu đơn vị. BCTC doanh nghiệp nằm ở `/tools/corporate-financial`.
+Admin và SRBO mở Trung tâm báo cáo trên reports.felixhome.tech rồi chọn báo cáo ở thanh bên. Chuyên viên không có quyền truy cập. Đây là số liệu đơn vị. BCTC doanh nghiệp nằm ở `/tools/corporate-financial`.
 
 ## Bảy tab báo cáo
 

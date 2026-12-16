@@ -175,6 +175,16 @@ describe('streamGeminiContent với công cụ tri thức', () => {
     }
   });
 
+  it('không cấp công cụ báo cáo và KPI cho chuyên viên có quyền tín dụng', async () => {
+    m.kho.mockResolvedValue([CHU_DE]);
+    const f = vi.fn(async () => khoiSse(parts([{ text: 'ok' }])));
+    vi.stubGlobal('fetch', f);
+    await gom({ currentPath: '/dashboard', allowedModules: ['credit', 'tools'], userId: 'u-1', userRole: 'user' });
+    const names = bodyCuaLanGoi(f, 0).tools[0].functionDeclarations.map((d: { name: string }) => d.name);
+    expect(names).not.toContain('docTrungTamBaoCao');
+    expect(names).not.toContain('docTeamKpiVaTienDo');
+  });
+
   it('ở trang /tools/reports với quyền credit: cấp đủ công cụ tra cứu, bộ nhớ và đề xuất theo quyền', async () => {
     m.kho.mockResolvedValue([CHU_DE]);
     const f = vi.fn(async () => khoiSse(parts([{ text: 'ok' }])));
@@ -184,7 +194,7 @@ describe('streamGeminiContent với công cụ tri thức', () => {
       currentPath: '/tools/reports',
       allowedModules: ['credit'],
       userId: 'u-1',
-      userRole: 'user',
+      userRole: 'user_admin',
       onProposeAction: () => {},
     });
     expect(kq).toBe('ok');

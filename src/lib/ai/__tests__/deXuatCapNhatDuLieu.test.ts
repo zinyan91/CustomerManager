@@ -125,3 +125,49 @@ describe('deXuatCapNhatDuLieu & actionProposals', () => {
     }
   });
 });
+
+describe('Nhập pháp lý khách hàng qua trợ lý', () => {
+  const row = { Id: 8, FullName: 'Nguyễn An', CifKh: '', MaritalStatus: '', Phone: '0900000000' };
+  const input = { loaiDuLieu: 'khach-hang', hoTen: 'NGUYỄN  AN', cccd: '001234567890', dienThoai: '0911111111', diaChi: 'Huế' };
+  const prepare = (rows: typeof row[]) => prepareWriteProposal(input, fullPerms, { fetchCustomers: async () => rows });
+
+  it('tạo mới không cần CIF và giữ số 0 đầu', async () => {
+    const result = await prepare([]);
+    if ('error' in result) throw new Error(result.error);
+    const saveCustomer = vi.fn().mockResolvedValue(row);
+    await executeAiWriteProposal(result.proposal, { deps: { fetchCustomers: async () => [], saveCustomer } });
+    expect(saveCustomer).toHaveBeenCalledWith(expect.objectContaining({
+      CifKh: '', NationalId: input.cccd, Phone: input.dienThoai, Address: 'Huế',
+    }), undefined);
+  });
+
+  it('chỉ ghi ô trống, kể cả khi địa chỉ vừa được nhập lúc chờ lưu', async () => {
+    const result = await prepare([row]);
+    if ('error' in result) throw new Error(result.error);
+    expect(result.proposal.payload).toEqual({ Id: 8, FullName: row.FullName, NationalId: input.cccd, Address: 'Huế' });
+    const updated = { ...row, Address: 'Hà Nội' };
+    const saveCustomer = vi.fn().mockResolvedValue(updated);
+    await executeAiWriteProposal(result.proposal, { deps: { fetchCustomers: async () => [updated], saveCustomer } });
+    expect(saveCustomer).toHaveBeenCalledWith({ NationalId: input.cccd }, updated);
+  });
+
+  it('chặn CIF cả khi lập thẻ lẫn khi xác nhận', async () => {
+    const protectedRow = { ...row, CifKh: '012' };
+    expect(await prepare([protectedRow])).toHaveProperty('error');
+    const result = await prepare([row]);
+    if ('error' in result) throw new Error(result.error);
+    const saveCustomer = vi.fn();
+    await expect(executeAiWriteProposal(result.proposal, { deps: {
+      fetchCustomers: async () => [protectedRow], saveCustomer,
+    } })).rejects.toThrow('CIF');
+    expect(saveCustomer).not.toHaveBeenCalled();
+  });
+
+  it('không tự chọn người trùng tên, sai căn cước hoặc tạo trùng khi đủ dữ liệu', async () => {
+    const conflict = { ...row, NationalId: '123' };
+    const complete = { ...row, NationalId: input.cccd, Address: 'Huế' };
+    expect(await prepare([row, { ...row, Id: 9 }])).toHaveProperty('error');
+    expect(await prepare([conflict])).toHaveProperty('error');
+    expect(await prepare([complete])).toHaveProperty('error');
+  });
+});

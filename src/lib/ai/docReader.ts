@@ -1,3 +1,4 @@
+import { startPdfIndex } from './pdfAttachments';
 import type { AiAttachment } from '../../types/ai';
 import type { OfficialDoc, OfficialDocFile } from '../../types/officialDoc';
 import { fetchDocFileBlob } from '../officialDoc/docFiles';
@@ -75,6 +76,7 @@ export async function readDocsForAi(docs: OfficialDoc[]): Promise<ReadDocsResult
             size: blob.size,
             base64Data: await blobToRawBase64(blob),
           };
+          startPdfIndex(att);
           remember(key, att);
         }
         return { doc, file, att };

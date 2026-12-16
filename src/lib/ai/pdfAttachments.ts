@@ -1,0 +1,72 @@
+import type { AiAttachment } from '../../types/ai';
+import { relevantPages } from './pdfSelection';
+import { foldSearch } from '../textFold';
+
+interface PdfCache {
+  pages: Promise<string[]>;
+  subset?: { key: string; data: Promise<string> };
+}
+
+const cache = new WeakMap<AiAttachment, PdfCache>();
+
+function decode(data: string) {
+  const raw = atob(data);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+
+async function copyPages(data: string, pages: number[]) {
+  const { PDFDocument } = await import('pdf-lib');
+  const source = await PDFDocument.load(decode(data), { updateMetadata: false });
+  const target = await PDFDocument.create();
+  for (const page of await target.copyPages(source, pages.map(n => n - 1))) target.addPage(page);
+  return target.saveAsBase64();
+}
+
+export function startPdfIndex(file: AiAttachment): PdfCache | undefined {
+  if (file.mimeType !== 'application/pdf' || !file.base64Data || file.textData ||
+      typeof Worker === 'undefined' || !file.base64Data.startsWith('JVBER')) return;
+  let entry = cache.get(file);
+  if (!entry) {
+    const pages = import('./pdfIndex').then(m => m.indexPdf(decode(file.base64Data))).catch(() => []);
+    entry = { pages };
+    cache.set(file, entry);
+  }
+  return entry;
+}
+
+export async function preparePdf(file: AiAttachment, question: string): Promise<AiAttachment[]> {
+  const entry = startPdfIndex(file);
+  if (!entry) return [file];
+  try {
+    const pages = await entry.pages;
+    if (!pages.length) return [file];
+    const selected = relevantPages(question, pages);
+    const visual = /chu ky|con dau|hinh anh|so do|bo cuc|dinh dang|bieu do|bang bieu/.test(foldSearch(question));
+    const images = selected.filter(n => visual || !pages[n - 1]);
+    if (images.length === pages.length) return [file];
+    const lines = selected.filter(n => !visual && pages[n - 1]).map(n => `[Trang ${n}]\n${pages[n - 1]}`);
+    const output: AiAttachment[] = [];
+    let size = 0;
+    if (images.length) {
+      const key = images.join(', ');
+      if (entry.subset?.key !== key) entry.subset = { key, data: copyPages(file.base64Data, images) };
+      const data = await entry.subset.data;
+      lines.push(`Các trang trong PDF đính kèm lần lượt là trang ${key} của bản gốc.`);
+      output.push({ ...file, base64Data: data });
+      size = data.length;
+    }
+    const textData = [`Tệp gốc có ${pages.length} trang. Chỉ trả lời theo các trang được cung cấp.`, ...lines].join('\n');
+    if (size + new TextEncoder().encode(textData).length >= file.base64Data.length) return [file];
+    return [{ ...file, base64Data: '', textData }, ...output];
+  } catch {
+    return [file];
+  }
+}
+
+export async function prepareAttachments(files: AiAttachment[], question: string) {
+  const output: AiAttachment[] = [];
+  for (const file of files) output.push(...await preparePdf(file, question));
+  return output;
+}

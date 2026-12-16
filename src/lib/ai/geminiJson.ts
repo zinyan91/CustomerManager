@@ -1,3 +1,4 @@
+import { preparePdf } from './pdfAttachments';
 import type { AiAttachment } from '../../types/ai';
 import { FALLBACK_AI_MODELS } from './geminiClient';
 import { parseProxyErrorPayload, resolveGeminiProxyEndpoint } from './geminiProxyClient';
@@ -29,16 +30,16 @@ export async function generateJsonFromAttachment({
   fetchFn = fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
 }: JsonRequest): Promise<string> {
+  const files = await preparePdf(attachment, '');
   const payload = {
     contents: [
       {
         role: 'user',
         parts: [
           { text: prompt },
-          // Word, Excel đã được đổi thành chữ ở trình duyệt (Gemini không nhận trực tiếp); PDF và ảnh gửi nguyên tệp
-          attachment.textData
-            ? { text: `Nội dung tệp "${attachment.name}":\n${attachment.textData}` }
-            : { inline_data: { mime_type: attachment.mimeType, data: attachment.base64Data } },
+          ...files.map(file => file.textData
+            ? { text: `Nội dung tệp "${file.name}":\n${file.textData}` }
+            : { inline_data: { mime_type: file.mimeType, data: file.base64Data } }),
         ],
       },
     ],

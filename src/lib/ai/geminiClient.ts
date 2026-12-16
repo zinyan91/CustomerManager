@@ -1,3 +1,4 @@
+import { prepareAttachments } from './pdfAttachments';
 import { inventoryCatalogTool } from './tools/inventoryCatalogTool';
 import type { AiAttachment, AiChatMessage, AiMemoryItem, AiWriteProposal } from '../../types/ai';
 import type { DispatchDocumentType } from '../../types/dispatch';
@@ -81,6 +82,7 @@ NGUỒN, QUYỀN HẠN & ĐỘ TIN CẬY:
 
 BỘ NHỚ DÀI HẠN & THAO TÁC DỮ LIỆU:
 - Khi người dùng dặn ghi nhớ thông tin cá nhân, vai trò, chi nhánh, cách xưng hô, quy ước trình bày hay ghi chú lâu dài cho các lần chat sau (hoặc yêu cầu xem/xóa ghi nhớ), gọi công cụ ${TEN_CONG_CU_BO_NHO} nếu được cấp.
+- Khi người dùng gửi thông tin pháp lý khách hàng để nhập hoặc chỉ gửi họ tên kèm điện thoại, căn cước hay địa chỉ, gọi ${TEN_CONG_CU_CAP_NHAT} với loaiDuLieu=khach-hang, hoTen, dienThoai, cccd, diaChi theo dữ liệu thực có. Giữ số 0 đầu. Không yêu cầu CIF, không đoán thông tin thiếu. Chỉ bổ sung ô trống, giữ nguyên khách đã có CIF. Nếu chỉ hỏi tra cứu thì không đề xuất ghi.
 - Khi người dùng yêu cầu thêm mới hoặc cập nhật dữ liệu trong hệ thống (khách hàng, tài sản bảo đảm, tiến độ hồ sơ, kiểm soát sau vay, bài viết blog nghiệp vụ), gọi ${TEN_CONG_CU_CAP_NHAT}. Công cụ này chỉ tạo thẻ đề xuất chờ xác nhận — KHÔNG BAO GIỜ nói là "đã lưu vào CSDL" trước khi người dùng tự bấm nút "Xác nhận lưu" trên thẻ.
 
 CÁCH TRÌNH BÀY:
@@ -220,6 +222,17 @@ ${att.textData}` });
     if (parts.length === 0) parts.push({ text: ' ' });
     return { role: m.role === 'assistant' ? 'model' : 'user', parts };
   });
+}
+
+export async function prepareChatContents(messages: AiChatMessage[], extras: AiAttachment[] = []) {
+  const question = [...messages].reverse().find(m => m.role === 'user')?.content ?? '';
+  const prepared: AiChatMessage[] = [];
+  for (const message of messages) {
+    prepared.push(message.attachments?.length
+      ? { ...message, attachments: await prepareAttachments(message.attachments, question) }
+      : message);
+  }
+  return buildContents(prepared, await prepareAttachments(extras, question));
 }
 
 export type ReasoningDepth = 'quick' | 'deep';
@@ -389,7 +402,7 @@ export async function* streamGeminiContent(
   extras: StreamExtras = {}
 ): AsyncGenerator<string, void, unknown> {
   const candidateModels = orderCandidateModels([model, ...FALLBACK_AI_MODELS]);
-  const contents = buildContents(messages, extras.attachments);
+  const contents = await prepareChatContents(messages, extras.attachments);
 
   const lastQuestion = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
   const cleanPath = extras.currentPath ? (extras.currentPath.length > 1 ? extras.currentPath.replace(/\/+$/, '') : extras.currentPath) : '';

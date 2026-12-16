@@ -1,3 +1,5 @@
+import { matchIntake, missingFields } from './customerIntake';
+import { saveAiCustomer } from '../api/aiCustomerApi';
 import { inventoryProposal, stockValidationError } from './inventoryProposal';
 import { fetchAiInventoryCatalog } from '../api/aiInventoryReadApi';
 import { saveAiInventory } from '../api/aiInventoryWriteApi';
@@ -7,7 +9,7 @@ import type { BlogPost, BlogPostDraft } from '../blog/types';
 import { CASE_TYPES, LOAN_TERMS, PROGRESS_STAGES, type LoanProgressEntry, type LoanProgressInput } from '../../types/loanProgress';
 import { createBlogPostAPI, fetchBlogPostsAPI, updateBlogPostAPI } from '../api/blogApi';
 import { fetchCollateralsByCustomerAPI, saveCollateralAPI } from '../api/collateralApi';
-import { fetchCustomersStrictAPI, saveCustomerAPI } from '../api/customerApi';
+import { fetchCustomersStrictAPI } from '../api/customerApi';
 import { fetchProgress, saveProgress } from '../api/loanProgressApi';
 import { savePostLoanControlRecordAPI } from '../api/postLoanApi';
 import { fetchOwnTeamMembership, fetchTeams } from '../api/teamApi';
@@ -42,8 +44,9 @@ export interface WriteProposalDeps {
 }
 
 export interface ExecuteProposalDeps {
+  fetchCustomers?: () => Promise<Customer[]>;
   saveInventory?: typeof saveAiInventory;
-  saveCustomer?: (c: Partial<Customer>) => Promise<Customer>;
+  saveCustomer?: typeof saveAiCustomer;
   saveCollateral?: (c: Partial<Collateral>) => Promise<Collateral>;
   saveProgress?: (input: LoanProgressInput, existing?: LoanProgressEntry) => Promise<LoanProgressEntry>;
   savePostLoan?: (rec: Partial<PostLoanControlRecord>) => Promise<PostLoanControlRecord>;
@@ -156,22 +159,14 @@ export async function prepareWriteProposal(
     const customers = await getCustomers();
     const customerId = cleanNum(args.customerId);
     const cif = cleanStr(args.cif);
-    const hoTen = cleanStr(args.hoTen);
-    const cccd = cleanStr(args.cccd);
-    const match = findTargetCustomer(customers, { customerId, cif, cccd });
-    if (match.ambiguous) {
-      return { error: 'Có nhiều khách hàng khớp từ khóa, hãy nêu rõ mã CIF hoặc CCCD để tránh sửa nhầm.' };
-    }
-
+    const hoTen = cleanStr(args.hoTen) ?? cleanStr(args.tenKhachHang);
+    const match = matchIntake(customers, { Id: customerId, CifKh: cif, FullName: hoTen, NationalId: cleanStr(args.cccd) });
+    if (match.error) return { error: match.error };
     const existing = match.customer;
-    const mode: 'create' | 'update' = existing ? 'update' : 'create';
-    if (mode === 'create' && (!cif || !hoTen)) {
-      return { error: 'Để tạo khách hàng mới cần đủ ít nhất Mã CIF (`cif`) và Họ tên (`hoTen`).' };
-    }
-
-    const payload: Partial<Customer> = existing
-      ? { Id: existing.Id, CifKh: cif ?? existing.CifKh, FullName: hoTen ?? existing.FullName }
-      : { CifKh: cif!, FullName: hoTen!, MaritalStatus: cleanStr(args.tinhTrangHonNhan) ?? 'Độc thân' };
+    const mode = existing ? 'update' : 'create';
+    let payload: Partial<Customer> = existing
+      ? { Id: existing.Id, FullName: existing.FullName, CifKh: cif }
+      : { CifKh: cif ?? '', FullName: hoTen, MaritalStatus: cleanStr(args.tinhTrangHonNhan) ?? '' };
 
     const assignStr = (argKey: string, col: keyof Customer) => {
       const val = cleanStr(args[argKey]);
@@ -194,6 +189,12 @@ export async function prepareWriteProposal(
 
     const thuNhap = cleanNum(args.thuNhapThang);
     if (thuNhap !== undefined) payload.MonthlyIncome = thuNhap;
+
+    if (existing) {
+      const changes = missingFields(payload, existing);
+      if (!Object.keys(changes).length) return { error: 'Không có trường trống cần bổ sung.' };
+      payload = { Id: existing.Id, FullName: existing.FullName, ...changes };
+    }
 
     const fieldSpecs: Array<{ key: keyof Customer; label: string; inputType?: 'text' | 'number'; editable?: boolean }> = [
       { key: 'CifKh', label: 'Mã CIF', editable: true },
@@ -220,7 +221,7 @@ export async function prepareWriteProposal(
         label: spec.label,
         value: String(nextVal),
         previousValue: prevVal !== undefined && prevVal !== null ? String(prevVal) : undefined,
-        editable: spec.editable,
+        editable: spec.key === 'FullName' && existing ? false : spec.editable,
         inputType: spec.inputType ?? 'text',
       });
     }
@@ -231,7 +232,7 @@ export async function prepareWriteProposal(
         target,
         targetLabel: TARGET_LABELS[target],
         mode,
-        title: `${mode === 'create' ? 'Tạo khách hàng mới' : 'Cập nhật khách hàng'}: ${payload.FullName} (${payload.CifKh})`,
+        title: `${mode === 'create' ? 'Tạo khách hàng mới' : 'Cập nhật khách hàng'}: ${payload.FullName}${payload.CifKh ? ' (' + payload.CifKh + ')' : ''}`,
         fields,
         payload: payload as Record<string, unknown>,
         status: 'pending',
@@ -619,7 +620,7 @@ export async function executeAiWriteProposal(
     await (deps.saveInventory ?? saveAiInventory)(proposal);
     return { summary: proposal.title + ' thành công.' };
   }
-  const saveCustomer = deps.saveCustomer ?? saveCustomerAPI;
+
   const saveCollateral = deps.saveCollateral ?? saveCollateralAPI;
   const saveLoanProgress = deps.saveProgress ?? saveProgress;
   const savePostLoan = deps.savePostLoan ?? savePostLoanControlRecordAPI;
@@ -627,13 +628,17 @@ export async function executeAiWriteProposal(
   const updateBlog = deps.updateBlogPost ?? updateBlogPostAPI;
 
   if (proposal.target === 'khach-hang') {
-    const saved = await saveCustomer(proposal.payload as Partial<Customer>);
-    return {
-      summary:
-        proposal.mode === 'create'
-          ? `Đã tạo khách hàng mới ${saved.FullName} (CIF: ${saved.CifKh}).`
-          : `Đã cập nhật khách hàng ${saved.FullName} (CIF: ${saved.CifKh}).`,
-    };
+    const input = proposal.payload as Partial<Customer>;
+    const rows = await (deps.fetchCustomers ?? (() => fetchCustomersStrictAPI({ includeArchived: true })))();
+    const { customer, error } = matchIntake(rows, input);
+    if (error) throw new Error(error);
+    if (!!customer !== (proposal.mode === 'update') || customer?.Id !== input.Id) {
+      throw new Error('Danh sách khách hàng đã thay đổi. Vui lòng lập lại đề xuất.');
+    }
+    const data = customer ? missingFields(input, customer) : { ...input, CifKh: input.CifKh?.trim() ?? '' };
+    if (customer && !Object.keys(data).length) throw new Error('Không có trường trống cần bổ sung.');
+    const saved = await (deps.saveCustomer ?? saveAiCustomer)(data, customer);
+    return { summary: `Đã ${customer ? 'bổ sung thông tin cho' : 'tạo'} khách hàng ${saved.FullName}.` };
   }
 
   if (proposal.target === 'tai-san-bao-dam') {

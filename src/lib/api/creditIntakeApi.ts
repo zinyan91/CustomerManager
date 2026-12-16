@@ -77,6 +77,7 @@ export async function recordCreditIntake(args: {
   customer: ExtractedCustomer;
   collaterals: ExtractedCollateral[];
   skip?: ReadonlySet<number>;
+  savedCustomerId?: number;
 }): Promise<IntakeResult> {
   const { customer, collaterals, skip = new Set<number>() } = args;
   const match = await findCustomerForIntake(customer.cif, customer.nationalId);
@@ -84,7 +85,13 @@ export async function recordCreditIntake(args: {
   let row: Customer;
   let action: IntakeResult['customerAction'];
   let filled: string[] = [];
-  if (match) {
+  if (args.savedCustomerId !== undefined) {
+    if (match?.customer.Id !== args.savedCustomerId) {
+      throw new Error('Thông tin không còn khớp với khách hàng đã lưu. Chưa ghi tài sản.');
+    }
+    row = match.customer;
+    action = 'unchanged';
+  } else if (match) {
     const fill = fillCustomerBlanks(match.customer, customer);
     filled = fill.labels;
     if (fill.labels.length > 0) {

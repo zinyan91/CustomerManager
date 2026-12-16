@@ -2,7 +2,7 @@ import { FileText, Loader2, CheckCircle2, AlertCircle, X, UserCheck, UserPlus, T
 import type { CreditProposal } from '../../hooks/useAiCreditProposals';
 import type { ExtractedCollateral, ExtractedCustomer } from '../../lib/ai/creditExtract';
 import { COLLATERAL_ASSET_TYPES, defaultLtvForAssetType } from '../../lib/collateralMath';
-import { ownerDiffers, validateCreditIntake } from '../../lib/creditIntake';
+import { intakeSpouseName, ownerDiffers, validateCreditIntake } from '../../lib/creditIntake';
 import { fmtMoney, formatMoneyInput } from '../../lib/utils';
 import { DateInput } from '../DateInput';
 
@@ -12,7 +12,7 @@ interface AiCreditProposalCardProps {
   onEditCollateral: (id: string, index: number, change: Partial<ExtractedCollateral>) => void;
   onRemoveCollateral: (id: string, index: number) => void;
   onLookup: (id: string) => void;
-  onRecord: (id: string) => void;
+  onRecord: (id: string, customerOnly?: boolean) => void;
   onDismiss: (id: string) => void;
 }
 
@@ -27,6 +27,12 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
   const pending = data ? data.collaterals.filter((_, i) => !saved[i]) : [];
   const invalid = data ? validateCreditIntake(data.customer, pending, match.state === 'found') : null;
   const customer = data?.customer;
+  const customerSaved = proposal.savedCustomerId !== undefined;
+  const customerInvalid = customer && validateCreditIntake(customer, [], match.state === 'found');
+  const linked = match.customer;
+  const spouse = intakeSpouseName(customer?.spouseName ?? '', linked);
+  const canSaveSeparately = pending.length > 0 && !customerSaved && !saved.some(Boolean);
+  const showCustomerResult = customerSaved && status === 'ready' && !error;
 
   return (
     <div className="max-w-3xl mr-auto ml-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/90 p-3 text-xs shadow-2xs">
@@ -64,7 +70,7 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
               <MatchBadge proposal={proposal} onLookup={() => onLookup(id)} />
             </div>
 
-            <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+            <fieldset disabled={customerSaved} className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2">
               <div>
                 <label className={lbl} htmlFor={`${id}-name`}>Họ tên</label>
                 <input id={`${id}-name`} disabled={locked} value={customer.fullName} onChange={(e) => onEditCustomer(id, { fullName: e.target.value })} className={input} />
@@ -122,7 +128,19 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
               <label className={lbl}>Tạm trú hôn phối
                 <input disabled={locked} value={customer.spouseTemporaryAddress ?? ''} onChange={e => onEditCustomer(id, { spouseTemporaryAddress: e.target.value })} className={input} />
               </label>
-            </div>
+            </fieldset>
+            {canSaveSeparately && error && <div role="alert" className="mt-2 text-rose-700 dark:text-rose-300">{error}</div>}
+            {canSaveSeparately && (
+              <div className="mt-2 flex items-center justify-end gap-2">
+                {customerInvalid && <span className="mr-auto text-amber-700 dark:text-amber-300">{customerInvalid}</span>}
+                <button type="button" disabled={Boolean(customerInvalid) || locked || match.state === 'checking'}
+                  onClick={() => onRecord(id, true)}
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold cursor-pointer disabled:opacity-50 dark:border-slate-600">
+                  Chỉ lưu KH
+                </button>
+              </div>
+            )}
+            {showCustomerResult && summary && <div role="status" className="mt-2 text-emerald-700 dark:text-emerald-400">{summary}</div>}
           </section>
 
           <section aria-label="Tài sản bảo đảm" className="mt-3 pt-2 border-t border-slate-200 dark:border-slate-700">
@@ -217,10 +235,10 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
                         />
                       </div>
                     </div>
-                    {ownerDiffers(c.ownerName, customer.fullName) && (
+                    {ownerDiffers(c.ownerName, customer.fullName.trim() || linked?.FullName || '', spouse) && (
                       <div role="note" className="mt-1.5 flex items-start gap-1.5 text-amber-800 dark:text-amber-300">
                         <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                        <span>Hồ sơ ghi chủ tài sản là {c.ownerName}, khác người vay. Tài sản vẫn gắn với {customer.fullName || 'khách hàng này'}; hãy kiểm tra lại.</span>
+                        <span>Hồ sơ ghi chủ tài sản là {c.ownerName}, khác người vay{spouse ? ' và người hôn phối' : ''}. Vui lòng kiểm tra lại.</span>
                       </div>
                     )}
                   </li>
@@ -229,13 +247,13 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
             </ul>
           </section>
 
-          {summary && (
+          {summary && !showCustomerResult && (
             <div role="status" className="mt-2 flex items-start gap-1.5 text-emerald-700 dark:text-emerald-400">
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <span>{summary}</span>
             </div>
           )}
-          {error && status !== 'error' && (
+          {error && !canSaveSeparately && status !== 'error' && (
             <div role="alert" className="mt-2 flex items-start gap-1.5 text-rose-700 dark:text-rose-300">
               <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <span>{error}</span>
@@ -243,14 +261,14 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
           )}
 
           <div className="mt-3 flex items-center justify-end gap-2">
-            {status === 'saved' ? (
+            {customerSaved && !pending.length && status !== 'saved' ? null : status === 'saved' ? (
               <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Đã ghi vào hệ thống
               </span>
             ) : (
               <>
-                {invalid && <span className="text-amber-700 dark:text-amber-300 mr-auto">{invalid}</span>}
+                {invalid && !(customerInvalid && canSaveSeparately) && <span className="text-amber-700 dark:text-amber-300 mr-auto">{invalid}</span>}
                 <button
                   type="button"
                   disabled={Boolean(invalid) || status === 'saving' || match.state === 'checking'}
@@ -258,7 +276,7 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
                   className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   {status === 'saving' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Ghi vào hệ thống
+                  {customerSaved ? 'Lưu tài sản' : 'Ghi vào hệ thống'}
                 </button>
               </>
             )}
@@ -280,10 +298,9 @@ function MatchBadge({ proposal, onLookup }: { proposal: CreditProposal; onLookup
   }
   if (match.state === 'found' && match.customer) {
     return (
-      <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium" title="Chỉ điền các ô còn trống, không ghi đè thông tin đã có">
+      <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
         <UserCheck className="w-3.5 h-3.5" />
-        Đã có trong hệ thống: {match.customer.FullName}
-        {match.by ? (match.by === 'cif' ? ' (theo CIF)' : ' (theo CCCD)') : ''}. Chỉ điền ô còn trống.
+        Đã có thông tin
       </span>
     );
   }

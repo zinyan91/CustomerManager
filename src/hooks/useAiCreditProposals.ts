@@ -22,6 +22,7 @@ export interface CreditProposal {
   match: CustomerMatchState;
   /** Song song với data.collaterals: tài sản nào đã lưu (không lưu lại khi bấm ghi lần nữa). */
   saved: boolean[];
+  savedCustomerId?: number;
   /** Kết quả lần ghi gần nhất: nói rõ đã tạo hay cập nhật gì. */
   summary: string | null;
   error: string | null;
@@ -127,11 +128,12 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
   }, []);
 
   const record = useCallback(
-    async (id: string) => {
+    async (id: string, customerOnly = false) => {
       const current = ref.current.find((p) => p.id === id);
       if (!current?.data || current.status === 'saving' || current.status === 'saved') return;
 
-      const pending = current.data.collaterals.filter((_, i) => !current.saved[i]);
+      const collaterals = customerOnly ? [] : current.data.collaterals;
+      const pending = collaterals.filter((_, i) => !current.saved[i]);
       const invalid = validateCreditIntake(current.data.customer, pending, matchedStates(current.match));
       if (invalid) {
         patch(id, { error: invalid });
@@ -141,7 +143,7 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
       patch(id, { status: 'saving', error: null, summary: null });
       try {
         const skip = new Set(current.saved.flatMap((s, i) => (s ? [i] : [])));
-        const result = await recordCreditIntake({ customer: current.data.customer, collaterals: current.data.collaterals, skip });
+        const result = await recordCreditIntake({ customer: current.data.customer, collaterals, skip, savedCustomerId: current.savedCustomerId });
 
         const saved = current.saved.slice();
         for (const o of result.collaterals) if (o.ok) saved[o.index] = true;
@@ -160,13 +162,15 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
         ].filter(Boolean);
         const summary = `${parts.join('; ')}.`;
 
-        if (failed.length > 0) {
+        if (customerOnly) {
+          patch(id, { status: 'ready', savedCustomerId: result.customerId, summary });
+        } else if (failed.length > 0) {
           const detail = failed.map((o) => `Tài sản ${o.index + 1}: ${o.error}`).join(' ');
           patch(id, { status: 'ready', saved, summary, error: `Chưa lưu được ${failed.length} tài sản. ${detail}` });
         } else {
           patch(id, { status: 'saved', saved, summary });
         }
-        patch(id, { match: { state: 'found', customer: { Id: result.customerId, FullName: result.customerName } as Customer, by: current.match.by } });
+        patch(id, { match: { state: 'found', customer: { ...current.match.customer, Id: result.customerId, FullName: result.customerName } as Customer, by: current.match.by } });
         onRecorded?.();
       } catch (err) {
         patch(id, { status: 'ready', error: err instanceof Error ? err.message : 'Không ghi được hồ sơ.' });

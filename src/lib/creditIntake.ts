@@ -1,3 +1,4 @@
+import { foldSearch } from './textFold';
 import type { Collateral, Customer } from '../types';
 import { appraisalExpiryDate } from './collateralMath';
 import { validateNationalId, validatePhone } from './customerValidation';
@@ -110,13 +111,25 @@ export function validateCreditIntake(customer: ExtractedCustomer, collaterals: E
   return null;
 }
 
-/**
- * Chủ tài sản ghi trong hồ sơ khác người vay: tài sản vẫn gắn với người vay (hệ thống chưa có chỗ lưu chủ tài sản riêng),
- * nên người dùng cần được báo để kiểm tra. So sánh không phân biệt hoa thường và khoảng trắng.
- */
-export function ownerDiffers(ownerName: string, borrowerName: string): boolean {
-  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
-  return norm(ownerName) !== '' && norm(borrowerName) !== '' && norm(ownerName) !== norm(borrowerName);
+export function intakeSpouseName(scanned: string, linked?: Customer) {
+  if (scanned.trim()) return scanned.trim();
+  const relation = foldSearch(linked?.KhlqRelationship);
+  if (/^(vo|chong|vo\s*\/\s*chong)$/.test(relation) || (!relation && linked?.MaritalStatus === 'Đã kết hôn')) {
+    return linked?.SpouseName?.trim() ?? '';
+  }
+  return '';
+}
+
+function ownerKey(name: string) {
+  return foldSearch(name).replace(/^(?:ong|ba|anh|chi)[:.]?\s+/, '');
+}
+
+export function ownerDiffers(ownerName: string, borrowerName: string, spouseName = ''): boolean {
+  const family = new Set([borrowerName, spouseName].map(ownerKey).filter(Boolean));
+  if (!family.size) return false;
+  return ownerName.split(/[-–—,;/&+\n]|\s+(?:và|va|and)\s+/iu)
+    .map(ownerKey)
+    .some(name => name !== '' && !family.has(name));
 }
 
 /** Tài sản bảo đảm theo đúng các trường form định giá TSĐB lưu. */

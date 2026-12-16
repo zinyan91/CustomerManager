@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { collateralToSave, customerToCreate, fillCustomerBlanks, ownerDiffers, validateCreditIntake } from '../creditIntake';
+import { collateralToSave, customerToCreate, fillCustomerBlanks, intakeSpouseName, ownerDiffers, validateCreditIntake } from '../creditIntake';
 import type { Customer } from '../../types';
 import type { ExtractedCollateral, ExtractedCustomer } from '../ai/creditExtract';
 
@@ -117,4 +117,20 @@ describe('ownerDiffers', () => {
     expect(ownerDiffers('', 'An')).toBe(false);
     expect(ownerDiffers('An', '')).toBe(false);
   });
+});
+
+it('chỉ cảnh báo khi có chủ sở hữu ngoài hai vợ chồng', () => {
+  const differs = (name: string) => ownerDiffers(name, 'Nguyễn Văn An', 'Lê Thị Bình');
+  expect(differs('LE THI BINH')).toBe(false);
+  expect(differs('NGUYỄN VĂN AN - LÊ THỊ BÌNH')).toBe(false);
+  expect(differs('Bà Lê Thị Bình và ông Nguyễn Văn An')).toBe(false);
+  expect(differs('Lê Thị Bình / Nguyễn Văn An')).toBe(false);
+  expect(differs('Nguyễn Văn Anh')).toBe(true);
+  expect(differs('Nguyễn Văn An & Trần Văn C')).toBe(true);
+});
+
+it('dùng hôn phối đã lưu khi tờ trình không ghi, loại người bảo lãnh', () => {
+  const row = { Id: 1, CifKh: '1', FullName: 'An', MaritalStatus: 'Đã kết hôn', SpouseName: 'Bình' };
+  expect(intakeSpouseName('', row)).toBe('Bình');
+  expect(intakeSpouseName('', { ...row, KhlqRelationship: 'Người bảo lãnh' })).toBe('');
 });

@@ -138,3 +138,14 @@ describe('recordCreditIntake - tài sản', () => {
     expect(h.saveCollateral).toHaveBeenCalledTimes(1);
   });
 });
+
+it('không ghi lại KH và không đổi KH khi lưu riêng tài sản', async () => {
+  h.customers = [cust()];
+  const args = { customer: ext(), collaterals: [col()], savedCustomerId: 7 };
+  const result = await recordCreditIntake(args);
+  expect(result.collaterals[0].ok).toBe(true);
+  expect(h.saveCustomer).not.toHaveBeenCalled();
+  h.customers = [];
+  await expect(recordCreditIntake(args)).rejects.toThrow(/khách hàng đã lưu/);
+  expect(h.saveCustomer).not.toHaveBeenCalled();
+});

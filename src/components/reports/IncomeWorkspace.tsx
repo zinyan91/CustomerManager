@@ -1,49 +1,78 @@
-import { Eye, EyeOff } from 'lucide-react';
+import * as Popover from '@radix-ui/react-popover';
+import { Columns3 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useIncomeReports } from '../../hooks/useIncomeReports';
 import { headings } from '../../lib/businessResult/incomeExpense';
 import { importDateLabel } from '../../lib/businessResult/importFiles';
+import { Button } from '../ui/Button';
 import { LoadingState } from '../ui/FeedbackStates';
+import { ReportTableViewport } from './ReportTableViewport';
 
-const number = new Intl.NumberFormat('vi-VN', {maximumFractionDigits: 6});
+const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 6 });
+const indent = ['ps-0', 'ps-3', 'ps-6', 'ps-9', 'ps-12'];
 
 export function IncomeWorkspace() {
-  const {user} = useAuth();
+  const { user } = useAuth();
   return <IncomeTable key={user?.id} userId={user?.id ?? ''} />;
 }
 
-function IncomeTable({userId}: {userId:string}) {
+function IncomeVisibility({ rows, toggle, showAll }: Pick<ReturnType<typeof useIncomeReports>, 'rows' | 'toggle' | 'showAll'>) {
+  return <Popover.Root>
+    <Popover.Trigger asChild>
+      <Button size="sm" variant="secondary" leftIcon={<Columns3 className="size-3.5" />}>Hiển thị bảng</Button>
+    </Popover.Trigger>
+    <Popover.Portal>
+      <Popover.Content aria-label="Hiển thị bảng" align="end" sideOffset={6}
+        className="z-50 w-96 max-w-[calc(100vw-1rem)] rounded-lg border border-line bg-panel text-ink shadow-lg">
+        <div className="flex items-center justify-between border-b border-line px-3 py-2">
+          <span className="text-sm font-semibold">Dòng hiển thị</span>
+          <Button size="sm" variant="ghost" disabled={rows.every(row => row.visible)} onClick={showAll}>Hiện tất cả dòng</Button>
+        </div>
+        <div className="max-h-[55dvh] overflow-y-auto p-1.5">
+          {rows.map(row => <label key={row.id} className={`flex items-center gap-2 rounded py-1.5 text-xs hover:bg-panel-muted ${indent[row.depth]} ${row.inherited ? 'text-ink-muted' : 'cursor-pointer'} ${row.detail ? 'italic' : 'font-semibold'}`}>
+            <input type="checkbox" className="size-4 shrink-0 accent-accent" disabled={row.inherited}
+              checked={row.visible} onChange={() => toggle(row.id)} />
+            {row.label}
+          </label>)}
+        </div>
+      </Popover.Content>
+    </Popover.Portal>
+  </Popover.Root>;
+}
+
+function IncomeTable({ userId }: { userId: string }) {
   const c = useIncomeReports(userId);
   if (c.error) return <p className="p-4 text-neg" role="alert">{c.error}</p>;
   if (!c.reports) return <LoadingState />;
   if (!c.report) return <p className="p-4 text-ink-muted">Chưa có báo cáo thu nhập và chi phí.</p>;
   return <section className="min-w-0 text-ink">
-    <div className="flex flex-wrap items-center gap-3 py-3">
-      <select aria-label="Kỳ và đơn vị" className="max-w-full rounded-md border border-line bg-surface p-2"
-        value={c.key(c.report)} onChange={e => c.select(e.target.value)}>
-        {c.reports.map(r => <option key={c.key(r)} value={c.key(r)}>{importDateLabel(r.day)} · {r.unit} ({r.code})</option>)}
-      </select>
-      {c.count > 0 && <label className="flex items-center gap-2">
-        <input type="checkbox" checked={c.showAll} onChange={e => c.setShowAll(e.target.checked)} />
-        Hiện {c.count} dòng đã ẩn
-      </label>}
-      <span className="ml-auto text-ink-muted">Đơn vị tính (đồng)</span>
+    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        {c.reports.length === 1
+          ? <h2 className="font-semibold">{c.report.unit} · {importDateLabel(c.report.day)}</h2>
+          : <select aria-label="Kỳ và đơn vị" className="max-w-full rounded-md border border-line bg-surface p-2"
+              value={c.key(c.report)} onChange={e => c.select(e.target.value)}>
+              {c.reports.map(r => <option key={c.key(r)} value={c.key(r)}>{importDateLabel(r.day)} · {r.unit} ({r.code})</option>)}
+            </select>}
+        <span className="text-ink-muted">ĐVT: đồng</span>
+      </div>
+      <IncomeVisibility rows={c.rows} toggle={c.toggle} showAll={c.showAll} />
     </div>
-    <div className="max-h-[70dvh] overflow-auto rounded-lg border border-line">
-      <table className="w-full border-separate border-spacing-0 tabular-nums">
-        <thead className="sticky top-0 z-10 bg-panel"><tr>
-          {headings.map((h,i) => <th key={h} className={'border-b border-line bg-panel px-3 py-3 ' + (i ? 'min-w-32 text-right' : 'sticky left-0 min-w-52 text-left md:min-w-80')}>{h}</th>)}
+    <ReportTableViewport label="Bảng thu nhập và chi phí" scrollKey={c.key(c.report)}>
+      <table className="table-fintech w-full text-xs">
+        <thead><tr>
+          {headings.map((h,i) => <th key={h} scope="col" className={i ? 'text-right' : 'sticky left-0 z-10 min-w-48 text-left md:min-w-80'}>{h}</th>)}
         </tr></thead>
-        <tbody>{c.rows.map(row => <tr key={row.id} className={row.hidden ? 'text-ink-muted' : /^[A-E]\d*\./.test(row.label) ? 'bg-panel font-bold' : 'bg-surface'}>
-          <th scope="row" className="sticky left-0 border-b border-line bg-inherit text-left font-[inherit]">
-            <button type="button" className="flex w-full items-center gap-2 p-2 text-left hover:text-accent"
-              aria-label={(row.hidden ? 'Hiện ' : 'Ẩn ') + row.label} onClick={() => c.toggle(row.id)}>
-              {row.hidden ? <Eye className="size-4 shrink-0" /> : <EyeOff className="size-4 shrink-0" />}{row.label}
-            </button>
-          </th>
-          {row.values.map((v,i) => <td key={i} className="whitespace-nowrap border-b border-line px-3 text-right last:font-semibold">{v === null ? '—' : number.format(v)}</td>)}
-        </tr>)}</tbody>
+        <tbody>{c.rows.filter(row => row.visible).map(row => {
+          const tone = row.depth === 0 ? 'bg-panel-muted font-bold' : row.detail ? 'bg-panel italic' : 'bg-surface font-semibold';
+          return <tr key={row.id} className={tone}>
+            <td className={`sticky left-0 z-[1] ${tone}`}>
+              <div className={indent[row.depth]}>{row.label}</div>
+            </td>
+            {row.values.map((v,i) => <td key={i} className="whitespace-nowrap text-right font-mono last:font-semibold">{v === null ? '—' : number.format(v)}</td>)}
+          </tr>;
+        })}</tbody>
       </table>
-    </div>
+    </ReportTableViewport>
   </section>;
 }

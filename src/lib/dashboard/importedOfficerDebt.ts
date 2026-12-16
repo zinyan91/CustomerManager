@@ -3,6 +3,8 @@ import type { OfficerNames } from '../disbursementReport/officers';
 import { displayLoanTrackingCode, normalizeCif, uniqueOfficerByCif } from '../loanTracking/management';
 import type { DisbursementReport } from '../../types/disbursementReport';
 import { summarizeOfficerDebt } from './departmentMetrics';
+import { DEBT_GROUPS } from '../debtReport/groupShares';
+import type { DebtGroupStat } from './portfolioStructure';
 
 const officerCif = (code: string) => displayLoanTrackingCode(code.trim(), 'cif');
 
@@ -30,5 +32,13 @@ export function importedOfficerDebt(
   for (const [cif, code] of fallback) {
     if (!officers.has(cif)) officers.set(cif, officerCif(code));
   }
-  return summarizeOfficerDebt(customers, officers, names);
+  const groups = new Map<number, DebtGroupStat>(DEBT_GROUPS.map(group => [group, { group, count: 0, amount: 0 }]));
+  for (const { group, debt } of customers.values()) {
+    if (debt === 0) continue;
+    const stat = groups.get(group) ?? { group, count: 0, amount: 0 };
+    stat.count++;
+    stat.amount += debt;
+    groups.set(group, stat);
+  }
+  return { ...summarizeOfficerDebt(customers, officers, names), stats: [...groups.values()] };
 }

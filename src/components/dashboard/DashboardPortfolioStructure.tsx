@@ -126,17 +126,17 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
           {debtGroupStats.length === 0 && EMPTY}
           {debtGroupStats.map(item => {
             const percent = groupTotal > 0 ? (item.amount / groupTotal) * 100 : 0;
-            const barClass = DEBT_GROUP_COLOR[item.group] ?? 'bg-g5';
-            const textClass = DEBT_GROUP_TEXT[item.group] ?? 'text-g5';
+            const barClass = DEBT_GROUP_COLOR[item.group] ?? 'bg-ink-muted';
+            const textClass = DEBT_GROUP_TEXT[item.group] ?? 'text-ink-muted';
 
             return (
               <div key={item.group} className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-3 text-xs font-medium">
                   <span className="min-w-0 truncate flex items-center gap-1.5">
-                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${groupBadgeClass(item.group)}`}>
+                    {item.group !== 0 && <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${groupBadgeClass(item.group)}`}>
                       N{item.group}
-                    </span>
-                    <span className="text-ink font-semibold">Nhóm {item.group}</span>
+                    </span>}
+                    <span className="text-ink font-semibold">{item.group === 0 ? 'Chưa phân nhóm' : `Nhóm ${item.group}`}</span>
                     <span className="text-ink-faint text-[11px]">({item.count} {groupCountUnit})</span>
                   </span>
                   <span className={`font-mono font-bold shrink-0 whitespace-nowrap ${textClass}`}>

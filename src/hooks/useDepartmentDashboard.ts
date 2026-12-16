@@ -43,18 +43,20 @@ export function useDepartmentDashboard(leaderReports: LeaderReports | null) {
     return () => { active = false; };
   }, [revision]);
 
-  const debt = useMemo(() => current ? { period: current.period, shares: debtGroupShares(current.rows) } : null, [current]);
-  const officerDebt = useMemo(() => {
-    if (snapshot && leaderReports) {
-      const fallback = officerFallback(snapshot.day, leaderReports.disbursementPeriods ?? [], managers);
-      return importedOfficerDebt(snapshot.rows, fallback, leaderReports.officers);
+  const { debt, officerDebt } = useMemo(() => {
+    if (snapshot) {
+      const fallback = officerFallback(snapshot.day, leaderReports?.disbursementPeriods ?? [], managers);
+      const { stats, ...officerDebt } = importedOfficerDebt(snapshot.rows, fallback, leaderReports?.officers ?? {});
+      return { debt: { period: snapshot.day, stats }, officerDebt };
     }
-    if (!current || !leaderReports || leaderReports.disbursement.error) return null;
+    if (!current) return { debt: null, officerDebt: null };
+    const debt = { period: current.period, shares: debtGroupShares(current.rows) };
+    if (!leaderReports || leaderReports.disbursement.error) return { debt, officerDebt: null };
     const ownership = leaderReports.disbursementPeriods?.find(report => report.period === current.period);
-    return departmentOfficerDebt(current.rows, ownership?.rows ?? [], leaderReports.officers);
+    return { debt, officerDebt: departmentOfficerDebt(current.rows, ownership?.rows ?? [], leaderReports.officers) };
   }, [current, leaderReports, snapshot, managers]);
   return {
-    loading, error, debt, officerDebt, officerPeriod: snapshot?.day ?? current?.period,
+    loading, error, debt, officerDebt, officerPeriod: debt?.period,
     reload: () => setRevision(value => value + 1),
   };
 }

@@ -13,6 +13,13 @@ it('lưu đúng kỳ, nhóm cao nhất theo CIF, ưu tiên CSV và chỉ dùng m
   expect(JSON.stringify(result.sheet)).not.toContain('0008');
   const data = importedOfficerDebt(result.debtReports[0].rows, new Map([['1','X'],['2','B']]), { '8': 'An' });
   expect(data.totals.total).toBe(100);
+  expect(data.stats).toEqual([
+    { group: 1, count: 1, amount: 20 },
+    { group: 2, count: 0, amount: 0 },
+    { group: 3, count: 1, amount: 70 },
+    { group: 4, count: 1, amount: 10 },
+    { group: 5, count: 0, amount: 0 },
+  ]);
   expect(data.rows).toMatchObject([{ name: 'An', group3: 70 }, { code: 'B', group4: 10 }, { code: '', total: 20 }]);
 });
 

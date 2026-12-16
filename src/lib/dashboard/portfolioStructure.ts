@@ -69,17 +69,13 @@ export function depositBalanceFromKqkd(sheet: KqkdSheet | null): number | null {
   return value === null ? null : Math.round(value * 1_000_000);
 }
 
-/**
- * Khung cơ cấu dư nợ của trưởng team: phương thức vay lấy từ báo cáo thu nợ giải ngân, nhóm nợ từ báo cáo nợ,
- * cùng kỳ mới nhất như khối Báo cáo đơn vị. Báo cáo nào chưa có thì khung đó trống.
- */
 export function portfolioFromReports(
-  debt: { period: string; shares: DebtGroupShares } | null | undefined,
+  debt: { period: string; shares: DebtGroupShares } | { period: string; stats: DebtGroupStat[] } | null | undefined,
   disbursement: { period: string; rows: readonly DisbursementRow[] } | null | undefined,
 ): PortfolioStructure {
   return {
     loanMethodStats: disbursement ? loanMethodStatsFromReport(disbursement.rows) : [],
-    debtGroupStats: debt ? debtGroupStatsFromShares(debt.shares) : [],
+    debtGroupStats: !debt ? [] : 'stats' in debt ? debt.stats : debtGroupStatsFromShares(debt.shares),
     methodNote: disbursement ? `Thu nợ giải ngân ${disbursementPeriodLabel(disbursement.period)}` : 'Thu nợ giải ngân',
     groupNote: debt ? `Báo cáo nợ ${periodLabel(debt.period)}` : 'Báo cáo nợ',
     groupCountUnit: 'KH',

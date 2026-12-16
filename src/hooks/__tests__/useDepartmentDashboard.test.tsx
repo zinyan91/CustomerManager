@@ -11,7 +11,7 @@ vi.mock('../../lib/api/departmentReportsApi', () => ({
   fetchDepartmentDebtReports: async () => [{ period: '2026-11-30', rows: [] }],
 }));
 
-it('khi lưu KQKD, hai phần đổi kỳ cùng nhau và vẫn giữ cơ cấu nợ theo báo cáo riêng', async () => {
+it('khi lưu KQKD, KPI, nhân sự và phân bổ theo nhóm cùng đổi kỳ', async () => {
   const imported = vi.mocked(fetchLatestDepartmentImport);
   const rows = [{ customerCode: '1', officerCode: '', group: 0, totalDebt: 540 }];
   imported.mockResolvedValueOnce({ day: '2026-11-01', rows }).mockResolvedValue({ day: '2026-12-15', rows });
@@ -24,6 +24,8 @@ it('khi lưu KQKD, hai phần đổi kỳ cùng nhau và vẫn giữ cơ cấu n
   expect(result.current.officerDebt).toMatchObject({
     rows: [{ name: 'An', unclassified: 540, group1: 0 }], totals: { total: 540 },
   });
-  expect(result.current.debt?.period).toBe('2026-11-30');
+  expect(result.current.debt).toMatchObject({
+    period: '2026-12-15', stats: expect.arrayContaining([{ group: 0, count: 1, amount: 540 }]),
+  });
   unmount();
 });

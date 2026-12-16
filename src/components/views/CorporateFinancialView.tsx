@@ -1,3 +1,4 @@
+import { XmlViewer } from '../XmlViewer';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Building2,
@@ -265,6 +266,7 @@ export const CorporateFinancialView: React.FC = () => {
               <Save className="w-3.5 h-3.5 text-emerald-600" />
               <span>Lưu nháp</span>
             </button>
+            <XmlViewer />
             <input
               type="file"
               ref={fileInputRef}

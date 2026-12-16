@@ -1,0 +1,338 @@
+    <div class="header_div">
+      <table>
+    <tr>
+      <td style="width:80%;text-align:center">
+        <b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM<br/>Độc lập-Tự do-Hạnh phúc</b>
+        <br/>-------------------------
+            </td>
+      <td style="width:17% ; vertical-align: top;" rowSpan="5" align="top">
+        <div class="bieu_mau_div">
+          <div>Mẫu số: <b>
+              01/GTGT
+            </b>
+            <br/>
+            <span class="mtatentkhai" style="font-size:9pt">(Ban hành kèm theo Thông tư số 80/2021/TT-BTC ngày 29 tháng 9 năm 2021 của Bộ trưởng Bộ Tài chính) </span>
+          </div>
+        </div>
+      </td>
+    </tr>
+    <tr>
+      <td class="tentkhai">
+        {{tenTKhai}}
+      </td>
+    </tr>
+    <tr>
+      <td class="mtatentkhai">
+          (Áp dụng đối với người nộp thuế tính thuế theo phương pháp khấu trừ có hoạt động sản xuất kinh doanh)
+      </td>
+      <td/>
+    </tr>
+        <tr>
+          <td class="align-c">
+            <b>[01a]</b> Tên hoạt động sản xuất kinh doanh: {{ten_NganhNghe}}
+          </td>
+        </tr>
+        <tr>
+          <td class="align-c">
+            <b>[01b]</b> Kỳ tính thuế: {{period}}
+          </td>
+        </tr>
+        <tr>
+          <td class="align-c">
+              <b>[02]</b> Lần đầu: [X] <b>[03] </b>Bổ sung lần thứ: [&#32;]
+          </td>
+        </tr>
+      </table>
+      <table class="ttinnnt_table"  width="100%">
+        <tr>
+          <td colspan="3">
+            <b>[04] Tên người nộp thuế: </b>{{tenNNT}}
+          </td>
+        </tr>
+        <tr>
+          <td colspan="3">
+            <b>[05] </b>Mã số thuế:
+              {{mst}}
+          </td>
+        </tr>
+          <tr>
+            <td colspan="3">
+              <b>[06] Tên đại lý thuế (nếu có): </b>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="3">
+              <b>[07]  </b>Mã số thuế:
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2">
+              <b>[08] </b> Hợp đồng đại lý thuế: Số
+                        </td>
+            <td> Ngày:
+                        </td>
+          </tr>
+        <tr>
+          <td colspan="3">
+            <b>[09]</b> Tên đơn vị phụ thuộc/địa điểm kinh doanh của hoạt động sản xuất kinh doanh khác tỉnh nơi đóng trụ sở chính:
+                            {{ct09}}
+          </td>
+        </tr>
+        <tr>
+          <td colspan="3">
+            <b>[10]</b> Mã số thuế đơn vị phụ thuộc/Mã số địa điểm kinh doanh:
+                            {{ct10}}
+          </td>
+        </tr>
+        <tr>
+          <td colspan="3">
+            <b>[11]</b> Địa chỉ nơi có hoạt động sản xuất kinh doanh khác tỉnh nơi đóng trụ sở chính:
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <b>&#160;&#160;&#160;&#160;&#160;[11a]</b> Phường/xã:
+                            {{ct11a_phuongXa_ten}}
+          </td>
+          <td>
+            <b>[11b]</b> Quận/Huyện:
+                            {{ct11b_quanHuyen_ten}}
+          </td>
+          <td>
+            <b>[11c] </b>Tỉnh/Thành phố:
+                            {{ct11c_tinhTP_ten}}
+          </td>
+        </tr>
+      </table>
+    </div>
+    <div class="ndungtkhai_div">
+     <div class="content">
+      <div class="donvitien"><i>Đơn vị tiền: đồng Việt Nam</i></div>
+     <table class="tkhai_table">
+             <tr>
+        <td class="align-c"><b>STT</b></td>
+        <td class="align-c" colspan="2"><b>Chỉ tiêu</b></td>
+        <td class="align-c" colspan="2"><b>Giá trị hàng hóa, dịch vụ<br/>(chưa có thuế giá trị gia tăng)</b></td>
+        <td class="align-c" colspan="2"><b>Thuế giá trị gia tăng</b></td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>A</b></td>
+        <td class="align-l" colspan="2"><b>Không phát sinh hoạt động mua, bán trong kỳ </b>(đánh dấu "X")</td>
+        <td class="align-c"><b>[21]</b></td>
+        <td class="align-c" colspan="3">
+                 {{ct21}}
+        </td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>B</b></td>
+        <td class="align-l" colspan="4"><b>Thuế giá trị gia tăng còn được khấu trừ kỳ trước chuyển sang</b></td>
+        <td class="align-c"><b>[22]</b></td>
+        <td class="align-r">{{ct22}}</td>
+       </tr>
+        <tr>
+        <td class="align-c"><b>C</b></td>
+        <td class="align-l" colspan="6"><b>Kê khai thuế giá trị gia tăng phải nộp ngân sách nhà nước</b></td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>I</b></td>
+        <td class="align-l" colspan="6"><b>Hàng hoá, dịch vụ mua vào trong kỳ</b></td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>1</b></td>
+        <td class="align-l" colspan="2">Giá trị và thuế giá trị gia tăng của hàng hóa, dịch vụ mua vào</td>
+        <td class="align-c"><b>[23]</b></td>
+        <td class="align-r">{{ct23}}</td>
+           <td class="align-c"><b>[24]</b></td>
+        <td class="align-r">{{ct24}}</td>
+       </tr>
+       <tr>
+        <td class="align-c"><b></b></td>
+        <td class="align-l" colspan="2">Trong đó: hàng hóa, dịch vụ nhập khẩu</td>
+        <td class="align-c"><b>[23a]</b></td>
+        <td class="align-r">{{ct23a}}</td>
+           <td class="align-c"><b>[24a]</b></td>
+        <td class="align-r">{{ct24a}}</td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>2</b></td>
+        <td class="align-l" colspan="4">Thuế giá trị gia tăng của hàng hóa, dịch vụ mua vào được khấu trừ kỳ này</td>
+         <td class="align-c"><b>[25]</b></td>
+        <td class="align-r">{{ct25}}</td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>II</b></td>
+        <td class="align-l" colspan="6"><b>Hàng hoá, dịch vụ bán ra trong kỳ</b></td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>1</b></td>
+        <td class="align-l" colspan="2">Hàng hóa, dịch vụ bán ra không chịu thuế giá trị gia tăng</td>
+        <td class="align-c"><b>[26]</b></td>
+        <td class="align-r">{{ct26}}</td>
+        <td colspan="2"></td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>2</b></td>
+        <td class="align-l" colspan="2">Hàng hóa, dịch vụ bán ra chịu thuế giá trị gia tăng<br/>([27]=[29]+[30]+[32]+[32a]; [28]=[31]+[33])</td>
+        <td class="align-c"><b>[27]</b></td>
+        <td class="align-r">{{ct27}}</td>
+           <td class="align-c"><b>[28]</b></td>
+        <td class="align-r">{{ct28}}</td>
+       </tr>
+       <tr>
+        <td class="align-c">a</td>
+        <td class="align-l" colspan="2">Hàng hoá, dịch vụ bán ra chịu thuế suất 0%</td>
+        <td class="align-c"><b>[29]</b></td>
+        <td class="align-r">{{ct29}}</td>
+        <td colspan="2"></td>
+       </tr>
+       <tr>
+        <td class="align-c">b</td>
+        <td class="align-l" colspan="2">Hàng hoá, dịch vụ bán ra chịu thuế suất 5%</td>
+        <td class="align-c"><b>[30]</b></td>
+        <td class="align-r">{{ct30}}</td>
+           <td class="align-c"><b>[31]</b></td>
+        <td class="align-r">{{ct31}}</td>
+       </tr>
+       <tr>
+        <td class="align-c">c</td>
+        <td class="align-l" colspan="2">Hàng hoá, dịch vụ bán ra chịu thuế suất 10%</td>
+        <td class="align-c"><b>[32]</b></td>
+        <td class="align-r">{{ct32}}</td>
+           <td class="align-c"><b>[33]</b></td>
+        <td class="align-r">{{ct33}}</td>
+       </tr>
+        <tr>
+        <td class="align-c">d</td>
+        <td class="align-l" colspan="2">Hàng hoá, dịch vụ bán ra không tính thuế</td>
+        <td class="align-c"><b>[32a]</b></td>
+        <td class="align-r">{{ct32a}}</td>
+        <td colspan="2"></td>
+          </tr>
+       <tr>
+        <td class="align-c"><b>3</b></td>
+        <td class="align-l" colspan="2">Tổng doanh thu và thuế giá trị gia tăng của hàng hóa, dịch vụ bán ra<br/>([34]=[26]+[27]; [35]=[28])</td>
+        <td class="align-c"><b>[34]</b></td>
+        <td class="align-r">{{ct34}}</td>
+           <td class="align-c"><b>[35]</b></td>
+        <td class="align-r">{{ct35}}</td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>III</b></td>
+        <td class="align-l" colspan="4"><b>Thuế giá trị gia tăng phát sinh trong kỳ ([36]=[35]-[25])</b></td>
+        <td class="align-c"><b>[36]</b></td>
+        <td class="align-r">{{ct36}}</td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>IV</b></td>
+        <td class="align-l" colspan="6"><b>Điều chỉnh tăng, giảm thuế giá trị gia tăng còn được khấu trừ của các kỳ trước</b></td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>1</b></td>
+        <td class="align-l" colspan="4">Điều chỉnh giảm </td>
+        <td class="align-c"><b>[37]</b></td>
+        <td class="align-r">{{ct37}}</td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>2</b></td>
+        <td class="align-l" colspan="4">Điều chỉnh tăng </td>
+        <td class="align-c"><b>[38]</b></td>
+        <td class="align-r">{{ct38}}</td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>V</b></td>
+        <td class="align-l" colspan="4"><b>Thuế giá trị gia tăng nhận bàn giao được khấu trừ trong kỳ</b></td>
+        <td class="align-c"><b>[39a]</b></td>
+        <td class="align-r">{{ct39a}}</td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>VI</b></td>
+        <td class="align-l" colspan="6"><b>Xác định nghĩa vụ thuế giá trị gia tăng phải nộp trong kỳ:</b></td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>1</b></td>
+        <td class="align-l" colspan="4"><b>Thuế giá trị gia tăng phải nộp của hoạt động sản xuất kinh doanh trong kỳ <br/>{[40a]=([36]-[22]+[37]-[38]-[39a]) ≥ 0}</b></td>
+        <td class="align-c"><b>[40a]</b></td>
+        <td class="align-r">{{ct40a}}</td>
+       </tr>
+       <tr>
+        <td class="align-c"><b>2</b></td>
+        <td class="align-l" colspan="4"><b>Thuế giá trị gia tăng mua vào của dự án đầu tư được bù trừ với thuế GTGT còn phải nộp của hoạt động sản xuất kinh doanh cùng kỳ tính thuế ([40b]≤[40a])</b></td>
+        <td class="align-c"><b>[40b]</b></td>
+        <td class="align-r">{{ct40b}}</td>
+       </tr>
+        <tr>
+        <td class="align-c"><b>3</b></td>
+        <td class="align-l" colspan="4"><b>Thuế giá trị gia tăng còn phải nộp trong kỳ ([40]=[40a]-[40b])</b></td>
+        <td class="align-c"><b>[40]</b></td>
+        <td class="align-r">{{ct40}}</td>
+       </tr>
+             <tr>
+        <td class="align-c"><b>4</b></td>
+        <td class="align-l" colspan="4"><b>Thuế giá trị gia tăng chưa khấu trừ hết kỳ này <br/>{[41]=([36]-[22]+[37]-[38]-[39a]) ≤ 0}</b></td>
+        <td class="align-c"><b>[41]</b></td>
+        <td class="align-r">{{ct41}}</td>
+       </tr>
+             <tr>
+        <td class="align-c"><b>4.1</b></td>
+        <td class="align-l" colspan="4"><b>Thuế giá trị gia tăng đề nghị hoàn ([42] ≤ [41])</b></td>
+        <td class="align-c"><b>[42]</b></td>
+        <td class="align-r">{{ct42}}</td>
+       </tr>
+             <tr>
+        <td class="align-c"><b>4.2</b></td>
+        <td class="align-l" colspan="4"><b>Thuế giá trị gia tăng còn được khấu trừ chuyển kỳ sau ([43]=[41]-[42])</b></td>
+        <td class="align-c"><b>[43]</b></td>
+        <td class="align-r">{{ct43}}</td>
+       </tr>
+     </table>
+     </div>
+       </div>
+<table style="page-break-inside: avoid;" >
+  <tr>
+    <td>
+  <br/><span>&#160;&#160;Tôi cam đoan số liệu khai trên là đúng và chịu trách nhiệm trước pháp luật về số liệu đã khai./... </span>
+  <div class="footer_div">
+    <table >
+    <tr>
+        <td width="25%">
+          <br/>
+          <b></b>
+        </td>
+        <td width="15%">
+        </td>
+        <td width="55%" class="align-c">
+        <br/>
+        <i>Ngày {{dd}} tháng {{mm}} năm {{yyyy}}</i>
+        </td>
+      </tr>
+      <tr>
+        <td width="25%">
+          <b>NHÂN VIÊN ĐẠI LÝ THUẾ</b><br/>
+          Họ và tên: {{tenNVienDLyThue}} <br/> <br/>
+          Chứng chỉ hành nghề số: {{cchiHNghe}}
+        </td>
+        <td  width="15%">
+           <br/> <br/>
+        </td>
+          <td width="55%" class="align-c">
+          <b>NGƯỜI NỘP THUẾ hoặc  <br/> ĐẠI DIỆN HỢP PHÁP CỦA NGƯỜI NỘP THUẾ  </b>
+          <br/>
+          <i> (Chữ ký, ghi rõ họ tên; chức vụ và đóng dấu (nếu có)/Ký điện tử)</i>
+          </td>
+      </tr>
+      <tr>
+        <td width="25%"/>
+        <td width="15%"/>
+        <td  width="55%" class="align-c">
+        <br/>
+        <br/>
+          {{nguoiKy}}
+        </td>
+      </tr>
+    </table>
+    <br/>
+    </div>
+      <div id="sigDiv"></div>
+    </td>
+</tr>
+</table>

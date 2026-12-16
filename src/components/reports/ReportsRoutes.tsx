@@ -16,8 +16,8 @@ const screens = {
   team: <Team />,
   center: <Center sidebar />,
   kpi: <Kpi reports />,
-  business: <Staff reports key="business" group="business" />,
-  transactions: <Staff reports key="transactions" group="transactions" />,
+  business: <Staff key="business" group="business" />,
+  transactions: <Staff key="transactions" group="transactions" />,
 };
 
 function LoanSchedule() {

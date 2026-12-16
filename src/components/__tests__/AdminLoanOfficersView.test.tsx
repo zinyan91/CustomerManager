@@ -12,8 +12,8 @@ const api = vi.hoisted(() => ({
   listUsers: vi.fn(),
 }));
 vi.mock('../../lib/api/loanOfficerApi', () => api);
-vi.mock('../../hooks/useAdminUsers', () => ({
-  useAdminUsers: () => ({ users: api.listUsers(), loading: false }),
+vi.mock('../../hooks/useStaffAccounts', () => ({
+  useStaffAccounts: () => ({ users: api.listUsers(), loading: false }),
 }));
 import { AdminLoanOfficersView } from '../views/AdminLoanOfficersView';
 

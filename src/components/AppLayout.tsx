@@ -26,11 +26,9 @@ function AppLayoutContent() {
   const location = useLocation();
   const section = workspaceSectionOfPath(location.pathname, canViewDepartment);
   const screenId = workspaceItemOfPath(location.pathname)?.screenId;
-  const departmentOverview = canViewDepartment && location.pathname.replace(/\/+$/, '') === '/dashboard';
   const hasContextualAi = ['dispatches', 'storage', 'corporate-financial'].includes(screenId ?? '');
   const continuousWorkspace = ['retail','dispatch','storage','documents','reference','finance','admin'].includes(section ?? '')
     || ['customers', 'credit-contracts', 'disbursement', 'loans', 'collaterals'].includes(screenId ?? '')
-    || departmentOverview
     || ['/hub/reports','/tools/reports'].includes(location.pathname.replace(/\/+$/,''));
   const flushReport = ['/team-kpi','/kpi-forecast','/kpi-dot','/loan-progress','/dispatches','/storage'].includes(location.pathname.replace(/\/+$/,''));
   const { isSecondaryCollapsed } = useSidebarCollapse();
@@ -111,7 +109,7 @@ function AppLayoutContent() {
               // key = phạm vi tài khoản: đổi tài khoản thì remount để mọi màn nạp lại đúng dữ liệu
               <Fragment key={scopeKey}>
                 <ModuleGate>
-                  {section !== 'admin' && !departmentOverview && screenId !== 'savings-pledge' &&
+                  {section !== 'admin' && screenId !== 'savings-pledge' &&
                     screenId !== 'loans' && screenId !== 'credit-contracts' && <CustomerContextBar />}
                   <Outlet />
                 </ModuleGate>

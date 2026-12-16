@@ -28,7 +28,9 @@ describe('Thanh bên và quyền truy cập báo cáo', () => {
       ['/admin/transactions', 'Nhân sự quầy', 'transactions'],
     ])('mở đúng chức năng và đánh dấu mục hiện tại ở %s', async (path, label, content) => {
       open(path, role);
-      expect(screen.getAllByRole('link')).toHaveLength(5);
+      expect(screen.queryByText('Quản trị')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Nhân sự' }).getAttribute('aria-expanded')).toBe(path === '/admin/kpi' ? 'false' : 'true');
+      expect(screen.getAllByRole('link')).toHaveLength(path === '/admin/kpi' ? 3 : 5);
       expect(screen.getByRole('link', { name: label }).getAttribute('aria-current')).toBe('page');
       expect(await screen.findByText(content)).toBeTruthy();
     });

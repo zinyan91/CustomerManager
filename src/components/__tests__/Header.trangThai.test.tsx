@@ -148,16 +148,15 @@ describe('Header mới — gọn tài khoản, Quản trị, bỏ Trực tuyến
     const adminMenu = screen.getByRole('menu', { name: 'Quản trị hệ thống' });
     expect(within(adminMenu).getAllByRole('menuitem').map(m => m.textContent?.trim())).toEqual([
       'Tổng quan',
-      'Người dùng và Cán bộ quản lý',
+      'Người dùng',
       'Cài đặt chức năng',
       'Team',
-      'Dữ liệu KPI',
       'Chuyển giao khách hàng',
       'Cấu hình kho lưu trữ',
       'Trợ lý AI',
     ]);
 
-    fireEvent.click(within(adminMenu).getByRole('menuitem', { name: 'Người dùng và Cán bộ quản lý' }));
+    fireEvent.click(within(adminMenu).getByRole('menuitem', { name: 'Người dùng' }));
     expect(screen.getByTestId('path').textContent).toBe('/admin/users');
 
     cleanup();

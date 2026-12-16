@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { useStaffAccounts } from '../../hooks/useStaffAccounts';
-import { useAdminUsers } from '../../hooks/useAdminUsers';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useLoanOfficerAdmin } from '../../hooks/useLoanOfficerAdmin';
 import { AdminPageHeader } from '../admin/AdminPageHeader';
@@ -10,18 +9,14 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/Dialog';
 import { Input, Select } from '../ui/Field';
 import { STAFF_POSITIONS, staffGroup, type StaffGroup, type StaffPosition } from '../../lib/disbursementReport/officers';
-import { accountJobTitle, displayName } from '../../lib/userAdmin';
+import { staffDirectory, staffLabels, staffWorkbook } from '../../lib/staffDirectory';
+import { downloadBytes } from '../../lib/xlsExport';
+import { MIME_XLSX } from '../../lib/xlsxWriter';
+import { displayName } from '../../lib/userAdmin';
 
 const POSITIONS = Object.entries(STAFF_POSITIONS) as [StaffPosition, string][];
-const STAFF_GROUP_LABEL: Record<StaffGroup, string> = {
-  business: 'Nhân viên kinh doanh',
-  transactions: 'Bộ phận giao dịch',
-};
-
-export function AdminLoanOfficersView({ group = 'business', reports = false }: { group?: StaffGroup; reports?: boolean }) {
-  const crm = useAdminUsers(!reports);
-  const directory = useStaffAccounts(reports);
-  const accounts = reports ? directory : crm;
+export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGroup }) {
+  const accounts = useStaffAccounts(true);
   const admin = useLoanOfficerAdmin();
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -29,11 +24,8 @@ export function AdminLoanOfficersView({ group = 'business', reports = false }: {
   const [position, setPosition] = useState<StaffPosition | ''>('');
   const [editing, setEditing] = useState<{ code: string; name: string; employeeCode: string; position: StaffPosition | ''; userId: string } | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
-  const accountsById = new Map(accounts.users.map(account => [account.id, account]));
-  const officers = admin.officers.filter(officer => {
-    const account = officer.userId ? accountsById.get(officer.userId) : undefined;
-    return (account && accountJobTitle(account) ? 'business' : staffGroup(officer.position)) === group;
-  });
+  const directoryRows = staffDirectory(admin.officers, accounts.users);
+  const officers = directoryRows.filter(row => row.group === group);
   const linkedIds = new Set(admin.officers.flatMap(officer => officer.userId ? [officer.userId] : []));
   const editingOfficer = admin.officers.find(officer => officer.code === editing?.code);
 
@@ -58,7 +50,10 @@ export function AdminLoanOfficersView({ group = 'business', reports = false }: {
   };
 
   return <div className="space-y-5 text-ink">
-    <AdminPageHeader title={STAFF_GROUP_LABEL[group]}>
+    <AdminPageHeader title={staffLabels[group]}>
+      <button className={secondaryBtn} type="button"
+        disabled={admin.loading || accounts.loading || !!admin.busy || !!admin.error || !!accounts.error || !directoryRows.length}
+        onClick={() => downloadBytes(staffWorkbook(directoryRows), 'Nhan-su.xlsx', MIME_XLSX)}>Xuất Excel</button>
       <button className={secondaryBtn} onClick={() => void Promise.all([admin.reload(), accounts.reload()])}
         disabled={admin.loading || accounts.loading}>Làm mới</button>
     </AdminPageHeader>
@@ -91,7 +86,7 @@ export function AdminLoanOfficersView({ group = 'business', reports = false }: {
     {admin.error && !editing && <p role="alert" className="text-sm text-neg">{admin.error}</p>}
     {accounts.error && <p role="alert" className="text-sm text-neg">{accounts.error}</p>}
 
-    {accounts.error ? null : admin.loading || accounts.loading ? <p role="status" className="py-12 text-center text-sm text-ink-muted">Đang tải danh mục cán bộ…</p>
+    {accounts.error || (admin.error && !directoryRows.length) ? null : admin.loading || accounts.loading ? <p role="status" className="py-12 text-center text-sm text-ink-muted">Đang tải danh mục cán bộ…</p>
       : officers.length === 0 ? <p className="border border-line bg-panel p-10 text-center text-sm text-ink-muted">Chưa có cán bộ nào.</p>
         : <div className={panel}>
           <table aria-label="Danh mục cán bộ quản lý" className="w-full text-sm">
@@ -106,15 +101,13 @@ export function AdminLoanOfficersView({ group = 'business', reports = false }: {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {officers.map((o, i) => {
-                const account = o.userId ? accountsById.get(o.userId) : undefined;
-                const positionLabel = (account && accountJobTitle(account)) || (o.position && STAFF_POSITIONS[o.position]) || '—';
+              {officers.map(({ officer: o, employeeCode: staffCode, position: positionLabel }, i) => {
                 return <tr key={o.code}>
                   <td className={`${td} text-right tabular-nums text-ink-muted`}>{i + 1}</td>
                   <td className={`${td} tabular-nums`}>{o.code}</td>
                   <td className={td}>{o.name}</td>
-                  <td className={td}>{(o.userId ? account?.employeeCode : o.employeeCode) ?? '—'}</td>
-                  <td className={td}>{positionLabel}</td>
+                  <td className={td}>{staffCode ?? '—'}</td>
+                  <td className={td}>{positionLabel || '—'}</td>
                   <td className={`${td} border-r-0`}>
                     <div className="flex justify-end gap-1">
                       <Button size="sm" variant="ghost" aria-label={`Sửa cán bộ ${o.code}`} title="Sửa cán bộ"

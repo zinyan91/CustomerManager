@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { Routes, Route, Navigate, useParams } from 'react-router';
+import { Routes, Route, Navigate, useLocation, useParams } from 'react-router';
 import { AppLayout } from './components/AppLayout';
 import { LegacyHubRedirect } from './components/hub/LegacyHubRedirect';
 import { ViewSkeleton } from './components/SkeletonLoader';
@@ -7,7 +7,6 @@ import { LoanWorkspaceLayout } from './components/views/LoanWorkspaceLayout';
 import { useAuth } from './context/AuthContext';
 import { ROUTE_OF, DEFAULT_ROUTE, DEPARTMENT_DASHBOARD_PATH } from './lib/routes';
 
-const DepartmentDashboardView = lazy(() => import('./components/views/DepartmentDashboardView').then(m => ({ default: m.DepartmentDashboardView })));
 const DashboardView = lazy(() => import('./components/views/DashboardView').then(m => ({ default: m.DashboardView })));
 const TeamKpiView = lazy(() => import('./components/views/TeamKpiView').then(m => ({ default: m.TeamKpiView })));
 const KpiForecastView = lazy(() => import('./components/views/KpiForecastView').then(m => ({ default: m.KpiForecastView })));
@@ -28,7 +27,6 @@ const AiConfigView = lazy(() => import('./components/views/AiConfigView').then(m
 const UserModulesView = lazy(() => import('./components/views/UserModulesView').then(m => ({ default: m.UserModulesView })));
 const AdminPeopleView = lazy(() => import('./components/views/AdminPeopleView').then(m => ({ default: m.AdminPeopleView })));
 const AdminTeamsView = lazy(() => import('./components/views/AdminTeamsView').then(m => ({ default: m.AdminTeamsView })));
-const AdminKpiDataView = lazy(() => import('./components/views/AdminKpiDataView').then(m => ({ default: m.AdminKpiDataView })));
 const DispatchManagementView = lazy(() => import('./components/views/DispatchManagementView').then(m => ({ default: m.DispatchManagementView })));
 const CardPolicyLookupView = lazy(() => import('./components/views/CardPolicyLookupView').then(m => ({ default: m.CardPolicyLookupView })));
 const ServiceFeeLookupView = lazy(() => import('./components/views/ServiceFeeLookupView').then(m => ({ default: m.ServiceFeeLookupView })));
@@ -54,9 +52,15 @@ function AppLanding() {
   return <Navigate to={DEFAULT_ROUTE} replace />;
 }
 
-function DashboardRoute() {
-  const { can } = useAuth();
-  return can('department.dashboard') ? <DepartmentDashboardView /> : <DashboardView />;
+const reportsOrigin = 'https://reports.felixhome.tech';
+
+function CrmReportRoute({ team = false }: { team?: boolean }) {
+  const { can, roleLoading } = useAuth();
+  const { search } = useLocation();
+  if (roleLoading) return <ViewSkeleton />;
+  const path = team ? '/team-kpi' : '/hub/reports';
+  if (can('department.dashboard')) return <OpenApplication href={reportsOrigin + path + search} />;
+  return <Suspense fallback={<ViewSkeleton />}>{team ? <TeamKpiView /> : <ReportCenterView />}</Suspense>;
 }
 
 function LegacyUserModulesRoute() {
@@ -72,6 +76,8 @@ function OpenApplication({ href }: { href: string }) {
 export function App() {
   return (
     <Routes>
+      <Route path="/admin/kpi" element={<OpenApplication href={reportsOrigin + '/admin/kpi'} />} />
+      <Route path="/admin/officers" element={<OpenApplication href={reportsOrigin + '/admin/business'} />} />
       <Route path={ROUTE_OF.blog} element={<OpenApplication href="https://office.felixhome.tech/blog" />} />
       <Route path={ROUTE_OF.templates} element={<OpenApplication href="https://docs.felixhome.tech/" />} />
       <Route path="/hub/documents" element={<OpenApplication href="https://docs.felixhome.tech/" />} />
@@ -81,10 +87,8 @@ export function App() {
           <Route index element={<Suspense fallback={<ViewSkeleton />}><AdminOverviewView /></Suspense>} />
           <Route path="users" element={<Suspense fallback={<ViewSkeleton />}><AdminPeopleView /></Suspense>} />
           <Route path="teams" element={<Suspense fallback={<ViewSkeleton />}><AdminTeamsView /></Suspense>} />
-          <Route path="kpi" element={<Suspense fallback={<ViewSkeleton />}><AdminKpiDataView /></Suspense>} />
           <Route path="modules" element={<Suspense fallback={<ViewSkeleton />}><UserModulesView /></Suspense>} />
           <Route path="users/:userId" element={<LegacyUserModulesRoute />} />
-          <Route path="officers" element={<Navigate to="/admin/users?tab=officers" replace />} />
           <Route path="transfer" element={<Suspense fallback={<ViewSkeleton />}><CustomerTransferView /></Suspense>} />
           <Route path="storage" element={<Suspense fallback={<ViewSkeleton />}><StorageConfigView /></Suspense>} />
           <Route path="ai" element={<Suspense fallback={<ViewSkeleton />}><AiConfigView /></Suspense>} />
@@ -101,15 +105,15 @@ export function App() {
         <Route path="/hub/statement" element={<Suspense fallback={<ViewSkeleton />}><PurchaseStatementView /></Suspense>} />
         <Route path="/hub/quiz" element={<Suspense fallback={<ViewSkeleton />}><QuizBankView /></Suspense>} />
         <Route path="/hub/cof" element={<Suspense fallback={<ViewSkeleton />}><CofView /></Suspense>} />
-        <Route path="/hub/reports" element={<Suspense fallback={<ViewSkeleton />}><ReportCenterView /></Suspense>} />
+        <Route path="/hub/reports" element={<CrmReportRoute />} />
         <Route path={ROUTE_OF.dispatches} element={<Suspense fallback={<ViewSkeleton />}><DispatchManagementView /></Suspense>} />
         <Route path={ROUTE_OF.storage} element={<Suspense fallback={<ViewSkeleton />}><StorageManagementView /></Suspense>} />
         <Route path="/hub/dispatches" element={<Navigate to={ROUTE_OF.dispatches} replace />} />
         <Route path="/hub/storage" element={<Navigate to={ROUTE_OF.storage} replace />} />
         <Route index element={<AppLanding />} />
         <Route path={DEPARTMENT_DASHBOARD_PATH} element={<AppLanding />} />
-        <Route path={ROUTE_OF.dashboard} element={<Suspense fallback={<ViewSkeleton />}><DashboardRoute /></Suspense>} />
-        <Route path="/team-kpi" element={<Suspense fallback={<ViewSkeleton />}><TeamKpiView /></Suspense>} />
+        <Route path={ROUTE_OF.dashboard} element={<Suspense fallback={<ViewSkeleton />}><DashboardView /></Suspense>} />
+        <Route path="/team-kpi" element={<CrmReportRoute team />} />
         <Route path="/kpi-forecast" element={<Suspense fallback={<ViewSkeleton />}><KpiForecastView /></Suspense>} />
         <Route path="/kpi-dot" element={<Navigate to="/kpi-forecast?tab=dot" replace />} />
         <Route path="/loan-progress" element={<Suspense fallback={<ViewSkeleton />}><LoanProgressView /></Suspense>} />
@@ -132,7 +136,7 @@ export function App() {
         <Route path={ROUTE_OF.inventory} element={<Suspense fallback={<ViewSkeleton />}><InventoryView /></Suspense>} />
         <Route path={ROUTE_OF['rate-quote']} element={<Suspense fallback={<ViewSkeleton />}><RateQuoteView /></Suspense>} />
         <Route path={ROUTE_OF.cof} element={<Navigate to="/hub/cof" replace />} />
-        <Route path={ROUTE_OF.reports} element={<Navigate to="/hub/reports" replace />} />
+        <Route path={ROUTE_OF.reports} element={<CrmReportRoute />} />
         <Route path={ROUTE_OF['quiz-bank']} element={<Navigate to="/hub/quiz" replace />} />
         <Route path={ROUTE_OF['post-loan']} element={<Suspense fallback={<ViewSkeleton />}><PostLoanControlView /></Suspense>} />
         <Route path="/users" element={<Navigate to="/admin/users" replace />} />

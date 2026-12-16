@@ -214,7 +214,7 @@ describe('AdminLayout', () => {
   }
 
   it.each([
-    ['master_admin', ['Tổng quan', 'Người dùng và Cán bộ quản lý', 'Cài đặt chức năng', 'Team', 'Dữ liệu KPI', 'Chuyển giao khách hàng', 'Cấu hình kho lưu trữ', 'Trợ lý AI']],
+    ['master_admin', ['Tổng quan', 'Người dùng', 'Cài đặt chức năng', 'Team', 'Chuyển giao khách hàng', 'Cấu hình kho lưu trữ', 'Trợ lý AI']],
   ])('%s thấy nội dung và thanh điều hướng quản trị theo quyền', (role, items) => {
     h.role = role;
     dungLayout();

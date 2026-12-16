@@ -141,7 +141,7 @@ describe('workspace shell navigation', () => {
     expect(document.querySelector('nav[aria-label="Phân hệ"] a[href="/admin"]')).toBeNull();
     expect(document.querySelector('#app-sidebar a[href^="/admin"]')).toBeNull();
     fireEvent.change(screen.getByPlaceholderText('Tìm kiếm phân hệ, hợp đồng, khoản vay...'), { target: { value: 'Tổng quan phòng' } });
-    expect(Boolean(screen.queryByRole('button', { name: /Tổng quan phòng/ }))).toBe(role === 'user_admin');
+    expect(Boolean(screen.queryByRole('button', { name: /Tổng quan phòng/ }))).toBe(false);
     fireEvent.change(screen.getByPlaceholderText('Tìm kiếm phân hệ, hợp đồng, khoản vay...'), { target: { value: 'Quản trị' } });
     expect(screen.getByText(/Không tìm thấy phân hệ tương ứng/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Người dùng/ })).toBeNull();
@@ -156,11 +156,12 @@ describe('workspace shell navigation', () => {
     }
   });
   it('opens Team and KPI inside Overview in the sidebar without adding a rail entry', () => {
+    state.role = 'user';
     mount('/dashboard');
     const rail = screen.getByRole('navigation', { name: 'Phân hệ' });
     expect(within(rail).queryByRole('link', { name: 'Team & KPI' })).toBeNull();
     const sidebar = screen.getByRole('group', { name: 'Tổng quan' });
-    expect(within(sidebar).getAllByRole('link').map(link => link.textContent)).toEqual(['Tổng quan phòng', 'Team & KPI', 'Dự báo KPI', 'Báo cáo tiến độ']);
+    expect(within(sidebar).getAllByRole('link').map(link => link.textContent)).toEqual(['Tổng quan', 'Team & KPI', 'Dự báo KPI', 'Báo cáo tiến độ', 'Trung tâm báo cáo']);
     fireEvent.click(within(sidebar).getByRole('link', { name: 'Team & KPI' }));
     expect(screen.getByTestId('destination').textContent).toBe('/team-kpi');
     expect(within(rail).getByRole('link', { name: 'Tổng quan' }).getAttribute('aria-current')).toBe('page');
@@ -193,16 +194,15 @@ describe('workspace shell navigation', () => {
     mount('/dashboard');
     const rail = screen.getByRole('navigation', { name: 'Phân hệ' });
     const sidebar = screen.getByRole('group', { name: 'Tổng quan' });
+    expect(within(rail).queryByRole('link', { name: 'Trung tâm báo cáo' })).toBeNull();
+    const reports = within(sidebar).queryByRole('link', { name: 'Trung tâm báo cáo' });
     if (role === 'user') {
-      expect(within(rail).queryByRole('link', { name: 'Trung tâm báo cáo' })).toBeNull();
-      fireEvent.click(within(sidebar).getByRole('link', { name: 'Trung tâm báo cáo' }));
+      fireEvent.click(reports!);
+      expect(screen.getByTestId('destination').textContent).toBe('/hub/reports');
     } else {
-      expect(within(sidebar).queryByRole('link', { name: 'Trung tâm báo cáo' })).toBeNull();
-      const reports = within(rail).getByRole('link', { name: 'Trung tâm báo cáo' });
-      fireEvent.click(reports);
-      expect(reports.getAttribute('aria-current')).toBe('page');
+      expect(reports).toBeNull();
+      expect(within(sidebar).queryByRole('link', { name: 'Team & KPI' })).toBeNull();
     }
-    expect(screen.getByTestId('destination').textContent).toBe('/hub/reports');
   });
   it.each([
     ['/tools/business-plan', 'Phân tích'], ['/tools/calculators', 'Công cụ tính toán'],

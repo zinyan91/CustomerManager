@@ -52,6 +52,19 @@
         "directory": "./dist/tracuu",
         "not_found_handling": "single-page-application"
       }
+    },
+    "reports": {
+      "name": "felixhome-reports",
+      "routes": [
+        {
+          "pattern": "reports.felixhome.tech",
+          "custom_domain": true
+        }
+      ],
+      "assets": {
+        "directory": "./dist/reports",
+        "not_found_handling": "single-page-application"
+      }
     }
   }
 }

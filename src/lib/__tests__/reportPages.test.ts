@@ -1,0 +1,17 @@
+import { describe, expect, it } from 'vitest';
+import { reportPages } from '../reportPages';
+
+describe('Quyền trên trang báo cáo riêng', () => {
+  it('chỉ đưa quản lý KPI và hai nhóm nhân sự vào phần quản trị', () => {
+    expect(reportPages('master_admin').map(p => p.path)).toEqual([
+      '/dashboard', '/team-kpi', '/hub/reports', '/admin/kpi', '/admin/business', '/admin/transactions',
+    ]);
+  });
+  it('SRBO có ba màn báo cáo', () => {
+    expect(reportPages('user_admin').map(p => p.id)).toEqual(['department', 'team', 'center']);
+  });
+  it('RBO và tài khoản chưa xác định vai trò không có quyền', () => {
+    expect(reportPages('user')).toEqual([]);
+    expect(reportPages(null)).toEqual([]);
+  });
+});

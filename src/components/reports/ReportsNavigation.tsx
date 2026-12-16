@@ -1,9 +1,10 @@
+import { ReportCenterMenu } from './ReportCenterMenu';
 import { NavLink } from 'react-router';
-import { BarChart3, ContactRound, IdCard, LayoutDashboard, TableProperties, UsersRound } from 'lucide-react';
+import { ContactRound, IdCard, LayoutDashboard, TableProperties, UsersRound } from 'lucide-react';
 import type { ReportPage } from '../../lib/reportPages';
 
 const icons = {
-  department: LayoutDashboard, team: UsersRound, center: BarChart3,
+  department: LayoutDashboard, team: UsersRound,
   kpi: TableProperties, business: ContactRound, transactions: IdCard,
 };
 
@@ -14,6 +15,7 @@ interface Props {
 
 export function ReportsNavigation({ pages, onSelect }: Props) {
   const links = (admin: boolean) => pages.filter(page => page.path.startsWith('/admin/') === admin).map(page => {
+    if (page.id === 'center') return <ReportCenterMenu key={page.id} onSelect={onSelect} />;
     const Icon = icons[page.id];
     return (
       <NavLink key={page.id} to={page.path} end onClick={onSelect}

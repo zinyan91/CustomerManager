@@ -14,10 +14,10 @@ const Settings = lazy(() => import('../views/SettingsView').then(m => ({ default
 const screens = {
   department: <Department />,
   team: <Team />,
-  center: <Center />,
-  kpi: <Kpi />,
-  business: <Staff key="business" group="business" />,
-  transactions: <Staff key="transactions" group="transactions" />,
+  center: <Center sidebar />,
+  kpi: <Kpi reports />,
+  business: <Staff reports key="business" group="business" />,
+  transactions: <Staff reports key="transactions" group="transactions" />,
 };
 
 function LoanSchedule() {
@@ -41,7 +41,6 @@ export function ReportsRoutes({ pages }: { pages: ReportPage[] }) {
         ))}
         <Route path={ROUTE_OF.settings} element={<div className="p-4"><Settings /></div>} />
         <Route path="/customers/:customerId/loans/:kunnId/schedule" element={<LoanSchedule />} />
-        <Route path="/admin/*" element={<p role="alert" className="p-5">Chỉ Admin được quản lý dữ liệu KPI và nhân sự.</p>} />
         <Route path="*" element={<p role="alert" className="p-5">Không tìm thấy trang này.</p>} />
       </Routes>
     </Suspense>

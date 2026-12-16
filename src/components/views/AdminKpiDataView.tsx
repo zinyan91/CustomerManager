@@ -25,8 +25,8 @@ function AdminKpiDataContent() {
   </div>;
 }
 
-export function AdminKpiDataView() {
+export function AdminKpiDataView({ reports = false }: { reports?: boolean }) {
   const { can } = useAuth();
-  return can('team.manage') ? <AdminKpiDataContent />
+  return can(reports ? 'report.editAll' : 'team.manage') ? <AdminKpiDataContent />
     : <p role="alert" className="p-6 text-sm">Chỉ Master Admin được quản lý dữ liệu KPI.</p>;
 }

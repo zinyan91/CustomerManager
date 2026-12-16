@@ -28,7 +28,6 @@ const staffFields = (details: StaffDetails | undefined) =>
     ...(details?.userId !== undefined ? { UserId: details.userId } : {}),
   });
 
-/** Thêm cán bộ. Trùng mã thì báo rõ. RLS chỉ cho admin. */
 export async function addLoanOfficerAPI(code: string, name: string, details?: StaffDetails): Promise<LoanOfficer> {
   const { data, error } = await supabase.from('LoanOfficers')
     .insert({ Code: code, Name: name, ...staffFields(details) }).select(fields).single();

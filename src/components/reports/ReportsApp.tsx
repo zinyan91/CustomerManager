@@ -38,15 +38,15 @@ export function ReportsApp() {
           <DialogContent variant="drawer" aria-describedby={undefined}
             style={{ left: 0, right: 'auto', width: 'min(288px, 88vw)' }}>
             <DialogTitle className="px-5 pt-5">Báo cáo</DialogTitle>
-            <ReportsNavigation pages={pages} onSelect={() => setDrawer(false)} />
+            <div className="overflow-y-auto"><ReportsNavigation pages={pages} onSelect={() => setDrawer(false)} /></div>
           </DialogContent>
         </Dialog>
       ) : (
-        <aside className="fixed top-[56px] bottom-0 left-0 w-[232px] overflow-y-auto border-r border-line bg-panel">
+        <aside className="fixed top-[56px] bottom-0 left-0 w-[264px] overflow-y-auto border-r border-line bg-panel">
           <ReportsNavigation pages={pages} />
         </aside>
       )}
-      <main key={scopeKey} className="md:ml-[232px] min-w-0">
+      <main key={scopeKey} className="md:ml-[264px] min-w-0">
         <ModulesReady>
           {error ? <ErrorState message={error} onRetry={refreshUsers} /> :
             ready ? <ReportsRoutes pages={pages} /> : <LoadingState />}

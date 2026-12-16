@@ -7,8 +7,8 @@ describe('Quyền trên trang báo cáo riêng', () => {
       '/dashboard', '/team-kpi', '/hub/reports', '/admin/kpi', '/admin/business', '/admin/transactions',
     ]);
   });
-  it('SRBO có ba màn báo cáo', () => {
-    expect(reportPages('user_admin').map(p => p.id)).toEqual(['department', 'team', 'center']);
+  it('SRBO có đủ ba mục quản trị báo cáo như Admin', () => {
+    expect(reportPages('user_admin')).toEqual(reportPages('master_admin'));
   });
   it('RBO và tài khoản chưa xác định vai trò không có quyền', () => {
     expect(reportPages('user')).toEqual([]);

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useStaffAccounts } from '../../hooks/useStaffAccounts';
 import { useAdminUsers } from '../../hooks/useAdminUsers';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useLoanOfficerAdmin } from '../../hooks/useLoanOfficerAdmin';
@@ -17,9 +18,11 @@ const STAFF_GROUP_LABEL: Record<StaffGroup, string> = {
   transactions: 'Bộ phận giao dịch',
 };
 
-export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGroup }) {
+export function AdminLoanOfficersView({ group = 'business', reports = false }: { group?: StaffGroup; reports?: boolean }) {
+  const crm = useAdminUsers(!reports);
+  const directory = useStaffAccounts(reports);
+  const accounts = reports ? directory : crm;
   const admin = useLoanOfficerAdmin();
-  const accounts = useAdminUsers(true);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [employeeCode, setEmployeeCode] = useState('');
@@ -82,13 +85,13 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
             <option key={id} value={id}>{label}</option>)}
         </Select>
       </label>
-      <button type="submit" className={primaryBtn} disabled={admin.busy === 'add'}>Thêm</button>
+      <button type="submit" className={primaryBtn} disabled={admin.busy === 'add' || !!accounts.error}>Thêm</button>
     </form>
 
     {admin.error && !editing && <p role="alert" className="text-sm text-neg">{admin.error}</p>}
     {accounts.error && <p role="alert" className="text-sm text-neg">{accounts.error}</p>}
 
-    {admin.loading ? <p role="status" className="py-12 text-center text-sm text-ink-muted">Đang tải danh mục cán bộ…</p>
+    {accounts.error ? null : admin.loading || accounts.loading ? <p role="status" className="py-12 text-center text-sm text-ink-muted">Đang tải danh mục cán bộ…</p>
       : officers.length === 0 ? <p className="border border-line bg-panel p-10 text-center text-sm text-ink-muted">Chưa có cán bộ nào.</p>
         : <div className={panel}>
           <table aria-label="Danh mục cán bộ quản lý" className="w-full text-sm">

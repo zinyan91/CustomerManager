@@ -486,3 +486,42 @@ describe('period close and reopen', () => {
     await expect(db.query('SELECT * FROM app_team."KpiPeriodSnapshots"')).rejects.toThrow(/permission denied/);
   });
 });
+
+describe('Report administration', () => {
+  beforeEach(async () => {
+    await db.exec(`
+      ALTER TABLE public."UserRoles" ADD COLUMN "EmployeeCode" text, ADD COLUMN "RboLevel" smallint;
+      CREATE FUNCTION public.can_read_department_reports() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+        SELECT EXISTS (SELECT 1 FROM public."UserRoles" WHERE "UserId"=auth.uid() AND "Role" IN ('master_admin','user_admin')) $$;
+      CREATE OR REPLACE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT public.is_master_admin() $$;
+      CREATE FUNCTION public.is_srbo() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+        SELECT EXISTS (SELECT 1 FROM public."UserRoles" WHERE "UserId"=auth.uid() AND "Role"='user_admin') $$;
+      CREATE TABLE public."LoanOfficers" ("Code" text primary key);
+      ALTER TABLE public."LoanOfficers" ENABLE ROW LEVEL SECURITY;
+      GRANT SELECT,INSERT,UPDATE,DELETE ON public."LoanOfficers" TO authenticated;
+      CREATE POLICY officers_read ON public."LoanOfficers" FOR SELECT TO authenticated USING(true);
+      UPDATE public."UserRoles" SET "Role"='user_admin' WHERE "UserId"='${ids.leader}';
+    `);
+    await db.exec(readFileSync('supabase/migrations/20261216081611_report_staff_directory.sql', 'utf8').replace(/^BEGIN;|COMMIT;\s*$/g, ''));
+  });
+
+  it('allows SRBO staff edits and all teams KPI without team management', async () => {
+    await actor(ids.leader);
+    expect((await db.query('SELECT * FROM public.report_staff_directory()')).rows).toHaveLength(6);
+    await db.exec(`INSERT INTO public."LoanOfficers" VALUES ('A'); UPDATE public."LoanOfficers" SET "Code"='B'`);
+    expect((await db.query(`DELETE FROM public."LoanOfficers" WHERE "Code"='B' RETURNING *`)).rows).toHaveLength(1);
+    expect((await db.query('SELECT app_team.can_manage_teams() AS allowed')).rows).toEqual([{ allowed: false }]);
+    const result = await db.query<{ id: string }>(`SELECT public.create_kpi_period($1,'2026-10-01') AS id`, [teamA]);
+    await saveTarget(null, 100, 0, result.rows[0].id);
+    expect((await db.query('SELECT * FROM public."Teams"')).rows).toHaveLength(2);
+    expect((await db.query('SELECT * FROM public.team_member_directory($1)', [teamB])).rows).toHaveLength(1);
+    await db.query(`SELECT public.create_kpi_period($1,'2026-10-01')`, [teamB]);
+    expect((await db.query('SELECT * FROM public."KpiPeriods"')).rows).toHaveLength(2);
+  });
+
+  it('denies RBO directory access and writes', async () => {
+    await actor(ids.member);
+    expect((await db.query('SELECT * FROM public.report_staff_directory()')).rows).toEqual([]);
+    await expect(db.exec(`INSERT INTO public."LoanOfficers" VALUES ('A')`)).rejects.toThrow(/row-level security/);
+  });
+});

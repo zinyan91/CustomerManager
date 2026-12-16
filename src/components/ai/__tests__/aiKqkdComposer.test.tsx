@@ -34,7 +34,7 @@ it('xuất Excel và PDF KQKD ngay từ bản xem trước trong Felix', () => {
   const save = vi.fn(async () => {});
   const state: ReturnType<typeof useAiKqkdImport> = {
     prepare: vi.fn(async () => {}), save, reset: vi.fn(), saved: false, saving: false, error: '', canSave: true,
-    proposal: { sheet, incomes: [], replaced: [], periods: [], version: null, depositReports: [], debtReports: [] },
+    proposal: { sheet, incomes: [], replaced: [], periods: [], version: null, depositReports: [], debtReports: [], disbursements: [] },
   };
   render(<AiKqkdImportCard state={state} />);
 

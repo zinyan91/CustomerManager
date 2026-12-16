@@ -2,6 +2,9 @@ import { useRef, useState } from 'react';
 import { fetchIsKqkdEditorAPI, fetchKqkdSheetAPI, saveKqkdSheetAPI } from '../lib/api/businessResultApi';
 import { prepareKqkdChatImport } from '../lib/businessResult/chatImport';
 import { notifyReportSaved } from '../lib/reports/reportRefresh';
+import type { DisbursementReport } from '../types/disbursementReport';
+import { fetchCustomerNamesByCifAPI } from '../lib/api/customerNameApi';
+import { applyCustomerNames } from '../lib/customerNames';
 
 type Proposal = Awaited<ReturnType<typeof prepareKqkdChatImport>>;
 
@@ -16,14 +19,14 @@ export function useAiKqkdImport(userId: string | null, canEditAll: boolean) {
   currentUser.current = userId;
   const current = draft?.owner === userId ? draft : undefined;
 
-  async function prepare(files: readonly File[]) {
+  async function prepare(files: readonly File[], transactions: readonly DisbursementReport[] = []) {
     if (!userId || lock.current) throw new Error('Chưa thể đọc báo cáo lúc này.');
     const started = revision.current;
     const [record, canSave] = await Promise.all([
       fetchKqkdSheetAPI(),
       canEditAll ? true : fetchIsKqkdEditorAPI(userId),
     ]);
-    const proposal = await prepareKqkdChatImport(files, record, canEditAll);
+    const proposal = await prepareKqkdChatImport(files, record, canEditAll, canSave ? transactions : []);
     if (currentUser.current !== userId || revision.current !== started) return;
     setDraft({ owner: userId, proposal, canSave });
     setSaved(false);
@@ -37,9 +40,16 @@ export function useAiKqkdImport(userId: string | null, canEditAll: boolean) {
     setSaving(true);
     setError('');
     try {
-      const { sheet, version, depositReports, debtReports } = current.proposal;
-      await saveKqkdSheetAPI(sheet, version, depositReports, debtReports);
+      const { sheet, version, depositReports, debtReports, disbursements } = current.proposal;
+      const names = disbursements.length ? await fetchCustomerNamesByCifAPI() : null;
+      if (currentUser.current !== current.owner || revision.current !== started) return;
+      const reports = disbursements.map(report => ({
+        ...report, rows: names ? applyCustomerNames(report.rows, names) : report.rows,
+      }));
+      await saveKqkdSheetAPI(sheet, version, depositReports, debtReports, reports);
       notifyReportSaved({ kind: 'kqkd' });
+      const latest = reports.at(-1);
+      if (latest) notifyReportSaved({ kind: 'disbursement', period: latest.period });
       if (currentUser.current === current.owner && revision.current === started) setSaved(true);
     } catch (cause) {
       if (currentUser.current === current.owner && revision.current === started) setError(cause instanceof Error ? cause.message : 'Không lưu được báo cáo.');

@@ -1,25 +1,25 @@
 import { supabase } from '../supabase';
 import type { DisbursementReport } from '../../types/disbursementReport';
 import { assertDisbursementRows } from '../disbursementReport/validate';
+import { allPages } from './paging';
 
 export interface StoredDisbursementReport extends DisbursementReport {
   uploadedAt: string;
   uploadedBy: string | null;
 }
 
-/** Mọi kỳ đã lưu, cũ trước mới sau. Mỗi tháng một dòng nên không chạm giới hạn 1.000 dòng của PostgREST. */
 export async function fetchDisbursementReportsAPI(): Promise<StoredDisbursementReport[]> {
-  const { data, error } = await supabase
+  const data = await allPages<{ Period: string; FileName: string; Rows: unknown; UploadedAt: string; UploadedBy: string | null }>(
+    (from, to) => supabase
     .from('DisbursementReports')
     .select('Period, FileName, Rows, UploadedAt, UploadedBy')
-    .order('Period');
-  if (error) throw new Error(error.message);
-  return (data ?? []).map(r => ({
-    period: r.Period as string,
-    fileName: r.FileName as string,
-    rows: assertDisbursementRows(r.Rows, r.Period as string),
-    uploadedAt: r.UploadedAt as string,
-    uploadedBy: (r.UploadedBy as string | null) ?? null,
+    .order('Period').range(from, to));
+  return data.map(r => ({
+    period: r.Period,
+    fileName: r.FileName,
+    rows: assertDisbursementRows(r.Rows, r.Period),
+    uploadedAt: r.UploadedAt,
+    uploadedBy: r.UploadedBy,
   }));
 }
 

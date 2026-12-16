@@ -5,8 +5,11 @@ import { todayIso } from '../utils';
 import { parseKqkdImport, readImportDate } from './importFiles';
 import { applyKqkdImport, previewKqkdImport } from './importPeriods';
 import type { KqkdRecord, IncomeReport } from '../../types/businessResult';
+import type { DisbursementReport } from '../../types/disbursementReport';
+import { disbursementTotals } from '../disbursementReport/summary';
 
-export async function prepareKqkdChatImport(files: readonly File[], record: KqkdRecord, includeDepositClassification: boolean) {
+export async function prepareKqkdChatImport(files: readonly File[], record: KqkdRecord, includeDepositClassification: boolean,
+  transactions: readonly DisbursementReport[] = []) {
   const reports = [];
   const incomes: IncomeReport[] = [];
   for (const file of files) {
@@ -28,7 +31,11 @@ export async function prepareKqkdChatImport(files: readonly File[], record: Kqkd
       continue;
     }
     const report = parseKqkdImport(bytes, file.name, book);
-    const day = report.kind === 'deposit' ? report.day : dates.size === 1 ? [...dates][0] : undefined;
+    const short = /(?:^|[\s_-])(\d{1,2})\.(\d{1,2})\.(?:csv|xlsx?)$/i.exec(file.name);
+    const matching = short && !dates.size ? transactions.filter(r =>
+      r.period.endsWith(`-${short[2].padStart(2, '0')}-${short[1].padStart(2, '0')}`)) : [];
+    const day = report.kind === 'deposit' ? report.day : dates.size === 1 ? [...dates][0]
+      : matching.length === 1 ? matching[0].period : undefined;
     reports.push({ name: file.name, report, day, ambiguous: report.kind !== 'deposit' && dates.size > 1 });
   }
   const days = [...new Set(reports.flatMap(({ day }) => day ? [day] : []))].sort();
@@ -49,6 +56,7 @@ export async function prepareKqkdChatImport(files: readonly File[], record: Kqkd
   let sheet = record.sheet;
   const depositReports = [];
   const debtReports = [];
+  const disbursements: DisbursementReport[] = [];
   const periods = [];
   for (const day of days) {
     const group = groups.get(day)!;
@@ -59,10 +67,24 @@ export async function prepareKqkdChatImport(files: readonly File[], record: Kqkd
     if (debt) debtReports.push({ day, rows: debt.rows });
     const deposit = inputs.find((report) => report.kind === 'deposit');
     if (deposit?.customerCifs && includeDepositClassification) depositReports.push({ day, cifs: deposit.customerCifs });
-    periods.push({ day, preview, filenames: group.map(({ name }) => name) });
+    const filenames = group.map(({ name }) => name);
+    const report = transactions.find(item => item.period === day);
+    if (report) {
+      const totals = disbursementTotals(report.rows);
+      const expected = totals.openingBalance + totals.disbursed - totals.collected;
+      if (Math.round(expected) !== Math.round(totals.closingBalance)) {
+        throw new Error(`${report.fileName}: dư nợ đầu kỳ cộng giải ngân trừ thu nợ không khớp dư nợ cuối kỳ.`);
+      }
+      if (debt && Math.round(debt.total) !== Math.round(totals.closingBalance)) {
+        throw new Error(`${report.fileName}: dư nợ cuối kỳ không khớp tệp dư nợ ngày ${day}.`);
+      }
+      disbursements.push(report);
+      filenames.push(report.fileName);
+    }
+    periods.push({ day, preview, filenames });
   }
   const previous = sheet.incomeReports ?? [];
   const replaced = previous.filter(r => incomes.some(i => i.day === r.day && i.code === r.code));
   if (incomes.length) sheet = { ...sheet, incomeReports: [...incomes, ...previous.filter(r => !replaced.includes(r))].sort((a,b) => b.day.localeCompare(a.day)) };
-  return { incomes, replaced, periods, sheet, depositReports, debtReports, version: record.version };
+  return { incomes, replaced, periods, sheet, depositReports, debtReports, disbursements, version: record.version };
 }

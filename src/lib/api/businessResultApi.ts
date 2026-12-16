@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import type { DisbursementReport } from '../../types/disbursementReport';
 import type { DepartmentDebtImport, DepositClassificationReport, KqkdRecord, KqkdSheet } from '../../types/businessResult';
 import { applyDefaultHidden, assertKqkdSheet } from '../businessResult/sheet';
 import { defaultKqkdSheet } from '../businessResult/seed';
@@ -32,12 +33,15 @@ export async function fetchKqkdSheetAPI(): Promise<KqkdRecord> {
 export async function saveKqkdSheetAPI(
   sheet: KqkdSheet, version: number | null, depositReports: DepositClassificationReport[] = [],
   debtReports: DepartmentDebtImport[] = [],
+  disbursements: DisbursementReport[] = [],
 ): Promise<KqkdRecord> {
-  if (depositReports.length || debtReports.length) {
-    const rpc = debtReports.length ? 'save_kqkd_with_debt_reports' : 'save_kqkd_with_deposit_reports';
+  if (depositReports.length || debtReports.length || disbursements.length) {
+    const rpc = disbursements.length ? 'save_kqkd_with_disbursements'
+      : debtReports.length ? 'save_kqkd_with_debt_reports' : 'save_kqkd_with_deposit_reports';
     const { data, error } = await supabase.rpc(rpc, {
       sheet_data: sheet, expected_version: version, deposit_reports: depositReports,
-      ...(debtReports.length ? { debt_reports: debtReports } : {}),
+      ...(debtReports.length || disbursements.length ? { debt_reports: debtReports } : {}),
+      ...(disbursements.length ? { disbursements } : {}),
     }).single();
     if (error?.code === '40001') throw new KqkdConflictError();
     if (error) throw new Error(error.message);

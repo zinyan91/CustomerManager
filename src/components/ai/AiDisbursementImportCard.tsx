@@ -7,7 +7,8 @@ import type { DisbursementReport } from '../../types/disbursementReport';
 import { Button } from '../ui/Button';
 import { AiReportExportButtons } from './AiReportExportButtons';
 
-export function AiDisbursementImportCard({ report, state }: {
+export function AiDisbursementImportCard({ report, state, bundled }: {
+  bundled?: boolean;
   report: DisbursementReport;
   state: ReturnType<typeof useAiDisbursementImport>;
 }) {
@@ -27,7 +28,7 @@ export function AiDisbursementImportCard({ report, state }: {
       {state.error?.period === report.period && <p role="alert" className="text-neg">{state.error.message}</p>}
       {state.saved.includes(report.period) && <p role="status" className="text-pos">Đã lưu vào báo cáo.</p>}
       <div className="flex flex-wrap items-center gap-2">
-        {!state.saved.includes(report.period) && (
+        {!bundled && !state.saved.includes(report.period) && (
           <Button size="sm" disabled={Boolean(state.saving)} loading={state.saving === report.period}
             onClick={() => void state.save(report.period)}>Lưu vào báo cáo</Button>
         )}

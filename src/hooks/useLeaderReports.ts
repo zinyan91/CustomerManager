@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { onReportSaved } from '../lib/reports/reportRefresh';
+import { dashboardPeriods } from '../lib/disbursementReport/reportDay';
 import { useAuth } from '../context/AuthContext';
 import { useOptionalModules } from '../context/ModulesContext';
 import { fetchOwnTeamMembership } from '../lib/api/teamApi';
@@ -47,6 +49,8 @@ export function useLeaderReports(department = false) {
   const [isLeader, setIsLeader] = useState(false);
   const [reports, setReports] = useState<LeaderReports | null>(null);
   const [loading, setLoading] = useState(false);
+  const request = useRef(0);
+  const invalidate = useCallback(() => ++request.current, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,6 +66,7 @@ export function useLeaderReports(department = false) {
   }, [userId, role, fullName, roleLoading, reportsDisabled, department]);
 
   const load = useCallback(async () => {
+    const id = invalidate();
     setLoading(true);
     const [debt, disbursement, officers, customerNames] = await Promise.all([
       settle(async () => department ? null : debtHighlight(await fetchDebtReportsAPI())),
@@ -69,7 +74,8 @@ export function useLeaderReports(department = false) {
       fetchLoanOfficersAPI().catch((): OfficerNames => ({})),
       fetchCustomerNamesByCifAPI().catch(() => new Map<string, string>()),
     ]);
-    const disbursementReports = (disbursement.data ?? []).map(r => ({
+    if (id !== request.current) return;
+    const disbursementReports = dashboardPeriods(disbursement.data ?? []).map(r => ({
       ...r,
       rows: applyCustomerNames(r.rows, customerNames),
     }));
@@ -79,11 +85,19 @@ export function useLeaderReports(department = false) {
       disbursementPeriods: department ? disbursementReports : undefined,
     });
     setLoading(false);
-  }, [department]);
+  }, [department, invalidate]);
 
   useEffect(() => {
-    if (isLeader) void load();
-  }, [isLeader, load]);
+    if (!isLeader) return;
+    void load();
+    const unsubscribe = onReportSaved(change => {
+      if (change.kind === 'disbursement') void load();
+    });
+    return () => {
+      invalidate();
+      unsubscribe();
+    };
+  }, [isLeader, load, invalidate]);
 
   return { isLeader: isLeader && !reportsDisabled, reports, loading, reload: load };
 }

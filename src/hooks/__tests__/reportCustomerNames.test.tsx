@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router';
 import * as XLSX from 'xlsx';
 import { useLoanTrackingReport } from '../useLoanTrackingReport';
 import { useLeaderReports } from '../useLeaderReports';
+import { notifyReportSaved } from '../../lib/reports/reportRefresh';
 import { useDepartmentAlerts } from '../useDepartmentAlerts';
 import { useAiLoanTrackingImport } from '../useAiLoanTrackingImport';
 import { splitChatReportFiles } from '../../lib/reports/splitChatReportFiles';
@@ -139,6 +140,18 @@ describe('Ánh xạ tên KH có dấu theo CIF trên các hook báo cáo & tổn
     const { result } = renderHook(() => useLeaderReports(true));
     await waitFor(() => expect(result.current.reports?.disbursement.data?.rows).toHaveLength(1));
     expect(result.current.reports?.disbursement.data?.rows[0].customerName).toBe('Nguyễn Thị Tuyết Vân');
+  });
+
+  it('tải lại Thu nợ giải ngân sau khi trợ lý lưu và không lấy kỳ cuối tháng suy ra từ tệp cũ', async () => {
+    const { result } = renderHook(() => useLeaderReports(true));
+    await waitFor(() => expect(result.current.reports?.disbursement.data?.period).toBe('2026-11-30'));
+    const old = { period: '2026-12-31', fileName: 'THU NO - GIAI NGAN 15.12.csv', rows: [] };
+    mocks.fetchDisbursementReportsAPI.mockResolvedValue([old]);
+    act(() => notifyReportSaved({ kind: 'disbursement', period: '2026-12-15' }));
+    await waitFor(() => expect(result.current.reports?.disbursement.data?.period).toBe('2026-12-15'));
+    mocks.fetchDisbursementReportsAPI.mockResolvedValue([old, { ...old, period: '2026-12-16', fileName: '16.12.csv' }]);
+    act(() => notifyReportSaved({ kind: 'disbursement', period: '2026-12-16' }));
+    await waitFor(() => expect(result.current.reports?.disbursement.data?.period).toBe('2026-12-16'));
   });
 
   it('useDepartmentAlerts: đổi tên có dấu theo CIF ở cảnh báo điều chỉnh lãi suất và fallback khi API tên lỗi', async () => {

@@ -87,7 +87,7 @@ export function AiChatDialog({
     if (reports.loanTracking && !canImportLoanTracking) throw new Error('Bạn không có quyền nạp báo cáo khoản vay.');
     if (reports.loanTracking) await loanTracking.prepare(reports.loanTracking);
     if (draftRevision.current !== draftKey) return;
-    if (reports.kqkd.length) await kqkd.prepare(reports.kqkd);
+    if (reports.kqkd.length) await kqkd.prepare(reports.kqkd, reports.disbursements);
     if (draftRevision.current === draftKey && reports.disbursements.length) disbursements.prepare(reports.disbursements);
   };
   const provider = useAiProvider(userId, isOpen).status?.provider;
@@ -305,7 +305,8 @@ export function AiChatDialog({
               ...(inventory.preview && canImportInventory ? [<AiInventoryImportCard key="inventory-import" state={inventory} />] : []),
               ...(kqkd.proposal ? [<AiKqkdImportCard key="kqkd-import" state={kqkd} />] : []),
               ...(loanTracking.draft ? [<AiLoanTrackingImportCard key="loan-tracking-import" state={loanTracking} />] : []),
-              ...disbursements.reports.map((report) => <AiDisbursementImportCard key={report.period} report={report} state={disbursements} />),
+              ...disbursements.reports.map((report) => <AiDisbursementImportCard key={report.period} report={report}
+                state={disbursements} bundled={kqkd.proposal?.disbursements.includes(report)} />),
               ...actions.proposals.map((p) => (
                 <AiActionProposalCard
                   key={p.id}

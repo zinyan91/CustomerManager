@@ -2,7 +2,7 @@ import * as XLSX from 'xlsx';
 import type { DisbursementReport, DisbursementRow } from '../../types/disbursementReport';
 import { lastDayOfMonthIso, normalizeHeader, toAmount, toIsoDate } from '../debtReport/parseWorkbook';
 import { readReportWorkbook } from '../reports/readReportWorkbook';
-import { readImportDate } from '../businessResult/importFiles';
+import { disbursementDay } from './reportDay';
 
 /** Tiêu đề cột trong file gốc (đã bỏ dấu); tìm theo tên, không theo vị trí. */
 const HEADERS = {
@@ -98,9 +98,7 @@ export function tryParseDisbursementWorkbook(buffer: ArrayBuffer, fileName: stri
   }
   if (result.length === 0) throw new Error(`Tệp "${fileName}" không có dòng khoản vay nào.`);
 
-  const encodedDay = /(?:^|_)LN003\s*_\d+_(20\d{6})(?=_|\.)/i.exec(fileName)?.[1];
-  const reportDay = encodedDay ? readImportDate(encodedDay) : null;
-  const period = reportDay ?? inferPeriod(result);
+  const period = disbursementDay(fileName, inferPeriod(result));
   if (!period) {
     throw new Error(`Không xác định được kỳ của tệp "${fileName}": không có khoản giải ngân nào trong kỳ (cột CREDIT).`);
   }

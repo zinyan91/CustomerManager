@@ -55,6 +55,8 @@
     },
     "reports": {
       "name": "felixhome-reports",
+      "main": "report-files.js",
+      "r2_buckets": [{ "binding": "CHAT_FILES", "bucket_name": "felixhome-internal-chat" }],
       "routes": [
         {
           "pattern": "reports.felixhome.tech",
@@ -63,6 +65,7 @@
       ],
       "assets": {
         "directory": "./dist/reports",
+        "run_worker_first": ["/api/chat-files", "/api/chat-files/*"],
         "not_found_handling": "single-page-application"
       }
     }

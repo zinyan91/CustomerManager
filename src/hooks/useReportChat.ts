@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchRoomPage, sendRoomMessage, watchRoom } from '../lib/api/reportChat';
+import { hideRoomMessage, recallRoomMessage, uploadRoomFile } from '../lib/api/roomFiles';
+import { validateFile } from '../lib/roomFiles';
 import { mergeMessages, roomPageSize, type RoomMessage } from '../lib/reportChat';
 
 const messageOf = (e: unknown) => e instanceof Error ? e.message : String(e);
@@ -14,6 +16,9 @@ export function useReportChat() {
   const [draft, setDraft] = useState('');
   const [reply, setReply] = useState<RoomMessage | null>(null);
   const [sending, setSending] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const hidden = useRef(new Set<number>());
+  const visible = useCallback((rows: RoomMessage[]) => rows.filter(row => !hidden.current.has(row.id)), []);
   const recent = useRef<number | null>(null);
   const request = useRef(0);
   const refresh = useCallback(async () => {
@@ -25,20 +30,26 @@ export function useReportChat() {
       const gap = previous !== null && latest.length === roomPageSize && latest.at(-1)!.id > previous;
       if (previous === null || gap || !latest.length) setMore(latest.length === roomPageSize);
       recent.current = latest[0]?.id ?? null;
-      setMessages(rows => !latest.length || gap ? mergeMessages([], latest) : mergeMessages(rows, latest));
+      setMessages(rows => !latest.length || gap ? mergeMessages([], visible(latest)) : mergeMessages(rows, visible(latest)));
       setError('');
     } catch (e) {
       if (version === request.current) setError(messageOf(e));
     } finally {
       if (version === request.current) setLoading(false);
     }
+  }, [visible]);
+
+  const applyUpdate = useCallback((row: RoomMessage) => {
+    setMessages(rows => rows.some(item => item.id === row.id) ? mergeMessages(rows, [row])
+      : rows.map(item => item.reply_to === row.id && row.recalled_at ? { ...item, reply_text: row.body } : item));
+    if (row.recalled_at) setReply(current => current?.id === row.id ? null : current);
   }, []);
 
   useEffect(() => {
     void refresh();
     const stop = watchRoom(row => {
-      setMessages(rows => mergeMessages(rows, [row]));
-    }, refresh);
+      setMessages(rows => mergeMessages(rows, visible([row])));
+    }, refresh, applyUpdate);
     const timer = window.setInterval(() => { if (!document.hidden) void refresh(); }, 20000);
     window.addEventListener('focus', refresh);
     return () => {
@@ -46,14 +57,14 @@ export function useReportChat() {
       window.clearInterval(timer);
       window.removeEventListener('focus', refresh);
     };
-  }, [refresh]);
+  }, [refresh, applyUpdate, visible]);
 
   const older = async () => {
     if (!messages.length || paging) return;
     setPaging(true);
     try {
       const page = await fetchRoomPage(messages[0].id);
-      setMessages(rows => mergeMessages(rows, page));
+      setMessages(rows => mergeMessages(rows, visible(page)));
       setMore(page.length === roomPageSize);
       setError('');
     } catch (e) {
@@ -63,13 +74,48 @@ export function useReportChat() {
     }
   };
 
+  const attach = useCallback((items: File[]) => {
+    if (sending) return;
+    const invalid = items.map(file => validateFile(file.size)).find(Boolean);
+    setSendError(invalid ?? '');
+    if (!invalid) setFiles(current => [...current, ...items]);
+  }, [sending]);
+
+  const remove = async (row: RoomMessage, action: 'hide' | 'recall') => {
+    setSendError('');
+    try {
+      if (action === 'hide') {
+        await hideRoomMessage(row.id);
+        hidden.current.add(row.id);
+        setMessages(visible);
+        setReply(current => current?.id === row.id ? null : current);
+        if (messages.length === 1) void refresh();
+      } else {
+        await recallRoomMessage(row.id);
+        applyUpdate({ ...row, body: 'Tin nhắn đã được thu hồi', recalled_at: new Date().toISOString(),
+          file_name: null, file_type: null, file_size: null, reply_to: null, reply_text: null, reply_name: null });
+      }
+    } catch (e) {
+      setSendError(messageOf(e));
+    }
+  };
+
   const send = async () => {
-    if (loading || !draft.trim() || sending) return;
+    if (loading || (!draft.trim() && !files.length) || sending) return;
     setSending(true);
     setSendError('');
     try {
-      const row = await sendRoomMessage(draft.trim(), reply?.id ?? null);
-      setMessages(rows => mergeMessages(rows, [row]));
+      const replyId = reply?.id ?? null;
+      if (!files.length) {
+        const row = await sendRoomMessage(draft.trim(), replyId);
+        setMessages(rows => mergeMessages(rows, [row]));
+      }
+      for (const [index, file] of files.entries()) {
+        const row = await uploadRoomFile(file, index === 0 ? draft.trim() : '', replyId);
+        setMessages(rows => mergeMessages(rows, [row]));
+        setFiles(current => current.slice(1));
+        setDraft('');
+      }
       setDraft('');
       setReply(null);
     } catch (e) {
@@ -79,5 +125,6 @@ export function useReportChat() {
     }
   };
 
-  return { messages, loading, more, paging, error, refresh, older, draft, setDraft, reply, setReply, sending, send, sendError };
+  return { messages, loading, more, paging, error, refresh, older, draft, setDraft, reply, setReply, sending, send, sendError,
+    attach, files, remove, removeFile: (index: number) => setFiles(current => current.filter((_, i) => i !== index)) };
 }

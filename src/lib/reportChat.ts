@@ -8,6 +8,10 @@ export interface RoomMessage {
   reply_to: number | null;
   reply_name: string | null;
   reply_text: string | null;
+  recalled_at?: string | null;
+  file_name?: string | null;
+  file_size?: number | null;
+  file_type?: string | null;
 }
 
 export const roomPageSize = 50;
@@ -16,7 +20,15 @@ export const messageLimit = 4000;
 export function mergeMessages(current: RoomMessage[], incoming: RoomMessage[]) {
   if (!incoming.length) return current;
   const entries = new Map(current.map(row => [row.id, row]));
-  for (const row of incoming) entries.set(row.id, row);
+  for (const row of incoming) {
+    if (entries.get(row.id)?.recalled_at && !row.recalled_at) continue;
+    entries.set(row.id, row);
+  }
+  for (const row of entries.values()) {
+    if (row.reply_to && entries.get(row.reply_to)?.recalled_at) {
+      entries.set(row.id, { ...row, reply_text: 'Tin nhắn đã được thu hồi' });
+    }
+  }
   return Array.from(entries.values()).sort((a, b) => a.id - b.id);
 }
 

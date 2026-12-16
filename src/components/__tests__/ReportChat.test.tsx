@@ -56,3 +56,48 @@ it('phân trang theo mã tin cũ nhất, giữ nội dung khi gửi lỗi', asyn
   expect((await screen.findByRole('alert')).textContent).toBe('Không gửi được');
   expect(input.value).toBe('Xin chào');
 });
+
+it('vuốt ngang để trả lời, cuộn dọc không mở trả lời và thu hồi đóng bản trích', async () => {
+  render(<ReportChat />);
+  const bubble = await screen.findByText('Tin 1');
+  const swipe = (clientX: number, clientY: number) => {
+    fireEvent.touchStart(bubble, { touches: [{ clientX: 10, clientY: 10 }] });
+    fireEvent.touchEnd(bubble, { changedTouches: [{ clientX, clientY }] });
+  };
+  swipe(95, 180);
+  expect(screen.queryByLabelText('Hủy trả lời')).toBeNull();
+  swipe(95, 14);
+  expect(screen.getByLabelText('Hủy trả lời')).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole('textbox'));
+  act(() => api.watchRoom.mock.calls[0][2]({ ...row(1), body: 'Tin nhắn đã được thu hồi', recalled_at: '2026-12-16' }));
+  expect(screen.queryByLabelText('Hủy trả lời')).toBeNull();
+  expect(screen.queryByText('Tin 1')).toBeNull();
+});
+
+it('dán tệp rồi bỏ tệp, chặn tệp quá lớn', async () => {
+  render(<ReportChat />);
+  await screen.findByText('Tin 1');
+  const input = screen.getByRole('textbox');
+  fireEvent.paste(input, { clipboardData: { files: [new File(['abc'], 'a.txt')] } });
+  fireEvent.click(screen.getByLabelText('Bỏ a.txt'));
+  expect(screen.queryByText('a.txt')).toBeNull();
+  fireEvent.paste(input, { clipboardData: { files: [{ size: 26214401 }] } });
+  expect(screen.getByRole('alert').textContent).toMatch(/25 MB/);
+});
+
+it('Ctrl+C sao chép tin đang chọn và Ctrl+V ngoài ô nhập đưa văn bản vào bản nháp', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  try {
+    render(<ReportChat />);
+    const bubble = await screen.findByText('Tin 1');
+    fireEvent.keyDown(bubble, { key: 'c', ctrlKey: true });
+    expect(writeText).toHaveBeenCalledWith('Tin 1');
+    fireEvent.paste(document, { clipboardData: { files: [], getData: () => 'Dán thử' } });
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Dán thử');
+  } finally {
+    if (original) Object.defineProperty(navigator, 'clipboard', original);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
+});

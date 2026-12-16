@@ -16,10 +16,12 @@ export async function sendRoomMessage(body: string, replyTo: number | null) {
   return data as RoomMessage;
 }
 
-export function watchRoom(notify: (message: RoomMessage) => void, sync: () => void) {
+export function watchRoom(notify: (message: RoomMessage) => void, sync: () => void, update?: (message: RoomMessage) => void) {
   const channel = supabase.channel('report-chat-' + crypto.randomUUID())
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'report_messages' },
       event => notify(event.new as RoomMessage))
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'report_messages' },
+      event => update?.(event.new as RoomMessage))
     .subscribe(status => { if (status === 'SUBSCRIBED') sync(); });
   return () => { void supabase.removeChannel(channel); };
 }

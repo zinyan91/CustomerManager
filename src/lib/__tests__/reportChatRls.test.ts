@@ -27,6 +27,7 @@ beforeAll(async () => {
       SELECT EXISTS(SELECT FROM public."UserRoles" WHERE "UserId"=auth.uid() AND "Role" IN ('master_admin','user_admin')) $$;
   `);
   await db.exec(readFileSync('supabase/migrations/20261216084045_report_internal_chat.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261216085103_report_chat_files.sql', 'utf8'));
   await actor(1);
   await db.exec("INSERT INTO public.report_messages(body) VALUES ('Xin chào')");
 }, 30000);
@@ -51,4 +52,35 @@ it('chặn giả danh, sửa, xóa và đọc ẩn danh', async () => {
   await expect(db.exec('DELETE FROM public.report_messages')).rejects.toThrow(/permission denied/);
   await db.exec('RESET ROLE; SET ROLE anon');
   await expect(db.query('SELECT * FROM public.report_messages')).rejects.toThrow(/permission denied/);
+});
+
+it('xóa riêng không làm mất tin của người còn lại', async () => {
+  await actor(1);
+  const { rows: [row] } = await db.query<{ id: number }>("INSERT INTO public.report_messages(body) VALUES ('Tin riêng') RETURNING id");
+  await actor(2);
+  await db.query('INSERT INTO public.report_hidden_messages(message_id) VALUES ($1)', [row.id]);
+  expect((await db.query('SELECT * FROM public.report_messages WHERE id=$1', [row.id])).rows).toHaveLength(0);
+  await actor(1);
+  expect((await db.query('SELECT * FROM public.report_messages WHERE id=$1', [row.id])).rows).toHaveLength(1);
+});
+
+it('thu hồi chỉ dành cho tác giả và ẩn cả tệp lẫn trích dẫn', async () => {
+  const key = '00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002';
+  const insert = "INSERT INTO public.report_messages(body,file_key,file_name,file_size,file_type) VALUES ('Tệp',$1,'a.pdf',2,'application/pdf') RETURNING id";
+  await actor(2);
+  await expect(db.query(insert, [key])).rejects.toThrow(/không thuộc/);
+  await actor(1);
+  const { rows: [row] } = await db.query<{ id: number }>(insert, [key]);
+  await actor(2);
+  await db.query("INSERT INTO public.report_messages(body,reply_to) VALUES ('OK',$1)", [row.id]);
+  const recall = 'SELECT public.recall_report_message($1) AS key';
+  await expect(db.query(recall, [row.id])).rejects.toThrow(/người gửi/);
+  await actor(1);
+  expect((await db.query(recall, [row.id])).rows).toEqual([{ key }]);
+  await actor(2);
+  expect((await db.query('SELECT file_key,body FROM public.report_messages WHERE id=$1', [row.id])).rows)
+    .toEqual([{ file_key: null, body: 'Tin nhắn đã được thu hồi' }]);
+  expect((await db.query('SELECT reply_text FROM public.report_messages WHERE reply_to=$1', [row.id])).rows)
+    .toEqual([{ reply_text: 'Tin nhắn đã được thu hồi' }]);
+  await expect(db.query("INSERT INTO public.report_messages(body,reply_to) VALUES ('OK',$1)", [row.id])).rejects.toThrow(/không còn/);
 });

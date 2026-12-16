@@ -34,8 +34,6 @@ const views = {
     import("../../../src/components/views/ServiceFeeLookupView").then(
       (m) => m.ServiceFeeLookupView,
     ),
-  blog: () =>
-    import("../../../src/components/views/BlogView").then((m) => m.BlogView),
   "rate-quote": () =>
     import("../../../src/components/views/RateQuoteView").then(
       (m) => m.RateQuoteView,

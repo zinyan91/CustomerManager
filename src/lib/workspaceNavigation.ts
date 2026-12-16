@@ -143,11 +143,11 @@ const portalSections = WORKSPACE_SECTIONS.filter(section =>
 );
 
 export function canOpenWorkspace(allowed: readonly ModuleId[], disabled: readonly string[] = []): boolean {
-  return portalSections.some(section => section.items.some(id => canOpenScreen(allowed, id, disabled)));
+  return portalSections.some(section => section.items.some(id => id !== 'blog' && canOpenScreen(allowed, id, disabled)));
 }
 
 export function crmNavigationSections(...args: Parameters<typeof visibleWorkspaceSections>): WorkspaceSection[] {
-  return visibleWorkspaceSections(...args).filter(section => !portalSections.some(portal => portal.id === section.id));
+  return visibleWorkspaceSections(...args).filter(section => section.id !== 'documents' && !portalSections.some(portal => portal.id === section.id));
 }
 
 export function sidebarWorkspaceSections(

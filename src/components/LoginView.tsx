@@ -5,7 +5,7 @@ import { UI, PANEL, BTN_PRIMARY, RADIUS_CONTROL } from '../lib/uiClasses';
 import { APP_VERSION } from '../lib/appVersion';
 import { Logo } from './Logo';
 
-export const LoginView: React.FC = () => {
+export const LoginView: React.FC<{ appName?: string }> = ({ appName }) => {
   const { signIn } = useAuth();
 
   const [usernameOrEmail, setUsernameOrEmail] = useState('');
@@ -38,14 +38,14 @@ export const LoginView: React.FC = () => {
       <div className={`w-full max-w-sm ${PANEL} p-6 sm:p-8 space-y-6`}>
 
         <div className="flex items-center gap-3 border-b border-line pb-4">
-          <Logo className="w-9 h-9 shrink-0" />
+          <Logo title={appName} className="w-9 h-9 shrink-0" />
           <div className="min-w-0">
             <h1 className="text-sm font-semibold tracking-tight text-ink uppercase">
-              Quản lý khách hàng
+              {appName ?? 'Quản lý khách hàng'}
             </h1>
-            <p className="text-[11px] text-ink-muted">
+            {!appName && <p className="text-[11px] text-ink-muted">
               Hệ thống Tín dụng &amp; Quản trị Hạn mức Ngân hàng
-            </p>
+            </p>}
           </div>
         </div>
 
@@ -125,7 +125,7 @@ export const LoginView: React.FC = () => {
 
         <div className="border-t border-line pt-3 text-center">
           <span className="text-[10px] text-ink-faint font-mono">
-            © 2026 CustomerManager · v{APP_VERSION}
+            © 2026 {appName ? 'FelixHome' : 'CustomerManager'} · v{APP_VERSION}
           </span>
         </div>
 

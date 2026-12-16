@@ -40,7 +40,7 @@ describe('Sidebar gom phân hệ và màn con vào một cây', () => {
     for (const nhan of ['Tổng quan', 'Tín dụng', 'Phân tích', 'Dự toán']) {
       expect(phanHe(nhan).getAttribute('aria-expanded'), nhan).not.toBeNull();
     }
-    for (const [nhan, href] of [['Công cụ tính toán', '/tools/calculators'], ['Hồ sơ chứng từ', '/hub/documents']]) {
+    for (const [nhan, href] of [['Công cụ tính toán', '/tools/calculators']]) {
       expect(screen.getByRole('link', { name: nhan }).getAttribute('href'), nhan).toBe(href);
     }
     expect(screen.queryByRole('link', { name: 'Cài đặt' })).toBeNull();

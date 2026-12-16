@@ -1,6 +1,6 @@
 const homeOrder = [
   "dispatches", "storage", "mdsdv", "card-policies", "service-fees",
-  "blog", "rate-quote", "cof", "quiz-bank",
+  "rate-quote", "cof", "quiz-bank",
 ];
 
 function showHome(pages, query) {

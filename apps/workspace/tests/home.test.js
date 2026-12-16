@@ -16,8 +16,8 @@ test("Tìm tên chức năng không dấu và từ viết tắt", () => {
     ),
   ).toHaveLength(0);
 });
-test("Blog mở một lần và đóng tab cuối quay về Trang chủ", () => {
-  const state = changeTabs({open: [], active: null}, "blog");
-  expect(changeTabs(state, "blog").open).toEqual(["blog"]);
-  expect(changeTabs(state, "blog", true).active).toBeFalsy();
+test("Văn thư mở một lần và đóng tab cuối quay về Trang chủ", () => {
+  const state = changeTabs({open: [], active: null}, "dispatches");
+  expect(changeTabs(state, "dispatches").open).toEqual(["dispatches"]);
+  expect(changeTabs(state, "dispatches", true).active).toBeFalsy();
 });

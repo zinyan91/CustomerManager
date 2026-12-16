@@ -13,6 +13,8 @@ import { readTable } from "./tables.js";
 const json = (body) => Response.json(body);
 export async function route(req, env) {
   const { pathname: path, origin, searchParams: p } = new URL(req.url);
+  if (path === "/screen" && p.get("id") === "blog")
+    return Response.redirect("https://blog.felixhome.tech/", 302);
   if (!path.startsWith("/api/")) return env.ASSETS.fetch(req);
   if (req.method === "POST" && ["/api/login", "/api/logout", "/api/refresh"].includes(path)) {
     if (

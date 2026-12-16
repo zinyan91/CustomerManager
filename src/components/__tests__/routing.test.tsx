@@ -136,11 +136,26 @@ describe('App thật — mỗi đường dẫn trong ROUTE_OF dựng đúng màn
     );
   }
 
-  it.each(Object.entries(ROUTE_OF))('đường dẫn %s dựng đúng màn', async (id, path) => {
+  it.each([
+    [ROUTE_OF.blog, 'https://blog.felixhome.tech/'],
+    [ROUTE_OF.templates, 'https://docs.felixhome.tech/'],
+    ['/hub/documents', 'https://docs.felixhome.tech/'],
+  ])('chuyển %s sang ứng dụng riêng', (path, href) => {
+    const replace = vi.fn();
+    vi.stubGlobal('window', Object.create(window, { location: { value: { replace } } }));
+    try {
+      dungAppO(path);
+      expect(replace).toHaveBeenCalledWith(href);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each(Object.entries(ROUTE_OF).filter(([id]) => !['blog','templates'].includes(id)))('đường dẫn %s dựng đúng màn', async (id, path) => {
     dungAppO(path);
     expect(await screen.findByText(`MAN:${id==='hub' ? 'mdsdv' : id}`)).toBeTruthy();
   });
-  it.each(['/hub/mdsdv','/hub/card-fees','/hub/quiz','/hub/documents','/hub/cof','/hub/toi','/hub/estimate','/hub/reports','/dispatches','/storage'])('%s uses the shared navigation instead of the catalog shell',async path=>{
+  it.each(['/hub/mdsdv','/hub/card-fees','/hub/quiz','/hub/cof','/hub/toi','/hub/estimate','/hub/reports','/dispatches','/storage'])('%s uses the shared navigation instead of the catalog shell',async path=>{
     const {container}=dungAppO(path);
     await screen.findByText(/^MAN:/);
     expect(container.querySelector('#app-sidebar nav')).toBeTruthy();

@@ -83,14 +83,20 @@ test("Bảng văn thư giữ bộ lọc và phân trang, chặn liên kết bả
   ).toBe(400);
   expect((await request("rest/Customers?select=*")).status).toBe(403);
 });
-test("Blog là mục chính, Tra cứu có sáu mục theo quyền", async () => {
+test("Liên kết Blog cũ chuyển đến tên miền mới", async () => {
+  const response = await worker.fetch(new Request("https://workspace.test/screen?id=blog"), {});
+  expect(response.status).toBe(302);
+  expect(response.headers.get("location")).toBe("https://blog.felixhome.tech/");
+});
+
+test("Blog đã tách, Tra cứu có sáu mục theo quyền", async () => {
   mockCRM(["tools", "rates", "quiz"]);
   const profile = await (await request("me")).json();
   const groups = permitted(profile.allowed);
-  expect(groups.map((g) => g.title)).toEqual(["Blog", "Tra cứu"]);
-  expect(groups[0].items.map(([id]) => id)).toEqual(["blog"]);
-  expect(groups[1].items).toHaveLength(6);
-  expect(groups[1].items.some(([id]) => id === "blog")).toBe(false);
+  expect(groups.map((g) => g.title)).toEqual(["Tra cứu"]);
+  expect(profile.allowed).not.toContain("blog");
+  expect(groups[0].items).toHaveLength(6);
+  expect(groups[0].items.some(([id]) => id === "blog")).toBe(false);
   mockCRM(["tools"], ["mdsdv", "blog"]);
   expect((await (await request("me")).json()).allowed).toEqual([
     "card-policies",

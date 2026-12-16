@@ -2,7 +2,6 @@ import { fail } from "./access.js";
 const tables = new Map(
   Object.entries({
     OfficialDocuments: "dispatches",
-    BlogPosts: "blog",
     QuizQuestions: "quiz-bank",
     CofPrograms: "cof",
     CofStandardRates: "cof",

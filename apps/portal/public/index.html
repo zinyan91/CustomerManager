@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ứng dụng FelixHome</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff4fb;color:#102f55;font:16px/1.5 "Segoe UI",sans-serif}
+main{width:min(1240px,90%);margin:clamp(48px,15vh,180px) auto}
+h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.035em;margin:0 0 36px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+a{position:relative;text-decoration:none;color:inherit;background:radial-gradient(ellipse at top right,var(--wash),transparent 55%),white;border:1px solid #dce5f1;border-radius:24px;padding:26px;box-shadow:0 3px 6px #102f5508;transition:.2s}
+svg{display:block;width:56px;height:56px;padding:14px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;border-radius:16px;background:var(--wash);margin-bottom:32px}
+a:after{content:"→";position:absolute;top:34px;right:24px;width:40px;line-height:40px;text-align:center;border-radius:50%;font-size:22px;color:var(--ink);background:var(--wash)}
+a:is(:hover,:focus-visible){border-color:var(--ink);box-shadow:0 16px 32px #102f551c;transform:translateY(-4px)}
+a:is(:hover,:focus-visible):after{color:white;background:var(--ink)}
+strong{font-size:21px}
+span{display:block;margin-top:8px;color:#526985}
+@media(max-width:1050px){nav{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){main{margin:32px auto}nav{grid-template-columns:1fr;gap:14px}h1{margin-bottom:20px}a{padding:20px 55px 20px 76px}svg{position:absolute;left:15px;top:20px;width:46px;height:46px;padding:10px}a:after{right:12px;top:22px;width:32px;line-height:32px}span{font-size:14px;margin-top:3px}}
+</style>
+<main>
+<h1>Ứng dụng FelixHome</h1>
+<nav>
+<a href="https://crm.felixhome.tech/" style="--ink:#1462bd;--wash:#e5f1ff"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 21v-2a6 5 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4q6 3 0 6M18 14q4 1 4 6"/></svg><strong>CRM</strong><span>Quản lý khách hàng và khoản vay</span></a>
+<a href="https://workspace.felixhome.tech/" style="--ink:#7141bd;--wash:#efe8ff"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 10h18M10 10v10"/></svg><strong>Workspace</strong><span>Công việc và tiện ích cá nhân</span></a>
+<a href="https://blog.felixhome.tech/" style="--ink:#ba5800;--wash:#fff0dc"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4H3v17h17v-9M9 15l1-4 9-9 3 3-9 9z"/></svg><strong>Blog</strong><span>Soạn thảo và quản lý bài viết</span></a>
+<a href="https://docs.felixhome.tech/" style="--ink:#087859;--wash:#ddf6ec"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6"/></svg><strong>Hồ sơ chứng từ</strong><span>Lập hồ sơ và in biểu mẫu</span></a>
+</nav>
+</main>
+</html>

@@ -15,6 +15,7 @@ vi.mock('../../context/UserScopeContext', () => ({
   useUserScope: () => ({ ready: true, scopeKey: 'fixture', managedUsers: [] }),
 }));
 vi.mock('../../context/ModulesContext', () => ({
+  useOptionalModules: () => undefined,
   useModules: () => ({ ready: true, error: null, allowed: [], disabledFeatures: [] }),
 }));
 vi.mock('../CustomerContextBar', () => ({ CustomerContextBar: () => null }));

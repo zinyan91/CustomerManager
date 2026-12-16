@@ -5,7 +5,7 @@ import { useModules } from '../context/ModulesContext';
 import { canOpenPath, landingPath } from '../lib/modules';
 
 /** Chặn tuyến thuộc module tài khoản không có: chuyển về màn đầu tiên được phép. Không thay cho RLS, chỉ để người dùng không rơi vào màn trống. */
-export function ModuleGate({ children }: { children: ReactNode }) {
+export function ModuleGate({ children, accessPath }: { children: ReactNode; accessPath?: string }) {
   const { allowed, disabledFeatures, ready, error, reload } = useModules();
   const { pathname } = useLocation();
 
@@ -32,6 +32,9 @@ export function ModuleGate({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!canOpenPath(allowed, pathname, disabledFeatures)) return <Navigate to={landingPath(allowed, disabledFeatures)} replace />;
+  if (!canOpenPath(allowed, accessPath ?? pathname, disabledFeatures)) {
+    if (accessPath) return <p role="alert" className="p-6">Tài khoản chưa được cấp quyền sử dụng ứng dụng này.</p>;
+    return <Navigate to={landingPath(allowed, disabledFeatures)} replace />;
+  }
   return <>{children}</>;
 }

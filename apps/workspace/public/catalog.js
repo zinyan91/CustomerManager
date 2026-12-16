@@ -1,5 +1,4 @@
 export const groups = [
-  { title: "Blog", items: [["blog", "Blog", "newspaper"]] },
   { title: "Văn thư", items: [["dispatches", "Quản lý văn thư", "files"]] },
   { title: "Kho lưu trữ", items: [["storage", "Kho lưu trữ", "folder-open"]] },
   {

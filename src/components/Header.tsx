@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { useTheme } from '../context/ThemeContext';
 import { useOptionalModules } from '../context/ModulesContext';
 import { canOpenWorkspace } from '../lib/workspaceNavigation';
-import { Sun, Moon, Menu, X, Search, ExternalLink } from 'lucide-react';
+import { Sun, Moon, Menu, X, Search, ExternalLink, LayoutGrid } from 'lucide-react';
 import { Logo } from './Logo';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LanguageContext';
@@ -110,6 +110,9 @@ export const Header = memo<HeaderProps>(({ onToggleMobileMenu, onOpenCommandPale
           </button>
         )}
 
+        <a href="https://apps.felixhome.tech/" aria-label="Ứng dụng" className="p-2 text-ink-muted hover:text-accent">
+          <LayoutGrid className="size-4" aria-hidden="true" />
+        </a>
         {showWorkspace && (
           <a
             href="https://workspace.felixhome.tech/"

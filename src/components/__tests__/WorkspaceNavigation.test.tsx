@@ -205,7 +205,6 @@ describe('workspace shell navigation', () => {
     expect(screen.getByTestId('destination').textContent).toBe('/hub/reports');
   });
   it.each([
-    ['/hub/documents', 'Hồ sơ chứng từ'],
     ['/tools/business-plan', 'Phân tích'], ['/tools/calculators', 'Công cụ tính toán'],
     ['/tools/inventory', 'Dự toán'], ['/customers/55/loans', 'Tín dụng'],
   ])('marks the correct rail section at %s', (path, label) => {
@@ -215,11 +214,10 @@ describe('workspace shell navigation', () => {
     expect(rail.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
   });
 
-  it('giữ Hồ sơ chứng từ và bỏ ba nhóm đã chuyển sang Workspace', () => {
+  it('ẩn các chức năng đã tách khỏi CRM', () => {
     mount('/dashboard');
     const rail = screen.getByRole('navigation', { name: 'Phân hệ' });
-    expect(within(rail).getByRole('link', { name: 'Hồ sơ chứng từ' }).getAttribute('href')).toBe('/hub/documents');
-    for (const name of ['Quản lý văn thư', 'Kho lưu trữ', 'Tra cứu']) {
+    for (const name of ['Hồ sơ chứng từ', 'Quản lý văn thư', 'Kho lưu trữ', 'Tra cứu']) {
       expect(within(rail).queryByRole('link', { name })).toBeNull();
       expect(document.querySelector('#app-sidebar')?.textContent).not.toContain(name);
     }

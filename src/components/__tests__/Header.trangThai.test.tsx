@@ -96,6 +96,7 @@ it('ẩn Workspace khi tài khoản bị tắt chức năng cuối cùng', () =>
   state.disabled = ['dispatches'];
   dungLen();
   expect(screen.queryByRole('link', { name: /Workspace/ })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Ứng dụng' }).getAttribute('href')).toBe('https://apps.felixhome.tech/');
 });
 
 describe('Header mới — gọn tài khoản, Quản trị, bỏ Trực tuyến', () => {

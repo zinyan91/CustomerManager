@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate, useParams } from 'react-router';
 import { AppLayout } from './components/AppLayout';
 import { LegacyHubRedirect } from './components/hub/LegacyHubRedirect';
@@ -32,12 +32,10 @@ const AdminKpiDataView = lazy(() => import('./components/views/AdminKpiDataView'
 const DispatchManagementView = lazy(() => import('./components/views/DispatchManagementView').then(m => ({ default: m.DispatchManagementView })));
 const CardPolicyLookupView = lazy(() => import('./components/views/CardPolicyLookupView').then(m => ({ default: m.CardPolicyLookupView })));
 const ServiceFeeLookupView = lazy(() => import('./components/views/ServiceFeeLookupView').then(m => ({ default: m.ServiceFeeLookupView })));
-const BlogView = lazy(() => import('./components/views/BlogView').then(m => ({ default: m.BlogView })));
 const CalculatorView = lazy(() => import('./components/views/CalculatorView').then(m => ({ default: m.CalculatorView })));
 const MdsdvLookupView = lazy(() => import('./components/views/MdsdvLookupView').then(m => ({ default: m.MdsdvLookupView })));
 const RateQuoteView = lazy(() => import('./components/views/RateQuoteView').then(m => ({ default: m.RateQuoteView })));
 const CofView = lazy(() => import('./components/views/CofView').then(m => ({ default: m.CofView })));
-const DocumentTemplateView = lazy(() => import('./components/views/DocumentTemplateView').then(m => ({ default: m.DocumentTemplateView })));
 const SettingsView = lazy(() => import('./components/views/SettingsView').then(m => ({ default: m.SettingsView })));
 const PostLoanControlView = lazy(() => import('./components/views/PostLoanControlView').then(m => ({ default: m.PostLoanControlView })));
 const BusinessPlanView = lazy(() => import('./components/views/BusinessPlanView').then(m => ({ default: m.BusinessPlanView })));
@@ -66,9 +64,17 @@ function LegacyUserModulesRoute() {
   return <Navigate to={userId ? `/admin/modules?userId=${encodeURIComponent(userId)}` : '/admin/modules'} replace />;
 }
 
+function OpenApplication({ href }: { href: string }) {
+  useEffect(() => { window.location.replace(href); }, [href]);
+  return <a href={href}>{href}</a>;
+}
+
 export function App() {
   return (
     <Routes>
+      <Route path={ROUTE_OF.blog} element={<OpenApplication href="https://blog.felixhome.tech/" />} />
+      <Route path={ROUTE_OF.templates} element={<OpenApplication href="https://docs.felixhome.tech/" />} />
+      <Route path="/hub/documents" element={<OpenApplication href="https://docs.felixhome.tech/" />} />
       {/* Giao diện CRM chính có Sidebar hệ thống */}
       <Route element={<AppLayout />}>
         <Route path={ROUTE_OF.admin} element={<Suspense fallback={<ViewSkeleton />}><AdminLayout /></Suspense>}>
@@ -84,7 +90,6 @@ export function App() {
           <Route path="ai" element={<Suspense fallback={<ViewSkeleton />}><AiConfigView /></Suspense>} />
         </Route>
         <Route path={ROUTE_OF.hub} element={<Suspense fallback={<ViewSkeleton />}><LegacyHubRedirect /></Suspense>} />
-        <Route path="/hub/documents" element={<Suspense fallback={<ViewSkeleton />}><DocumentTemplateView /></Suspense>} />
         <Route path="/hub/estimate" element={<Suspense fallback={<ViewSkeleton />}><ConstructionEstimateView /></Suspense>} />
         <Route path="/hub/toi" element={<Suspense fallback={<ViewSkeleton />}><ToiProjectionView /></Suspense>} />
         <Route path="/hub/disbursement" element={<Suspense fallback={<ViewSkeleton />}><DisbursementPayeeListView /></Suspense>} />
@@ -135,8 +140,6 @@ export function App() {
 
 
         <Route path={ROUTE_OF['service-fees']} element={<Suspense fallback={<ViewSkeleton />}><ServiceFeeLookupView /></Suspense>} />
-        <Route path={ROUTE_OF.blog} element={<Suspense fallback={<ViewSkeleton />}><BlogView /></Suspense>} />
-        <Route path={ROUTE_OF.templates} element={<Navigate to="/hub/documents" replace />} />
         <Route path={ROUTE_OF.mdsdv} element={<Navigate to="/hub/mdsdv" replace />} />
         <Route path={ROUTE_OF['card-policies']} element={<Navigate to="/hub/card-fees" replace />} />
         <Route path={ROUTE_OF['shopping-checklist']} element={<Navigate to="/hub/shopping" replace />} />

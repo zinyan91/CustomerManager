@@ -1,6 +1,6 @@
 import { NAV_ITEMS, type ScreenId, type NavItem } from './navigation';
 import { HUB_TASKS } from './hubTasks';
-import { canOpenPath, type ModuleId } from './modules';
+import { canOpenPath, canOpenScreen, type ModuleId } from './modules';
 import { parseCustomerPath, screenPathFor } from './customerRoutes';
 import { screenIdOfPath } from './routes';
 import {
@@ -138,11 +138,22 @@ export function visibleWorkspaceSections(
   })).filter(section => section.items.length > 0);
 }
 
-/** Danh sách phân hệ hiển thị ở thanh bên trái (Quản trị và Cài đặt đã chuyển lên Header). */
+const portalSections = WORKSPACE_SECTIONS.filter(section =>
+  section.id === 'dispatch' || section.id === 'storage' || section.id === 'reference',
+);
+
+export function canOpenWorkspace(allowed: readonly ModuleId[], disabled: readonly string[] = []): boolean {
+  return portalSections.some(section => section.items.some(id => canOpenScreen(allowed, id, disabled)));
+}
+
+export function crmNavigationSections(...args: Parameters<typeof visibleWorkspaceSections>): WorkspaceSection[] {
+  return visibleWorkspaceSections(...args).filter(section => !portalSections.some(portal => portal.id === section.id));
+}
+
 export function sidebarWorkspaceSections(
   allowed: readonly ModuleId[], isMasterAdmin: boolean, canViewDepartment = isMasterAdmin, disabled: readonly string[] = [],
 ): WorkspaceSection[] {
-  return visibleWorkspaceSections(allowed, isMasterAdmin, canViewDepartment, disabled).filter(
+  return crmNavigationSections(allowed, isMasterAdmin, canViewDepartment, disabled).filter(
     section => section.id !== 'admin' && section.id !== 'system',
   ).map(section => {
     if (section.id !== 'credit') return section;

@@ -22,6 +22,7 @@ export interface SendOptions {
 }
 
 export interface UseAiAssistantOptions {
+  freshAnswers?: boolean;
   /** Báo cáo tài chính doanh nghiệp đang nhập trực tiếp trên màn hình */
   liveFinancialProfile?: CorporateFinancialProfile | null;
   /** Đường dẫn màn hình hiện tại (VD: /tools/reports) */
@@ -261,6 +262,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
       const key = questionKey(cleanText);
       const hasMemories = (userMemoriesRef.current?.length ?? 0) > 0;
       const shareable =
+        !assistantOptions.freshAnswers &&
         history.length === 0 &&
         !hasAttachments &&
         !targetDoc &&
@@ -329,6 +331,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
       try {
         const stream = streamGeminiContent(updatedHistory, docContext, model, systemData, {
           attachments: docs.attachments,
+          freshAnswers: assistantOptions.freshAnswers,
           currentPath: activePath,
           allowedModules: allowedModulesRef.current,
           disabledFeatures: disabledFeaturesRef.current,
@@ -381,7 +384,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
         );
       }
     },
-    [isStreaming, attachedDoc, activeThreadId, messages, createNewThread, model, userId]
+    [isStreaming, attachedDoc, activeThreadId, messages, createNewThread, model, userId, assistantOptions.freshAnswers]
   );
 
   /** Hỏi lại AI một câu đã nhận câu trả lời dùng chung: bỏ bộ nhớ, đọc lại văn bản và làm mới câu trả lời. */

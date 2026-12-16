@@ -13,7 +13,7 @@ vi.mock('../../supabase', () => ({
   },
 }));
 
-import { AiUnavailableError, MSG_AI_NOT_CONFIGURED, buildContents, describeGeminiFailure, resetModelMemory, streamGeminiContent, thinkingConfigFor, reasoningDepthFor, SYSTEM_INSTRUCTION, orderCandidateModels, SLOW_MODEL_PENALTY_MS, DEFAULT_AI_MODEL, FALLBACK_AI_MODELS, AVAILABLE_AI_MODELS, type ModelAttempt } from '../geminiClient';
+import { AiUnavailableError, MSG_GEMINI_NOT_CONFIGURED, buildContents, describeGeminiFailure, resetModelMemory, streamGeminiContent, thinkingConfigFor, reasoningDepthFor, SYSTEM_INSTRUCTION, orderCandidateModels, SLOW_MODEL_PENALTY_MS, DEFAULT_AI_MODEL, FALLBACK_AI_MODELS, AVAILABLE_AI_MODELS, type ModelAttempt } from '../geminiClient';
 import { mentionsCustomers } from '../systemContext';
 
 const msg = (id: string, role: AiChatMessage['role'], content: string, attachments?: AiAttachment[]): AiChatMessage => ({
@@ -82,12 +82,12 @@ describe('streamGeminiContent khi Gemini không dùng được', () => {
     vi.unstubAllGlobals();
   });
 
-  it('thiếu cấu hình kết nối phía máy chủ (428): báo rõ và dừng ngay không thử model dự phòng', async () => {
+  it('thiếu cấu hình kết nối (428): báo rõ và dừng ngay không thử model dự phòng', async () => {
     const fetchMock = vi.fn(async () =>
-      new Response(JSON.stringify({ error: { code: 'AI_NOT_CONFIGURED', message: MSG_AI_NOT_CONFIGURED } }), { status: 428 }),
+      new Response(JSON.stringify({ error: { code: 'AI_NOT_CONFIGURED', message: MSG_GEMINI_NOT_CONFIGURED } }), { status: 428 }),
     );
     vi.stubGlobal('fetch', fetchMock);
-    await expect(drain()).rejects.toThrow(MSG_AI_NOT_CONFIGURED);
+    await expect(drain()).rejects.toThrow(MSG_GEMINI_NOT_CONFIGURED);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [calledUrl, calledInit] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(calledUrl).toContain('/functions/v1/gemini-proxy?model=gemini-3.8-flash&method=streamGenerateContent');
@@ -189,6 +189,76 @@ describe('streamGeminiContent khi Gemini không dùng được', () => {
   it('mất mạng: báo không kết nối được', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
     await expect(drain()).rejects.toThrow('Không kết nối được tới Gemini');
+  });
+
+  it('proxy từ chối JWT trước khi gọi Gemini: yêu cầu đăng nhập lại ngay', async () => {
+    const fetchMock = vi.fn(async () => Response.json({
+      code: 'UNAUTHORIZED_INVALID_JWT',
+      message: 'Invalid JWT',
+    }, { status: 401 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(drain()).rejects.toThrow('Hãy đăng nhập lại');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('Gemini từ chối dữ liệu đầu vào (400): giữ chi tiết và dừng', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ error: { message: 'Invalid PDF' } }, { status: 400 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(drain()).rejects.toThrow('Invalid PDF');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('429 ở model chính và 503 ở hai model dự phòng: chỉ gọi lại model trả 503 đầu tiên', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce(new Response(null, { status: 429 }))
+        .mockResolvedValueOnce(new Response(null, { status: 503 }))
+        .mockResolvedValueOnce(new Response(null, { status: 503 }))
+        .mockResolvedValueOnce(sse('PONG'));
+      vi.stubGlobal('fetch', fetchMock);
+      const result = expect(drain()).resolves.toBe('PONG');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(1500);
+      await result;
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+      expect(fetchMock.mock.calls[3][0]).toBe(fetchMock.mock.calls[1][0]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([false, true])('luồng đứng sau header được hủy, đã có chữ=%s', async (hasText) => {
+    vi.useFakeTimers();
+    try {
+      const cancel = vi.fn();
+      const response = new Response(new ReadableStream({
+        start(controller) {
+          if (hasText) {
+            const event = { candidates: [{ content: { parts: [{ text: 'Đang trả lời' }] } }] };
+            controller.enqueue(new TextEncoder().encode('data: ' + JSON.stringify(event) + '\n\n'));
+          }
+        },
+        cancel,
+      }));
+      const fetchMock = vi.fn().mockResolvedValueOnce(response).mockImplementation(async () => sse('Model dự phòng'));
+      vi.stubGlobal('fetch', fetchMock);
+      const chunks: string[] = [];
+      const pending = (async () => {
+        for await (const chunk of streamGeminiContent([msg('1', 'user', 'Xin chào')], undefined, 'gemini-3.8-flash')) {
+          chunks.push(chunk);
+        }
+      })();
+      const result = hasText ? expect(pending).rejects.toThrow('quá hạn chờ') : expect(pending).resolves.toBeUndefined();
+      await vi.advanceTimersByTimeAsync(30_000);
+      await result;
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(chunks).toEqual([hasText ? 'Đang trả lời' : 'Model dự phòng']);
+      expect(fetchMock).toHaveBeenCalledTimes(hasText ? 1 : 2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

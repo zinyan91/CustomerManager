@@ -16,6 +16,33 @@ const unavailable = () => new Response(null, { status: 503 });
 const success = () => Response.json({ candidates: [{ content: { parts: [{ text: '{}' }] } }] });
 
 describe('generateJsonFromAttachment', () => {
+  it('dừng ngay khi tệp vượt giới hạn, báo đúng HTTP 413', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(new Response(null, { status: 413 }));
+    await expect(generateJsonFromAttachment({ ...request, fetchFn })).rejects.toThrow('HTTP 413');
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('chờ tối đa 120 giây cho tất cả model khi quét với cấu hình mặc định', async () => {
+    vi.useFakeTimers();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException('Timed out', 'TimeoutError')), ms);
+      return controller.signal;
+    });
+    try {
+      const fetchFn = vi.fn((_url: RequestInfo | URL, { signal }: RequestInit = {}) =>
+        new Promise<Response>((_, reject) => signal!.addEventListener('abort', () => reject(signal!.reason))));
+      const outcome = expect(generateJsonFromAttachment({ ...request, fetchFn })).rejects.toThrow('đọc tệp quá hạn chờ');
+      await vi.advanceTimersByTimeAsync(120_000);
+      await outcome;
+      expect(timeout.mock.calls).toEqual([[90_000], [30_000]]);
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+    } finally {
+      timeout.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('ưu tiên model dự phòng trước khi thử lại model trả 503', async () => {
     const fetchFn = vi.fn().mockImplementationOnce(unavailable).mockImplementationOnce(success);
     await expect(generateJsonFromAttachment({ ...request, fetchFn })).resolves.toBe('{}');

@@ -1,0 +1,63 @@
+@import "../../../src/index.css";
+@source "../../../src";
+.workspace-full > div:first-child {
+  height: 100dvh;
+}
+.workspace-full:has(.document-panel) > div > div:nth-child(2) {
+  min-width: 0;
+}
+.document-panel {
+  width: clamp(420px, 45vw, 920px);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--t-line);
+  background: var(--t-panel);
+  color: var(--t-ink);
+}
+.document-panel header,
+.document-panel nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--t-line);
+}
+.document-panel strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.document-panel button,
+.document-panel a {
+  cursor: pointer;
+  padding: 6px 9px;
+  border-radius: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.document-panel button:hover,
+.document-panel a:hover,
+.document-panel [aria-current="true"] {
+  background: var(--t-accent-soft);
+  color: var(--t-accent);
+}
+.document-panel nav {
+  overflow: auto;
+  flex: none;
+}
+.document-panel iframe {
+  width: 100%;
+  flex: 1;
+  border: 0;
+}
+.document-panel p {
+  padding: 12px 16px;
+}
+@media (max-width: 1024px) {
+  .document-panel {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    z-index: 60;
+  }
+}

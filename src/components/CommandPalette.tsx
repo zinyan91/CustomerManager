@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef, useMemo, useCallback, memo } from '
 import { Search, X, ChevronRight } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router';
 import { useLang } from '../context/LanguageContext';
-import { visibleWorkspaceSections, workspaceItemPath, type WorkspaceItem } from '../lib/workspaceNavigation';
+import { crmNavigationSections, workspaceItemPath, type WorkspaceItem } from '../lib/workspaceNavigation';
 import { useModules } from '../context/ModulesContext';
 import { useNavigationCustomerId } from '../hooks/useSelectedCustomerId';
 
@@ -24,7 +24,7 @@ export const CommandPalette = memo<CommandPaletteProps>(({ isOpen, onClose, isMa
   const { allowed, disabledFeatures } = useModules();
   const customerId = useNavigationCustomerId();
 
-  const allItems = useMemo(() => visibleWorkspaceSections(allowed, isMasterAdmin, canViewDepartment, disabledFeatures)
+  const allItems = useMemo(() => crmNavigationSections(allowed, isMasterAdmin, canViewDepartment, disabledFeatures)
     .flatMap(section => section.items.map(item => ({ ...item, groupLabel: section.label }))),
   [isMasterAdmin, canViewDepartment, allowed, disabledFeatures]);
 

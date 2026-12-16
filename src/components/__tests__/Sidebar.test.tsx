@@ -37,10 +37,10 @@ const phanHe = (nhan: string) => screen.getByRole('button', { name: nhan });
 describe('Sidebar gom phân hệ và màn con vào một cây', () => {
   it('phân hệ nhiều màn là nút mở/đóng, phân hệ một màn là liên kết thẳng', () => {
     dungLen();
-    for (const nhan of ['Tổng quan', 'Tín dụng', 'Phân tích', 'Dự toán', 'Tra cứu']) {
+    for (const nhan of ['Tổng quan', 'Tín dụng', 'Phân tích', 'Dự toán']) {
       expect(phanHe(nhan).getAttribute('aria-expanded'), nhan).not.toBeNull();
     }
-    for (const [nhan, href] of [['Công cụ tính toán', '/tools/calculators'], ['Hồ sơ chứng từ', '/hub/documents'], ['Quản lý văn thư', '/dispatches'], ['Kho lưu trữ', '/storage']]) {
+    for (const [nhan, href] of [['Công cụ tính toán', '/tools/calculators'], ['Hồ sơ chứng từ', '/hub/documents']]) {
       expect(screen.getByRole('link', { name: nhan }).getAttribute('href'), nhan).toBe(href);
     }
     expect(screen.queryByRole('link', { name: 'Cài đặt' })).toBeNull();
@@ -58,13 +58,12 @@ describe('Sidebar gom phân hệ và màn con vào một cây', () => {
 
   it('mở phân hệ khác thì đóng phân hệ đang mở, bấm lại thì đóng', () => {
     dungLen('/customers');
-    fireEvent.click(phanHe('Tra cứu'));
+    fireEvent.click(phanHe('Dự toán'));
     expect(screen.queryByRole('group', { name: 'Tín dụng' })).toBeNull();
-    expect(within(screen.getByRole('group', { name: 'Tra cứu' })).getAllByRole('link').map(a => a.getAttribute('href')))
-      .toEqual(['/hub/mdsdv', '/hub/card-fees', '/reference/service-fees', '/reference/blog', '/tools/rate-quote', '/hub/cof', '/hub/quiz']);
-    fireEvent.click(phanHe('Tra cứu'));
+    expect(screen.getByRole('group', { name: 'Dự toán' })).toBeTruthy();
+    fireEvent.click(phanHe('Dự toán'));
     expect(screen.queryByRole('group')).toBeNull();
-    expect(phanHe('Tra cứu').getAttribute('aria-expanded')).toBe('false');
+    expect(phanHe('Dự toán').getAttribute('aria-expanded')).toBe('false');
   });
 
   it('phân hệ đang đóng vẫn đánh dấu là nơi chứa màn hiện tại', () => {
@@ -83,10 +82,10 @@ describe('Sidebar gom phân hệ và màn con vào một cây', () => {
   });
 
   it('mục ứng với đường dẫn hiện tại được đánh dấu aria-current', () => {
-    const { container } = dungLen('/storage');
+    const { container } = dungLen('/tools/calculators');
     const dangMo = container.querySelectorAll('[aria-current="page"]');
     expect(dangMo).toHaveLength(1);
-    expect(dangMo[0].getAttribute('href')).toBe('/storage');
+    expect(dangMo[0].getAttribute('href')).toBe('/tools/calculators');
   });
 });
 
@@ -170,10 +169,10 @@ describe('Sidebar mobile drawer behavior', () => {
 });
 
 describe('Sidebar lọc theo module của tài khoản', () => {
-  it('tài khoản chỉ có Văn thư chỉ thấy Văn thư trên Sidebar', () => {
+  it('tài khoản chỉ có Văn thư không còn mục trong Sidebar CRM', () => {
     modulesState.allowed = ['dispatch'];
     const { container } = dungLen('/dispatches');
-    expect(hrefs(container)).toEqual(['/dispatches']);
+    expect(hrefs(container)).toEqual([]);
     expect(container.querySelectorAll('nav button')).toHaveLength(0);
   });
 

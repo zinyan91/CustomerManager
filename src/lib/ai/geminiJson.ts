@@ -1,10 +1,12 @@
 import { preparePdf } from './pdfAttachments';
 import type { AiAttachment } from '../../types/ai';
-import { FALLBACK_AI_MODELS } from './geminiClient';
-import { parseProxyErrorPayload, resolveGeminiProxyEndpoint } from './geminiProxyClient';
+import { describeGeminiFailure, FALLBACK_AI_MODELS, MSG_GEMINI_EMPTY, thinkingConfigFor } from './geminiClient';
+import { classifyGeminiFailure, isGeminiTimeout, parseProxyErrorPayload, resolveGeminiProxyEndpoint } from './geminiProxyClient';
 
 const DEFAULT_TIMEOUT_MS = 90_000;
 const UNAVAILABLE_RETRY_DELAY_MS = 1500;
+const FALLBACK_WAIT_MS = 30_000;
+const TIMEOUT_MESSAGE = 'Yêu cầu đọc tệp quá hạn chờ. Hãy thử lại với tệp nhỏ hơn hoặc ít trang hơn.';
 
 interface JsonRequest {
   attachment: AiAttachment;
@@ -47,56 +49,69 @@ export async function generateJsonFromAttachment({
   };
 
   let lastError = 'AI không phản hồi.';
+  const deadline = Date.now() + timeoutMs + FALLBACK_WAIT_MS;
   const candidates = Array.from(new Set([model, ...FALLBACK_AI_MODELS]));
   let unavailableModel: string | undefined;
   for (let attempt = 0; attempt <= candidates.length; attempt += 1) {
     const retry = attempt === candidates.length;
     const candidate = retry ? unavailableModel : candidates[attempt];
     if (!candidate) break;
+    if (deadline - Date.now() <= (retry ? UNAVAILABLE_RETRY_DELAY_MS : 0)) break;
     if (retry) await new Promise<void>(resolve => setTimeout(resolve, UNAVAILABLE_RETRY_DELAY_MS));
     try {
       const endpoint = await resolveGeminiProxyEndpoint(candidate, 'generateContent').catch((err) => {
         throw new FatalProxyError(err instanceof Error ? err.message : 'Phiên đăng nhập không hợp lệ.');
       });
 
+      const thinkingConfig = thinkingConfigFor(candidate);
+      const body = JSON.stringify(thinkingConfig ? {
+        ...payload, generationConfig: { ...payload.generationConfig, thinkingConfig },
+      } : payload);
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
       const res = await fetchFn(endpoint.url, {
         method: 'POST',
         headers: endpoint.headers,
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(timeoutMs),
+        body,
+        signal: AbortSignal.timeout(Math.min(remaining, timeoutMs)),
       });
 
       if (!res.ok) {
-        const rawText = await res.text().catch(() => '');
+        const rawText = await res.text();
         const { code: errorCode, message: detail } = parseProxyErrorPayload(rawText);
-        if (res.status === 428 || errorCode === 'AI_NOT_CONFIGURED') {
+        const { notConfigured, authRequired, proxyMissing, modelGone, transient } = classifyGeminiFailure(res, errorCode);
+        if (notConfigured) {
           throw new FatalProxyError(
             'Chưa cấu hình kết nối Antigravity trên máy A.',
           );
         }
-        if (res.status === 401 && errorCode === 'AUTH_REQUIRED') {
-          throw new FatalProxyError(detail || 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Hãy đăng nhập lại.');
+        if (authRequired) {
+          throw new FatalProxyError('Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Hãy đăng nhập lại.');
         }
-        if (res.status === 404 && errorCode === 'NOT_FOUND') {
+        if (proxyMissing) {
           throw new FatalProxyError('Chưa triển khai Edge Function "gemini-proxy" trên Supabase.');
         }
         if (res.status === 503) {
           unavailableModel ??= candidate;
           lastError = 'Dịch vụ AI tạm thời không sẵn sàng (503). Hãy thử quét lại sau ít phút.';
-        } else {
-          lastError = `AI từ chối yêu cầu (${res.status}).`;
+        } else if (!modelGone || lastError === 'AI không phản hồi.') {
+          lastError = describeGeminiFailure(res.status, detail);
         }
+        if (!modelGone && !transient) throw new FatalProxyError(`${errorPrefix}: ${lastError}`);
         continue;
       }
 
       const json = await res.json();
-      return json?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '';
+      const text = json?.candidates?.[0]?.content?.parts
+        ?.filter((part: { thought?: boolean }) => !part.thought)
+        .map((part: { text?: string }) => part.text ?? '').join('') ?? '';
+      if (text.trim()) return text;
+      lastError = MSG_GEMINI_EMPTY;
     } catch (err) {
       if (err instanceof FatalProxyError) {
         throw new Error(err.message);
       }
-      lastError = err instanceof Error ? err.message : lastError;
-      // Thử model tiếp theo
+      lastError = isGeminiTimeout(err) ? TIMEOUT_MESSAGE : 'Kết nối tới Antigravity bị gián đoạn. Hãy thử lại.';
     }
   }
   throw new Error(`${errorPrefix}: ${lastError}`);

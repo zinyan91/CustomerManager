@@ -211,6 +211,13 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
 
   const breadcrumbSegments = useMemo(() => selectedFolder.split('/').filter(Boolean), [selectedFolder]);
 
+  const handleMouseBack = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 3 || breadcrumbSegments.length === 0) return;
+    event.preventDefault();
+    setSearchQuery('');
+    setSelectedFolder(breadcrumbSegments.slice(0, -1).join('/'));
+  };
+
   const handleSelectRepo = (id: number) => {
     cancelSearch();
     setSearchingRepo(false);
@@ -539,7 +546,7 @@ export function StorageManagementView({ scope = 'storage', embedded = false }: S
   };
 
   return (
-    <div className={`flex flex-col ${embedded ? 'h-full min-h-[28rem]' : 'h-[calc(100dvh-3.5rem)]'} overflow-hidden bg-slate-50 dark:bg-slate-950`}>
+    <div onMouseUpCapture={handleMouseBack} className={`flex flex-col ${embedded ? 'h-full min-h-[28rem]' : 'h-[calc(100dvh-3.5rem)]'} overflow-hidden bg-slate-50 dark:bg-slate-950`}>
       {/* Tiêu đề và thao tác */}
       <div className="px-3 sm:px-6 py-3 sm:py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3">

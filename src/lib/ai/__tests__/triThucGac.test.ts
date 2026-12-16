@@ -13,15 +13,7 @@ const tepMd = existsSync(THU_MUC) ? readdirSync(THU_MUC).filter((t) => t.endsWit
 const TAT_CA_TRANG = new Set([...Object.values(ROUTE_OF), ...ADMIN_NAV.map((i) => i.path)]);
 
 /** Trang chưa có tri thức. Chỉ được GIẢM: viết xong chủ đề nào thì xóa trang đó khỏi danh sách. */
-const CHUA_VIET: string[] = [
-  '/dashboard', '/hub',
-  '/dispatches',
-  '/tools/business-plan',
-  '/tools/rate-quote', '/tools/cost-of-funds',
-  '/reference/loan-purpose', '/reference/card-policies',
-  '/reference/templates', '/reference/quiz', '/admin', '/settings',
-  '/admin/transfer',
-];
+const CHUA_VIET: string[] = [];
 
 const GIONG_BI_MAT: [string, RegExp][] = [
   ['khóa Google API', /AIza[0-9A-Za-z_-]{35}/],

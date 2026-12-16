@@ -1,17 +1,20 @@
 import { prepareAttachments } from './pdfAttachments';
-import { inventoryCatalogTool } from './tools/inventoryCatalogTool';
 import type { AiAttachment, AiChatMessage, AiMemoryItem, AiWriteProposal } from '../../types/ai';
 import type { DispatchDocumentType } from '../../types/dispatch';
 import type { SystemContextData } from './systemContext';
 import { formatSystemContextPrompt, buildDirectSystemDataResponse } from './systemContext';
-import { runToolLoop, type Content, type ModelPart, type OpenTurn, type ToolTable, type TurnChunk } from './toolLoop';
-import { KHAI_BAO_CONG_CU, dungChiDanTriThuc, hoiVeCachDungHeThong, taoCongCuTriThuc } from './tools/traCuuHeThong';
+import { runToolLoop, type Content, type OpenTurn, type ToolTable, type TurnChunk } from './toolLoop';
+import { readGeminiTurn } from './geminiStream';
+import { KHAI_BAO_CONG_CU, chonTriThucTrucTiep, dungChiDanTriThuc, dungTriThucTrucTiep, hoiVeCachDungHeThong, taoCongCuTriThuc } from './tools/traCuuHeThong';
+import { ROUTE_OF } from '../routes';
 import { KHAI_BAO_CONG_CU_BAO_CAO, TEN_CONG_CU_BAO_CAO, taoCongCuDocBaoCao } from './tools/docBaoCaoHeThong';
 import { KHAI_BAO_CONG_CU_KHACH_HANG, TEN_CONG_CU_KHACH_HANG, taoCongCuKhachHang } from './tools/traCuuKhachHang';
 import { KHAI_BAO_CONG_CU_KPI, TEN_CONG_CU_KPI, taoCongCuKpiVaTienDo } from './tools/docKpiVaTienDo';
 import { KHAI_BAO_CONG_CU_BO_NHO, TEN_CONG_CU_BO_NHO, taoCongCuBoNho } from './tools/boNhoNguoiDung';
 import { KHAI_BAO_CONG_CU_LAI_SUAT, TEN_CONG_CU_LAI_SUAT, taoCongCuLaiSuatVaCof } from './tools/traCuuLaiSuatVaCof';
 import { KHAI_BAO_CONG_CU_QUY_DINH, TEN_CONG_CU_QUY_DINH, taoCongCuQuyDinh } from './tools/traCuuQuyDinhNghiepVu';
+import { taoCongCuDanhMucCrm } from './tools/docDanhMucCrm';
+import { KHAI_BAO_CONG_CU_KHO_CRM, taoCongCuDocKhoCrm } from './tools/docKhoCrm';
 import {
   KHAI_BAO_CONG_CU_SAU_VAY,
   KHAI_BAO_CONG_CU_VAN_THU,
@@ -26,7 +29,7 @@ import { canOpenPath, canOpenScreen, type ModuleId } from '../modules';
 import type { AppRole } from '../permissions';
 import { taiKhoTriThuc } from './triThuc/khoTriThuc';
 import type { ChuDe } from './triThuc/phanTichTriThuc';
-import { parseProxyErrorPayload, resolveGeminiProxyEndpoint, type GeminiProxyEndpoint } from './geminiProxyClient';
+import { classifyGeminiFailure, isGeminiTimeout, parseProxyErrorPayload, resolveGeminiProxyEndpoint, type GeminiProxyEndpoint } from './geminiProxyClient';
 
 export const DEFAULT_AI_MODEL = 'gemini-3.6-flash';
 export const AVAILABLE_AI_MODELS: ReadonlyArray<{ id: string; label: string }> = [
@@ -47,7 +50,7 @@ export class AiUnavailableError extends Error {
 
 export const MSG_GEMINI_EMPTY = 'AI không đưa ra câu trả lời. Hãy thử hỏi lại.';
 
-export const MSG_AI_NOT_CONFIGURED =
+export const MSG_GEMINI_NOT_CONFIGURED =
   'Chưa cấu hình kết nối Antigravity trên máy A.';
 
 /** Lý do một lần gọi Gemini bị từ chối, từ mã HTTP và nội dung lỗi (nếu có). */
@@ -55,7 +58,9 @@ export function describeGeminiFailure(status: number, detail = ''): string {
   const extra = detail.trim() ? ` Chi tiết: ${detail.trim().slice(0, 160)}` : '';
   if (status === 401 || status === 403) return `${detail.trim() || 'Tài khoản chưa được cấp quyền dùng Antigravity.'}`;
   if (status === 404) return `Mô hình AI không còn dùng được (HTTP 404).${extra}`;
-  if (status === 429) return 'Đã hết hạn mức gọi Gemini (HTTP 429). Thử lại sau ít phút.';
+  if (status === 429) return `Dịch vụ AI báo hết hạn mức hoặc vượt tốc độ gọi (HTTP 429). Thử lại sau ít phút.${extra}`;
+  if (status === 408 || status === 504) return `Yêu cầu AI quá hạn chờ (HTTP ${status}). Hãy thử lại.`;
+  if (status === 413) return 'Yêu cầu AI vượt giới hạn dung lượng (HTTP 413). Hãy giảm số lượng hoặc dung lượng tệp.';
   if (status === 400) return `Dịch vụ AI từ chối yêu cầu (HTTP 400), có thể do tệp đính kèm quá lớn hoặc không hợp lệ.${extra}`;
   if (status >= 500) return `Máy chủ Gemini đang quá tải hoặc gặp sự cố (HTTP ${status}). Thử lại sau ít phút.`;
   return `Dịch vụ AI trả về lỗi HTTP ${status}.${extra}`;
@@ -167,7 +172,7 @@ KIẾN THỨC NGHIỆP VỤ CẦN NẮM (là nền tảng, không phải giới 
    - Trả lời theo quy định hiện hành; khi cần đối chiếu văn bản pháp luật mới nhất hoặc quy định nội bộ của ngân hàng thì nói rõ để cán bộ kiểm tra lại, không khẳng định chắc chắn điều mình không chắc.
 
 13. TRUNG TÂM BÁO CÁO ĐƠN VỊ (/tools/reports, /hub/reports):
-   - Gồm 6 phần dữ liệu vận hành của đơn vị: Theo dõi đến hạn (kỳ due, KUNN, HĐTD, định giá TSBĐ), Danh mục đang vay & huy động (Vay có TSBĐ, Chi tiết KUNN – TSBĐ, Vay cầm cố, Huy động), Danh mục & tổng hợp xuất Excel, Báo cáo nợ (file nợ nhóm hằng tháng: nhóm nợ, dư nợ, trích lập dự phòng, khách hàng chuyển nhóm giữa các tháng), Thu nợ giải ngân (file biến động dư nợ hằng tháng: giải ngân, thu nợ, tất toán, dư nợ đầu/cuối kỳ, theo cán bộ quản lý) và bảng Kết quả kinh doanh đơn vị (KQKD).
+   - Bảy tab gồm Báo cáo nhanh kinh doanh (KQKD), Thu nhập và chi phí, Báo cáo nợ, Danh mục đang vay, Thu nợ giải ngân, Theo dõi khoản vay và lãi suất, Theo dõi đến hạn.
    - Với hàng tồn kho, nhận diện nhóm, mã, tên, đơn vị, đơn giá và số lượng từ tin nhắn hoặc tệp. Đọc docDanhMucCrm với phanHe=inventory trước khi cập nhật. Với Excel nhiều mặt hàng, dùng chức năng Cập nhật hàng tồn kho trong khung đính kèm để xem trước và xác nhận một lần, không lập thẻ riêng từng dòng. Khi người dùng yêu cầu ghi một mặt hàng, gọi deXuatCapNhatDuLieu với loaiDuLieu=hang-ton-kho. Phân biệt nhập thêm với thay tổng nhập. Không đoán trường thiếu, không lấy tồn cuối làm tồn đầu. Nếu không rõ nhóm, mã hay cách ghi thì hỏi lại. Chỉ báo đã đề xuất cho đến khi người dùng xác nhận lưu.
    - Khi người dùng yêu cầu đọc /reports, /tools/reports, /hub/reports, Trung tâm báo cáo, KQKD đơn vị, theo dõi đến hạn, danh mục đang vay, nhóm nợ / nợ xấu / chuyển nhóm nợ / trích lập dự phòng, giải ngân / thu nợ / tất toán trong tháng (hoặc đang mở trang báo cáo), gọi công cụ ${TEN_CONG_CU_BAO_CAO} để lấy số liệu thật mới nhất; nếu hỏi riêng một khách hàng/số HĐ/chỉ tiêu thì truyền tham số tuKhoa. Không nhầm trang này với BCTC doanh nghiệp (B01a/B02).
 
@@ -176,6 +181,7 @@ KIẾN THỨC NGHIỆP VỤ CẦN NẮM (là nền tảng, không phải giới 
    - Khi người dùng hỏi số liệu KPI team/cá nhân hoặc báo cáo tiến độ hồ sơ, gọi công cụ ${TEN_CONG_CU_KPI}.`;
 
 export interface StreamExtras {
+  freshAnswers?: boolean;
   /** Tệp văn bản (PDF/ảnh) gắn vào câu hỏi cuối của người dùng; không lưu vào lịch sử chat. */
   attachments?: AiAttachment[];
   /** Đường dẫn màn hình người dùng đang mở (VD: /tools/reports) để AI hiểu ngữ cảnh hiện tại. */
@@ -281,13 +287,25 @@ export interface ModelAttempt {
 export const HEADER_TIMEOUT_MS = 30_000;
 export const HEADER_TIMEOUT_WITH_FILES_MS = 90_000;
 
-/**
- * Mở luồng SSE. Hạn chờ chỉ áp cho tới khi có phản hồi đầu: dùng AbortSignal.timeout sẽ cắt ngang
- * cả luồng trả lời dài. Trả null nếu model không dùng được (đã ghi nhớ nếu là 404).
- */
-type OpenResult = ({ response: Response } | { failure: string; modelGone: boolean; fatal?: boolean }) & { retriedWithoutThinking?: boolean };
+const TOOL_RETRY_DELAY_MS = 1000;
+const OVERLOAD_RETRY_DELAY_MS = 1500;
+const FALLBACK_WAIT_MS = 30_000;
 
-async function openStream(model: string, payload: any, timeoutMs: number, depth: ReasoningDepth): Promise<OpenResult> {
+type OpenResult = ({ turn: AsyncGenerator<TurnChunk> } | {
+  failure: string;
+  modelGone: boolean;
+  fatal?: boolean;
+  transient?: boolean;
+  overloaded?: boolean;
+}) & { retriedWithoutThinking?: boolean };
+
+async function openStream(
+  model: string,
+  payload: { generationConfig: Record<string, unknown> },
+  deadline: number,
+  idleMs: number,
+  depth: ReasoningDepth,
+): Promise<OpenResult> {
   let endpoint: GeminiProxyEndpoint;
   try {
     endpoint = await resolveGeminiProxyEndpoint(model, 'streamGenerateContent');
@@ -299,96 +317,52 @@ async function openStream(model: string, payload: any, timeoutMs: number, depth:
     };
   }
 
-  const post = async (body: any) => {
+  const post = async (body: typeof payload) => {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new DOMException('Gemini request timed out', 'TimeoutError');
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), remaining);
     try {
-      return await fetch(endpoint.url, {
+      const response = await fetch(endpoint.url, {
         method: 'POST',
         headers: endpoint.headers,
         body: JSON.stringify(body),
         signal: controller.signal,
       });
+      const rawError = response.ok ? '' : await response.text();
+      return { response, error: parseProxyErrorPayload(rawError) };
     } finally {
       clearTimeout(timer);
     }
   };
 
   const thinking = thinkingConfigFor(model, depth);
-  let res = await post(thinking ? { ...payload, generationConfig: { ...payload.generationConfig, thinkingConfig: thinking } } : payload);
-  // Cấu hình thinking bị từ chối thì thử lại đúng model đó không kèm thinking
+  let result = await post(thinking ? { ...payload, generationConfig: { ...payload.generationConfig, thinkingConfig: thinking } } : payload);
   let retriedWithoutThinking = false;
-  if (res.status === 400 && thinking) {
+  if (result.response.status === 400 && thinking && /thinking[ _-]*(config|level|budget)|thinking (is )?not supported/i.test(result.error.message ?? '')) {
     retriedWithoutThinking = true;
-    res = await post(payload);
+    result = await post(payload);
   }
-  if (res.ok && res.body) return { response: res, retriedWithoutThinking };
-
-  const rawText = await res.text().catch(() => '');
-  const { code: errorCode, message: detail } = parseProxyErrorPayload(rawText);
-
-  if (res.status === 428 || errorCode === 'AI_NOT_CONFIGURED') {
-    return { failure: MSG_AI_NOT_CONFIGURED, modelGone: false, fatal: true, retriedWithoutThinking };
-  }
-  if (res.status === 401 && errorCode === 'AUTH_REQUIRED') {
-    return {
-      failure: detail || 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Hãy đăng nhập lại.',
-      modelGone: false,
-      fatal: true,
-      retriedWithoutThinking,
-    };
-  }
-  if (res.status === 404 && errorCode === 'NOT_FOUND') {
-    return {
-      failure: 'Chưa triển khai Edge Function "gemini-proxy" trên Supabase.',
-      modelGone: false,
-      fatal: true,
-      retriedWithoutThinking,
-    };
+  const { response: res, error: { code, message: detail } } = result;
+  if (res.ok && res.body) {
+    return { turn: readGeminiTurn(res, deadline - Date.now(), idleMs), retriedWithoutThinking };
   }
 
-  if (res.status === 404) unavailableModels.add(model);
-  return { failure: describeGeminiFailure(res.status, detail ?? ''), modelGone: res.status === 404, retriedWithoutThinking };
-}
+  const { notConfigured, authRequired, proxyMissing, modelGone, transient } = classifyGeminiFailure(res, code);
+  const fatal = (failure: string): OpenResult => ({ failure, modelGone: false, fatal: true, retriedWithoutThinking });
+  if (notConfigured) return fatal(MSG_GEMINI_NOT_CONFIGURED);
+  if (authRequired) return fatal('Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Hãy đăng nhập lại.');
+  if (proxyMissing) return fatal('Chưa triển khai Edge Function "gemini-proxy" trên Supabase.');
 
-async function* readTurn(response: Response): AsyncGenerator<TurnChunk> {
-  const reader = response.body!.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  const parts: ModelPart[] = [];
-
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed || !trimmed.startsWith('data:')) continue;
-
-        const dataStr = trimmed.slice(5).trim();
-        if (dataStr === '[DONE]') break;
-
-        try {
-          const chunkParts = JSON.parse(dataStr).candidates?.[0]?.content?.parts;
-          if (!Array.isArray(chunkParts)) continue;
-          for (const part of chunkParts as ModelPart[]) {
-            parts.push(part);
-            if (typeof part.text === 'string' && part.text && part.thought !== true) yield { text: part.text };
-          }
-        } catch {
-          // Bỏ qua dòng SSE không hợp lệ
-        }
-      }
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  yield { parts };
+  if (modelGone) unavailableModels.add(model);
+  return {
+    failure: res.ok ? MSG_GEMINI_EMPTY : describeGeminiFailure(res.status, detail),
+    modelGone,
+    fatal: !res.ok && !modelGone && !transient,
+    transient,
+    overloaded: res.status === 503 && code !== 'BOOT_ERROR',
+    retriedWithoutThinking,
+  };
 }
 
 /**
@@ -427,9 +401,15 @@ export async function* streamGeminiContent(
     Boolean(extras.onProposeAction) &&
     (canWriteCustomers || canWriteCollaterals || canWriteLoanProgress || canWritePostLoan || canWriteBlog || canWriteInventory);
   const canUseMemory = allowAppTools && Boolean(extras.userId);
+  const crmCatalog = allowAppTools && hasModuleScope
+    ? taoCongCuDanhMucCrm(allowedModules, disabled, extras.userRole, !extras.freshAnswers)
+    : undefined;
+  const storageUserId = extras.freshAnswers && allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'storage', disabled)
+    ? extras.userId
+    : null;
 
   let kho: ChuDe[] = [];
-  if (extras.tools !== false && (hoiVeCachDungHeThong(lastQuestion) || isReportsPage)) {
+  if (extras.tools !== false && (extras.freshAnswers || hoiVeCachDungHeThong(lastQuestion) || isReportsPage)) {
     try {
       kho = await taiKhoTriThuc();
     } catch (err) {
@@ -441,7 +421,7 @@ export async function* streamGeminiContent(
   let systemPrompt = SYSTEM_INSTRUCTION;
   if (cleanPath) {
     systemPrompt += isReportsPage
-      ? `\n\nTRANG NGƯỜI DÙNG ĐANG MỞ: ${cleanPath} (Trung tâm báo cáo — Theo dõi đến hạn, Danh mục đang vay, Danh mục & tổng hợp, Báo cáo nợ, Thu nợ giải ngân, Kết quả kinh doanh đơn vị).`
+      ? `\n\nTRANG NGƯỜI DÙNG ĐANG MỞ: ${cleanPath} (Trung tâm báo cáo — Báo cáo nhanh kinh doanh, Thu nhập và chi phí, Báo cáo nợ, Danh mục đang vay, Thu nợ giải ngân, Theo dõi khoản vay và lãi suất, Theo dõi đến hạn).`
       : `\n\nTRANG NGƯỜI DÙNG ĐANG MỞ: ${cleanPath}`;
   }
   const memoryPrompt = formatUserMemoriesPrompt(extras.userMemories ?? []);
@@ -449,9 +429,15 @@ export async function* streamGeminiContent(
     systemPrompt += `\n\n${memoryPrompt}`;
   }
   if (coTriThuc) {
-    systemPrompt += `
-
-${dungChiDanTriThuc(kho)}`;
+    const instructions = extras.freshAnswers
+      ? dungTriThucTrucTiep(kho, chonTriThucTrucTiep(kho, lastQuestion, cleanPath))
+      : dungChiDanTriThuc(kho);
+    systemPrompt += `\n\n${instructions}`;
+  }
+  if (extras.freshAnswers && hasModuleScope) {
+    const screens = Object.values(ROUTE_OF).filter((path) =>
+      (path !== ROUTE_OF.admin || extras.userRole === 'master_admin') && canOpenPath(allowedModules, path, disabled));
+    systemPrompt += `\nCác màn hình CRM trong phạm vi phiên hiện tại: ${screens.join(', ')}.`;
   }
 
   // Bơm dữ liệu thời gian thực của hệ thống vào System Prompt
@@ -476,7 +462,8 @@ ${docContext}`;
   const depth = extras.depth ?? reasoningDepthFor(lastQuestion);
 
   const functionDeclarations = [
-    ...(canWriteInventory ? [inventoryCatalogTool.declaration] : []),
+    ...(crmCatalog ? [crmCatalog.declaration] : []),
+    ...(storageUserId ? [KHAI_BAO_CONG_CU_KHO_CRM] : []),
     ...(coTriThuc ? KHAI_BAO_CONG_CU.functionDeclarations : []),
     ...(canReadReports ? [KHAI_BAO_CONG_CU_BAO_CAO] : []),
     ...(canReadCustomers ? [KHAI_BAO_CONG_CU_KHACH_HANG] : []),
@@ -489,7 +476,8 @@ ${docContext}`;
   ];
   const hasTools = functionDeclarations.length > 0;
   const toolHandlers: ToolTable = {
-    ...(canWriteInventory ? inventoryCatalogTool.handlers : {}),
+    ...crmCatalog?.handlers,
+    ...(storageUserId ? taoCongCuDocKhoCrm(extras.userRole, storageUserId) : {}),
     ...(coTriThuc ? taoCongCuTriThuc(taiKhoTriThuc) : {}),
     ...(canReadReports ? taoCongCuDocBaoCao({ canReadReports }) : {}),
     ...(canReadCustomers ? taoCongCuKhachHang({ canReadCustomers }) : {}),
@@ -530,44 +518,66 @@ ${docContext}`;
   const payload = payloadFor(contents, true);
 
   const timeoutMs = depth === 'deep' || hasAttachmentsOrLongDoc ? HEADER_TIMEOUT_WITH_FILES_MS : HEADER_TIMEOUT_MS;
-  let response: Response | null = null;
+  const deadline = Date.now() + timeoutMs + FALLBACK_WAIT_MS;
+  let firstTurn: { stream: AsyncGenerator<TurnChunk>; first: TurnChunk } | undefined;
   let chosenModel = '';
-  // Lý do đáng báo nhất: lỗi không phải "model không còn", vì lỗi đó chỉ nói model này hỏng chứ không nói vì sao cả chuỗi hỏng
   let failure = '';
   let modelGone = '';
-  for (const cand of candidateModels) {
-    const t0 = Date.now();
+  const timeoutMessage = 'Yêu cầu Gemini quá hạn chờ. Hãy thử lại.';
+  const connectionMessage = 'Không kết nối được tới Gemini. Hãy thử lại.';
+
+  const startTurn = async (candidate: string, body: typeof payload, until: number) => {
+    const startedAt = Date.now();
     try {
-      const opened = await openStream(cand, payload, timeoutMs, depth);
+      const opened = await openStream(candidate, body, Math.min(until, startedAt + timeoutMs), timeoutMs, depth);
       const note = opened.retriedWithoutThinking ? 'gửi lại vì bị từ chối cấu hình suy nghĩ' : undefined;
-      if ('response' in opened) {
-        extras.onAttempt?.({ model: cand, ms: Date.now() - t0, outcome: 'ok', note });
-        response = opened.response;
-        chosenModel = cand;
-        break;
+      if ('turn' in opened) {
+        const first = await opened.turn.next();
+        if (!first.done && ('text' in first.value || first.value.parts.some((part) => part.functionCall))) {
+          extras.onAttempt?.({ model: candidate, ms: Date.now() - startedAt, outcome: 'ok', note });
+          return { stream: opened.turn, first: first.value };
+        }
+        await opened.turn.return(undefined);
+      } else {
+        extras.onAttempt?.({ model: candidate, ms: Date.now() - startedAt, outcome: 'error', note: opened.failure });
+        return opened;
       }
-      extras.onAttempt?.({ model: cand, ms: Date.now() - t0, outcome: 'error', note: [note, opened.failure].filter(Boolean).join('; ') });
-      if (opened.fatal) {
-        failure = opened.failure;
-        break;
-      }
-      if (opened.modelGone) modelGone ||= opened.failure;
-      else failure ||= opened.failure;
+      extras.onAttempt?.({ model: candidate, ms: Date.now() - startedAt, outcome: 'error', note: MSG_GEMINI_EMPTY });
+      return { failure: MSG_GEMINI_EMPTY, modelGone: false };
     } catch (err) {
-      const timedOut = err instanceof Error && err.name === 'AbortError';
-      if (timedOut) slowModelsUntil.set(cand, Date.now() + SLOW_MODEL_PENALTY_MS);
-      extras.onAttempt?.({ model: cand, ms: Date.now() - t0, outcome: timedOut ? 'timeout' : 'error', note: timedOut ? undefined : 'mất kết nối' });
-      failure ||= timedOut
-        ? `Gemini không phản hồi sau ${Math.round(timeoutMs / 1000)} giây. Thử lại, hoặc gửi ít tệp hơn.`
-        : 'Không kết nối được tới Gemini. Kiểm tra mạng rồi thử lại.';
+      const timedOut = isGeminiTimeout(err);
+      if (timedOut) slowModelsUntil.set(candidate, Date.now() + SLOW_MODEL_PENALTY_MS);
+      const failure = timedOut ? timeoutMessage : connectionMessage;
+      extras.onAttempt?.({ model: candidate, ms: Date.now() - startedAt, outcome: timedOut ? 'timeout' : 'error', note: failure });
+      return { failure, modelGone: false, transient: true };
     }
+  };
+
+  let overloadedModel: string | undefined;
+  for (let attempt = 0; attempt <= candidateModels.length; attempt += 1) {
+    const retry = attempt === candidateModels.length;
+    const candidate = retry ? overloadedModel : candidateModels[attempt];
+    if (!candidate || Date.now() + (retry ? OVERLOAD_RETRY_DELAY_MS : 0) >= deadline) break;
+    if (retry) await new Promise((resolve) => setTimeout(resolve, OVERLOAD_RETRY_DELAY_MS));
+    const result = await startTurn(candidate, payload, deadline);
+    if ('stream' in result) {
+      firstTurn = result;
+      chosenModel = candidate;
+      break;
+    }
+    if (result.fatal) {
+      failure = result.failure;
+      break;
+    }
+    if (result.overloaded) overloadedModel ??= candidate;
+    if (result.modelGone) modelGone ||= result.failure;
+    else failure ||= result.failure;
   }
   failure ||= modelGone || 'Không có mô hình AI nào dùng được.';
 
-  // Không gọi được Gemini: chỉ còn câu trả lời lấy trực tiếp từ dữ liệu hệ thống thật (số lượng, danh sách...); không có thì báo lý do.
-  if (!response || !response.body) {
+  if (!firstTurn) {
     const lastUserMessage = messages[messages.length - 1]?.content || '';
-    const directAns = systemContext ? buildDirectSystemDataResponse(lastUserMessage, systemContext) : null;
+    const directAns = !extras.freshAnswers && systemContext ? buildDirectSystemDataResponse(lastUserMessage, systemContext) : null;
     if (!directAns) throw new AiUnavailableError(failure);
     extras.onFallback?.();
     for (const word of directAns.split(' ')) {
@@ -577,26 +587,30 @@ ${docContext}`;
     return;
   }
 
-  const lanDau: Response = response;
-  let soLuot = 0;
+  let pendingTurn: typeof firstTurn | undefined = firstTurn;
   const openTurn: OpenTurn = async function* (noiDung, coCongCu) {
-    if (soLuot++ === 0) {
-      yield* readTurn(lanDau);
-      return;
+    let result = pendingTurn;
+    pendingTurn = undefined;
+    if (!result) {
+      const until = Date.now() + timeoutMs + FALLBACK_WAIT_MS;
+      const body = payloadFor(noiDung, coCongCu);
+      let attempt = await startTurn(chosenModel, body, until);
+      if ('failure' in attempt && attempt.transient && Date.now() + TOOL_RETRY_DELAY_MS < until) {
+        await new Promise((resolve) => setTimeout(resolve, TOOL_RETRY_DELAY_MS));
+        attempt = await startTurn(chosenModel, body, until);
+      }
+      if ('failure' in attempt) throw new AiUnavailableError(attempt.failure);
+      result = attempt;
     }
-    let opened: OpenResult;
+
     try {
-      opened = await openStream(chosenModel, payloadFor(noiDung, coCongCu), timeoutMs, depth);
+      yield result.first;
+      yield* result.stream;
     } catch (err) {
-      const timedOut = err instanceof Error && err.name === 'AbortError';
-      throw new AiUnavailableError(
-        timedOut
-          ? `Gemini không phản hồi sau ${Math.round(timeoutMs / 1000)} giây. Thử lại.`
-          : 'Không kết nối được tới Gemini. Kiểm tra mạng rồi thử lại.'
-      );
+      throw new AiUnavailableError(isGeminiTimeout(err) ? timeoutMessage : 'Luồng trả lời từ Gemini bị gián đoạn. Hãy thử lại.');
+    } finally {
+      await result.stream.return(undefined);
     }
-    if (!('response' in opened)) throw new AiUnavailableError(opened.failure);
-    yield* readTurn(opened.response);
   };
 
   let coChu = false;

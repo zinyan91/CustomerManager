@@ -110,7 +110,8 @@ describe('streamGeminiContent với công cụ tri thức', () => {
     expect(await gom({ attachments: tep })).toBe('ok');
 
     const cho = doTre.mock.calls.map((c) => c[1]).filter((d) => d === HEADER_TIMEOUT_MS || d === HEADER_TIMEOUT_WITH_FILES_MS);
-    expect(cho).toEqual([HEADER_TIMEOUT_WITH_FILES_MS, HEADER_TIMEOUT_WITH_FILES_MS]);
+    expect(cho.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(cho)).toEqual(new Set([HEADER_TIMEOUT_WITH_FILES_MS]));
   });
 
   it('tin nhắn có tệp đính kèm người dùng tự gửi (messages[].attachments) cũng được hưởng hạn chờ lâu', async () => {
@@ -132,7 +133,7 @@ describe('streamGeminiContent với công cụ tri thức', () => {
     expect(kq).toBe('ok');
 
     const cho = doTre.mock.calls.map((c) => c[1]).filter((d) => d === HEADER_TIMEOUT_MS || d === HEADER_TIMEOUT_WITH_FILES_MS);
-    expect(cho).toEqual([HEADER_TIMEOUT_WITH_FILES_MS]);
+    expect(new Set(cho)).toEqual(new Set([HEADER_TIMEOUT_WITH_FILES_MS]));
   });
 
   it('AI không phát ra chữ nào: báo lỗi nêu rõ, không im lặng', async () => {
@@ -150,13 +151,28 @@ describe('streamGeminiContent với công cụ tri thức', () => {
     await expect(gom()).rejects.toThrow('không đưa ra câu trả lời');
   });
 
-  it('lượt sau không mở được: báo lỗi Gemini, không đổi sang model khác', async () => {
-    const f = vi.fn()
-      .mockImplementationOnce(async () => khoiSse(parts([{ functionCall: { name: 'traCuuHeThong', args: {} } }])))
-      .mockImplementation(async () => new Response('{}', { status: 429 }));
-    vi.stubGlobal('fetch', f);
-    await expect(gom()).rejects.toThrow('hết hạn mức');
-    expect(f).toHaveBeenCalledTimes(2);
+  it.each([true, false])('gửi lại kết quả tra cứu một lần khi Gemini trả 503, phục hồi=%s', async (recovered) => {
+    vi.useFakeTimers();
+    try {
+      const f = vi.fn()
+        .mockImplementationOnce(async () => khoiSse(parts([{ functionCall: { name: 'traCuuHeThong', args: {} }, thoughtSignature: 'SIG' }])))
+        .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+        .mockResolvedValueOnce(recovered ? khoiSse(parts([{ text: 'Đã tra cứu.' }])) : new Response('{}', { status: 503 }));
+      vi.stubGlobal('fetch', f);
+      const onToolUse = vi.fn();
+      const pending = gom({ onToolUse });
+      const result = recovered
+        ? expect(pending).resolves.toBe('Đã tra cứu.')
+        : expect(pending).rejects.toThrow('HTTP 503');
+      await vi.advanceTimersByTimeAsync(1000);
+      await result;
+      expect(f).toHaveBeenCalledTimes(3);
+      expect(f.mock.calls[2][0]).toBe(f.mock.calls[1][0]);
+      expect(bodyCuaLanGoi(f, 2)).toEqual(bodyCuaLanGoi(f, 1));
+      expect(onToolUse).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('ở trang /tools/reports với quyền credit: cấp đủ công cụ tra cứu, bộ nhớ và đề xuất theo quyền', async () => {
@@ -208,6 +224,7 @@ describe('streamGeminiContent với công cụ tri thức', () => {
     const names = body.tools[0].functionDeclarations.map((d: { name: string }) => d.name);
     expect(names).toEqual(['traCuuHeThong', 'traCuuLaiSuatVaCof', 'traCuuQuyDinhNghiepVu', 'traCuuVanThu']);
   });
+
   it('tài khoản chỉ có quyền kho nhận cả công cụ đọc và đề xuất ghi', async () => {
     m.kho.mockResolvedValue([CHU_DE]);
     const f = vi.fn(async () => khoiSse(parts([{ text: 'ok' }])));

@@ -1,0 +1,11 @@
+{
+  "name": "felixhome-workspace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite build && wrangler dev",
+    "test": "vitest run tests",
+    "build": "node --check public/app.js && node --check public/shell.js && vite build && wrangler deploy --dry-run",
+    "deploy": "npm test && npm run build && wrangler deploy"
+  }
+}

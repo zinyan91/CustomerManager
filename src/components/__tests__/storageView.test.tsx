@@ -242,6 +242,21 @@ describe('Kho lưu trữ - duyệt thư mục kiểu trình quản lý tệp', (
     expect(screen.queryByRole('button', { name: 'c.pdf' })).toBeNull();
   });
 
+  it('nút Back bên hông chuột lùi từng cấp và trả điều hướng cho trình duyệt ở gốc', () => {
+    renderGrid();
+    fireEvent.click(screen.getByRole('button', { name: /MY HUE.*3 tệp/ }));
+    fireEvent.click(screen.getByRole('button', { name: /2026.*1 tệp/ }));
+
+    const back = () => fireEvent.mouseUp(screen.getByRole('heading', { level: 1 }), { button: 3 });
+    expect(fireEvent.mouseUp(screen.getByRole('heading', { level: 1 }), { button: 4 })).toBe(true);
+    expect(screen.getByRole('button', { name: 'c.pdf' })).toBeTruthy();
+    expect(back()).toBe(false);
+    expect(screen.getByRole('button', { name: 'a.pdf' })).toBeTruthy();
+    expect(back()).toBe(false);
+    expect(screen.getByRole('button', { name: 'goc.pdf' })).toBeTruthy();
+    expect(back()).toBe(true);
+  });
+
   it('tìm kiếm quét toàn kho, trả danh sách phẳng không có thẻ thư mục', () => {
     renderGrid();
     fireEvent.change(screen.getByLabelText('Tìm tệp tin'), { target: { value: 'c.pdf' } });

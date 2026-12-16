@@ -5,7 +5,8 @@ const authMock = vi.hoisted(() => ({
   getSession: vi.fn(),
 }));
 
-vi.mock('../geminiClient', () => ({
+vi.mock('../geminiClient', async importOriginal => ({
+  ...await importOriginal<typeof import('../geminiClient')>(),
   FALLBACK_AI_MODELS: ['m1', 'm2'],
 }));
 
@@ -116,7 +117,7 @@ describe('extractOfficialDocFields', () => {
 
   it('mọi model đều lỗi thì ném lỗi, không trả form giả', async () => {
     const fetchFn = vi.fn(async () => new Response('', { status: 429 })) as unknown as typeof fetch;
-    await expect(extractOfficialDocFields(att, 'm1', fetchFn)).rejects.toThrow(/Không đọc được văn bản bằng AI: AI từ chối yêu cầu \(429\)/);
+    await expect(extractOfficialDocFields(att, 'm1', fetchFn)).rejects.toThrow(/Không đọc được văn bản bằng AI:.*HTTP 429/);
   });
 
   it('chưa có khóa Gemini phía máy chủ (428) thì báo rõ và không thử model dự phòng', async () => {

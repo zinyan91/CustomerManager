@@ -147,13 +147,13 @@ describe('workspace shell navigation', () => {
     expect(screen.queryByRole('button', { name: /Người dùng/ })).toBeNull();
   });
 
-  it('opens Reference directly and exposes its lookup tools, including rate quote, cost of funds, service fees and blog',()=>{
-    mount('/dashboard');
-    fireEvent.click(screen.getByRole('navigation',{name:'Phân hệ'}).querySelector('a[href="/hub/mdsdv"]')!);
-    expect(screen.getByTestId('destination').textContent).toBe('/hub/mdsdv');
-    const sidebar=screen.getByRole('group',{name:'Tra cứu'});
-    expect([...sidebar.querySelectorAll('a')].map(link=>link.getAttribute('href'))).toEqual(['/hub/mdsdv','/hub/card-fees','/reference/service-fees','/reference/blog','/tools/rate-quote','/hub/cof','/hub/quiz']);
-    expect(sidebar.querySelector('a[href="/hub"]')).toBeNull();
+  it('ẩn các chức năng Workspace trong menu tìm kiếm CRM', () => {
+    mount('/dashboard', true);
+    const input = screen.getByPlaceholderText('Tìm kiếm phân hệ, hợp đồng, khoản vay...');
+    for (const value of ['mdsdv', 'Blog nghiệp vụ', 'Quản lý văn thư']) {
+      fireEvent.change(input, { target: { value } });
+      expect(screen.getByText(/Không tìm thấy phân hệ tương ứng/)).toBeTruthy();
+    }
   });
   it('opens Team and KPI inside Overview in the sidebar without adding a rail entry', () => {
     mount('/dashboard');
@@ -208,7 +208,6 @@ describe('workspace shell navigation', () => {
     ['/hub/documents', 'Hồ sơ chứng từ'],
     ['/tools/business-plan', 'Phân tích'], ['/tools/calculators', 'Công cụ tính toán'],
     ['/tools/inventory', 'Dự toán'], ['/customers/55/loans', 'Tín dụng'],
-    ['/dispatches', 'Quản lý văn thư'], ['/storage', 'Kho lưu trữ'],
   ])('marks the correct rail section at %s', (path, label) => {
     mount(path);
     const rail = screen.getByRole('navigation', { name: 'Phân hệ' });
@@ -216,17 +215,14 @@ describe('workspace shell navigation', () => {
     expect(rail.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
   });
 
-  it('opens document management and storage as separate primary destinations', () => {
-    mount('/storage');
+  it('giữ Hồ sơ chứng từ và bỏ ba nhóm đã chuyển sang Workspace', () => {
+    mount('/dashboard');
     const rail = screen.getByRole('navigation', { name: 'Phân hệ' });
     expect(within(rail).getByRole('link', { name: 'Hồ sơ chứng từ' }).getAttribute('href')).toBe('/hub/documents');
-    expect(within(rail).queryByRole('link',{name:'Tài liệu'})).toBeNull();
-    expect(within(rail).getByRole('link',{name:'Quản lý văn thư'}).getAttribute('href')).toBe('/dispatches');
-    expect(within(rail).getByRole('link',{name:'Kho lưu trữ'}).getAttribute('href')).toBe('/storage');
-    expect(within(rail).queryByRole('button',{name:/menu phụ/})).toBeNull();
-    fireEvent.click(within(rail).getByRole('link',{name:'Quản lý văn thư'}));
-    expect(screen.getByTestId('destination').textContent).toBe('/dispatches');
-    expect(within(rail).getByRole('link',{name:'Quản lý văn thư'}).getAttribute('aria-current')).toBe('page');
+    for (const name of ['Quản lý văn thư', 'Kho lưu trữ', 'Tra cứu']) {
+      expect(within(rail).queryByRole('link', { name })).toBeNull();
+      expect(document.querySelector('#app-sidebar')?.textContent).not.toContain(name);
+    }
   });
 
   it('keeps record context while switching through the real sidebar links', () => {
@@ -247,8 +243,7 @@ describe('workspace shell navigation', () => {
     const drawer = document.querySelector('#app-sidebar')!;
     expect(drawer.textContent).not.toContain('BCTC');
     expect(drawer.querySelector('a[href="/hub/cof"]')).toBeNull();
-    fireEvent.click(within(rail).getByRole('link', { name: 'Tra cứu' }));
-    expect(document.querySelector('#app-sidebar a[href="/hub/cof"]')).toBeTruthy();
+    expect(within(rail).queryByRole('link', { name: 'Tra cứu' })).toBeNull();
   });
 
   it('finds Hub destinations through the same command menu', () => {

@@ -16,13 +16,14 @@ import { AiRateProgramCard } from './AiRateProgramCard';
 import { useAiRateProposals } from '../../hooks/useAiRateProposals';
 import { AiCreditProposalCard } from './AiCreditProposalCard';
 import { useAiAssistant } from '../../hooks/useAiAssistant';
-import { canOpenScreen } from '../../lib/modules';
-import { AiKqkdImportCard } from './AiKqkdImportCard';
-import { AiDisbursementImportCard } from './AiDisbursementImportCard';
-import { AiLoanTrackingImportCard } from './AiLoanTrackingImportCard';
 import { useAiKqkdImport } from '../../hooks/useAiKqkdImport';
 import { useAiDisbursementImport } from '../../hooks/useAiDisbursementImport';
 import { useAiLoanTrackingImport } from '../../hooks/useAiLoanTrackingImport';
+import { AiKqkdImportCard } from './AiKqkdImportCard';
+import { AiDisbursementImportCard } from './AiDisbursementImportCard';
+import { AiLoanTrackingImportCard } from './AiLoanTrackingImportCard';
+import { canOpenScreen } from '../../lib/modules';
+import { useAiProvider } from '../../hooks/useAiProvider';
 import { useAiDocProposals } from '../../hooks/useAiDocProposals';
 import { useAiCreditProposals } from '../../hooks/useAiCreditProposals';
 import { useAiMemories } from '../../hooks/useAiMemories';
@@ -89,11 +90,16 @@ export function AiChatDialog({
     if (reports.kqkd.length) await kqkd.prepare(reports.kqkd);
     if (draftRevision.current === draftKey && reports.disbursements.length) disbursements.prepare(reports.disbursements);
   };
+  const provider = useAiProvider(userId, isOpen).status?.provider;
   const memory = useAiMemories(userId);
-  const actions = useAiWriteProposals({ userId, userDisplayName: user?.email ?? null, canWriteInventory: canImportInventory });
+  const actions = useAiWriteProposals({
+    userId, userDisplayName: user?.email ?? null,
+    canWriteInventory: canImportInventory,
+  });
   // Chat riêng theo tài khoản: nhân viên khác đăng nhập trên cùng máy không thấy chat của nhau
   const assistant = useAiAssistant(userId, {
     liveFinancialProfile,
+    freshAnswers: true,
     currentPath,
     allowedModules,
     disabledFeatures: modulesCtx?.disabledFeatures,
@@ -157,6 +163,7 @@ export function AiChatDialog({
             <div className="min-w-0">
               <div className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
                 <span className="truncate">Trợ lý Felix</span>
+                {provider === 'antigravity' && <span className="text-[10px] font-medium text-teal-800 dark:text-teal-300">Antigravity</span>}
               </div>
               {(assistant.attachedDoc || liveFinancialProfile) && (
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[200px] sm:max-w-xs">

@@ -11,6 +11,7 @@ export async function fetchLatestDepartmentImport(): Promise<DepartmentDebtImpor
   if (!data) return null;
   if (!Array.isArray(data.Rows) || !data.Rows.every(row => row && typeof row.customerCode === 'string'
     && typeof row.officerCode === 'string' && Number.isFinite(row.totalDebt)
+    && (row.loanType === undefined || typeof row.loanType === 'string')
     && Number.isInteger(row.group) && row.group >= 0 && row.group <= 5)) {
     throw new Error('Dữ liệu dư nợ phòng không hợp lệ.');
   }

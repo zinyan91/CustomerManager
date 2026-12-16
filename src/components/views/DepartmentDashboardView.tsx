@@ -29,6 +29,7 @@ export function DepartmentDashboardView() {
   const [focusOverdueSignal, setFocusOverdueSignal] = useState(0);
 
   const disbursement = leader.reports?.disbursement.data;
+  const portfolio = portfolioFromReports(data.debt, disbursement);
   const depositBalance = depositBalanceFromKqkd(businessResult.savedSheet);
   const reportPath = reportCenterTabPath('debt');
   const showReportLink = modules ? canOpenPath(modules.allowed, reportPath, modules.disabledFeatures) : true;
@@ -99,10 +100,10 @@ export function DepartmentDashboardView() {
           cardBg="bg-panel"
           formatMoney={money.format}
           department={{
-            methodPeriod: disbursement?.period,
+            methodPeriod: portfolio.methodPeriod,
             groupPeriod: data.debt?.period,
           }}
-          {...portfolioFromReports(data.debt, disbursement)}
+          {...portfolio}
         />
         <DashboardLeaderReports
           department

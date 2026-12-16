@@ -87,7 +87,8 @@ export function parseKqkdImport(buffer: Uint8Array, name: string, book = readRep
           const officerCode = text(get(row, 'UDF QLTK', 'MANV QLTK'));
           const group = ['NN THAM CHIEU CIC', 'NN VB TU PHAN LOAI', 'NHOMNO KT']
             .map(key => Number(text(get(row, key)))).find(n => Number.isInteger(n) && n >= 1 && n <= 5) ?? 0;
-          debtRows.push({ customerCode, officerCode, group, totalDebt });
+          const loanType = text(get(row, 'TDCN TDDN'));
+          debtRows.push({ customerCode, officerCode, group, totalDebt, loanType });
           break;
         }
         case 'deposit': {

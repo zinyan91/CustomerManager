@@ -2,6 +2,31 @@ import { expect, it } from 'vitest';
 import { prepareKqkdChatImport } from '../chatImport';
 import { defaultKqkdSheet } from '../seed';
 import { importedOfficerDebt } from '../../dashboard/importedOfficerDebt';
+import { importedLoanMethods, portfolioFromReports } from '../../dashboard/portfolioStructure';
+
+it('giữ kỳ Thu nợ – Giải ngân cho bản cũ và không gán khoản thiếu mã vào vay từng lần', () => {
+  const row = { customerCode: '1', officerCode: '', group: 1, totalDebt: 30 };
+  const methods = importedLoanMethods([row]);
+  expect(portfolioFromReports({ period: '2025-12-15', stats: [], methods },
+    { period: '2025-11-30', rows: [] }).methodPeriod).toBe('2025-11-30');
+  expect(importedLoanMethods([{ ...row, loanType: '' }])?.at(-1)).toEqual({
+    method: 'Chưa xác định', count: 1, amount: 30,
+  });
+});
+
+it('đếm từng khoản theo TDCN_TDDN và dùng ngày chốt thay cho kỳ Thu nợ – Giải ngân', async () => {
+  const file = new File(['Mã khách hàng,SODUQUYDOI,TDCN_TDDN\n1,30,="CV BO SUNG VLD"\n1,40,DN_CV BO SUNG VKD QUY MO NHO\n2,10,CV cam co STK VND\n3,20,CV mua nha\n4,0,CV mua nha'], 'DU NO 20251215.csv');
+  const result = await prepareKqkdChatImport([file], { sheet: defaultKqkdSheet(), version: 2, updatedAt: null }, true);
+  const report = result.debtReports[0];
+  const data = portfolioFromReports({ period: report.day, stats: [], methods: importedLoanMethods(report.rows) },
+    { period: '2025-12-31', rows: [] });
+  expect(data.methodPeriod).toBe('2025-12-15');
+  expect(data.loanMethodStats).toEqual([
+    { method: 'Hạn mức tín dụng', count: 2, amount: 70 },
+    { method: 'Cho vay từng lần', count: 1, amount: 20 },
+    { method: 'Cầm cố sổ tiết kiệm', count: 1, amount: 10 },
+  ]);
+});
 
 it('lưu đúng kỳ, nhóm cao nhất theo CIF, ưu tiên CSV và chỉ dùng mã bổ sung khi thiếu', async () => {
   const files = [

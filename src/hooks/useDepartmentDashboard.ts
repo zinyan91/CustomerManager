@@ -4,6 +4,7 @@ import { importedOfficerDebt, officerFallback } from '../lib/dashboard/importedO
 import { onReportSaved } from '../lib/reports/reportRefresh';
 import type { DepartmentDebtImport } from '../types/businessResult';
 import { departmentOfficerDebt } from '../lib/dashboard/departmentMetrics';
+import { importedLoanMethods } from '../lib/dashboard/portfolioStructure';
 import { debtGroupShares } from '../lib/debtReport/groupShares';
 import type { DebtReport } from '../types/debtReport';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
@@ -47,7 +48,7 @@ export function useDepartmentDashboard(leaderReports: LeaderReports | null) {
     if (snapshot) {
       const fallback = officerFallback(snapshot.day, leaderReports?.disbursementPeriods ?? [], managers);
       const { stats, ...officerDebt } = importedOfficerDebt(snapshot.rows, fallback, leaderReports?.officers ?? {});
-      return { debt: { period: snapshot.day, stats }, officerDebt };
+      return { debt: { period: snapshot.day, stats, methods: importedLoanMethods(snapshot.rows) }, officerDebt };
     }
     if (!current) return { debt: null, officerDebt: null };
     const debt = { period: current.period, shares: debtGroupShares(current.rows) };

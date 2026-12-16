@@ -69,7 +69,7 @@ export interface KqkdRecord {
 }
 export interface DepartmentDebtImport {
   day: string;
-  rows: { customerCode: string; officerCode: string; group: number; totalDebt: number }[];
+  rows: { customerCode: string; officerCode: string; group: number; totalDebt: number; loanType?: string }[];
 }
 
 export interface DepositClassificationReport {

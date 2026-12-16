@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useLocation } from 'react-router';
 import { useAuth } from '../../context/AuthContext';
 import { useUserScope } from '../../context/UserScopeContext';
@@ -11,13 +11,18 @@ import { ModulesReady } from '../ModuleGate';
 import { Dialog, DialogContent, DialogTitle } from '../ui/Dialog';
 import { ErrorState, LoadingState } from '../ui/FeedbackStates';
 import { ReportsNavigation } from './ReportsNavigation';
+import { ChatBell } from './ChatBell';
 import { ReportsRoutes } from './ReportsRoutes';
+
+const Felix = lazy(() => import('../ai/AiChatDialog').then(module => ({ default: module.AiChatDialog })));
 
 export function ReportsApp() {
   const { session, loading, role, roleLoading } = useAuth();
   const { ready, scopeKey, error, refreshUsers } = useUserScope();
   const { pathname } = useLocation();
   const [drawer, setDrawer] = useState(false);
+  const [assistant, setAssistant] = useState<{ path: string; user: string } | null>(null);
+  const felixOpen = !!assistant && assistant.path === pathname && assistant.user === session?.user.id;
   const mobile = useIsMobile();
   const pages = reportPages(role);
   const inChat = pathname.replace(/\/+$/, '') === '/chat';
@@ -32,21 +37,29 @@ export function ReportsApp() {
     </div>
   );
 
+  const toggleFelix = () => {
+    setDrawer(false);
+    setAssistant(felixOpen ? null : { path: pathname, user: session.user.id });
+  };
+  const nav = <ReportsNavigation pages={pages} unread={unread} onFelix={toggleFelix}
+    felixOpen={felixOpen} onSelect={() => { setDrawer(false); setAssistant(null); }} />;
+
   return (
     <div className="operations-shell min-h-screen bg-panel text-ink font-app pt-[56px]">
       <Header appName="Trung tâm điều hành" showUserScope={!pathname.startsWith('/admin/') && !inChat}
+        notifications={<ChatBell unread={unread} onOpen={() => setAssistant(null)} />}
         isMobileMenuOpen={drawer} onToggleMobileMenu={() => setDrawer(open => !open)} />
       {mobile ? (
         <Dialog open={drawer} onOpenChange={setDrawer}>
           <DialogContent variant="drawer" aria-describedby={undefined}
             style={{ left: 0, right: 'auto', width: 'min(288px, 88vw)' }}>
             <DialogTitle className="px-5 pt-5">Trung tâm điều hành</DialogTitle>
-            <div className="overflow-y-auto"><ReportsNavigation pages={pages} unread={unread} onSelect={() => setDrawer(false)} /></div>
+            <div className="overflow-y-auto">{nav}</div>
           </DialogContent>
         </Dialog>
       ) : (
         <aside className="fixed top-[56px] bottom-0 left-0 w-[264px] overflow-y-auto border-r border-line bg-panel">
-          <ReportsNavigation pages={pages} unread={unread} />
+          {nav}
         </aside>
       )}
       <main key={scopeKey} className="md:ml-[264px] min-w-0">
@@ -55,6 +68,11 @@ export function ReportsApp() {
             ready ? <ReportsRoutes pages={pages} /> : <LoadingState />}
         </ModulesReady>
       </main>
+      {felixOpen && <aside aria-label="Trợ lý Felix" className="operations-felix" onPaste={event => event.stopPropagation()}>
+        <Suspense fallback={<LoadingState />}>
+          <Felix isOpen mode="drawer" onClose={() => setAssistant(null)} />
+        </Suspense>
+      </aside>}
     </div>
   );
 }

@@ -6,9 +6,14 @@ export function useNewRoomMessages(userId?: string) {
   useEffect(() => {
     setCount(0);
     if (!userId) return;
+    const ids = new Set<number>();
     return watchRoom(row => {
-      if (row.sender_id !== userId) setCount(n => n + 1);
-    }, () => {});
+      if (row.sender_id === userId || row.recalled_at) return;
+      ids.add(row.id);
+      setCount(ids.size);
+    }, () => {}, row => {
+      if (row.recalled_at && ids.delete(row.id)) setCount(ids.size);
+    });
   }, [userId]);
   return userId ? count : 0;
 }

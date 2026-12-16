@@ -14,13 +14,14 @@ import { HeaderAccountMenu } from './header/HeaderAccountMenu';
 
 interface HeaderProps {
   appName?: string;
+  notifications?: React.ReactNode;
   onToggleMobileMenu?: () => void;
   onOpenCommandPalette?: () => void;
   isMobileMenuOpen?: boolean;
   showUserScope?: boolean;
 }
 
-export const Header = memo<HeaderProps>(({ appName, onToggleMobileMenu, onOpenCommandPalette, isMobileMenuOpen = false, showUserScope = true }) => {
+export const Header = memo<HeaderProps>(({ appName, notifications, onToggleMobileMenu, onOpenCommandPalette, isMobileMenuOpen = false, showUserScope = true }) => {
   const { theme, toggleTheme } = useTheme();
   const { signOut } = useAuth();
   const modules = useOptionalModules();
@@ -111,6 +112,7 @@ export const Header = memo<HeaderProps>(({ appName, onToggleMobileMenu, onOpenCo
           </button>
         )}
 
+        {notifications}
         <a href="https://apps.felixhome.tech/" aria-label="Ứng dụng" className="p-2 text-ink-muted hover:text-accent">
           <LayoutGrid className="size-4" aria-hidden="true" />
         </a>

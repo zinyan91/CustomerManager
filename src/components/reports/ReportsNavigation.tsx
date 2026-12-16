@@ -1,7 +1,7 @@
 import { ReportCenterMenu } from './ReportCenterMenu';
 import { ReportMenu } from './ReportMenu';
 import { NavLink, useLocation } from 'react-router';
-import { ContactRound, LayoutDashboard, MessagesSquare, TableProperties, UsersRound } from 'lucide-react';
+import { ContactRound, LayoutDashboard, MessagesSquare, Sparkles, TableProperties, UsersRound } from 'lucide-react';
 import type { ReportPage } from '../../lib/reportPages';
 
 const icons = {
@@ -13,9 +13,11 @@ interface Props {
   pages: ReportPage[];
   unread?: number;
   onSelect?: () => void;
+  onFelix?: () => void;
+  felixOpen?: boolean;
 }
 
-export function ReportsNavigation({ pages, onSelect, unread = 0 }: Props) {
+export function ReportsNavigation({ pages, onSelect, unread = 0, onFelix, felixOpen }: Props) {
   const { pathname } = useLocation();
   const staff = pages.filter(page => page.id === 'business' || page.id === 'transactions');
   const kpi = pages.filter(page => page.id === 'kpi' || page.id === 'rbo');
@@ -30,7 +32,7 @@ export function ReportsNavigation({ pages, onSelect, unread = 0 }: Props) {
     const Icon = icons[page.id];
     return (
       <NavLink key={page.id} to={page.path} end onClick={onSelect}
-        className="flex min-h-11 items-center gap-3 px-3 rounded-lg text-sm font-semibold text-ink-muted hover:bg-surface aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent focus-visible:outline-accent">
+        className="flex min-h-11 items-center gap-3 px-3 rounded-lg font-semibold text-ink-muted hover:bg-surface aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent focus-visible:outline-accent">
         <Icon size={18} aria-hidden="true" />
         {page.label}
         {page.id === 'chat' && unread > 0 && <span aria-label={`${unread} tin nhắn mới`}
@@ -39,8 +41,12 @@ export function ReportsNavigation({ pages, onSelect, unread = 0 }: Props) {
     );
   });
   return (
-    <nav className="p-3 space-y-1" aria-label="Điều hướng Trung tâm điều hành">
+    <nav className="p-3 space-y-1 text-[length:var(--fs-menu)] leading-5" aria-label="Điều hướng Trung tâm điều hành">
       {links}
+      {onFelix && <button type="button" onClick={onFelix} aria-expanded={felixOpen}
+        className="flex min-h-11 w-full items-center gap-3 px-3 rounded-lg font-semibold text-ink-muted hover:bg-surface cursor-pointer aria-expanded:bg-accent-soft aria-expanded:text-accent">
+        <Sparkles size={18} aria-hidden="true" />Trợ lý Felix
+      </button>}
     </nav>
   );
 }

@@ -19,7 +19,7 @@ export function ReportMenu({ title, menuId, icon: Icon, current, items, onSelect
     <div>
       <button type="button" aria-expanded={expanded} aria-controls={menuId}
         onClick={() => setToggle({ current, expanded: !expanded })}
-        className="flex min-h-11 w-full items-center gap-3 px-3 rounded-lg text-sm font-semibold text-ink-muted hover:bg-surface cursor-pointer aria-expanded:text-accent">
+        className="flex min-h-11 w-full items-center gap-3 px-3 rounded-lg font-semibold text-ink-muted hover:bg-surface cursor-pointer aria-expanded:text-accent">
         <Icon size={18} aria-hidden="true" />
         {title}
         <ChevronDown size={15} className={expanded ? 'ml-auto rotate-180' : 'ml-auto'} aria-hidden="true" />
@@ -28,7 +28,7 @@ export function ReportMenu({ title, menuId, icon: Icon, current, items, onSelect
         {items.map(({ id, label, path }) => (
           <Link key={id} to={path} aria-current={current === id ? 'page' : undefined}
             onClick={onSelect}
-            className="flex items-center min-h-10 py-2 px-3 rounded-lg text-sm text-ink-muted hover:bg-surface aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent aria-[current=page]:font-semibold">
+            className="flex items-center min-h-10 py-2 px-3 rounded-lg text-ink-muted hover:bg-surface aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent aria-[current=page]:font-semibold">
             {label}
           </Link>
         ))}

@@ -4,3 +4,12 @@
 .office-files > div {
   height: calc(100dvh - 111px);
 }
+
+@media (max-width: 639px) {
+  .operations-shell > header h1 {
+    white-space: normal;
+    text-wrap: balance;
+    letter-spacing: 0.03em;
+    line-height: 1.15;
+  }
+}

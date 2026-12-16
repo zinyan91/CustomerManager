@@ -23,14 +23,15 @@ function open(path: string, role: 'master_admin' | 'user_admin') {
 describe('Thanh bên và quyền truy cập báo cáo', () => {
   describe.each(['master_admin', 'user_admin'] as const)('%s', role => {
     it.each([
-      ['/admin/kpi', 'Dữ liệu KPI', 'Quản lý chỉ tiêu'],
+      ['/admin/kpi', 'KPI team', 'Quản lý chỉ tiêu'],
+      ['/admin/kpi/rbo', 'Tra cứu KPI RBO', 'Tra cứu chỉ tiêu KPI theo cấp bậc RBO'],
       ['/admin/business', 'Nhân sự kinh doanh', 'business'],
       ['/admin/transactions', 'Nhân sự quầy', 'transactions'],
     ])('mở đúng chức năng và đánh dấu mục hiện tại ở %s', async (path, label, content) => {
       open(path, role);
       expect(screen.queryByText('Quản trị')).toBeNull();
-      expect(screen.getByRole('button', { name: 'Nhân sự' }).getAttribute('aria-expanded')).toBe(path === '/admin/kpi' ? 'false' : 'true');
-      expect(screen.getAllByRole('link')).toHaveLength(path === '/admin/kpi' ? 3 : 5);
+      expect(screen.getByRole('button', { name: 'Nhân sự' }).getAttribute('aria-expanded')).toBe(path.startsWith('/admin/kpi') ? 'false' : 'true');
+      expect(screen.getAllByRole('link')).toHaveLength(5);
       expect(screen.getByRole('link', { name: label }).getAttribute('aria-current')).toBe('page');
       expect(await screen.findByText(content)).toBeTruthy();
     });

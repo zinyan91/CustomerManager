@@ -3,10 +3,10 @@ import { RBO_KPI_RANKS, RBO_KPI_REFERENCE } from '../../lib/rboKpiReference';
 const number = new Intl.NumberFormat('vi-VN');
 
 export function RboKpiReferenceTable() {
-  return <details className="min-w-0 rounded-lg border border-line bg-panel">
-    <summary id="rbo-kpi-reference" className="cursor-pointer px-5 py-3 font-semibold">
+  return <section className="min-w-0 bg-panel text-ink">
+    <h1 id="rbo-kpi-reference" className="pb-4 text-lg font-semibold">
       Tra cứu chỉ tiêu KPI theo cấp bậc RBO
-    </summary>
+    </h1>
     <div className="overflow-x-auto border-t border-line" role="region" aria-labelledby="rbo-kpi-reference" tabIndex={0}>
       <table className="w-full text-left text-sm" aria-labelledby="rbo-kpi-reference">
         <thead className="bg-surface text-ink-muted">
@@ -27,5 +27,5 @@ export function RboKpiReferenceTable() {
         </tbody>
       </table>
     </div>
-  </details>;
+  </section>;
 }

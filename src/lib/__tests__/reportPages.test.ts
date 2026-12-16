@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { reportPages } from '../reportPages';
 
 describe('Quyền trên trang báo cáo riêng', () => {
-  it('chỉ đưa quản lý KPI và hai nhóm nhân sự vào phần quản trị', () => {
+  it('tách KPI team, tra cứu RBO và phòng chat', () => {
     expect(reportPages('master_admin').map(p => p.path)).toEqual([
-      '/dashboard', '/team-kpi', '/hub/reports', '/admin/kpi', '/admin/business', '/admin/transactions',
+      '/dashboard', '/team-kpi', '/hub/reports', '/admin/kpi', '/admin/kpi/rbo', '/admin/business', '/admin/transactions', '/chat',
     ]);
   });
   it('SRBO có đủ ba mục quản trị báo cáo như Admin', () => {

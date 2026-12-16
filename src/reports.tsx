@@ -2,5 +2,5 @@ import './standalone.css';
 import { mountApp } from './mountApp';
 import { ReportsApp } from './components/reports/ReportsApp';
 
-document.title = 'Báo cáo · FelixHome';
+document.title = 'Trung tâm điều hành · FelixHome';
 mountApp(<ReportsApp />);

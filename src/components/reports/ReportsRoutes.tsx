@@ -7,6 +7,8 @@ import { LoadingState } from '../ui/FeedbackStates';
 const Department = lazy(() => import('../views/DepartmentDashboardView').then(m => ({ default: m.DepartmentDashboardView })));
 const Team = lazy(() => import('../views/TeamKpiView').then(m => ({ default: m.TeamKpiView })));
 const Center = lazy(() => import('../views/ReportCenterView').then(m => ({ default: m.ReportCenterView })));
+const Chat = lazy(() => import('./ReportChat').then(m => ({ default: m.ReportChat })));
+const Rbo = lazy(() => import('../team/RboKpiReferenceTable').then(m => ({ default: m.RboKpiReferenceTable })));
 const Kpi = lazy(() => import('../views/AdminKpiDataView').then(m => ({ default: m.AdminKpiDataView })));
 const Staff = lazy(() => import('../views/AdminLoanOfficersView').then(m => ({ default: m.AdminLoanOfficersView })));
 const Settings = lazy(() => import('../views/SettingsView').then(m => ({ default: m.SettingsView })));
@@ -16,6 +18,8 @@ const screens = {
   team: <Team />,
   center: <Center sidebar />,
   kpi: <Kpi reports />,
+  rbo: <Rbo />,
+  chat: <Chat />,
   business: <Staff key="business" group="business" />,
   transactions: <Staff key="transactions" group="transactions" />,
 };

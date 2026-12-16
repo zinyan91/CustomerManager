@@ -1,0 +1,25 @@
+import { supabase } from '../supabase';
+import { roomPageSize, type RoomMessage } from '../reportChat';
+
+export async function fetchRoomPage(before?: number) {
+  let query = supabase.from('report_messages').select('*').order('id', { ascending: false }).limit(roomPageSize);
+  if (before !== undefined) query = query.lt('id', before);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return data as RoomMessage[];
+}
+
+export async function sendRoomMessage(body: string, replyTo: number | null) {
+  const { data, error } = await supabase.from('report_messages')
+    .insert({ body, reply_to: replyTo }).select().single();
+  if (error) throw new Error(error.message);
+  return data as RoomMessage;
+}
+
+export function watchRoom(notify: (message: RoomMessage) => void, sync: () => void) {
+  const channel = supabase.channel('report-chat-' + crypto.randomUUID())
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'report_messages' },
+      event => notify(event.new as RoomMessage))
+    .subscribe(status => { if (status === 'SUBSCRIBED') sync(); });
+  return () => { void supabase.removeChannel(channel); };
+}

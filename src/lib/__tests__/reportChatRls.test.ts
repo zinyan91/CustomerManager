@@ -1,0 +1,54 @@
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+
+let db: PGlite;
+const actor = async (id: number) => {
+  await db.exec(`RESET ROLE; SET request.jwt.claim.sub='00000000-0000-4000-8000-00000000000${id}'; SET ROLE authenticated;`);
+};
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(`
+    CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+    CREATE PUBLICATION supabase_realtime;
+    CREATE SCHEMA auth; CREATE SCHEMA app_team;
+    GRANT USAGE ON SCHEMA app_team,auth TO authenticated;
+    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT current_setting('request.jwt.claim.sub')::uuid $$;
+    CREATE TABLE public."UserRoles" ("UserId" uuid PRIMARY KEY, "FullName" text, "Role" text);
+    GRANT SELECT ON public."UserRoles" TO authenticated;
+    INSERT INTO public."UserRoles" VALUES
+      ('00000000-0000-4000-8000-000000000001','An','master_admin'),
+      ('00000000-0000-4000-8000-000000000002','Bình','user_admin'),
+      ('00000000-0000-4000-8000-000000000003','Chi','user'),
+      ('00000000-0000-4000-8000-000000000004','Dũng','user_admin');
+    CREATE FUNCTION app_team.account_active() RETURNS boolean LANGUAGE sql AS $$ SELECT right(auth.uid()::text,1)<>'4' $$;
+    CREATE FUNCTION public.can_read_department_reports() RETURNS boolean LANGUAGE sql AS $$
+      SELECT EXISTS(SELECT FROM public."UserRoles" WHERE "UserId"=auth.uid() AND "Role" IN ('master_admin','user_admin')) $$;
+  `);
+  await db.exec(readFileSync('supabase/migrations/20261216084045_report_internal_chat.sql', 'utf8'));
+  await actor(1);
+  await db.exec("INSERT INTO public.report_messages(body) VALUES ('Xin chào')");
+}, 30000);
+afterAll(async () => { await db.close(); });
+
+it('SRBO đọc và trả lời Admin, máy chủ gắn tên thật và trích dẫn', async () => {
+  await actor(2);
+  await db.exec("INSERT INTO public.report_messages(body,reply_to) VALUES ('Đã nhận',1)");
+  await actor(1);
+  expect((await db.query('SELECT sender_name,sender_role,reply_text FROM public.report_messages WHERE reply_to=1')).rows)
+    .toEqual([{ sender_name: 'Bình', sender_role: 'user_admin', reply_text: 'Xin chào' }]);
+});
+it.each([3, 4])('chặn đọc và gửi với tài khoản không đủ quyền %i', async id => {
+  await actor(id);
+  expect((await db.query('SELECT * FROM public.report_messages')).rows).toEqual([]);
+  await expect(db.exec("INSERT INTO public.report_messages(body) VALUES ('x')")).rejects.toThrow(/không có quyền/);
+});
+it('chặn giả danh, sửa, xóa và đọc ẩn danh', async () => {
+  await actor(2);
+  await expect(db.exec("INSERT INTO public.report_messages(body,sender_name) VALUES ('x','An')")).rejects.toThrow(/permission denied/);
+  await expect(db.exec("UPDATE public.report_messages SET body='x'")).rejects.toThrow(/permission denied/);
+  await expect(db.exec('DELETE FROM public.report_messages')).rejects.toThrow(/permission denied/);
+  await db.exec('RESET ROLE; SET ROLE anon');
+  await expect(db.query('SELECT * FROM public.report_messages')).rejects.toThrow(/permission denied/);
+});

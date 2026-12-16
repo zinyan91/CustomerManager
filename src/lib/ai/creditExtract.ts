@@ -9,6 +9,13 @@ export interface ExtractedCustomer {
   cif: string;
   fullName: string;
   nationalId: string;
+  birthDate?: string;
+  temporaryAddress?: string;
+  spouseBirthDate?: string;
+  spouseIdCardIssueDate?: string;
+  spouseIdCardIssuePlace?: string;
+  spouseAddress?: string;
+  spouseTemporaryAddress?: string;
   idCardIssueDate: string; // YYYY-MM-DD hoặc ''
   idCardIssuePlace: string;
   phone: string;
@@ -46,10 +53,17 @@ export const DEFAULT_APPRAISAL_TENOR_MONTHS = 12;
 
 export function buildCreditExtractionPrompt(): string {
   const assetTypes = COLLATERAL_ASSET_TYPES.map((t) => `"${t.value}"`).join(', ');
-  return `Đọc hồ sơ tín dụng đính kèm (tờ trình tín dụng, biên bản hoặc chứng thư định giá tài sản bảo đảm) và trích thông tin để nhập vào hệ thống quản lý khách hàng. Chỉ trả về một đối tượng JSON, không giải thích.
+  return `Đọc căn cước hoặc hồ sơ tín dụng đính kèm (tờ trình tín dụng, biên bản hoặc chứng thư định giá tài sản bảo đảm) và trích thông tin để nhập vào hệ thống quản lý khách hàng. Chỉ trả về một đối tượng JSON, không giải thích.
 
 {
   "customer": {
+    "birthDate": "Ngày sinh, YYYY-MM-DD",
+    "temporaryAddress": "Địa chỉ tạm trú",
+    "spouseBirthDate": "Ngày sinh hôn phối, YYYY-MM-DD",
+    "spouseIdCardIssueDate": "Ngày cấp CCCD hôn phối, YYYY-MM-DD",
+    "spouseIdCardIssuePlace": "Nơi cấp CCCD hôn phối",
+    "spouseAddress": "Thường trú hôn phối",
+    "spouseTemporaryAddress": "Tạm trú hôn phối",
     "cif": "mã CIF của khách hàng vay nếu có",
     "fullName": "họ tên đầy đủ của khách hàng VAY VỐN (không phải cán bộ ngân hàng, không phải chủ tài sản nếu khác người vay)",
     "nationalId": "số CCCD hoặc CMND, chỉ chữ số",
@@ -57,7 +71,7 @@ export function buildCreditExtractionPrompt(): string {
     "idCardIssuePlace": "nơi cấp",
     "phone": "số điện thoại, chỉ chữ số",
     "email": "",
-    "address": "địa chỉ thường trú hoặc liên hệ",
+    "address": "địa chỉ thường trú của người vay",
     "accountNumber": "số tài khoản thanh toán nếu có",
     "maritalStatus": "Đã kết hôn hoặc Độc thân",
     "spouseName": "họ tên vợ hoặc chồng nếu có",
@@ -84,6 +98,8 @@ Quy tắc:
 - Chỉ ghi điều thấy trong hồ sơ. Không suy đoán: trường nào không có thì để chuỗi rỗng, số thì để null.
 - Số tiền quy ra đồng (VNĐ), số nguyên: 2,5 tỷ đồng thành 2500000000.
 - Liệt kê MỌI tài sản bảo đảm có trong hồ sơ, mỗi tài sản một phần tử. Không có tài sản thì collaterals là mảng rỗng.
+- Với căn cước, đọc đúng chủ thẻ. Không lấy ngày hết hạn làm ngày cấp, quê quán làm thường trú hoặc tự suy ra tạm trú. Không suy đoán dữ liệu bị che.
+- Với tờ trình cấp tín dụng, lấy thông tin từng người từ phần Thông tin khách hàng, theo đúng cột người vay và hôn phối. Không lấy chủ tài sản, cán bộ hay người bảo lãnh làm hôn phối. Không dùng địa chỉ tài sản. Chỉ sao chép thường trú sang tạm trú khi ghi rõ giống nhau.
 - Hồ sơ chỉ là chứng thư định giá thì vẫn trích người vay hoặc chủ tài sản vào customer.`;
 }
 
@@ -109,6 +125,13 @@ export function normalizeCustomer(raw: Record<string, unknown> | undefined | nul
     cif: text(c.cif),
     fullName: text(c.fullName),
     nationalId: capDigits(text(c.nationalId), NATIONAL_ID_CCCD_LENGTH),
+    birthDate: isoOrEmpty(c.birthDate),
+    temporaryAddress: text(c.temporaryAddress),
+    spouseBirthDate: isoOrEmpty(c.spouseBirthDate),
+    spouseIdCardIssueDate: isoOrEmpty(c.spouseIdCardIssueDate),
+    spouseIdCardIssuePlace: text(c.spouseIdCardIssuePlace),
+    spouseAddress: text(c.spouseAddress),
+    spouseTemporaryAddress: text(c.spouseTemporaryAddress),
     idCardIssueDate: isoOrEmpty(c.idCardIssueDate),
     idCardIssuePlace: text(c.idCardIssuePlace),
     phone: capDigits(text(c.phone), PHONE_LENGTH),

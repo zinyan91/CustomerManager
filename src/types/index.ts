@@ -20,6 +20,12 @@ export interface Customer {
   SpouseNationalId?: string | null;
   SpousePhone?: string | null;
   SpouseAccountNumber?: string | null;
+  BirthDate?: string | null;
+  TemporaryAddress?: string | null;
+  SpouseBirthDate?: string | null;
+  SpouseIdCardIssueDate?: string | null;
+  SpouseIdCardIssuePlace?: string | null;
+  SpouseTemporaryAddress?: string | null;
   KhlqAddress?: string | null;
   SpouseIncome?: number;
   MonthlyIncome?: number;

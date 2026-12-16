@@ -1,3 +1,4 @@
+import { requestsCustomerScan } from '../../lib/ai/attachmentIntents';
 import { foldSearch } from '../../lib/textFold';
 import { forwardRef, useImperativeHandle, useState, useRef, useEffect } from 'react';
 import { Send, Square, Paperclip, X, FileText, ChevronDown, Image as ImageIcon, AlertCircle, Archive, FileSpreadsheet, Folder, FolderUp } from 'lucide-react';
@@ -154,7 +155,8 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
     setWords([]);
     setUploadError(null);
     if (atts) {
-      onSend(msg, atts);
+      if (!sheets.length && requestsCustomerScan(msg)) onSend(msg, atts, 'credit');
+      else onSend(msg, atts);
     } else {
       onSend(msg);
     }

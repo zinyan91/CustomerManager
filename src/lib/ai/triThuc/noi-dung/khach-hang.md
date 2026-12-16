@@ -21,7 +21,9 @@ Người dùng thường chỉ thấy khách của mình. Tài khoản quản tr
 ## Form hồ sơ
 - "Dán nhanh": dán email, tin nhắn hay ghi chú rồi bấm "Nhận diện & Tự điền"; hệ thống bóc CIF, họ tên (đổi sang chữ hoa), CCCD, ngày và nơi cấp, số điện thoại, email, số tài khoản, địa chỉ. Ngày dạng dd/mm/yyyy được đổi sang yyyy-mm-dd. Dòng không có nhãn thì tách theo dấu | hoặc tab.
 - Số CCCD/CMND phải đúng 9 số (CMND) hoặc 12 số (CCCD). Số điện thoại phải đúng 10 số; nhiều số cách nhau bằng " / ". Cùng quy tắc cho người liên quan.
-- Phần "Người liên quan (KHLQ) / Vợ Chồng / Người bảo lãnh" nhập được một người, chọn mối quan hệ (vợ/chồng, người bảo lãnh, bên bảo đảm chủ TSĐB, bố/mẹ, con cái, đại diện pháp luật, khác); nút "+ Thêm người bảo lãnh/KHLQ" mở phần này. Đã kết hôn với quan hệ "Vợ / Chồng" thì bắt buộc nhập họ tên vợ/chồng.
+- Hai tab "KH vay" và "KH hôn phối" có ngày sinh, số CCCD, ngày cấp, nơi cấp, địa chỉ thường trú và tạm trú. Chọn "Tạm trú giống thường trú" riêng cho từng người.
+- Tab "KH hôn phối" lưu một người. Chọn đúng quan hệ. Nếu chọn "Vợ / Chồng", cần nhập họ tên.
+- Gửi ảnh căn cước hoặc tờ trình cho trợ lý, chọn "Nhập hồ sơ tín dụng", kiểm tra rồi lưu. Khách mới cần CIF.
 
 ## Xóa và lưu trữ
 Khách còn khoản vay (KUNN), hợp đồng thế chấp, hợp đồng tín dụng, tài sản bảo đảm hoặc thẻ tín dụng thì không xóa được; thông báo nêu số lượng từng loại. Chỉ Master Admin xóa vĩnh viễn được; người khác dùng "Lưu trữ hồ sơ" để ẩn khỏi danh sách "Đang làm việc", "Bỏ lưu trữ" đưa trở lại.

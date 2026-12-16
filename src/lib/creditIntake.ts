@@ -14,6 +14,13 @@ export function customerToCreate(c: ExtractedCustomer): Partial<Customer> {
     IdCardIssuePlace: c.idCardIssuePlace || null,
     Phone: c.phone || null,
     Email: c.email || null,
+    BirthDate: c.birthDate || null,
+    TemporaryAddress: c.temporaryAddress || null,
+    SpouseBirthDate: c.spouseBirthDate || null,
+    SpouseIdCardIssueDate: c.spouseIdCardIssueDate || null,
+    SpouseIdCardIssuePlace: c.spouseIdCardIssuePlace || null,
+    KhlqAddress: c.spouseAddress || null,
+    SpouseTemporaryAddress: c.spouseTemporaryAddress || null,
     Address: c.address || null,
     MaritalStatus: c.maritalStatus,
     KhlqRelationship: married && c.spouseName ? 'Vợ / Chồng' : 'Không có KHLQ',
@@ -50,14 +57,29 @@ export function fillCustomerBlanks(existing: Customer, ext: ExtractedCustomer): 
   put('IdCardIssuePlace', ext.idCardIssuePlace || null, 'Nơi cấp CCCD');
   put('Phone', ext.phone || null, 'Số điện thoại');
   put('Email', ext.email || null, 'Email');
+  put('BirthDate', ext.birthDate, 'Ngày sinh');
+  put('TemporaryAddress', ext.temporaryAddress, 'Địa chỉ tạm trú');
   put('Address', ext.address || null, 'Địa chỉ');
   if (ext.monthlyIncome !== null) put('MonthlyIncome', ext.monthlyIncome, 'Thu nhập');
 
+  const samePerson = existing.SpouseName?.trim().toUpperCase() === ext.spouseName.trim().toUpperCase();
+  const conflict = existing.SpouseNationalId && ext.spouseNationalId && existing.SpouseNationalId !== ext.spouseNationalId;
+  if (conflict || (existing.SpouseName && !samePerson) ||
+      (existing.KhlqRelationship && !['Vợ / Chồng', 'Không có KHLQ', 'Vợ', 'Chồng'].includes(existing.KhlqRelationship))) {
+    return { patch, labels };
+  }
   if (ext.spouseName && isBlank(existing.SpouseName)) {
     patch.SpouseName = ext.spouseName.trim().toUpperCase();
     patch.MaritalStatus = 'Đã kết hôn';
     patch.KhlqRelationship = existing.KhlqRelationship && existing.KhlqRelationship !== 'Không có KHLQ' ? existing.KhlqRelationship : 'Vợ / Chồng';
     labels.push('Vợ / Chồng');
+  }
+  if (ext.spouseName) {
+    put('SpouseBirthDate', ext.spouseBirthDate, 'Ngày sinh hôn phối');
+    put('SpouseIdCardIssueDate', ext.spouseIdCardIssueDate, 'Ngày cấp CCCD hôn phối');
+    put('SpouseIdCardIssuePlace', ext.spouseIdCardIssuePlace, 'Nơi cấp CCCD hôn phối');
+    put('KhlqAddress', ext.spouseAddress, 'Thường trú hôn phối');
+    put('SpouseTemporaryAddress', ext.spouseTemporaryAddress, 'Tạm trú hôn phối');
     put('SpouseNationalId', ext.spouseNationalId || null, 'CCCD vợ/chồng');
     put('SpousePhone', ext.spousePhone || null, 'SĐT vợ/chồng');
   }

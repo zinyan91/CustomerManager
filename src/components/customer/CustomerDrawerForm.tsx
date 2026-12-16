@@ -1,5 +1,6 @@
+import type { IdentityDraft } from '../../lib/customerIdentity';
 import React, { memo, useState } from 'react';
-import { UserCheck, User, Users, Trash2, Archive, ArchiveRestore, Sparkles, Plus, Check, Phone, ChevronDown, ChevronUp } from 'lucide-react';
+import { UserCheck, Trash2, Archive, ArchiveRestore, Sparkles, Plus, Check, Phone } from 'lucide-react';
 import type { Customer } from '../../types';
 import { UI, BTN_PRIMARY, BTN_SECONDARY, BTN_DANGER } from '../../lib/uiClasses';
 import { formatNationalId } from '../../lib/utils';
@@ -11,9 +12,11 @@ interface CustomerDrawerFormProps {
   isOpen: boolean;
   onClose: () => void;
   selectedCustomer: Customer | null;
-  drawerTab?: 'basic' | 'khlq';
-  setDrawerTab?: (tab: 'basic' | 'khlq') => void;
+  drawerTab: 'basic' | 'khlq';
+  setDrawerTab: (tab: 'basic' | 'khlq') => void;
   formState: {
+    identity: IdentityDraft;
+    setIdentity: React.Dispatch<React.SetStateAction<IdentityDraft>>;
     inputCif: string; setInputCif: (v: string) => void;
     inputFullName: string; setInputFullName: (v: string) => void;
     inputNationalId: string; setInputNationalId: (v: string) => void;
@@ -51,6 +54,8 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
   isOpen,
   onClose,
   selectedCustomer,
+  drawerTab,
+  setDrawerTab,
   formState,
   onSave,
   onDelete,
@@ -62,7 +67,6 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
 }) => {
   const [smartPasteOpen, setSmartPasteOpen] = useState(false);
   const [smartPasteText, setSmartPasteText] = useState('');
-  const [showKhlqManualToggle, setShowKhlqManualToggle] = useState(false);
 
 
   const handleApplySmartPaste = () => {
@@ -74,8 +78,28 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
   };
 
   const isMarried = formState.inputMaritalStatus === 'Đã kết hôn';
-  const hasKhlqRelation = formState.inputKhlqRelationship !== 'Không có KHLQ';
-  const shouldShowKhlqSection = isMarried || hasKhlqRelation || showKhlqManualToggle;
+  const { identity, setIdentity } = formState;
+  const update = (patch: Partial<IdentityDraft>) => setIdentity(prev => ({ ...prev, ...patch }));
+  const field = 'w-full rounded-lg p-2.5 ' + UI.inputStyle;
+  const residence = (spouse: boolean) => {
+    const same = spouse ? identity.spouseSame : identity.same;
+    const permanent = spouse ? formState.inputKhlqAddress : formState.inputAddress;
+    return <>
+      {spouse && <div className="grid gap-3 sm:grid-cols-3">
+        <label>Ngày sinh<DateInput className={field} value={identity.spouseBirth} onChange={spouseBirth => update({ spouseBirth })} /></label>
+        <label>Ngày cấp CCCD<DateInput className={field} value={identity.issued} onChange={issued => update({ issued })} /></label>
+        <label>Nơi cấp CCCD<input className={field} value={identity.place} onChange={e => update({ place: e.target.value })} /></label>
+      </div>}
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={same} onChange={e => update(spouse ? { spouseSame: e.target.checked } : { same: e.target.checked })} />
+        Tạm trú giống thường trú
+      </label>
+      <label className="block font-semibold">Địa chỉ tạm trú
+        <input className={field} disabled={same} value={same ? permanent : spouse ? identity.spouseTemporary : identity.temporary}
+          onChange={e => update(spouse ? { spouseTemporary: e.target.value } : { temporary: e.target.value })} />
+      </label>
+    </>;
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -158,18 +182,21 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
           </div>
         )}
 
-        {/* Form Body - Single Flow */}
         <form
           onSubmit={event => readOnly ? event.preventDefault() : onSave(event)}
           className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-xs custom-scrollbar"
         >
+          <div className="sticky top-0 z-10 flex gap-5 border-b border-line bg-panel pt-1">
+            {(['basic', 'khlq'] as const).map(tab => (
+              <button type="button" key={tab} aria-pressed={drawerTab === tab} onClick={() => setDrawerTab(tab)}
+                className={drawerTab === tab ? 'border-b-2 border-accent pb-2 font-bold text-accent' : 'pb-2 text-ink-muted'}>
+                {tab === 'basic' ? 'KH vay' : 'KH hôn phối'}
+              </button>
+            ))}
+          </div>
           <fieldset disabled={readOnly} className="min-w-0 space-y-5">
-          {/* Section 1: Định danh chính */}
+          {drawerTab === 'basic' ? <>
           <div className="bg-panel-muted/30 border border-line rounded-xl p-4 space-y-3">
-            <div className="flex items-center gap-2 text-accent font-bold uppercase tracking-wider text-[11px] border-b border-line pb-2">
-              <User className="w-4 h-4 text-accent" />
-              <span>1. Thông tin Định danh Khách hàng</span>
-            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
@@ -178,7 +205,7 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
                 </label>
                 <input
                   type="text"
-                  required
+
                   autoFocus={!selectedCustomer}
                   placeholder="005299617..."
                   value={formState.inputCif}
@@ -193,7 +220,7 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
                 </label>
                 <input
                   type="text"
-                  required
+
                   placeholder="NGUYỄN VĂN AN..."
                   value={formState.inputFullName}
                   onChange={(e) => formState.setInputFullName(e.target.value)}
@@ -241,7 +268,9 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
                 </select>
               </div>
             </div>
-
+            <label className="block font-semibold">Ngày sinh
+              <DateInput value={identity.birth} onChange={birth => update({ birth })} className={field} />
+            </label>
             <div>
               <label className="block font-semibold mb-1 text-ink">Tình trạng hôn nhân</label>
               <select
@@ -261,7 +290,7 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
           <div className="bg-panel-muted/30 border border-line rounded-xl p-4 space-y-3">
             <div className="flex items-center gap-2 text-accent font-bold uppercase tracking-wider text-[11px] border-b border-line pb-2">
               <Phone className="w-4 h-4 text-accent" />
-              <span>2. Thông tin Liên lạc & Tài khoản Ngân hàng</span>
+              <span>Thông tin Liên lạc & Tài khoản Ngân hàng</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -300,16 +329,16 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
             </div>
 
             <div>
-              <label className="block font-semibold mb-1 text-ink">Địa chỉ liên lạc thường trú</label>
+              <label className="block font-semibold mb-1 text-ink">Địa chỉ thường trú</label>
               <input
                 type="text"
-                placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành phố..."
+
                 value={formState.inputAddress}
                 onChange={(e) => formState.setInputAddress(e.target.value)}
                 className={`w-full rounded-lg p-2.5 ${UI.inputStyle}`}
               />
             </div>
-
+            {residence(false)}
             {formState.canAssignOwner && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
@@ -339,37 +368,18 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
             )}
           </div>
 
-          {/* Section 3: Người liên quan & Vợ / Chồng */}
-          <div className="bg-panel-muted/30 border border-line rounded-xl p-4 space-y-3">
-            <div className="flex items-center justify-between border-b border-line pb-2">
-              <div className="flex items-center gap-2 text-accent font-bold uppercase tracking-wider text-[11px]">
-                <Users className="w-4 h-4 text-accent" />
-                <span>3. Người liên quan (KHLQ) / Vợ Chồng / Người bảo lãnh</span>
-              </div>
+          </> : <div className="space-y-3">
 
-              {!isMarried && (
-                <button
-                  type="button"
-                  onClick={() => setShowKhlqManualToggle(prev => !prev)}
-                  className="text-accent hover:underline text-[11px] font-semibold flex items-center gap-1"
-                >
-                  {shouldShowKhlqSection ? (
-                    <><span>Thu gọn</span><ChevronUp className="w-3.5 h-3.5" /></>
-                  ) : (
-                    <><span>+ Thêm người bảo lãnh/KHLQ</span><ChevronDown className="w-3.5 h-3.5" /></>
-                  )}
-                </button>
-              )}
-            </div>
-
-            {shouldShowKhlqSection ? (
               <div className="space-y-3 animate-in fade-in-50 duration-150">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-semibold mb-1 text-ink">Mối quan hệ KHLQ / Bảo lãnh</label>
+                    <label className="block font-semibold mb-1 text-ink">Quan hệ với khách vay</label>
                     <select
                       value={formState.inputKhlqRelationship}
-                      onChange={(e) => formState.setInputKhlqRelationship(e.target.value)}
+                      onChange={e => {
+                        if (e.target.value === 'Vợ / Chồng') formState.setInputMaritalStatus('Đã kết hôn');
+                        formState.setInputKhlqRelationship(e.target.value);
+                      }}
                       className={`w-full rounded-lg p-2.5 font-bold text-accent ${UI.inputStyle}`}
                     >
                       <option value="Vợ / Chồng">Vợ / Chồng</option>
@@ -385,7 +395,7 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
 
                   <div>
                     <label className="block font-semibold mb-1 text-ink">
-                      Họ tên KHLQ / Vợ Chồng {isMarried && <span className="text-neg">*</span>}
+                      Họ tên {isMarried && <span className="text-neg">*</span>}
                     </label>
                     <input
                       type="text"
@@ -399,7 +409,7 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block font-semibold mb-1 text-ink">Mã CIF KHLQ</label>
+                    <label className="block font-semibold mb-1 text-ink">Mã CIF</label>
                     <input
                       type="text"
                       placeholder="005236684..."
@@ -410,7 +420,7 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
                   </div>
 
                   <div>
-                    <label className="block font-semibold mb-1 text-ink">Số CCCD KHLQ</label>
+                    <label className="block font-semibold mb-1 text-ink">Số CCCD</label>
                     <input
                       type="text"
                       placeholder="Số CCCD..."
@@ -422,7 +432,7 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
                   </div>
 
                   <div>
-                    <label className="block font-semibold mb-1 text-ink">SĐT KHLQ</label>
+                    <label className="block font-semibold mb-1 text-ink">Số điện thoại</label>
                     <input
                       type="text"
                       placeholder="0912345678..."
@@ -435,7 +445,7 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-semibold mb-1 text-ink">STK Ngân hàng KHLQ</label>
+                    <label className="block font-semibold mb-1 text-ink">Số tài khoản</label>
                     <input
                       type="text"
                       placeholder="Số tài khoản..."
@@ -446,7 +456,7 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
                   </div>
 
                   <div>
-                    <label className="block font-semibold mb-1 text-ink">Địa chỉ KHLQ</label>
+                    <label className="block font-semibold mb-1 text-ink">Địa chỉ thường trú</label>
                     <input
                       type="text"
                       placeholder="Địa chỉ..."
@@ -456,14 +466,10 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
                     />
                   </div>
                 </div>
+                {residence(true)}
               </div>
-            ) : (
-              <p className="text-[11px] text-ink-faint italic py-1">
-                Khách hàng độc thân hoặc không có người liên quan/bảo lãnh. Bấm nút phía trên nếu cần bổ sung.
-              </p>
-            )}
-          </div>
 
+          </div>}
           </fieldset>
 
           {/* Sticky Modal Footer Actions */}

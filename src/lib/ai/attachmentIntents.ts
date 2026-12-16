@@ -76,3 +76,10 @@ export function intentsFor(
     return mix.documents > 0 || words > 0;
   });
 }
+
+export function requestsCustomerScan(message: string) {
+  const text = message.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd');
+  return /\b(quet|nhap|trich xuat|doc)\b/.test(text) &&
+    /\b(cccd|can cuoc|thong tin (kh|khach hang)|to trinh cap tin dung)\b/.test(text) &&
+    !/\b(khong|dung|tom tat|phan tich|so sanh)\b/.test(text);
+}

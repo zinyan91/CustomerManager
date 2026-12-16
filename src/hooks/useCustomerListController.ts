@@ -1,3 +1,4 @@
+import { identityDraft, identityFields } from '../lib/customerIdentity';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import type { Customer } from '../types';
 import { fetchCustomersStrictAPI, saveCustomerAPI, deleteCustomerAPI, setCustomerArchivedAPI } from '../lib/api';
@@ -58,6 +59,7 @@ export function useCustomerListController() {
   const [inputIdCardIssuePlace, setInputIdCardIssuePlace] = useState('');
   const [inputPhone, setInputPhone] = useState('');
   const [inputEmail, setInputEmail] = useState('');
+  const [identity, setIdentity] = useState(() => identityDraft());
   const [inputAddress, setInputAddress] = useState('');
   const [inputAccountNumber, setInputAccountNumber] = useState('');
   const [inputMaritalStatus, setInputMaritalStatus] = useState('Độc thân');
@@ -161,6 +163,7 @@ export function useCustomerListController() {
     setInputIdCardIssuePlace('');
     setInputPhone('');
     setInputEmail('');
+    setIdentity(identityDraft());
     setInputAddress('');
     setInputAccountNumber('');
     setInputMaritalStatus('Độc thân');
@@ -192,6 +195,7 @@ export function useCustomerListController() {
     setInputIdCardIssuePlace(cus.IdCardIssuePlace || '');
     setInputPhone(cus.Phone || '');
     setInputEmail(cus.Email || '');
+    setIdentity(identityDraft(cus));
     setInputAddress(cus.Address || '');
     setInputAccountNumber(cus.AccountNumber || '');
     setInputMaritalStatus(cus.MaritalStatus || 'Độc thân');
@@ -231,11 +235,18 @@ export function useCustomerListController() {
   const handleSaveCustomer = useCallback(async (e?: React.FormEvent, options?: { continueAdding?: boolean }) => {
     if (e) e.preventDefault();
     if (!inputCif.trim() || !inputFullName.trim()) {
+      setDrawerTab('basic');
       showNotify('error', 'Mã CIF và Họ tên khách hàng là bắt buộc!');
       return;
     }
 
+    if (inputKhlqRelationship === 'Không có KHLQ' && inputSpouseName.trim()) {
+      setDrawerTab('khlq');
+      showNotify('error', 'Chọn mối quan hệ với khách vay.');
+      return;
+    }
     if (inputMaritalStatus === 'Đã kết hôn' && inputKhlqRelationship === 'Vợ / Chồng' && !inputSpouseName.trim()) {
+      setDrawerTab('khlq');
       showNotify('error', 'Trạng thái "Đã kết hôn" yêu cầu nhập Họ tên Vợ / Chồng!');
       return;
     }
@@ -260,6 +271,7 @@ export function useCustomerListController() {
       IdCardIssuePlace: inputIdCardIssuePlace.trim() || null,
       Phone: inputPhone.trim() || null,
       Email: inputEmail.trim() || null,
+      ...identityFields(identity, inputAddress, inputKhlqAddress),
       Address: inputAddress.trim() || null,
       AccountNumber: inputAccountNumber.trim() || null,
       MaritalStatus: inputMaritalStatus,
@@ -293,6 +305,7 @@ export function useCustomerListController() {
       await saveCustomerAPI(payload);
       showNotify('success', selectedCustomer ? 'Đã CẬP NHẬT thành công hồ sơ!' : 'Đã TẠO MỚI thành công hồ sơ KH!');
       if (options?.continueAdding) {
+        setDrawerTab('basic');
         clearForm();
         setInputOwnerId(defaultOwnerId);
       } else {
@@ -306,7 +319,7 @@ export function useCustomerListController() {
   }, [
     inputCif, inputFullName, inputMaritalStatus, inputKhlqRelationship, inputSpouseName,
     inputNationalId, inputIdCardIssueDate, inputIdCardIssuePlace, inputPhone, inputSpouseNationalId, inputSpousePhone, selectedCustomer,
-    inputEmail, inputAddress, inputAccountNumber, inputCifKhlq, inputSpouseAccountNumber, inputKhlqAddress,
+    identity, inputEmail, inputAddress, inputAccountNumber, inputCifKhlq, inputSpouseAccountNumber, inputKhlqAddress,
     inputOwnerId, inputOfficerCode, canAssignOwner, defaultOwnerId,
     showNotify, clearForm, fetchCustomers,
   ]);
@@ -368,6 +381,7 @@ export function useCustomerListController() {
       inputIdCardIssuePlace, setInputIdCardIssuePlace,
       inputPhone, setInputPhone: (v: string) => setInputPhone(capNumberList(v, PHONE_LENGTH)),
       inputEmail, setInputEmail,
+      identity, setIdentity,
       inputAddress, setInputAddress,
       inputAccountNumber, setInputAccountNumber: (v: string) => setInputAccountNumber(normalizeNumberList(v)),
       inputMaritalStatus, setInputMaritalStatus: (v: string) => {

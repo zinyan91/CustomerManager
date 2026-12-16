@@ -90,7 +90,7 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
                 <input id={`${id}-place`} disabled={locked} value={customer.idCardIssuePlace} onChange={(e) => onEditCustomer(id, { idCardIssuePlace: e.target.value })} className={input} />
               </div>
               <div className="col-span-2">
-                <label className={lbl} htmlFor={`${id}-address`}>Địa chỉ</label>
+                <label className={lbl} htmlFor={`${id}-address`}>Địa chỉ thường trú</label>
                 <input id={`${id}-address`} disabled={locked} value={customer.address} onChange={(e) => onEditCustomer(id, { address: e.target.value })} className={input} />
               </div>
               <div>
@@ -101,6 +101,27 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
                 <label className={lbl} htmlFor={`${id}-spouse-id`}>CCCD vợ / chồng</label>
                 <input id={`${id}-spouse-id`} disabled={locked} value={customer.spouseNationalId} onChange={(e) => onEditCustomer(id, { spouseNationalId: e.target.value.replace(/\D/g, '').slice(0, 12) })} className={`${input} font-mono`} />
               </div>
+              <label className={lbl}>Ngày sinh
+                <DateInput disabled={locked} value={customer.birthDate ?? ''} onChange={iso => onEditCustomer(id, { birthDate: iso })} className={input} />
+              </label>
+              <label className={lbl}>Địa chỉ tạm trú
+                <input disabled={locked} value={customer.temporaryAddress ?? ''} onChange={e => onEditCustomer(id, { temporaryAddress: e.target.value })} className={input} />
+              </label>
+              <label className={lbl}>Ngày sinh hôn phối
+                <DateInput disabled={locked} value={customer.spouseBirthDate ?? ''} onChange={iso => onEditCustomer(id, { spouseBirthDate: iso })} className={input} />
+              </label>
+              <label className={lbl}>Ngày cấp CCCD hôn phối
+                <DateInput disabled={locked} value={customer.spouseIdCardIssueDate ?? ''} onChange={iso => onEditCustomer(id, { spouseIdCardIssueDate: iso })} className={input} />
+              </label>
+              <label className={lbl}>Nơi cấp CCCD hôn phối
+                <input disabled={locked} value={customer.spouseIdCardIssuePlace ?? ''} onChange={e => onEditCustomer(id, { spouseIdCardIssuePlace: e.target.value })} className={input} />
+              </label>
+              <label className={lbl}>Thường trú hôn phối
+                <input disabled={locked} value={customer.spouseAddress ?? ''} onChange={e => onEditCustomer(id, { spouseAddress: e.target.value })} className={input} />
+              </label>
+              <label className={lbl}>Tạm trú hôn phối
+                <input disabled={locked} value={customer.spouseTemporaryAddress ?? ''} onChange={e => onEditCustomer(id, { spouseTemporaryAddress: e.target.value })} className={input} />
+              </label>
             </div>
           </section>
 

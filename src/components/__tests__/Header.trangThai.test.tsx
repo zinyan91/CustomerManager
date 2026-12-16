@@ -94,6 +94,9 @@ it('mở trực tiếp bốn ứng dụng khác từ CRM và đóng bằng Escap
   const button = screen.getByRole('button', { name: 'Ứng dụng' });
   fireEvent.click(button);
   const menu = within(screen.getByRole('dialog', { name: 'Chuyển ứng dụng' }));
+  for (const link of menu.getAllByRole('link')) {
+    expect(within(link).getByAltText('').getAttribute('src')).toBeTruthy();
+  }
   expect(menu.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual([
     'https://office.felixhome.tech/',
     'https://tracuu.felixhome.tech/',

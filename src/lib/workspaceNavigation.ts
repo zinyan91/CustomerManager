@@ -13,7 +13,7 @@ export const WORKSPACE_SECTIONS = [
   { id: 'overview', label: 'Tổng quan', items: ['dashboard'] },
   { id: 'forecast', label: 'Dự báo KPI', items: ['kpi-forecast'] },
   { id: 'credit', label: 'Tín dụng', items: ['customers', 'loans', 'credit-contracts', 'collaterals', 'mortgage-contracts', 'savings-pledge', 'disbursement', 'credit-cards', 'post-loan'] },
-  { id: 'finance', label: 'Phân tích', items: ['business-plan', 'corporate-financial', 'toi'] },
+  { id: 'finance', label: 'Phân tích', items: ['business-plan', 'corporate-financial', 'xml-viewer', 'toi'] },
   { id: 'calculators', label: 'Công cụ tính toán', items: ['calculators'] },
   { id: 'documents', label: 'Hồ sơ chứng từ', items: ['templates'] },
   { id: 'dispatch', label: 'Quản lý văn thư', items: ['dispatches'] },

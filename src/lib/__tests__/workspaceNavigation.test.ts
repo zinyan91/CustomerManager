@@ -32,6 +32,7 @@ describe('workspace navigation', () => {
     ['/tools/business-plan', 'finance'], ['/tools/calculators', 'calculators'],
     ['/tools/rate-quote', 'reference'], ['/tools/inventory', 'retail'],
     ['/hub/estimate', 'retail'], ['/hub/toi', 'finance'],
+    ['/hub/xml-viewer', 'finance'],
     ['/hub/corporate-financial', 'finance'], ['/hub/documents', 'documents'],
     ['/dispatches', 'dispatch'], ['/storage', 'storage'],
     ['/customers/55/loans/12/schedule', 'credit'], ['/customers/55/profile', 'credit'],

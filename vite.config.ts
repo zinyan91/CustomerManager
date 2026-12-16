@@ -34,6 +34,7 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      input: ['index.html', 'src/session.html'],
       output: {
         manualChunks(id) {
           const path = id.replace(/\\/g, '/');

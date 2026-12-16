@@ -21,6 +21,7 @@ const CalculatorView = lazy(() => import('./components/views/CalculatorView').th
 const SettingsView = lazy(() => import('./components/views/SettingsView').then(m => ({ default: m.SettingsView })));
 const PostLoanControlView = lazy(() => import('./components/views/PostLoanControlView').then(m => ({ default: m.PostLoanControlView })));
 const BusinessPlanView = lazy(() => import('./components/views/BusinessPlanView').then(m => ({ default: m.BusinessPlanView })));
+const XmlViewer = lazy(() => import('./components/XmlViewer').then(m => ({ default: m.XmlViewer })));
 const CorporateFinancialView = lazy(() => import('./components/views/CorporateFinancialView').then(m => ({ default: m.CorporateFinancialView })));
 const InventoryView = lazy(() => import('./components/views/InventoryView').then(m => ({ default: m.InventoryView })));
 const ShoppingChecklistView = lazy(() => import('./components/views/ShoppingChecklistView').then(m => ({ default: m.ShoppingChecklistView })));
@@ -49,6 +50,7 @@ export function App() {
         <Route path="/hub/estimate" element={<Suspense fallback={<ViewSkeleton />}><ConstructionEstimateView /></Suspense>} />
         <Route path="/hub/toi" element={<Suspense fallback={<ViewSkeleton />}><ToiProjectionView /></Suspense>} />
         <Route path="/hub/disbursement" element={<Suspense fallback={<ViewSkeleton />}><DisbursementPayeeListView /></Suspense>} />
+        <Route path={ROUTE_OF['xml-viewer']} element={<Suspense fallback={<ViewSkeleton />}><XmlViewer /></Suspense>} />
         <Route path="/hub/corporate-financial" element={<Suspense fallback={<ViewSkeleton />}><CorporateFinancialView /></Suspense>} />
         <Route path="/hub/shopping" element={<Suspense fallback={<ViewSkeleton />}><ShoppingChecklistView /></Suspense>} />
         <Route path="/hub/invoice" element={<Suspense fallback={<ViewSkeleton />}><RetailInvoiceView /></Suspense>} />

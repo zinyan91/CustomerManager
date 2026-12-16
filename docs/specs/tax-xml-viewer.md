@@ -1,6 +1,6 @@
 # Đọc và xuất XML thuế trong CRM
 
-Trong Báo cáo tài chính doanh nghiệp, chọn **Mở XML**. CRM đọc từng tệp UTF-8 tối đa 10 MB trên trình duyệt, không lưu hồ sơ. Nút **In / Lưu PDF** mở hộp thoại in. Chọn khổ A4 dọc, tỷ lệ mặc định và tắt đầu trang, chân trang của trình duyệt. Bản in không xác thực chữ ký số.
+Vào **Phân tích → Đọc XML**, chọn **Mở XML**. CRM đọc từng tệp UTF-8 tối đa 10 MB trên trình duyệt, không lưu hồ sơ. Nút **In / Lưu PDF** mở hộp thoại in. Chọn khổ A4 dọc, tỷ lệ mặc định và tắt đầu trang, chân trang của trình duyệt. Bản in không xác thực chữ ký số.
 
 ## Chọn mẫu
 

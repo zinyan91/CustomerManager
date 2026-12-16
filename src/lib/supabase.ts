@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { wrapFetchWithHealthTracking } from './apiHealth';
+import { sharedAuthOptions } from './sharedSession';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -11,5 +12,6 @@ if (!supabaseUrl || !supabaseAnonKey) {
 }
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: sharedAuthOptions(),
   global: { fetch: wrapFetchWithHealthTracking(fetch) },
 });

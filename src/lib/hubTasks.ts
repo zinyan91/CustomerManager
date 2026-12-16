@@ -1,5 +1,6 @@
 import type React from 'react';
 import {
+  FileCode2,
   FileSignature,
   Target,
   CreditCard,
@@ -117,6 +118,23 @@ export const HUB_TASKS: HubTaskItem[] = [
       hoverBorder: 'hover:border-sky-500/60',
       hoverText: 'group-hover:text-sky-600 dark:group-hover:text-sky-400',
       activeTab: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/40',
+    },
+  },
+  {
+    id: 'xml-viewer',
+    groupId: 'analysis',
+    name: 'Đọc XML',
+    shortName: 'Đọc XML',
+    path: '/hub/xml-viewer',
+    icon: FileCode2,
+    keywords: ['xml', 'itaxviewer', 'to khai thue', 'gtgt', 'tndn', 'khbs'],
+    color: {
+      borderLeft: 'border-l-teal-500',
+      iconBg: 'bg-teal-500/10 dark:bg-teal-500/15',
+      iconColor: 'text-teal-600 dark:text-teal-400',
+      hoverBorder: 'hover:border-teal-500/60',
+      hoverText: 'group-hover:text-teal-600 dark:group-hover:text-teal-400',
+      activeTab: 'bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/40',
     },
   },
   {

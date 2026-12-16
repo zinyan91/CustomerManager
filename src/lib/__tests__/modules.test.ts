@@ -140,6 +140,8 @@ describe('chặn màn hình, tác vụ Hub và đường dẫn', () => {
   });
 
   it('đường dẫn Hub theo module của tác vụ, không theo màn mà đường dẫn trỏ tới', () => {
+    expect(canOpenPath(['tools'], '/hub/xml-viewer')).toBe(true);
+    expect(canOpenPath(['rates'], '/hub/xml-viewer')).toBe(false);
     expect(canOpenPath(['rates'], '/hub/toi')).toBe(true);
     expect(canOpenPath(['tools'], '/hub/toi')).toBe(false);
     expect(canOpenPath(['inventory'], '/hub/estimate')).toBe(true);

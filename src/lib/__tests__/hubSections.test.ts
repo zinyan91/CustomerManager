@@ -14,7 +14,7 @@ describe('buildHubSections', () => {
   it('phân nhóm theo nghiệp vụ: hồ sơ chứng từ, phân tích báo cáo vốn, dự toán bán lẻ, tra cứu ôn tập', () => {
     const byGroup = Object.fromEntries(buildHubSections('').map((s) => [s.id, s.tasks.map((t) => t.id).sort()]));
     expect(byGroup.dossier).toEqual(['disbursement', 'templates']);
-    expect(byGroup.analysis).toEqual(['cof', 'corporate-financial', 'reports', 'toi']);
+    expect(byGroup.analysis).toEqual(['cof', 'corporate-financial', 'reports', 'toi', 'xml-viewer']);
     expect(byGroup.estimate).toEqual(['estimate', 'purchase-statement', 'retail-invoice', 'shopping-checklist']);
     expect(byGroup.lookup).toEqual(['card-policies', 'mdsdv', 'quiz-bank']);
   });

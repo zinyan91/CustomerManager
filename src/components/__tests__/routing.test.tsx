@@ -154,6 +154,11 @@ describe('App thật — mỗi đường dẫn trong ROUTE_OF dựng đúng màn
 
   it.each(Object.entries(ROUTE_OF).filter(([id, path]) => id !== 'hub' && !moved.some(rule => rule.source === path)))('đường dẫn %s dựng đúng màn', async (id, path) => {
     dungAppO(path);
+    if (id === 'xml-viewer') {
+      expect(await screen.findByRole('button', { name: 'Mở XML' })).toBeTruthy();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      return;
+    }
     expect(await screen.findByText(`MAN:${id}`)).toBeTruthy();
   });
   it.each(['/hub/toi','/hub/estimate'])('%s uses the shared navigation instead of the catalog shell',async path=>{

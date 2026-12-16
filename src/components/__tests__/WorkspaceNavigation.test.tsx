@@ -217,6 +217,14 @@ describe('workspace shell navigation', () => {
     expect(within(rail).queryByRole('link', { name: 'Tra cứu' })).toBeNull();
   });
 
+  it('mở Đọc XML từ Phân tích và giữ tab đang chọn', () => {
+    mount('/hub/corporate-financial');
+    const link = screen.getByRole('link', { name: 'Đọc XML' });
+    fireEvent.click(link);
+    expect(screen.getByTestId('destination').textContent).toBe('/hub/xml-viewer');
+    expect(link.getAttribute('aria-current')).toBe('page');
+  });
+
   it('finds Hub destinations through the same command menu', () => {
     mount('/customers/55/loans', true);
     const input = screen.getByPlaceholderText('Tìm kiếm phân hệ, hợp đồng, khoản vay...');

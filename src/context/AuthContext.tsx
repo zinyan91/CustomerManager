@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { sessionChanged } from '../lib/sharedSession';
+import { crmOrigin, sessionKey } from '../lib/sessionOrigins';
 import { can as canRole, isAppRole, type AppRole, type Capability } from '../lib/permissions';
 import { clearCachedEntries } from '../lib/drive/driveEntriesCache';
 import { clearStoredAccess } from '../lib/drive/driveToken';
@@ -36,20 +38,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    });
+    let revision = 0;
+    const sync = () => {
+      const current = ++revision;
+      void supabase.auth.getSession().then(({ data, error }) => {
+        if (current !== revision) return;
+        if (error) console.error(error);
+        setSession(data.session);
+        setLoading(false);
+      }).catch(error => {
+        console.error(error);
+        if (current === revision) setLoading(false);
+      });
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (location.origin === crmOrigin && (event.key === sessionKey || event.key === null)) sync();
+    };
+    sessionChanged.addEventListener('change', sync);
+    window.addEventListener('storage', onStorage);
+    sync();
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      revision++;
       setSession(newSession);
       setLoading(false);
     });
 
-    return () => sub.subscription.unsubscribe();
+    return () => {
+      revision++;
+      sessionChanged.removeEventListener('change', sync);
+      window.removeEventListener('storage', onStorage);
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   const userId = session?.user?.id ?? null;
+
+  useEffect(() => {
+    if (!userId) return;
+    return () => {
+      clearCachedEntries();
+      clearStoredAccess();
+    };
+  }, [userId]);
 
   useEffect(() => {
     if (!userId) {

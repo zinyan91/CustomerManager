@@ -11,7 +11,7 @@ import { ROUTE_OF } from './routes';
 export type ScreenId =
   | 'dashboard' | 'hub'
   | 'customers' | 'disbursement' | 'credit-contracts' | 'loans' | 'collaterals' | 'mortgage-contracts' | 'savings-pledge' | 'credit-cards' | 'dispatches' | 'storage'
-  | 'calculators' | 'business-plan' | 'corporate-financial' | 'inventory' | 'shopping-checklist' | 'purchase-statement'
+  | 'calculators' | 'business-plan' | 'corporate-financial' | 'xml-viewer' | 'inventory' | 'shopping-checklist' | 'purchase-statement'
   | 'retail-invoice' | 'rate-quote' | 'cof' | 'reports'
   | 'mdsdv' | 'card-policies' | 'service-fees' | 'blog' | 'templates' | 'quiz-bank'
   | 'post-loan' | 'admin' | 'settings';

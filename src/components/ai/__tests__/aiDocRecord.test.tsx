@@ -98,7 +98,7 @@ describe('Chat AI - ô nhập và kéo thả', () => {
     expect(screen.queryByText('Thả tệp để đính kèm')).toBeNull();
   });
 
-  it('thả tệp chỉ đính kèm và hỏi muốn làm gì; chưa tự gửi câu hỏi nào, Enter khi chưa gõ gì cũng không gửi', async () => {
+  it('chỉ đính kèm khi thả tệp, nhấn Enter gửi được dù chưa gõ chữ', async () => {
     render(<AiChatDialog isOpen onClose={() => {}} canRecordDocs />);
     drop(pdf());
     expect(await screen.findByText('tb.pdf')).toBeTruthy();
@@ -106,10 +106,13 @@ describe('Chat AI - ô nhập và kéo thả', () => {
     expect(group.textContent).toContain('Bạn muốn làm gì với tệp này?');
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Tóm tắt văn bản', 'Đọc văn bản', 'Thêm văn bản mới', 'Nhập hồ sơ tín dụng']);
 
-    fireEvent.keyDown(textarea(), { key: 'Enter' });
     expect(m.send).not.toHaveBeenCalled();
+    const send = screen.getByTitle('Gửi tin nhắn') as HTMLButtonElement;
+    expect(send.disabled).toBe(false);
+    fireEvent.keyDown(textarea(), { key: 'Enter' });
+    expect(m.send).toHaveBeenCalledWith('', undefined, [expect.objectContaining({ name: 'tb.pdf' })]);
     expect(m.extract).not.toHaveBeenCalled();
-    expect((screen.getByTitle('Gửi tin nhắn') as HTMLButtonElement).disabled).toBe(true);
+    expect(send.disabled).toBe(true);
   });
 
   it('thả định dạng AI không đọc được thì báo lỗi, không đính kèm', async () => {

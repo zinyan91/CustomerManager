@@ -1,3 +1,5 @@
+import { foldSearch } from '../textFold';
+
 export type AttachmentIntentId = 'summarize' | 'read' | 'record' | 'finance' | 'credit' | 'rate';
 
 export interface AttachmentIntent {
@@ -82,4 +84,10 @@ export function requestsCustomerScan(message: string) {
   return /\b(quet|nhap|trich xuat|doc)\b/.test(text) &&
     /\b(cccd|can cuoc|thong tin (kh|khach hang)|to trinh cap tin dung)\b/.test(text) &&
     !/\b(khong|dung|tom tat|phan tich|so sanh)\b/.test(text);
+}
+
+export function isCustomerDocument(name: string) {
+  return /\b(cccd|can cuoc|to trinh (cap )?tin dung)\b/.test(
+    foldSearch(name.replace(/[_-]+/g, ' ')),
+  );
 }

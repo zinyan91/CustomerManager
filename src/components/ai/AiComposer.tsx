@@ -1,4 +1,4 @@
-import { requestsCustomerScan } from '../../lib/ai/attachmentIntents';
+import { isCustomerDocument, requestsCustomerScan } from '../../lib/ai/attachmentIntents';
 import { foldSearch } from '../../lib/textFold';
 import { forwardRef, useImperativeHandle, useState, useRef, useEffect } from 'react';
 import { Send, Square, Paperclip, X, FileText, ChevronDown, Image as ImageIcon, AlertCircle, Archive, FileSpreadsheet, Folder, FolderUp } from 'lucide-react';
@@ -98,9 +98,12 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
     }
   };
 
+  const canSend = Boolean(text.trim() || attachments.length || words.length || sheets.length)
+    && !isStreaming && !isReadingFiles;
+
   const handleSend = async (intent?: 'stock' | 'report') => {
     const hasText = Boolean(text.trim());
-    if (isStreaming || isReadingFiles) return;
+    if (!canSend) return;
     const request = foldSearch(text);
     const stockRequest = /\b(cap nhat|ghi de|nap|them|dong bo|nhap file|nhap hang|nhap du lieu)\b/.test(request);
     if (intent !== 'report' && stockFilesOnly && onImportInventory && (!hasText || stockRequest || intent === 'stock')) {
@@ -132,8 +135,6 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
       }
       return;
     }
-    // Có tệp mà chưa gõ gì: phải chọn một việc ở dải lựa chọn, không tự gửi câu hỏi mặc định
-    if (!hasText || isStreaming) return;
     // Biểu mẫu chỉ dùng được khi thêm văn bản mới; không lẳng lặng bỏ chúng khỏi câu hỏi
     if (forms.length > 0) {
       setUploadError('Biểu mẫu chỉ dùng với "Thêm văn bản mới". Gỡ biểu mẫu nếu muốn gửi câu hỏi.');
@@ -155,7 +156,8 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
     setWords([]);
     setUploadError(null);
     if (atts) {
-      if (!sheets.length && requestsCustomerScan(msg)) onSend(msg, atts, 'credit');
+      const scan = hasText ? requestsCustomerScan(msg) : atts.every(file => isCustomerDocument(file.name));
+      if (!sheets.length && scan) onSend(msg, atts, 'credit');
       else onSend(msg, atts);
     } else {
       onSend(msg);
@@ -328,7 +330,6 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
     setFolder(null);
   };
 
-  const canSend = Boolean(text.trim() || reportFilesOnly || stockFilesOnly) && !isStreaming && !isReadingFiles;
   // Phụ lục theo thứ tự tự nhiên của tên tệp
   const appendices = folder ? (planFolderBundle(folder.name, folder.readable, folder.main)?.appendices ?? []) : [];
   const pairingProblem = formPairingProblem(forms.length, attachments.length);

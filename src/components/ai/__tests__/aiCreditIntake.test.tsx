@@ -74,6 +74,17 @@ async function openCard() {
 }
 
 describe('Chat AI - nhập hồ sơ tín dụng', () => {
+  it.each(['CTD_TO TRINH CAP TIN DUNG.pdf', 'CCCD.pdf', 'Căn cước.pdf'])('gửi %s để quét mà không cần nhập chữ', async name => {
+    render(<AiChatDialog isOpen onClose={() => {}} canRecordDocs={false} />);
+    const file = new File(['%PDF-1.4'], name, { type: 'application/pdf' });
+    fireEvent.drop(textarea(), { dataTransfer: { types: ['Files'], files: [file] } });
+    await screen.findByText(name);
+    expect(m.extract).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTitle('Gửi tin nhắn'));
+    await screen.findByLabelText('Họ tên');
+    expect(m.extract).toHaveBeenCalledWith(expect.objectContaining({ name }), 'gemini-test');
+    expect(m.record).not.toHaveBeenCalled();
+  });
   it('có cho cả tài khoản thường; AI đọc tệp, không trả lời trong chat', async () => {
     await openCard();
     expect(m.extract).toHaveBeenCalledWith(expect.objectContaining({ name: 'to-trinh.pdf' }), 'gemini-test');

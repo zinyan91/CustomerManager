@@ -1,3 +1,4 @@
+import { AiCreditReceipt } from './AiCreditReceipt';
 import { FileText, Loader2, CheckCircle2, AlertCircle, X, UserCheck, UserPlus, Trash2, RefreshCw } from 'lucide-react';
 import type { CreditProposal } from '../../hooks/useAiCreditProposals';
 import type { ExtractedCollateral, ExtractedCustomer } from '../../lib/ai/creditExtract';
@@ -13,6 +14,7 @@ interface AiCreditProposalCardProps {
   onRemoveCollateral: (id: string, index: number) => void;
   onLookup: (id: string) => void;
   onRecord: (id: string, customerOnly?: boolean) => void;
+  onReopen: (id: string) => void;
   onDismiss: (id: string) => void;
 }
 
@@ -21,7 +23,7 @@ const input =
 const lbl = 'block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5';
 
 /** Thẻ AI đề xuất nhập hồ sơ tín dụng: khách hàng và từng tài sản bảo đảm sửa được, bấm Ghi mới lưu vào hệ thống. */
-export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollateral, onRemoveCollateral, onLookup, onRecord, onDismiss }: AiCreditProposalCardProps) {
+export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollateral, onRemoveCollateral, onLookup, onRecord, onReopen, onDismiss }: AiCreditProposalCardProps) {
   const { id, attachment, status, data, match, saved, summary, error } = proposal;
   const locked = status === 'saving' || status === 'saved';
   const pending = data ? data.collaterals.filter((_, i) => !saved[i]) : [];
@@ -32,7 +34,10 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
   const linked = match.customer;
   const spouse = intakeSpouseName(customer?.spouseName ?? '', linked);
   const canSaveSeparately = pending.length > 0 && !customerSaved && !saved.some(Boolean);
-  const showCustomerResult = customerSaved && status === 'ready' && !error;
+  if (status === 'saved' && proposal.receipt && summary) {
+    return <AiCreditReceipt summary={summary} receipt={proposal.receipt}
+      onReopen={pending.length ? () => onReopen(id) : undefined} onDismiss={() => onDismiss(id)} />;
+  }
 
   return (
     <div className="max-w-3xl mr-auto ml-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/90 p-3 text-xs shadow-2xs">
@@ -140,7 +145,6 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
                 </button>
               </div>
             )}
-            {showCustomerResult && summary && <div role="status" className="mt-2 text-emerald-700 dark:text-emerald-400">{summary}</div>}
           </section>
 
           <section aria-label="Tài sản bảo đảm" className="mt-3 pt-2 border-t border-slate-200 dark:border-slate-700">
@@ -247,7 +251,7 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
             </ul>
           </section>
 
-          {summary && !showCustomerResult && (
+          {summary && (
             <div role="status" className="mt-2 flex items-start gap-1.5 text-emerald-700 dark:text-emerald-400">
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <span>{summary}</span>
@@ -261,12 +265,7 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
           )}
 
           <div className="mt-3 flex items-center justify-end gap-2">
-            {customerSaved && !pending.length && status !== 'saved' ? null : status === 'saved' ? (
-              <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Đã ghi vào hệ thống
-              </span>
-            ) : (
+            {(!customerSaved || pending.length > 0) && (
               <>
                 {invalid && !(customerInvalid && canSaveSeparately) && <span className="text-amber-700 dark:text-amber-300 mr-auto">{invalid}</span>}
                 <button

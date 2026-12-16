@@ -1,3 +1,4 @@
+import { creditReceipt } from '../lib/creditReceipt';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AiAttachment } from '../types/ai';
 import type { Customer } from '../types';
@@ -23,7 +24,8 @@ export interface CreditProposal {
   /** Song song với data.collaterals: tài sản nào đã lưu (không lưu lại khi bấm ghi lần nữa). */
   saved: boolean[];
   savedCustomerId?: number;
-  /** Kết quả lần ghi gần nhất: nói rõ đã tạo hay cập nhật gì. */
+  written?: Partial<Customer>;
+  receipt?: ReturnType<typeof creditReceipt>;
   summary: string | null;
   error: string | null;
 }
@@ -148,27 +150,16 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
         const saved = current.saved.slice();
         for (const o of result.collaterals) if (o.ok) saved[o.index] = true;
         const failed = result.collaterals.filter((o) => !o.ok);
-        const created = result.collaterals.filter((o) => o.ok && o.action === 'created').length;
-        const updated = result.collaterals.filter((o) => o.ok && o.action === 'updated').length;
+        const written = { ...current.written, ...result.written };
+        const receipt = creditReceipt(written, current.data.collaterals, saved);
+        const summary = result.customerAction === 'created' ? 'Đã tạo mới'
+          : receipt.customer.length || receipt.collaterals.length ? 'Đã cập nhật' : 'Không có thay đổi';
 
-        const parts = [
-          result.customerAction === 'created'
-            ? `Đã tạo khách hàng mới ${result.customerName}`
-            : result.customerAction === 'updated'
-              ? `Đã cập nhật khách hàng ${result.customerName} (điền thêm: ${result.filled.join(', ')})`
-              : `Khách hàng ${result.customerName} đã có, không thay đổi`,
-          created > 0 ? `${created} tài sản mới` : '',
-          updated > 0 ? `${updated} tài sản cập nhật` : '',
-        ].filter(Boolean);
-        const summary = `${parts.join('; ')}.`;
-
-        if (customerOnly) {
-          patch(id, { status: 'ready', savedCustomerId: result.customerId, summary });
-        } else if (failed.length > 0) {
+        if (failed.length > 0) {
           const detail = failed.map((o) => `Tài sản ${o.index + 1}: ${o.error}`).join(' ');
-          patch(id, { status: 'ready', saved, summary, error: `Chưa lưu được ${failed.length} tài sản. ${detail}` });
+          patch(id, { status: 'ready', written, saved, summary, error: `Chưa lưu được ${failed.length} tài sản. ${detail}` });
         } else {
-          patch(id, { status: 'saved', saved, summary });
+          patch(id, { status: 'saved', saved, summary, written, receipt, savedCustomerId: result.customerId });
         }
         patch(id, { match: { state: 'found', customer: { ...current.match.customer, Id: result.customerId, FullName: result.customerName } as Customer, by: current.match.by } });
         onRecorded?.();
@@ -183,5 +174,6 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
     setProposals((list) => list.filter((p) => p.id !== id));
   }, []);
 
-  return { proposals, propose, editCustomer, editCollateral, removeCollateral, lookup, record, dismiss };
+  const reopen = (id: string) => patch(id, { status: 'ready', receipt: undefined, summary: null });
+  return { reopen, proposals, propose, editCustomer, editCollateral, removeCollateral, lookup, record, dismiss };
 }

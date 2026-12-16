@@ -328,6 +328,7 @@ export function AiChatDialog({
                   onRemoveCollateral={credit.removeCollateral}
                   onLookup={(id) => void credit.lookup(id)}
                   onRecord={(id, customerOnly) => void credit.record(id, customerOnly)}
+                  onReopen={credit.reopen}
                   onDismiss={credit.dismiss}
                 />
               )),

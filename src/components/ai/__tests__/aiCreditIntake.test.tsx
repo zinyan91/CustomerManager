@@ -56,7 +56,7 @@ beforeEach(() => {
   m.find.mockReset().mockResolvedValue(null);
   m.word.mockReset().mockImplementation(async (f: File) => ({ id: `word_${f.name}`, name: f.name, mimeType: 'word', size: 1, base64Data: '', textData: 'Họ tên | Nguyễn Văn An' }));
   m.record.mockReset().mockResolvedValue({
-    customerId: 7, customerName: 'NGUYỄN VĂN AN', customerAction: 'created', filled: [],
+    customerId: 7, customerName: 'NGUYỄN VĂN AN', customerAction: 'created', written: { FullName: 'NGUYỄN VĂN AN' }, filled: [],
     collaterals: [{ index: 0, ok: true, action: 'created' }, { index: 1, ok: true, action: 'created' }],
   });
 });
@@ -121,13 +121,13 @@ describe('Chat AI - nhập hồ sơ tín dụng', () => {
     fireEvent.change(screen.getByLabelText('Số điện thoại'), { target: { value: '0912345678' } });
     fireEvent.click(screen.getByRole('button', { name: 'Ghi vào hệ thống' }));
 
-    expect(await screen.findByText('Đã ghi vào hệ thống')).toBeTruthy();
+    expect(await screen.findByText('Đã tạo mới')).toBeTruthy();
     expect(m.record).toHaveBeenCalledTimes(1);
     const arg = m.record.mock.calls[0][0];
     expect(arg.customer).toMatchObject({ fullName: 'Nguyễn Văn An', phone: '0912345678', cif: '12345678' });
     expect(arg.collaterals).toHaveLength(2);
     expect(arg.skip.size).toBe(0);
-    expect(screen.getByText(/Đã tạo khách hàng mới NGUYỄN VĂN AN; 2 tài sản mới\./)).toBeTruthy();
+    expect(screen.getByText('CT-002')).toBeTruthy();
   });
 
   it('thiếu CIF khi tạo khách hàng mới: khóa nút và nói rõ thiếu gì', async () => {
@@ -176,7 +176,7 @@ describe('Chat AI - nhập hồ sơ tín dụng', () => {
 
   it('một tài sản lỗi: giữ thẻ mở, nói rõ lỗi, tài sản đã lưu bị khóa; ghi lại không lưu trùng', async () => {
     m.record.mockResolvedValueOnce({
-      customerId: 7, customerName: 'NGUYỄN VĂN AN', customerAction: 'created', filled: [],
+      customerId: 7, customerName: 'NGUYỄN VĂN AN', customerAction: 'created', written: { FullName: 'NGUYỄN VĂN AN' }, filled: [],
       collaterals: [{ index: 0, ok: true, action: 'created' }, { index: 1, ok: false, error: 'Mã chứng thư TSĐB đã tồn tại' }],
     });
     await openCard();
@@ -186,14 +186,14 @@ describe('Chat AI - nhập hồ sơ tín dụng', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/Chưa lưu được 1 tài sản\. Tài sản 2: Mã chứng thư TSĐB đã tồn tại/);
     expect(within(screen.getByLabelText('Tài sản 1')).getByText('Đã lưu')).toBeTruthy();
     expect((within(screen.getByLabelText('Tài sản 1')).getByLabelText('Mã chứng thư') as HTMLInputElement).disabled).toBe(true);
-    expect(screen.queryByText('Đã ghi vào hệ thống')).toBeNull();
+    expect(screen.queryByText('Đã cập nhật')).toBeNull();
 
     m.record.mockResolvedValueOnce({
       customerId: 7, customerName: 'NGUYỄN VĂN AN', customerAction: 'unchanged', filled: [],
       collaterals: [{ index: 1, ok: true, action: 'created' }],
     });
     fireEvent.click(screen.getByRole('button', { name: 'Ghi vào hệ thống' }));
-    expect(await screen.findByText('Đã ghi vào hệ thống')).toBeTruthy();
+    expect(await screen.findByText('Đã cập nhật')).toBeTruthy();
     expect([...m.record.mock.calls[1][0].skip]).toEqual([0]);
   });
 
@@ -210,13 +210,16 @@ describe('Chat AI - nhập hồ sơ tín dụng', () => {
   it('khách hàng đã có và được điền thêm ô: tóm tắt nêu các ô đã điền', async () => {
     m.find.mockResolvedValue({ customer: { Id: 7, FullName: 'NGUYỄN VĂN AN' }, by: 'cif' });
     m.record.mockResolvedValue({
-      customerId: 7, customerName: 'NGUYỄN VĂN AN', customerAction: 'updated', filled: ['Số CCCD', 'Địa chỉ'],
+      customerId: 7, customerName: 'NGUYỄN VĂN AN', customerAction: 'updated', written: { NationalId: '079090123456', Address: '12 Lê Lợi' }, filled: ['Số CCCD', 'Địa chỉ'],
       collaterals: [{ index: 0, ok: true, action: 'updated' }, { index: 1, ok: true, action: 'created' }],
     });
     await openCard();
     await screen.findByText('Đã có thông tin');
     fireEvent.click(screen.getByRole('button', { name: 'Ghi vào hệ thống' }));
-    expect(await screen.findByText(/Đã cập nhật khách hàng NGUYỄN VĂN AN \(điền thêm: Số CCCD, Địa chỉ\); 1 tài sản mới; 1 tài sản cập nhật\./)).toBeTruthy();
+    expect(await screen.findByText('Đã cập nhật')).toBeTruthy();
+    expect(screen.getByText('079090123456')).toBeTruthy();
+    expect(screen.getByText('12 Lê Lợi')).toBeTruthy();
+    expect(screen.queryByText('NGUYỄN VĂN AN')).toBeNull();
   });
 
   it('AI đọc tệp lỗi: hiện lỗi, không có thẻ giả', async () => {
@@ -279,22 +282,43 @@ it('chỉ lưu KH khi tài sản thiếu giá trị và giữ bản nháp tài s
   data.collaterals[0].ownerName = 'NGUYỄN VĂN AN - LÊ THỊ BÌNH';
   data.collaterals[0].appraisedValue = 0;
   m.extract.mockResolvedValue(data);
-  m.record.mockResolvedValueOnce({ customerId: 7, customerName: 'AN', customerAction: 'created', filled: [], collaterals: [] });
+  m.record.mockResolvedValueOnce({ customerId: 7, customerName: 'AN', customerAction: 'created', written: { FullName: 'NGUYỄN VĂN AN' }, filled: [], collaterals: [] });
   await openCard();
   expect(within(screen.getByLabelText('Tài sản 1')).queryByRole('note')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Chỉ lưu KH' }));
-  expect(await screen.findByText(/Đã tạo khách hàng mới AN/)).toBeTruthy();
+  expect(await screen.findByText('Đã tạo mới')).toBeTruthy();
   expect(m.record.mock.calls[0][0].collaterals).toEqual([]);
-  expect(screen.getByLabelText('Tài sản 2')).toBeTruthy();
-  expect((screen.getByRole('button', { name: 'Lưu tài sản' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByLabelText('Tài sản 2')).toBeNull();
+  expect(screen.queryByText(/Tài sản bảo đảm/)).toBeNull();
+  expect(screen.queryByLabelText('Họ tên')).toBeNull();
+  expect(screen.getByText('NGUYỄN VĂN AN')).toBeTruthy();
 });
 
 it('lưu tiếp tài sản theo đúng khách hàng đã lưu', async () => {
-  m.record.mockResolvedValueOnce({ customerId: 7, customerName: 'AN', customerAction: 'created', filled: [], collaterals: [] });
+  m.record.mockResolvedValueOnce({ customerId: 7, customerName: 'AN', customerAction: 'created', written: { FullName: 'NGUYỄN VĂN AN' }, filled: [], collaterals: [] });
   await openCard();
   fireEvent.click(screen.getByRole('button', { name: 'Chỉ lưu KH' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Mở lại bản nháp' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Lưu tài sản' }));
-  await screen.findByText('Đã ghi vào hệ thống');
+  await screen.findByText('CT-002');
   expect(m.record.mock.calls[1][0].savedCustomerId).toBe(7);
   expect(m.record.mock.calls[1][0].collaterals).toHaveLength(2);
+});
+
+it('chỉ lưu KH thì một tin nhắn chỉ hiện dữ liệu vừa cập nhật', async () => {
+  m.find.mockResolvedValue({ customer: { Id: 7, FullName: 'AN' }, by: 'cif' });
+  m.record.mockResolvedValueOnce({
+    customerId: 7, customerName: 'AN', customerAction: 'updated',
+    written: { BirthDate: '1990-04-09', MonthlyIncome: 12000000, SpouseNationalId: '012345678901' },
+    collaterals: [],
+  });
+  await openCard();
+  await screen.findByText('Đã có thông tin');
+  fireEvent.click(screen.getByRole('button', { name: 'Chỉ lưu KH' }));
+  const message = (await screen.findByText('Đã cập nhật')).closest('article')!;
+  expect(within(message).getAllByRole('definition')).toHaveLength(3);
+  expect(message.textContent).toContain('09/04/1990');
+  expect(message.textContent).toContain('12.000.000 ₫');
+  expect(message.textContent).toContain('012345678901');
+  expect(screen.queryByText(/Tài sản|điền thêm|12 Lê Lợi/)).toBeNull();
 });

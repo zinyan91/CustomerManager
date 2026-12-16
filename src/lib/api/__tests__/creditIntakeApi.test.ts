@@ -83,6 +83,8 @@ describe('recordCreditIntake - khách hàng', () => {
     h.customers = [cust({ Address: 'Địa chỉ cũ' })];
     const out = await recordCreditIntake({ customer: ext(), collaterals: [] });
     expect(out.customerAction).toBe('updated');
+    expect(out.written).not.toHaveProperty('Address');
+    expect(out.written).toMatchObject({ NationalId: '079090123456' });
     expect(out.filled).toEqual(expect.arrayContaining(['Số CCCD', 'Số điện thoại']));
     const sent = h.saveCustomer.mock.calls[0][0];
     expect(sent).toMatchObject({ Id: 7, CifKh: '123', FullName: 'NGUYỄN VĂN AN', NationalId: '079090123456', Phone: '0901234567' });

@@ -44,6 +44,7 @@ export interface IntakeResult {
   customerAction: 'created' | 'updated' | 'unchanged';
   /** Tên các ô khách hàng được điền thêm (khi khách hàng đã có). */
   filled: string[];
+  written: Partial<Customer>;
   collaterals: CollateralOutcome[];
 }
 
@@ -85,6 +86,7 @@ export async function recordCreditIntake(args: {
   let row: Customer;
   let action: IntakeResult['customerAction'];
   let filled: string[] = [];
+  let written: Partial<Customer> = {};
   if (args.savedCustomerId !== undefined) {
     if (match?.customer.Id !== args.savedCustomerId) {
       throw new Error('Thông tin không còn khớp với khách hàng đã lưu. Chưa ghi tài sản.');
@@ -96,6 +98,7 @@ export async function recordCreditIntake(args: {
     filled = fill.labels;
     if (fill.labels.length > 0) {
       const { Id, CifKh, FullName, NationalId } = match.customer;
+      written = fill.patch;
       row = await saveCustomerAPI({ Id, CifKh, FullName, NationalId, ...fill.patch });
       action = 'updated';
     } else {
@@ -103,7 +106,8 @@ export async function recordCreditIntake(args: {
       action = 'unchanged';
     }
   } else {
-    row = await saveCustomerAPI(customerToCreate(customer));
+    written = customerToCreate(customer);
+    row = await saveCustomerAPI(written);
     action = 'created';
   }
 
@@ -112,5 +116,5 @@ export async function recordCreditIntake(args: {
     if (skip.has(index)) continue;
     outcomes.push(await saveOneCollateral(row.Id, index, c));
   }
-  return { customerId: row.Id, customerName: row.FullName, customerAction: action, filled, collaterals: outcomes };
+  return { customerId: row.Id, customerName: row.FullName, customerAction: action, filled, written, collaterals: outcomes };
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ReportCenterMenu } from './ReportCenterMenu';
 import { ReportMenu } from './ReportMenu';
 import { NavLink, useLocation } from 'react-router';
-import { ClipboardList, ContactRound, LayoutDashboard, MessagesSquare, ShieldCheck, Sparkles, TableProperties, UsersRound } from 'lucide-react';
+import { ClipboardList, ContactRound, LayoutDashboard, MessagesSquare, ShieldCheck, TableProperties, UsersRound } from 'lucide-react';
 import { ADMIN_NAV } from '../../lib/adminNav';
 import type { ReportPage } from '../../lib/reportPages';
 
@@ -15,11 +15,9 @@ interface Props {
   pages: ReportPage[];
   unread?: number;
   onSelect?: () => void;
-  onFelix?: () => void;
-  felixOpen?: boolean;
 }
 
-export function ReportsNavigation({ pages, onSelect, unread = 0, onFelix, felixOpen }: Props) {
+export function ReportsNavigation({ pages, onSelect, unread = 0 }: Props) {
   const location = useLocation();
   const { pathname } = location;
   const staff = pages.filter(page => page.id === 'business' || page.id === 'transactions');
@@ -55,12 +53,8 @@ export function ReportsNavigation({ pages, onSelect, unread = 0, onFelix, felixO
     );
   });
   return (
-    <nav className="p-3 space-y-1 text-[length:var(--fs-menu)] leading-5" aria-label="Điều hướng Trung tâm điều hành">
+    <nav className="p-3 space-y-1 text-sidebar leading-5" aria-label="Điều hướng Trung tâm điều hành">
       {links}
-      {onFelix && <button type="button" onClick={onFelix} aria-expanded={felixOpen}
-        className="flex min-h-11 w-full items-center gap-3 px-3 rounded-lg font-semibold text-ink-muted hover:bg-surface cursor-pointer aria-expanded:bg-accent-soft aria-expanded:text-accent">
-        <Sparkles size={18} aria-hidden="true" />Trợ lý Felix
-      </button>}
     </nav>
   );
 }

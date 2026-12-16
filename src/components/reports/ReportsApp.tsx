@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import { useLocation } from 'react-router';
 import { useAuth } from '../../context/AuthContext';
 import { useUserScope } from '../../context/UserScopeContext';
@@ -41,13 +42,19 @@ export function ReportsApp() {
     setDrawer(false);
     setAssistant(felixOpen ? null : { path: pathname, user: session.user.id });
   };
-  const nav = <ReportsNavigation pages={pages} unread={unread} onFelix={toggleFelix}
-    felixOpen={felixOpen} onSelect={() => { setDrawer(false); setAssistant(null); }} />;
+  const nav = <ReportsNavigation pages={pages} unread={unread} onSelect={() => { setDrawer(false); setAssistant(null); }} />;
 
   return (
     <div className="operations-shell min-h-screen bg-panel text-ink font-app pt-[56px]">
       <Header appName="Trung tâm điều hành" showUserScope={pathname !== '/admin' && !pathname.startsWith('/admin/') && !inChat}
-        notifications={<ChatBell unread={unread} onOpen={() => setAssistant(null)} />}
+        notifications={<>
+          <button type="button" aria-label="Trợ lý Felix" aria-expanded={felixOpen} onClick={toggleFelix}
+            className="inline-flex h-9 min-w-9 items-center justify-center gap-2 rounded-xl text-ink-muted cursor-pointer hover:bg-surface hover:text-accent aria-expanded:bg-accent-soft aria-expanded:text-accent focus-visible:outline-accent">
+            <Sparkles size={18} aria-hidden="true" />
+            <span className="hidden lg:inline text-menu font-semibold">Trợ lý Felix</span>
+          </button>
+          <ChatBell unread={unread} onOpen={() => setAssistant(null)} />
+        </>}
         isMobileMenuOpen={drawer} onToggleMobileMenu={() => setDrawer(open => !open)} />
       {mobile ? (
         <Dialog open={drawer} onOpenChange={setDrawer}>

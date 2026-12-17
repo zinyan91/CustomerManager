@@ -2,16 +2,15 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { createQueue } from './antigravity-queue.mjs';
 import { askAntigravity } from './antigravity-acp.mjs';
 
 const secret = Buffer.from(process.env.ANTIGRAVITY_BRIDGE_TOKEN ?? '');
 if (secret.length < 32) throw new Error('Chưa cấu hình biến môi trường ANTIGRAVITY_BRIDGE_TOKEN');
-const cwd = fileURLToPath(new URL('../.tmp/antigravity-workspace/', import.meta.url));
-await mkdir(cwd, { recursive: true });
 const executable = process.env.ANTIGRAVITY_EXECUTABLE ?? join(process.env.LOCALAPPDATA, 'agy', 'bin', 'agy.exe');
 const model = process.env.ANTIGRAVITY_MODEL ?? 'gemini-4-hydrogen-low';
 const logDirectory = join(process.env.LOCALAPPDATA, 'QuanLyCodex', 'CustomerManagerBridge');
+const cwd = join(logDirectory, 'workspace');
 await mkdir(logDirectory, { recursive: true });
 const logPath = join(logDirectory, 'bridge.log');
 
@@ -87,8 +86,7 @@ function candidate(parts) {
   return { candidates: [{ content: { role: 'model', parts }, finishReason: 'STOP' }] };
 }
 
-const maxConcurrent = 2;
-let activeRequests = 0;
+const acquire = createQueue(2, 6);
 createServer(async (req, res) => {
   if (req.method !== 'POST' || req.url !== '/chat') return error(res, 404, 'Không tìm thấy đường dẫn.');
   const supplied = Buffer.from((req.headers.authorization ?? '').replace(/^Bearer /, ''));
@@ -102,11 +100,14 @@ createServer(async (req, res) => {
   res.once('close', () => {
     if (!res.writableFinished) log('disconnected', { id, ms: Date.now() - started });
   });
-  if (activeRequests >= maxConcurrent) return error(res, 429, 'Antigravity đang xử lý các yêu cầu khác. Hãy thử lại sau ít giây.');
-  activeRequests += 1;
   const disconnected = new AbortController();
   res.on('close', () => disconnected.abort());
   const signal = AbortSignal.any([AbortSignal.timeout(65_000), disconnected.signal]);
+  const release = await acquire(signal);
+  if (!release) {
+    if (!res.destroyed) error(res, 429, 'Antigravity đang xử lý các yêu cầu khác. Hãy thử lại sau ít giây.');
+    return;
+  }
   try {
     let input;
     try { input = preparePrompt(await readPayload(req)); }
@@ -128,6 +129,7 @@ createServer(async (req, res) => {
       emit([{ text: prefix }]);
       prefix = '';
     } : undefined;
+    await mkdir(cwd, { recursive: true });
     const text = await askAntigravity({ executable, cwd, env: cliEnv, prompt: input.prompt, signal, model, onText });
     if (!stream) {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
@@ -143,6 +145,6 @@ createServer(async (req, res) => {
       else error(res, 502, 'Antigravity trên máy A chưa trả lời được.');
     }
   } finally {
-    activeRequests -= 1;
+    release();
   }
 }).listen(Number(process.env.ANTIGRAVITY_BRIDGE_PORT ?? 8789), '127.0.0.1', () => log('started', { model }));

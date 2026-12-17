@@ -16,6 +16,19 @@ const unavailable = () => new Response(null, { status: 503 });
 const success = () => Response.json({ candidates: [{ content: { parts: [{ text: '{}' }] } }] });
 
 describe('generateJsonFromAttachment', () => {
+  it('cho tệp tiếp theo đọc khi một trong hai lượt kết thúc, kể cả khi lỗi', async () => {
+    const finish: ((response: Response) => void)[] = [];
+    const fetchFn = vi.fn(() => new Promise<Response>(resolve => finish.push(resolve)));
+    const batch = Promise.allSettled(Array.from({ length: 4 }, () => generateJsonFromAttachment({ ...request, fetchFn })));
+    await vi.waitFor(() => expect(finish).toHaveLength(2));
+    finish[1](new Response(null, { status: 413 }));
+    await vi.waitFor(() => expect(finish).toHaveLength(3));
+    finish[2](success());
+    await vi.waitFor(() => expect(finish).toHaveLength(4));
+    finish[0](success());
+    finish[3](success());
+    expect((await batch).map(row => row.status)).toEqual(['fulfilled', 'rejected', 'fulfilled', 'fulfilled']);
+  });
   it('dừng ngay khi tệp vượt giới hạn, báo đúng HTTP 413', async () => {
     const fetchFn = vi.fn().mockResolvedValue(new Response(null, { status: 413 }));
     await expect(generateJsonFromAttachment({ ...request, fetchFn })).rejects.toThrow('HTTP 413');

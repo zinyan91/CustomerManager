@@ -1,3 +1,4 @@
+import { identityCandidates } from '../ai/creditBatch';
 import type { CreditDocumentType } from '../ai/creditDocument';
 import { supabase } from '../supabase';
 import type { Customer } from '../../types';
@@ -98,6 +99,7 @@ export async function recordCreditIntake(args: {
   customer: ExtractedCustomer;
   collaterals: ExtractedCollateral[];
   skip?: ReadonlySet<number>;
+  expectedCustomerId?: number;
   savedCustomerId?: number;
   documentType?: CreditDocumentType;
 }): Promise<IntakeResult> {
@@ -106,6 +108,9 @@ export async function recordCreditIntake(args: {
   const collaterals = documentType === 'proposal' || documentType === 'identity' ? [] : args.collaterals;
   const match = await findCustomerForIntake(customer.cif, customer.nationalId);
 
+  if (args.expectedCustomerId !== undefined && match?.customer.Id !== args.expectedCustomerId) {
+    throw new Error('Khách hàng đã thay đổi. Hãy đối chiếu lại trước khi lưu.');
+  }
   if (documentType === 'identity' && match && customer.cif.trim() && match.customer.CifKh &&
       match.customer.CifKh.trim() !== customer.cif.trim()) {
     throw new Error('CIF không khớp với khách hàng đã chọn.');
@@ -113,6 +118,10 @@ export async function recordCreditIntake(args: {
   if (documentType === 'identity' && match && customer.nationalId && match.customer.NationalId &&
       customer.nationalId !== match.customer.NationalId.replace(/\s/g, '')) {
     throw new Error('CCCD không khớp với khách hàng đã chọn.');
+  }
+  if (documentType === 'identity' && match && !match.customer.NationalId && customer.fullName &&
+      !identityCandidates([match.customer], customer).length) {
+    throw new Error('Thông tin cá nhân không khớp với CIF đã chọn. Hãy đối chiếu lại trước khi lưu.');
   }
   let row: Customer;
   let action: IntakeResult['customerAction'];

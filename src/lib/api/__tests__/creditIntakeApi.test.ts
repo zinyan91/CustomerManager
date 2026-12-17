@@ -208,3 +208,25 @@ it('CIF đúng tách được hai hồ sơ cùng tên ngay cả khi dữ liệu 
   h.customers = [cust({ Id: 1, CifKh: '01', NationalId: '000000000001' }), cust({ Id: 2, CifKh: '001', NationalId: '000000000001' })];
   expect((await findCustomerForIntake('001', '000000000001'))?.customer.Id).toBe(2);
 });
+
+it('không tạo mới khi hồ sơ đã đối chiếu biến mất trước lúc lưu', async () => {
+  h.customers = [];
+  await expect(recordCreditIntake({ customer: ext(), documentType: 'identity', expectedCustomerId: 7, collaterals: [] }))
+    .rejects.toThrow(/đối chiếu/);
+  expect(h.saveCustomer).not.toHaveBeenCalled();
+});
+
+it('điền CCCD và hôn phối vào đúng CIF đã duyệt, giữ tên không dấu trong CRM', async () => {
+  h.customers = [cust({ FullName: 'NGUYEN VAN AN' })];
+  await recordCreditIntake({ customer: ext({ spouseName: 'Người B', spouseNationalId: '000000000002' }),
+    documentType: 'identity', expectedCustomerId: 7, collaterals: [] });
+  expect(h.saveCustomer.mock.calls[0][0]).toMatchObject({ Id: 7, FullName: 'NGUYEN VAN AN', CifKh: '123',
+    NationalId: '079090123456', SpouseNationalId: '000000000002' });
+});
+
+it('dừng khi ngày sinh đã thay đổi dù CIF còn khớp', async () => {
+  h.customers = [cust({ BirthDate: '1990-02-04' })];
+  await expect(recordCreditIntake({ customer: ext({ birthDate: '1990-04-02' }), documentType: 'identity',
+    expectedCustomerId: 7, collaterals: [] })).rejects.toThrow(/đối chiếu/);
+  expect(h.saveCustomer).not.toHaveBeenCalled();
+});

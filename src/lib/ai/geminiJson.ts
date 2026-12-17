@@ -20,11 +20,26 @@ interface JsonRequest {
 
 class FatalProxyError extends Error {}
 
+const waiting: Array<() => void> = [];
+let active = 0;
+
+export async function generateJsonFromAttachment(request: JsonRequest): Promise<string> {
+  if (active >= 2) await new Promise<void>(resolve => waiting.push(resolve));
+  else active++;
+  try {
+    return await readAttachment(request);
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else active--;
+  }
+}
+
 /**
  * Gửi một tệp (PDF hoặc ảnh) kèm câu lệnh cho Gemini qua Edge Function proxy và lấy về chuỗi JSON thô.
  * Thử lần lượt các mô hình dự phòng; dừng ngay và ném lỗi tiếng Việt khi thiếu cấu hình kết nối hoặc lỗi phiên đăng nhập.
  */
-export async function generateJsonFromAttachment({
+async function readAttachment({
   attachment,
   prompt,
   model,

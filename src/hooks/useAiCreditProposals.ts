@@ -1,5 +1,5 @@
 import { fetchCustomersStrictAPI } from '../lib/api/customerApi';
-import { customersNamed, linkCreditBatch } from '../lib/ai/creditBatch';
+import { customersNamed, identityCandidates, linkCreditBatch } from '../lib/ai/creditBatch';
 import { creditReceipt } from '../lib/creditReceipt';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AiAttachment } from '../types/ai';
@@ -40,6 +40,7 @@ interface Options {
   onRecorded?: () => void;
 }
 
+const activeCustomers = () => fetchCustomersStrictAPI({ includeArchived: false });
 const matchedStates = (m: CustomerMatchState) => m.state === 'found';
 
 /**
@@ -67,7 +68,7 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
   }, []);
 
   const lookup = useCallback(
-    async (id: string, data?: CreditExtraction, chosen = false) => {
+    async (id: string, data?: CreditExtraction, chosen = false, directory = activeCustomers) => {
       const current = data ?? ref.current.find((p) => p.id === id)?.data;
       if (!current) return;
       const token = Symbol();
@@ -76,7 +77,7 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
       const couple = current.documentType === 'identity' && !cif.trim() && Boolean(current.customer.spouseName);
       patch(id, { match: { state: 'checking' } });
       try {
-        if (!couple && !cif.trim() && !nationalId.trim()) {
+        if (current.documentType !== 'identity' && !cif.trim() && !nationalId.trim()) {
           const cifChoices = current.documentType === 'valuation' && current.customer.fullName.trim()
             ? customersNamed(await fetchCustomersStrictAPI(), current.customer.fullName) : [];
           if (lookups.current.get(id) === token) patch(id, { cifChoices, match: { state: 'new' } });
@@ -87,6 +88,23 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
           couple && current.customer.spouseNationalId ? findCustomerForIntake('', current.customer.spouseNationalId) : null,
         ]);
         if (lookups.current.get(id) !== token) return;
+        if (!first && !second && !cif.trim() && current.documentType === 'identity') {
+          const rows = await directory();
+          if (lookups.current.get(id) !== token) return;
+          const primary = identityCandidates(rows, current.customer);
+          const spouse = couple && !chosen ? identityCandidates(rows, swapIdentityHolders(current.customer)) : [];
+          const choices = [...primary, ...spouse];
+          const swap = !primary.length && !!spouse.length;
+          const holder = swap ? swapIdentityHolders(current.customer) : current.customer;
+          const unique = choices.length === 1 ? choices[0] : undefined;
+          patch(id, {
+            chooseHolder: couple && !chosen && Boolean(primary.length) === Boolean(spouse.length),
+            cifChoices: choices.length > 1 ? (swap ? spouse : primary) : [],
+            data: { ...current, customer: { ...holder, cif: unique?.CifKh ?? '' } },
+            match: unique ? { state: 'found', customer: unique, by: 'cif' } : { state: 'new' },
+          });
+          return;
+        }
         const initial = couple && !!data && !chosen;
         const swap = initial && !first && !!second;
         const found = swap ? second : first;
@@ -138,8 +156,10 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
           const i = added.indexOf(p);
           return i < 0 ? [p] : drafts[i];
         }));
+        let directory: Promise<Customer[]> | undefined;
+        const loadOnce = () => directory ??= activeCustomers();
         for (const { id, data } of drafts.flat()) {
-          if (data && !data.contract) void lookup(id, data);
+          if (data && !data.contract) void lookup(id, data, false, loadOnce);
         }
       });
     },
@@ -150,7 +170,7 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
     const data = ref.current.find(p => p.id === id)?.data;
     if (!data) return;
     const next = swap ? { ...data, customer: swapIdentityHolders(data.customer) } : data;
-    patch(id, { data: next, chooseHolder: false });
+    patch(id, { data: next, chooseHolder: false, cifChoices: [] });
     void lookup(id, next, true);
   };
 
@@ -158,7 +178,7 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
     const p = ref.current.find(item => item.id === id);
     const row = p?.cifChoices?.find(c => c.Id === customerId);
     if (!p?.data || !row) return;
-    const data = { ...p.data, customer: { ...p.data.customer, cif: row.CifKh, nationalId: row.NationalId ?? '' } };
+    const data = { ...p.data, customer: { ...p.data.customer, cif: row.CifKh, nationalId: p.data.documentType === 'identity' ? p.data.customer.nationalId : row.NationalId ?? '' } };
     patch(id, { data });
     void lookup(id, data);
   };
@@ -208,6 +228,7 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
         const skip = new Set(current.saved.flatMap((s, i) => (s ? [i] : [])));
         const result = await recordCreditIntake({
           customer: current.data.customer, collaterals, skip, documentType: current.data.documentType,
+          expectedCustomerId: current.data.documentType === 'identity' ? current.match.customer?.Id : undefined,
           savedCustomerId: current.savedCustomerId ?? (current.data.documentType === 'valuation' ? current.match.customer?.Id : undefined),
         });
 

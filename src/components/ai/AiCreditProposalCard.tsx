@@ -36,6 +36,7 @@ export function AiCreditProposalCard({ proposal, onSelectCif, onChooseCustomer, 
   const customerSaved = proposal.savedCustomerId !== undefined;
   const customerInvalid = customer && validateCreditIntake(customer, [], match.state === 'found');
   const linked = match.customer;
+  const cifLabel = valuation ? 'Chọn CIF người vay' : 'Chọn CIF khách hàng';
   const spouse = intakeSpouseName(customer?.spouseName ?? '', linked);
   const canSaveSeparately = !valuation && pending.length > 0 && !customerSaved && !saved.some(Boolean);
   if (status === 'saved' && proposal.receipt && summary) {
@@ -79,10 +80,10 @@ export function AiCreditProposalCard({ proposal, onSelectCif, onChooseCustomer, 
               {!proposal.chooseHolder && <MatchBadge proposal={proposal} onLookup={() => onLookup(id)} />}
             </div>
 
-            {valuation && !!proposal.cifChoices?.length && (
-              <select aria-label="Chọn CIF người vay" className={input} disabled={locked || customerSaved}
+            {!proposal.chooseHolder && !!proposal.cifChoices?.length && (
+              <select aria-label={cifLabel} className={input} disabled={locked || customerSaved}
                 value={linked?.Id ?? ''} onChange={e => onSelectCif(id, Number(e.target.value))}>
-                <option value="" disabled>Chọn CIF người vay</option>
+                <option value="" disabled>{cifLabel}</option>
                 {proposal.cifChoices.map(c => <option key={c.Id} value={c.Id}>{c.FullName} · CIF {c.CifKh}</option>)}
               </select>
             )}
@@ -340,7 +341,7 @@ function MatchBadge({ proposal, onLookup }: { proposal: CreditProposal; onLookup
       </span>
     );
   }
-  if (match.state === 'new' && proposal.data?.documentType === 'valuation') return null;
+  if (match.state === 'new' && (proposal.data?.documentType === 'valuation' || proposal.cifChoices?.length)) return null;
   if (match.state === 'new') {
     return (
       <span className="inline-flex items-center gap-1 text-blue-700 dark:text-blue-400 font-medium">

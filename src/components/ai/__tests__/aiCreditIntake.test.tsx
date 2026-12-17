@@ -61,6 +61,7 @@ const EXTRACTION = {
 beforeEach(() => {
   m.send.mockReset().mockResolvedValue(undefined);
   m.extract.mockReset().mockResolvedValue(structuredClone(EXTRACTION));
+  m.directory.mockReset().mockResolvedValue([]);
   m.find.mockReset().mockResolvedValue(null);
   m.word.mockReset().mockImplementation(async (f: File) => ({ id: `word_${f.name}`, name: f.name, mimeType: 'word', size: 1, base64Data: '', textData: 'Họ tên | Nguyễn Văn An' }));
   m.record.mockReset().mockResolvedValue({
@@ -386,6 +387,30 @@ describe('Hồ sơ pháp lý vợ chồng', () => {
     await waitFor(() => expect(m.find).toHaveBeenCalledWith('', customer.spouseNationalId));
     expect(m.record).not.toHaveBeenCalled();
   }
+
+  it('nhận người thứ hai theo tên không dấu khi CRM chưa có CCCD', async () => {
+    m.directory.mockResolvedValue([{ Id: 8, FullName: 'NGUOI B', CifKh: '00018', NationalId: null }]);
+    await attachCouple([]);
+    await screen.findByText('Đã có thông tin');
+    expect(screen.getByDisplayValue('00018')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu KH' }));
+    expect(m.record.mock.calls[0][0]).toMatchObject({ expectedCustomerId: 8, customer: {
+      fullName: 'Người B', cif: '00018', nationalId: '000000000002', spouseNationalId: '000000000001',
+    } });
+  });
+
+  it('chọn CIF của người thứ hai mà vẫn giữ CCCD từ hồ sơ', async () => {
+    const rows = ['001', '01'].map((CifKh, Id) => ({ Id: Id + 1, CifKh, FullName: 'NGUOI B', NationalId: null }));
+    m.directory.mockResolvedValue(rows);
+    await attachCouple([]);
+    const choices = await screen.findByLabelText('Chọn CIF khách hàng');
+    m.find.mockResolvedValue({ customer: rows[1], by: 'cif' });
+    fireEvent.change(choices, { target: { value: '2' } });
+    await screen.findByText('Đã có thông tin');
+    expect((screen.getByLabelText('Số CCCD') as HTMLInputElement).value).toBe('000000000002');
+    expect((screen.getByLabelText('Mã CIF') as HTMLInputElement).value).toBe('01');
+    expect(m.record).not.toHaveBeenCalled();
+  });
 
   it('người thứ hai có trong CRM thì điền đúng cả hai người trước khi lưu', async () => {
     await attachCouple(['000000000002']);

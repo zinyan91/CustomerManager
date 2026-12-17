@@ -1,11 +1,23 @@
 import type { Customer } from '../../types';
-import type { CreditExtraction } from './creditExtract';
+import type { CreditExtraction, ExtractedCustomer } from './creditExtract';
 import { foldSearch } from '../textFold';
 
 export function customersNamed(customers: Customer[], name: string) {
   const normalized = foldSearch(name);
   if (!normalized.includes(' ')) return [];
   return customers.filter(c => c.CifKh?.trim() && foldSearch(c.FullName) === normalized);
+}
+
+export function identityCandidates(rows: Customer[], person: ExtractedCustomer) {
+  const candidates = customersNamed(rows, person.fullName).filter(row =>
+    (!row.NationalId?.trim() || row.NationalId.replace(/\s/g, '') === person.nationalId) &&
+    (!row.BirthDate || !person.birthDate || row.BirthDate.slice(0, 10) === person.birthDate) &&
+    (!row.SpouseNationalId || !person.spouseNationalId || row.SpouseNationalId.replace(/\s/g, '') === person.spouseNationalId) &&
+    (!row.SpouseName || !person.spouseName || foldSearch(row.SpouseName) === foldSearch(person.spouseName)));
+  const confirmed = candidates.filter(row =>
+    (person.spouseNationalId && row.SpouseNationalId === person.spouseNationalId) ||
+    (person.birthDate && row.BirthDate?.slice(0, 10) === person.birthDate));
+  return confirmed.length ? confirmed : candidates;
 }
 
 type Person = { name: string; nationalId: string; cif: string };

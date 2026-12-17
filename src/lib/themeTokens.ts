@@ -24,7 +24,7 @@ export const THEME_TOKENS: Record<ThemeName, Record<TokenName, string>> = {
     g2: '#FBBF24',
     g3: '#FB923C',
     g4: '#F87171',
-    g5: '#F15E5E',
+    g5: '#FF909E',
     'kpi-cust': '#A78BFA',
     'kpi-collateral': '#2DD4BF',
     'kpi-card': '#F472B6',

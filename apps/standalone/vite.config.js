@@ -24,8 +24,8 @@ export default defineConfig(({ mode, command }) => {
         name: "reports-entry",
         transformIndexHtml: {
           order: "pre",
-          handler: html => command === "serve" && mode === "docs"
-            ? html.replace("../../src/standalone.tsx", "/docs-entry.ts")
+          handler: html => command === "serve" && (mode === "docs" || mode === "reports")
+            ? html.replace("../../src/standalone.tsx", `/${mode}-entry.ts`)
             : mode === "reports"  ? html.replace("src/standalone.tsx", "src/reports.tsx") : html,
         },
       },

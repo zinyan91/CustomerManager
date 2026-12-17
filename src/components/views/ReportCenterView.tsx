@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router';
 import { BarChart3, FileSpreadsheet } from 'lucide-react';
 import { useAlertReports } from '../../hooks/useAlertReports';
 import { useReportCenterController } from '../../hooks/useReportCenterController';
+import { reportIcons } from '../reports/reportIcons';
 import { WorkspacePageHeader } from '../ui/WorkspacePageHeader';
 import { reportTabs, selectedReport, type ReportTab } from '../../lib/reportTabs';
 import { WorkspaceTabs } from '../ui/WorkspaceTabs';
@@ -66,8 +67,8 @@ export function ReportCenterView({ sidebar = false }: { sidebar?: boolean }) {
   const disbursement = useDisbursementReport();
   return (
     <Dialog open={summaryOpen} onOpenChange={toggleSummary}>
-      <div data-workspace-page className="text-xs min-w-0 bg-panel font-app pb-8">
-        <WorkspacePageHeader title={title} icon={BarChart3} actions={
+      <div data-workspace-page className="report-center text-xs min-w-0 bg-panel font-app pb-8">
+        <WorkspacePageHeader title={title} icon={sidebar ? reportIcons[tab] : BarChart3} actions={
           <DialogTrigger asChild>
             <Button variant="secondary" leftIcon={<FileSpreadsheet className="size-4" aria-hidden="true" />}>
               Xuất Excel tổng hợp

@@ -23,7 +23,7 @@ function tokensInBlockStartingAt(marker: string): Record<string, string> {
 }
 
 const CSS_BLOCK: Record<ThemeName, string> = {
-  dark: ':root,\n:root.dark',
+  dark: ':root.dark',
   light: ':root.light',
 };
 

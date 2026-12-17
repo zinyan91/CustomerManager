@@ -3,11 +3,13 @@ import { readFileSync } from 'node:fs';
 
 const css = readFileSync('src/index.css', 'utf-8');
 
-function khoiToken(selector: string): Record<string, string> {
-  const i = css.indexOf(selector);
-  const j = css.indexOf('}', i);
+const reports = readFileSync('src/components/reports/reports.css', 'utf-8');
+
+function khoiToken(selector: string, source = css): Record<string, string> {
+  const i = source.indexOf(selector);
+  const j = source.indexOf('}', i);
   const out: Record<string, string> = {};
-  for (const m of css.slice(i, j).matchAll(/--t-([a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})/g)) {
+  for (const m of source.slice(i, j).matchAll(/--t-([a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})/g)) {
     out[m[1]] = m[2];
   }
   return out;
@@ -59,5 +61,19 @@ describe.each([
 
   it('chữ trên nút nhấn chính đạt AA', () => {
     expect(Number(tuongPhan(t['accent-ink'], t.accent).toFixed(2))).toBeGreaterThanOrEqual(AA);
+  });
+});
+
+describe.each(['light', 'dark'])('Màu báo cáo %s', theme => {
+  const key = ':root.' + theme;
+  const tokens = { ...khoiToken(key), ...khoiToken(key, reports) };
+  const pairs = [
+    ...CHU.flatMap(text => NEN.map(bg => [text, bg])),
+    ...BADGE.map(text => [text, text + '-soft']),
+    ['g2', 'warn-soft'], ['g3', 'neg-soft'], ['g4', 'neg-soft'], ['g5', 'neg-soft'],
+    ['surface', 'warn'], ['accent-ink', 'accent'],
+  ];
+  it.each(pairs)('%s trên %s', (text, bg) => {
+    expect(tuongPhan(tokens[text], tokens[bg])).toBeGreaterThanOrEqual(AA);
   });
 });

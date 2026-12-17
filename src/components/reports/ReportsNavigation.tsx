@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { ReportCenterMenu } from './ReportCenterMenu';
 import { ReportMenu } from './ReportMenu';
-import { NavLink, useLocation } from 'react-router';
-import { ClipboardList, ContactRound, LayoutDashboard, MessagesSquare, ShieldCheck, TableProperties, UsersRound } from 'lucide-react';
+import { searchReportPages } from '../../lib/searchReportPages';
+import { Link, NavLink, useLocation } from 'react-router';
+import { ArrowUpRight, Search, ClipboardList, ContactRound, LayoutDashboard, MessagesSquare, ShieldCheck, TableProperties, UsersRound } from 'lucide-react';
 import { ADMIN_NAV } from '../../lib/adminNav';
 import type { ReportPage } from '../../lib/reportPages';
 
@@ -18,6 +19,8 @@ interface Props {
 }
 
 export function ReportsNavigation({ pages, onSelect, unread = 0 }: Props) {
+  const [query, setQuery] = useState('');
+  const results = query.trim() ? searchReportPages(pages, query) : null;
   const location = useLocation();
   const { pathname } = location;
   const staff = pages.filter(page => page.id === 'business' || page.id === 'transactions');
@@ -53,8 +56,23 @@ export function ReportsNavigation({ pages, onSelect, unread = 0 }: Props) {
     );
   });
   return (
-    <nav className="p-3 space-y-1 text-sidebar leading-5" aria-label="Điều hướng Trung tâm điều hành">
-      {links}
+    <nav className="reports-nav text-sidebar leading-5" aria-label="Điều hướng Trung tâm điều hành">
+      <label className="reports-search">
+        <Search size={16} aria-hidden="true" />
+        <input type="search" aria-label="Tìm trong menu" placeholder="Tìm trong menu" value={query}
+          onChange={event => setQuery(event.target.value)}
+          onKeyDown={event => { if (event.key === 'Escape') setQuery(''); }} />
+      </label>
+      {results ? (
+        <div className="reports-matches">
+          {results.map(result => (
+            <Link key={result.path} to={result.path} onClick={() => { setQuery(''); onSelect?.(); }}>
+              {result.label}<ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+          ))}
+          {!results.length && <p role="status" className="px-3 py-2">Không tìm thấy mục phù hợp.</p>}
+        </div>
+      ) : links}
     </nav>
   );
 }

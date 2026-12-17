@@ -26,7 +26,7 @@ export function LoanProgressView() {
   const rows = allRows.filter(row=>(!stage || row.Stage===stage) && row.CustomerName.toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi')));
   const reload = ()=>{report.reload();own.reload();workspace.reload();};
   return <div className="space-y-4 pb-8">
-    <div className="flex flex-wrap items-center justify-between gap-3 p-3 border-b border-line/60">
+    <div className="reports-heading flex flex-wrap items-center justify-between gap-3 p-3 border-b border-line/60">
       <h1 className="text-base sm:text-lg font-bold tracking-tight text-ink flex items-center gap-2.5">
         <span className="p-2 rounded-[var(--r-control)] bg-accent-soft text-accent"><ClipboardList className="w-4 h-4" /></span>Báo cáo tiến độ
       </h1>

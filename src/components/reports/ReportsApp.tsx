@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
 import { useLocation } from 'react-router';
 import { useAuth } from '../../context/AuthContext';
 import { useUserScope } from '../../context/UserScopeContext';
@@ -21,6 +21,7 @@ export function ReportsApp() {
   const { session, loading, role, roleLoading } = useAuth();
   const { ready, scopeKey, error, refreshUsers } = useUserScope();
   const { pathname } = useLocation();
+  const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [assistant, setAssistant] = useState<{ path: string; user: string } | null>(null);
   const felixOpen = !!assistant && assistant.path === pathname && assistant.user === session?.user.id;
@@ -45,9 +46,16 @@ export function ReportsApp() {
   const nav = <ReportsNavigation pages={pages} unread={unread} onSelect={() => { setDrawer(false); setAssistant(null); }} />;
 
   return (
-    <div className="operations-shell [--sidebar-width:232px] min-h-screen bg-panel text-ink font-app pt-[56px]">
+    <div className="operations-shell reports-shell [--sidebar-width:252px] min-h-screen bg-panel text-ink font-app pt-[56px]">
       <Header appName="Trung tâm điều hành" showUserScope={pathname !== '/admin' && !pathname.startsWith('/admin/') && !inChat}
         notifications={<>
+          {!mobile && (
+            <button type="button" aria-label={collapsed ? 'Hiện thanh điều hướng' : 'Ẩn thanh điều hướng'}
+              aria-expanded={!collapsed} aria-controls="reports-sidebar" onClick={() => setCollapsed(value => !value)}
+              className="reports-toggle">
+              {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            </button>
+          )}
           <button type="button" aria-label="Trợ lý Felix" aria-expanded={felixOpen} onClick={toggleFelix}
             className="inline-flex h-9 min-w-9 items-center justify-center gap-2 rounded-xl text-ink-muted cursor-pointer hover:bg-surface hover:text-accent aria-expanded:bg-accent-soft aria-expanded:text-accent focus-visible:outline-accent">
             <Sparkles size={18} aria-hidden="true" />
@@ -59,17 +67,17 @@ export function ReportsApp() {
       {mobile ? (
         <Dialog open={drawer} onOpenChange={setDrawer}>
           <DialogContent variant="drawer" aria-describedby={undefined}
-            style={{ left: 0, right: 'auto', width: 'min(248px, 88vw)' }}>
+            style={{ left: 0, right: 'auto', width: 'min(288px, 90vw)' }}>
             <DialogTitle className="px-5 pt-5">Trung tâm điều hành</DialogTitle>
-            <div className="overflow-y-auto">{nav}</div>
+            <div className="reports-drawer overflow-y-auto">{nav}</div>
           </DialogContent>
         </Dialog>
       ) : (
-        <aside className="fixed top-[56px] bottom-0 left-0 w-[var(--sidebar-width)] overflow-y-auto border-r border-line bg-panel">
+        <aside id="reports-sidebar" hidden={collapsed} className="fixed top-[56px] bottom-0 left-0 w-[var(--sidebar-width)] overflow-y-auto border-r border-line bg-panel">
           {nav}
         </aside>
       )}
-      <main key={scopeKey} className="md:ml-[var(--sidebar-width)] min-w-0">
+      <main key={scopeKey} className={collapsed ? 'min-w-0' : 'md:ml-[var(--sidebar-width)] min-w-0'}>
         <ModulesReady>
           {error ? <ErrorState message={error} onRetry={refreshUsers} /> :
             ready ? <ReportsRoutes pages={pages} /> : <LoadingState />}

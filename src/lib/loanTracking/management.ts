@@ -1,3 +1,4 @@
+import type { LoanTrackingRow } from '../../types/loanTracking';
 import { daysUntil } from '../utils';
 
 export const normalizeCif = (value: string) => value.trim().replace(/^0+(?=\d+$)/, '');
@@ -32,4 +33,15 @@ export function dateBucket(date: string | null, today: string): DateBucket | nul
   if (days <= 5) return 'five';
   if (days <= 15) return 'fifteen';
   return 'thirty';
+}
+
+type LoanDates = Pick<LoanTrackingRow, 'maturity' | 'nextRateDate' | 'nextDueDate'>;
+
+export function loansByDateBucket<T extends LoanDates>(rows: readonly T[], today: string) {
+  const groups: Record<DateBucket, T[]> = { thirty: [], fifteen: [], five: [], due: [] };
+  for (const row of rows) {
+    const buckets = new Set([row.maturity, row.nextRateDate, row.nextDueDate].map(date => dateBucket(date, today)));
+    for (const bucket of buckets) if (bucket) groups[bucket].push(row);
+  }
+  return groups;
 }

@@ -25,7 +25,7 @@ export function TeamKpiDashboard({ teamId,members,viewTeam }: { teamId:string; m
   const model = report.data ? buildKpiDashboard(report.data,members,month,mode,viewTeam ? null : user?.id ?? '') : null;
   const selected = model?.cards.find(card => card.definition.Code === metric)?.definition ?? model?.cards[0]?.definition;
   return <div className="space-y-4 md:space-y-4.5 w-full pb-8">
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 border-b border-line/60">
+    <div className="reports-heading flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 border-b border-line/60">
       <h1 className="text-base sm:text-lg font-bold tracking-tight text-ink flex items-center gap-2.5">
         <span className="p-2 rounded-[var(--r-control)] bg-accent-soft text-accent"><BarChart3 className="w-4 h-4" /></span>
         Báo cáo KPI{viewTeam ? ' team' : ''}

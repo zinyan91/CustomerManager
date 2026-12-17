@@ -1,20 +1,17 @@
+import { ArrowRight } from 'lucide-react';
 import type { DebtReportController, TransitionFilter } from '../../hooks/useDebtReport';
-import { periodLabel, TRANSITION_LABELS } from '../../lib/debtReport/transitions';
-import type { DebtTransitionKind } from '../../types/debtReport';
-import { KpiCard, type KpiHue } from '../ui/KpiCard';
+import { periodLabel } from '../../lib/debtReport/transitions';
+import { DebtFilterBar } from './DebtFilterBar';
 import { DebtTableView } from './DebtTableView';
-import { segmentClass } from './segmentClass';
 
 interface Props {
   ctrl: DebtReportController;
 }
 
-const HUE: Record<DebtTransitionKind, KpiHue> = { worse: 'neg', better: 'pos', cic: 'warn', new: 'accent', closed: 'cust' };
-
-const FILTERS: { id: TransitionFilter; label: string }[] = [
+const FILTERS: { id: TransitionFilter; label: string; tone?: string }[] = [
   { id: 'changed', label: 'Đổi nhóm' },
-  { id: 'worse', label: 'Xấu hơn' },
-  { id: 'better', label: 'Tốt hơn' },
+  { id: 'worse', label: 'Xấu hơn', tone: 'bg-neg-soft text-neg' },
+  { id: 'better', label: 'Tốt hơn', tone: 'bg-pos-soft text-pos' },
   { id: 'new', label: 'KH mới' },
   { id: 'closed', label: 'Hết dư nợ' },
 ];
@@ -30,30 +27,20 @@ export function DebtTransitionPanel({ ctrl }: Props) {
   }
   return (
     <div className="divide-y divide-line">
-      <div className="grid gap-3 p-4 grid-cols-2 lg:grid-cols-4 bg-surface">
-        {summary.map(s => (
-          <KpiCard
-            key={s.kind}
-            hue={HUE[s.kind]}
-            label={TRANSITION_LABELS[s.kind]}
-            value={`${s.count} KH`}
-            onClick={() => ctrl.setTransitionFilter(s.kind)}
-          />
-        ))}
-      </div>
-      <div data-workspace-panel className="flex flex-wrap items-center gap-3 px-4 py-2 bg-panel">
-        <span className="text-ink-muted">
-          So nhóm nợ tham chiếu CIC {periodLabel(previous.period)} → {periodLabel(current.period)}
+      <div data-workspace-panel className="flex flex-wrap items-center justify-between gap-2 bg-panel px-4 py-2">
+        <DebtFilterBar label="Lọc diễn biến" active={ctrl.transitionFilter} onSelect={ctrl.setTransitionFilter}
+          options={FILTERS.map(f => ({
+            ...f,
+            count: f.id === 'changed' ? ctrl.changedCount : summary.find(s => s.kind === f.id)?.count ?? 0,
+          }))}
+        />
+        <span className="inline-flex items-center gap-2 font-medium tabular-nums text-ink-muted">
+          Nhóm CIC {periodLabel(previous.period)}
+          <ArrowRight aria-hidden="true" className="size-4" />
+          {periodLabel(current.period)}
         </span>
-        <div role="group" aria-label="Lọc diễn biến" className="flex flex-wrap items-center gap-1 rounded-[var(--r-control)] bg-surface p-1">
-          {FILTERS.map(f => (
-            <button key={f.id} type="button" aria-pressed={ctrl.transitionFilter === f.id} onClick={() => ctrl.setTransitionFilter(f.id)} className={segmentClass(ctrl.transitionFilter === f.id)}>
-              {f.label}
-            </button>
-          ))}
-        </div>
       </div>
-      <DebtTableView table={transitionTable} label="Khách hàng chuyển nhóm nợ" emptyText="Không có khách hàng nào ở mục này." />
+      <DebtTableView pageScroll table={transitionTable} label="Khách hàng chuyển nhóm nợ" emptyText="Không có khách hàng nào ở mục này." />
     </div>
   );
 }

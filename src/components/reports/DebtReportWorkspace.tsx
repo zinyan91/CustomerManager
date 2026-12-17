@@ -158,7 +158,7 @@ export function DebtReportWorkspace({ ctrl, requestedPeriod }: Props) {
                   className="w-full sm:w-64"
                 />
               </div>
-              <DebtTableView table={ctrl.table} label={`Báo cáo nợ ${periodLabel(current.period)}`} emptyText="Không có khách hàng nào phù hợp bộ lọc." />
+              <DebtTableView pageScroll table={ctrl.table} label={`Báo cáo nợ ${periodLabel(current.period)}`} emptyText="Không có khách hàng nào phù hợp bộ lọc." />
             </div>
           ) : view === 'grouped' ? (
             <div role="tabpanel" aria-label="Nợ nhóm 2–5">

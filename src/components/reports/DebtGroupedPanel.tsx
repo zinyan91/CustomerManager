@@ -2,7 +2,7 @@ import type { DebtReportController } from '../../hooks/useDebtReport';
 import { GROUPED_DEBT_FILTER_LABELS, type GroupedDebtFilter } from '../../lib/debtReport/groupedDebt';
 import { periodLabel } from '../../lib/debtReport/transitions';
 import { DebtTableView } from './DebtTableView';
-import { segmentClass } from './segmentClass';
+import { DebtFilterBar } from './DebtFilterBar';
 
 interface Props {
   ctrl: DebtReportController;
@@ -26,25 +26,14 @@ export function DebtGroupedPanel({ ctrl }: Props) {
         <DebtTableView pageScroll table={groupedSummaryTable} label={`Tổng hợp nợ nhóm ${label}`} emptyText="Kỳ này không có khách hàng nợ nhóm 2–5." />
       </div>
       <div data-workspace-panel className="flex flex-wrap items-center gap-3 px-4 py-2 bg-panel">
-        <div role="group" aria-label="Lọc khách hàng nợ nhóm" className="flex flex-wrap items-center gap-1 rounded-[var(--r-control)] bg-surface p-1">
-          {filters.map(f => (
-            <button
-              key={f}
-              type="button"
-              aria-label={`${GROUPED_DEBT_FILTER_LABELS[f]} ${counts[f]} khách hàng`}
-              aria-pressed={ctrl.groupedFilter === f}
-              onClick={() => ctrl.setGroupedFilter(f)}
-              className={`${segmentClass(ctrl.groupedFilter === f)} whitespace-nowrap`}
-            >
-              {GROUPED_DEBT_FILTER_LABELS[f]}
-              <span className="ml-2 font-mono tabular-nums">{counts[f]}</span>
-            </button>
-          ))}
-        </div>
+        <DebtFilterBar label="Lọc khách hàng nợ nhóm" active={ctrl.groupedFilter} onSelect={ctrl.setGroupedFilter}
+          options={filters.map(id => ({
+            id, label: GROUPED_DEBT_FILTER_LABELS[id], count: counts[id],
+            tone: id === 'bad' ? 'bg-neg-soft text-neg' : undefined,
+          }))}
+        />
       </div>
-      <div className="[&_td.w-20]:whitespace-nowrap [&_th.w-20]:min-w-24 [&_td]:py-2!">
-        <DebtTableView pageScroll table={groupedTable} label={`Khách hàng nợ nhóm 2–5 ${label}`} emptyText="Không có khách hàng nào ở mục này." />
-      </div>
+      <DebtTableView pageScroll table={groupedTable} label={`Khách hàng nợ nhóm 2–5 ${label}`} emptyText="Không có khách hàng nào ở mục này." />
     </div>
   );
 }

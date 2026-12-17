@@ -22,8 +22,8 @@ describe('đọc file theo dõi khoản vay', () => {
     const [loan] = parseLoanTrackingWorkbook(workbook([headers, [1, 123, 'Khách hàng', 456, ...row.slice(4)]]));
     const bytes = buildLoanTrackingWorkbook([{ ...loan, officerCode: '', officerName: '' }], '2026-12-07');
     const sheet = XLSX.read(bytes, { type: 'array' }).Sheets['Khoản vay'];
-    expect(sheet.B2).toMatchObject({ t: 's', v: '000000000456' });
-    expect(sheet.C2).toMatchObject({ t: 's', v: '000000123' });
+    expect(sheet.A2).toMatchObject({ t: 's', v: '000000000456' });
+    expect(sheet.B2).toMatchObject({ t: 's', v: '000000123' });
   });
 
   it('nhận diện file khoản vay trong đợt đính kèm cùng báo cáo khác', async () => {
@@ -53,7 +53,8 @@ describe('đọc file theo dõi khoản vay', () => {
       const cells = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[name], { header: 1 });
       expect(cells[0]).not.toContain('Dư nợ TCBS');
       expect(cells[0]).not.toContain('Mã CBQL');
-      expect(cells[1]).toContain('Nguyễn Văn An');
+      expect(cells[0]).not.toContain('Đơn vị');
+      expect(cells[1][cells[0].indexOf('Cán bộ quản lý')]).toBe('Nguyễn Văn An');
       expect(cells[1]).not.toContain('CB1');
       const column = cells[0].indexOf('Dư nợ quy đổi');
       expect(cells[1][column]).toBe(25);

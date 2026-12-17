@@ -8,7 +8,7 @@ export type ManagedLoanRow = LoanTrackingRow & { officerCode: string; officerNam
 export const loanDateLabel = (iso: string | null) => iso ? iso.split('-').reverse().join('/') : '—';
 
 export const LOAN_HEADERS = [
-  'Đơn vị', 'Số tài khoản', 'Mã KH', 'Khách hàng', 'Cán bộ quản lý',
+  'Số tài khoản', 'Mã KH', 'Khách hàng', 'Cán bộ quản lý',
   'Dư nợ quy đổi', 'Lãi suất', 'Ngày đáo hạn', 'Ngày điều chỉnh lãi', 'Ngày đến hạn kỳ sau',
   'Số giấy nhận nợ',
 ];
@@ -43,20 +43,20 @@ export function buildLoanTrackingWorkbook(rows: readonly ManagedLoanRow[], today
   return buildMultiSheetXlsx([
     {
       name: 'Khoản vay',
-      colWidths: [12, 22, 16, 34, 27, 19, 12, 16, 18, 18, 27],
+      colWidths: [22, 16, 34, 27, 19, 12, 16, 18, 18, 27],
       rowHeights: { 1: 32 },
-      merges: [`A${rows.length + 2}:E${rows.length + 2}`],
+      merges: [`A${rows.length + 2}:D${rows.length + 2}`],
       rows: [
         header(LOAN_HEADERS),
         ...rows.map(r => [
-          cell(r.unitCode), cell(displayLoanTrackingCode(r.account, 'account')), cell(displayLoanTrackingCode(r.customerCode, 'cif')),
+          cell(displayLoanTrackingCode(r.account, 'account')), cell(displayLoanTrackingCode(r.customerCode, 'cif')),
           cell(r.customerName), cell(r.officerName || r.officerCode),
           numeric(r.convertedBalance), numeric(r.rate === null ? null : r.rate / 100, percent),
           maturityDateCell(r.maturity, today), maturityDateCell(r.nextRateDate, today), maturityDateCell(r.nextDueDate, today),
           cell(r.kunn?.number ?? ''),
         ]),
         [
-          cell('TỔNG CỘNG', ST_TOTAL.label), ...Array.from({ length: 4 }, () => cell('', ST_TOTAL.blank)),
+          cell('TỔNG CỘNG', ST_TOTAL.label), ...Array.from({ length: 3 }, () => cell('', ST_TOTAL.blank)),
           numeric(convertedBalance, ST_TOTAL.money),
           ...Array.from({ length: 5 }, () => cell('', ST_TOTAL.blank)),
         ],

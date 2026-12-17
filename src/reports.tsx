@@ -1,4 +1,5 @@
 import './standalone.css';
+import './components/reports/reports.css';
 import { mountApp } from './mountApp';
 import { ReportsApp } from './components/reports/ReportsApp';
 

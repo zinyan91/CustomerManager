@@ -156,6 +156,7 @@ export function useDebtReport(source?: { snapshot: AlertSnapshot | null; loading
   const table = useMemo(() => buildDebtReportTable(rows), [rows]);
 
   const transitions = useMemo(() => (current && previous ? compareDebtReports(previous, current) : null), [current, previous]);
+  const changed = useMemo(() => transitions?.filter(t => CHANGED_KINDS.includes(t.kind)) ?? [], [transitions]);
   const summary = useMemo(() => (transitions ? summarizeTransitions(transitions) : null), [transitions]);
   const groupedList = useMemo(() => (current ? listGroupedDebt(current, previous) : []), [current, previous]);
   const prevLabel = previous ? periodLabel(previous.period) : null;
@@ -163,12 +164,12 @@ export function useDebtReport(source?: { snapshot: AlertSnapshot | null; loading
   const transitionTable = useMemo(() => {
     if (!transitions || !current || !prevLabel) return null;
     const shown = transitionFilter === 'changed'
-      ? transitions.filter(t => CHANGED_KINDS.includes(t.kind))
+      ? changed
       : transitionFilter === 'worse'
         ? transitions.filter(t => WORSE_KINDS.includes(t.kind))
         : transitions.filter(t => t.kind === transitionFilter);
-    return buildTransitionTable(shown, prevLabel, periodLabel(current.period));
-  }, [transitions, transitionFilter, current, prevLabel]);
+    return buildTransitionTable(shown, prevLabel, periodLabel(current.period), assets);
+  }, [transitions, changed, transitionFilter, current, prevLabel, assets]);
 
   const groupShares = useMemo(() => (current ? debtGroupShares(current.rows) : null), [current]);
   const groupedSummary = useMemo(() => (current ? summarizeGroupedDebt(groupedList) : null), [groupedList, current]);
@@ -212,7 +213,7 @@ export function useDebtReport(source?: { snapshot: AlertSnapshot | null; loading
       });
     }
     if (previous && transitions) {
-      const all = buildTransitionTable(transitions, periodLabel(previous.period), label);
+      const all = buildTransitionTable(transitions, periodLabel(previous.period), label, assets);
       list.push({
         sheetName: `Chuyen nhom ${periodLabel(previous.period).replace('/', '-')}`,
         title: `Tổng hợp khách hàng chuyển nhóm nợ ${periodLabel(previous.period)} – ${label}`,
@@ -247,6 +248,7 @@ export function useDebtReport(source?: { snapshot: AlertSnapshot | null; loading
   return {
     reports: resolvedReports, period, setPeriod, comparePeriod, setComparePeriod, current, previous,
     filter, setFilter, query, setQuery, rows, table,
+    changedCount: changed.length,
     transitions, summary, transitionFilter, setTransitionFilter, transitionTable,
     assetError: source?.error, assetsLoading: source?.loading,
     groupShares, groupedSummary, groupedSummaryTable, groupedTable, groupedFilter, setGroupedFilter,

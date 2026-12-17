@@ -1,11 +1,12 @@
 import { useLocation, useSearchParams } from 'react-router';
+import { reportIcons } from './reportIcons';
 import { BarChart3 } from 'lucide-react';
 import { reportTabs, selectedReport } from '../../lib/reportTabs';
 import { reportCenterTabPath } from '../../lib/routes';
 
 import { ReportMenu, type MenuControl } from './ReportMenu';
 
-const items = reportTabs.map(tab => ({ ...tab, path: reportCenterTabPath(tab.id) }));
+const items = reportTabs.map(tab => ({ ...tab, icon: reportIcons[tab.id], path: reportCenterTabPath(tab.id) }));
 
 export function ReportCenterMenu({ onSelect, ...control }: MenuControl & { onSelect?: () => void }) {
   const { pathname } = useLocation();

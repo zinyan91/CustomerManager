@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateBucket, uniqueOfficerByCif } from '../management';
+import { loansByDateBucket, dateBucket, uniqueOfficerByCif } from '../management';
 import { loanTrackingPeriodOptions, loanTrackingUploadDate } from '../uploadDate';
 
 describe('theo dõi khoản vay', () => {
@@ -33,4 +33,11 @@ describe('theo dõi khoản vay', () => {
       { customerCode: '125', officerCode: '' },
     ])]).toEqual([['123', 'A']]);
   });
+});
+
+it('lọc theo cả ba mốc ngày và chỉ tính mỗi khoản một lần trong từng thẻ', () => {
+  const a = { maturity: '2026-12-02', nextRateDate: '2026-12-04', nextDueDate: '2026-12-18' };
+  const b = { maturity: null, nextRateDate: '2026-12-01', nextDueDate: '2026-12-09' };
+  const groups = loansByDateBucket([a, b, { maturity: '2027-02-10', nextRateDate: null, nextDueDate: null }], '2026-12-01');
+  expect(groups).toEqual({ due: [b], five: [a], fifteen: [b], thirty: [a] });
 });

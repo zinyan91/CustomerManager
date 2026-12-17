@@ -1,3 +1,4 @@
+import type { ElementType } from 'react';
 import { Link } from 'react-router';
 import { ChevronDown, type LucideIcon } from 'lucide-react';
 
@@ -11,7 +12,7 @@ interface Props extends MenuControl {
   menuId: string;
   icon: LucideIcon;
   current: string | null;
-  items: readonly { id: string; path: string; label: string }[];
+  items: readonly { id: string; path: string; label: string; icon?: ElementType }[];
   onSelect?: () => void;
 }
 
@@ -26,10 +27,11 @@ export function ReportMenu({ title, menuId, icon: Icon, current, items, onSelect
         <ChevronDown size={15} className={expanded ? 'ml-auto rotate-180' : 'ml-auto'} aria-hidden="true" />
       </button>
       <div id={menuId} hidden={!expanded} className="ml-4 pl-1 border-l border-line">
-        {items.map(({ id, label, path }) => (
+        {items.map(({ id, label, path, icon: ItemIcon }) => (
           <Link key={id} to={path} aria-current={current === id ? 'page' : undefined}
             onClick={onSelect}
             className="flex items-center min-h-10 py-2 px-2 rounded-lg text-ink-muted hover:bg-surface aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent aria-[current=page]:font-semibold">
+            {ItemIcon && <ItemIcon size={16} aria-hidden="true" />}
             {label}
           </Link>
         ))}

@@ -1,3 +1,4 @@
+import { ArrowUp } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import type { DebtCellTone, DebtColKind, DebtTable } from '../../lib/debtReport/tables';
 import { debtCellRowSpan, debtCellTone, formatDebtCell, totalLabelSpan } from '../../lib/debtReport/tables';
@@ -26,7 +27,7 @@ const WIDTH: Record<DebtColKind, string> = {
 
 /** Nhóm cao hơn: nền đỏ nhạt chữ đỏ; bổ sung trích lập: đỏ; dự phòng: cam; hoàn nhập: xanh. */
 const TONE: Record<DebtCellTone, { cell: string; text: string }> = {
-  higherGroup: { cell: 'bg-neg-soft', text: 'text-neg font-semibold' },
+  higherGroup: { cell: 'bg-neg-soft debt-higher', text: 'text-neg font-bold' },
   addition: { cell: '', text: 'text-neg font-semibold' },
   provision: { cell: '', text: 'text-warn font-semibold' },
   release: { cell: '', text: 'text-pos font-semibold' },
@@ -49,7 +50,7 @@ function groupTone(v: unknown): string {
 
 function PageTableViewport({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div role="region" aria-label={label} tabIndex={0} className="min-w-0 overflow-x-auto bg-panel">
+    <div role="region" aria-label={label} tabIndex={0} className="min-w-0 overflow-x-auto bg-panel [&_td]:py-2! [&_td]:px-2! [&_th]:px-2! [&_th.w-20]:min-w-24 [&_td.w-20]:whitespace-nowrap">
       {children}
     </div>
   );
@@ -57,6 +58,9 @@ function PageTableViewport({ label, children }: { label: string; children: React
 
 export function DebtTableView({ table, label, emptyText, onRowClick, rowLabel, pageScroll }: Props) {
   const Viewport = pageScroll ? PageTableViewport : ReportTableViewport;
+  const width = (i: number) => pageScroll && table.columns[i].role === 'lender'
+    ? 'min-w-36'
+    : WIDTH[table.columns[i].kind];
   const span = totalLabelSpan(table);
   const stickyCol = table.columns.findIndex(c => c.kind === 'text');
   return (
@@ -68,11 +72,11 @@ export function DebtTableView({ table, label, emptyText, onRowClick, rowLabel, p
               <th
                 key={i}
                 scope="col"
-                className={`${ALIGN[c.kind]} ${WIDTH[c.kind].replace('whitespace-nowrap', '')} bg-panel-muted whitespace-normal align-bottom ${
+                className={`${ALIGN[c.kind]} ${width(i).replace('whitespace-nowrap', '')} bg-panel-muted whitespace-normal align-bottom ${
                   i === stickyCol ? 'sticky left-0 z-30 border-r border-line' : ''
                 }`}
               >
-                <span className={c.kind === 'count' ? 'inline-block whitespace-nowrap' : 'inline-block max-w-32 whitespace-normal'}>{c.header}</span>
+                <span className={c.kind === 'count' || c.kind === 'code' ? 'inline-block whitespace-nowrap' : 'inline-block max-w-32 whitespace-normal'}>{c.header}</span>
               </th>
             ))}
           </tr>
@@ -124,7 +128,10 @@ export function DebtTableView({ table, label, emptyText, onRowClick, rowLabel, p
                     ? `sticky left-0 z-[1] border-r border-line ${cell ? '' : 'bg-panel group-hover:bg-accent-soft'}`
                     : '';
                   return (
-                    <td key={i} rowSpan={rowSpan > 1 ? rowSpan : undefined} className={`${ALIGN[kind]} ${WIDTH[kind]} ${mono} ${cell} ${sticky}`}>
+                    <td key={i} rowSpan={rowSpan > 1 ? rowSpan : undefined} className={`${ALIGN[kind]} ${width(i)} ${mono} ${cell} ${sticky}`}>
+                      {semantic === 'higherGroup' && kind === 'group' && (
+                        <ArrowUp aria-hidden="true" className="inline-block size-3.5 text-neg" strokeWidth={3} />
+                      )}
                       {text ? <span className={text}>{content}</span> : content}
                     </td>
                   );

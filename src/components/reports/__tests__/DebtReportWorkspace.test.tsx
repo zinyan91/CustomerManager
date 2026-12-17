@@ -145,10 +145,10 @@ describe('DebtReportWorkspace', () => {
     expect(lender.className).toContain('text-neg');
     expect(lender.closest('td')?.className).toContain('bg-neg-soft');
 
-    // Chuyển nhóm nợ: thẻ Chuyển nhóm xấu hơn tính luôn KH bị CIC kéo nhóm; bấm vào thẻ/nút Xấu hơn hiện đủ KH1 và KH2.
     fireEvent.click(screen.getByRole('tab', { name: 'Chuyển nhóm nợ' }));
-    const worseCard = screen.getByText('Chuyển nhóm xấu hơn').closest('[data-kpi-hue]') as HTMLElement;
-    expect(worseCard.textContent).toContain('2 KH');
+    const worse = screen.getByRole('button', { name: 'Xấu hơn 2 khách hàng' });
+    expect(screen.getByRole('button', { name: 'Đổi nhóm 2 khách hàng' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Khách hàng chuyển nhóm nợ' }).className).not.toContain('report-table-fit');
     const moved = screen.getByRole('table', { name: 'Khách hàng chuyển nhóm nợ' });
     expect(within(moved).getByText('KH1')).toBeTruthy();
     expect(within(moved).getByText('KH2')).toBeTruthy();
@@ -156,8 +156,9 @@ describe('DebtReportWorkspace', () => {
     expect(within(moved).getByText('Nhóm CIC T11/2026')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Theo CIC/ })).toBeNull();
 
-    fireEvent.click(worseCard);
-    expect(screen.getByRole('button', { name: 'Xấu hơn' }).getAttribute('aria-pressed')).toBe('true');
+    for (const name of ['Tên tài sản', 'Giá trị', 'LTV']) expect(within(moved).getByRole('columnheader', { name })).toBeTruthy();
+    fireEvent.click(worse);
+    expect(worse.getAttribute('aria-pressed')).toBe('true');
     expect(within(moved).getByText('KH1')).toBeTruthy();
     expect(within(moved).getByText('KH2')).toBeTruthy();
   });

@@ -1,3 +1,4 @@
+import { buildTransitionTable } from '../tables';
 import { expect, it } from 'vitest';
 import { indexDebtAssets, debtAssetCells } from '../debtAssets';
 import { buildGroupedDebtTable, listGroupedDebt } from '../groupedDebt';
@@ -39,4 +40,17 @@ it('Excel giữ từng giá trị và LTV, không nhân đôi dư nợ và dự 
   expect(rows[3].slice(6, 12)).toEqual([null, 'Tiền gửi / STK', 50, 1, null, null]);
   expect(rows[4][6]).toBe(100);
   expect(rows[4][10]).toBe(10);
+});
+
+it('chuyển nhóm gộp thông tin khách hàng và giữ nguyên tổng của cả hai kỳ', () => {
+  const table = buildTransitionTable([{
+    customerCode: '002', customerName: 'KH', kind: 'worse', fromGroup: 1, toGroup: 2,
+    toSelfGroup: 2, fromDebt: 120, toDebt: 100, toProvision: 10, higherGroupLender: '',
+  }], 'T10', 'T11', assets);
+  expect(table.customerRowSpans).toEqual([2, 0]);
+  expect(table.rows[1].filter(v => v !== null)).toEqual(['Tiền gửi / STK', 50, 1]);
+  expect(table.totals.slice(6)).toEqual([120, 100, null, null, null, 10, null]);
+  const sheet = read(buildDebtReportWorkbook([{ sheetName: 'KH', title: 'KH', table }]), { type: 'array' }).Sheets.KH;
+  expect(sheet['!merges']?.map(range => utils.encode_range(range))).toContain('H3:H4');
+  expect(sheet.K4.v).toBe(1);
 });

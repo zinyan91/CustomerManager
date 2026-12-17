@@ -1,3 +1,4 @@
+import { ASSET_COLUMNS, customerAssetRows, type DebtAssets } from './debtAssets';
 import type { DebtReportRow, DebtTransition } from '../../types/debtReport';
 import { debtReportTotals } from './transitions';
 
@@ -54,7 +55,7 @@ export function buildDebtReportTable(rows: DebtReportRow[]): DebtTable {
   };
 }
 
-export function buildTransitionTable(list: DebtTransition[], fromLabel: string, toLabel: string): DebtTable {
+export function buildTransitionTable(list: DebtTransition[], fromLabel: string, toLabel: string, assets: DebtAssets): DebtTable {
   const sum = (pick: (t: DebtTransition) => number) => list.reduce((s, t) => s + pick(t), 0);
   return {
     columns: [
@@ -66,14 +67,15 @@ export function buildTransitionTable(list: DebtTransition[], fromLabel: string, 
       { header: `Nhóm CIC ${toLabel}`, kind: 'group', role: 'cicGroup' },
       { header: `Dư nợ ${fromLabel}`, kind: 'money' },
       { header: `Dư nợ ${toLabel}`, kind: 'money' },
+      ...ASSET_COLUMNS,
       { header: `TLDP phải trích ${toLabel}`, kind: 'money', role: 'provision' },
       { header: 'TCTD có nhóm nợ cao hơn', kind: 'text', role: 'lender' },
     ],
-    rows: list.map((t, i) => [
-      i + 1, t.customerCode, t.customerName, t.fromGroup, t.toSelfGroup, t.toGroup,
-      t.fromDebt, t.toDebt, t.toProvision, t.higherGroupLender,
+    ...customerAssetRows(list, assets, (t, i) => [
+      [i + 1, t.customerCode, t.customerName, t.fromGroup, t.toSelfGroup, t.toGroup, t.fromDebt, t.toDebt],
+      [t.toProvision, t.higherGroupLender],
     ]),
-    totals: [null, null, null, null, null, null, sum(t => t.fromDebt), sum(t => t.toDebt), sum(t => t.toProvision), null],
+    totals: [null, null, null, null, null, null, sum(t => t.fromDebt), sum(t => t.toDebt), null, null, null, sum(t => t.toProvision), null],
   };
 }
 

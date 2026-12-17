@@ -43,3 +43,14 @@ describe('Menu Trung tâm báo cáo', () => {
       expect(screen.getByRole('link', { name: label }).getAttribute('aria-current')).toBe('page');
     });
 });
+
+it('tìm báo cáo không dấu theo quyền và trở lại menu sau khi chọn', () => {
+  render(<MemoryRouter initialEntries={['/dashboard']}><ReportsNavigation pages={reportPages('user_admin')} /></MemoryRouter>);
+  const field = screen.getByRole('searchbox');
+  fireEvent.change(field, { target: { value: 'nguoi dung' } });
+  expect(screen.queryByRole('link', { name: 'Người dùng' })).toBeNull();
+  fireEvent.change(field, { target: { value: 'bao cao no' } });
+  fireEvent.click(screen.getByRole('link', { name: 'Báo cáo nợ' }));
+  expect(screen.getByRole('link', { name: 'Báo cáo nợ' }).getAttribute('aria-current')).toBe('page');
+  expect((field as HTMLInputElement).value).toBe('');
+});

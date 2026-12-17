@@ -32,7 +32,6 @@
   --color-kpi-card: var(--t-kpi-card);
 }
 
-:root,
 :root.dark {
   --t-surface: #050B14;
   --t-panel: #0A1628;
@@ -55,12 +54,13 @@
   --t-g2: #FBBF24;
   --t-g3: #FB923C;
   --t-g4: #F87171;
-  --t-g5: #F15E5E;
+  --t-g5: #FF909E;
   --t-kpi-cust: #A78BFA;
   --t-kpi-collateral: #2DD4BF;
   --t-kpi-card: #F472B6;
 }
 
+:root,
 :root.light {
   --t-surface: #F3F5F8;
   --t-panel: #FFFFFF;
@@ -486,6 +486,27 @@ h3, h4, h5, h6 {
 
   .table-fintech tbody td {
     border-bottom: 1px solid color-mix(in srgb, var(--color-line) 65%, transparent);
+  }
+
+  .report-center .table-fintech thead th {
+    background: var(--color-panel-muted);
+    color: var(--color-ink);
+    border-bottom-color: var(--color-line-strong);
+    vertical-align: middle;
+    line-height: 1.4;
+  }
+
+  .report-center .table-fintech {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .report-center .table-fintech tbody tr:not(.font-bold):hover {
+    background: var(--color-accent-soft);
+  }
+
+  .report-center [role="region"]:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
   }
 
   .workspace-continuous {

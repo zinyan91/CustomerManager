@@ -1,3 +1,4 @@
+import type { CreditDocumentType } from '../ai/creditDocument';
 import { supabase } from '../supabase';
 import type { Customer } from '../../types';
 import type { ExtractedCollateral, ExtractedCustomer } from '../ai/creditExtract';
@@ -55,14 +56,24 @@ async function findCollateralByCode(code: string): Promise<{ Id: number; Custome
   return ((data ?? [])[0] as { Id: number; CustomerId: number } | undefined) ?? null;
 }
 
-async function saveOneCollateral(customerId: number, index: number, c: ExtractedCollateral): Promise<CollateralOutcome> {
+async function saveOneCollateral(customerId: number, index: number, c: ExtractedCollateral, valuation: boolean): Promise<CollateralOutcome> {
   try {
     const code = c.assetCode.trim();
     const existing = code ? await findCollateralByCode(code) : null;
     if (existing && existing.CustomerId !== customerId) {
       return { index, ok: false, error: `Mã chứng thư "${code}" đã thuộc một khách hàng khác trong hệ thống.` };
     }
-    await saveCollateralAPI({ ...collateralToSave(customerId, c), ...(existing ? { Id: existing.Id } : {}) });
+    const fields = collateralToSave(customerId, c);
+    if (valuation && existing) {
+      if (!fields.Address) delete fields.Address;
+      if (!fields.Note) delete fields.Note;
+      if (!fields.AppraisalDate) {
+        delete fields.AppraisalDate;
+        delete fields.AppraisalExpiryDate;
+        delete fields.AppraisalTenorMonths;
+      }
+    }
+    await saveCollateralAPI({ ...fields, ...(existing ? { Id: existing.Id } : {}) });
     return { index, ok: true, action: existing ? 'updated' : 'created' };
   } catch (err) {
     return { index, ok: false, error: err instanceof Error ? err.message : String(err) };
@@ -79,15 +90,25 @@ export async function recordCreditIntake(args: {
   collaterals: ExtractedCollateral[];
   skip?: ReadonlySet<number>;
   savedCustomerId?: number;
+  documentType?: CreditDocumentType;
 }): Promise<IntakeResult> {
-  const { customer, collaterals, skip = new Set<number>() } = args;
+  const { customer, documentType, skip = new Set<number>() } = args;
+  const collaterals = documentType === 'proposal' || documentType === 'identity' ? [] : args.collaterals;
   const match = await findCustomerForIntake(customer.cif, customer.nationalId);
 
   let row: Customer;
   let action: IntakeResult['customerAction'];
   let filled: string[] = [];
   let written: Partial<Customer> = {};
-  if (args.savedCustomerId !== undefined) {
+  if (documentType === 'valuation') {
+    if (!match || (args.savedCustomerId !== undefined && args.savedCustomerId !== match.customer.Id) ||
+        (customer.cif.trim() && match.customer.CifKh && customer.cif.trim() !== match.customer.CifKh.trim()) ||
+        (customer.nationalId && match.customer.NationalId && customer.nationalId !== match.customer.NationalId.replace(/\s/g, ''))) {
+      throw new Error('Chưa xác định được khách hàng. Kiểm tra CIF hoặc CCCD người vay.');
+    }
+    row = match.customer;
+    action = 'unchanged';
+  } else if (args.savedCustomerId !== undefined) {
     if (match?.customer.Id !== args.savedCustomerId) {
       throw new Error('Thông tin không còn khớp với khách hàng đã lưu. Chưa ghi tài sản.');
     }
@@ -114,7 +135,7 @@ export async function recordCreditIntake(args: {
   const outcomes: CollateralOutcome[] = [];
   for (const [index, c] of collaterals.entries()) {
     if (skip.has(index)) continue;
-    outcomes.push(await saveOneCollateral(row.Id, index, c));
+    outcomes.push(await saveOneCollateral(row.Id, index, c, documentType === 'valuation'));
   }
   return { customerId: row.Id, customerName: row.FullName, customerAction: action, filled, written, collaterals: outcomes };
 }

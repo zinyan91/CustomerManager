@@ -322,3 +322,27 @@ it('chỉ lưu KH thì một tin nhắn chỉ hiện dữ liệu vừa cập nh�
   expect(message.textContent).toContain('012345678901');
   expect(screen.queryByText(/Tài sản|điền thêm|12 Lê Lợi/)).toBeNull();
 });
+
+it('tờ trình chỉ hiện khách hàng và hôn phối', async () => {
+  m.extract.mockResolvedValue({ ...structuredClone(EXTRACTION), documentType: 'proposal', collaterals: [] });
+  await openCard();
+  expect(screen.queryByLabelText('Tài sản bảo đảm')).toBeNull();
+  expect(screen.getByLabelText('CCCD vợ / chồng')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu KH' }));
+  expect(m.record.mock.calls[0][0].collaterals).toEqual([]);
+});
+
+it('gửi kết quả định giá chỉ cho lưu tài sản vào khách hàng đã có', async () => {
+  m.extract.mockResolvedValue({ ...structuredClone(EXTRACTION), documentType: 'valuation' });
+  m.find.mockResolvedValue({ customer: { Id: 7, FullName: 'NGUYỄN VĂN AN' }, by: 'cif' });
+  render(<AiChatDialog isOpen onClose={() => {}} canRecordDocs={false} />);
+  const file = new File(['%PDF-1.4'], 'KQĐG_123.pdf', { type: 'application/pdf' });
+  fireEvent.drop(textarea(), { dataTransfer: { types: ['Files'], files: [file] } });
+  await screen.findByText(file.name);
+  fireEvent.click(screen.getByTitle('Gửi tin nhắn'));
+  await screen.findByText('Đã có thông tin');
+  expect(screen.queryByLabelText('Họ tên')).toBeNull();
+  expect(screen.queryByText('Chỉ lưu KH')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu tài sản' }));
+  expect(m.record.mock.calls[0][0]).toMatchObject({documentType:'valuation', savedCustomerId:7});
+});

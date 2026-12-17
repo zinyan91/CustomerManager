@@ -151,3 +151,22 @@ it('không ghi lại KH và không đổi KH khi lưu riêng tài sản', async 
   await expect(recordCreditIntake(args)).rejects.toThrow(/khách hàng đã lưu/);
   expect(h.saveCustomer).not.toHaveBeenCalled();
 });
+
+it('định giá chỉ cập nhật tài sản của KH đã đối chiếu và giữ các ô không đọc được', async () => {
+  h.customers = [cust()];
+  h.collaterals = [{ Id: 41, CustomerId: 7, AssetCode: 'CT-1', Address: 'Địa chỉ cũ', AppraisalDate: '2026-01-01' }];
+  const args = {customer: ext(), documentType: 'valuation' as const, collaterals: [col({address:'',appraisalDate:''})]};
+  await recordCreditIntake(args);
+  expect(h.saveCustomer).not.toHaveBeenCalled();
+  expect(h.saveCollateral.mock.calls[0][0]).toMatchObject({Id:41, CustomerId:7, AppraisedValue:1000});
+  expect(h.saveCollateral.mock.calls[0][0]).not.toHaveProperty('Address');
+  expect(h.saveCollateral.mock.calls[0][0]).not.toHaveProperty('AppraisalDate');
+  h.customers = [];
+  await expect(recordCreditIntake(args)).rejects.toThrow(/khách hàng/);
+  expect(h.saveCustomer).not.toHaveBeenCalled();
+});
+
+it('tờ trình không ghi tài sản kể cả khi có dữ liệu thừa', async () => {
+  await recordCreditIntake({customer: ext(), documentType:'proposal', collaterals:[col()]});
+  expect(h.saveCollateral).not.toHaveBeenCalled();
+});

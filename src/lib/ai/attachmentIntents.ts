@@ -1,3 +1,4 @@
+import { creditDocumentType } from './creditDocument';
 import { foldSearch } from '../textFold';
 
 export type AttachmentIntentId = 'summarize' | 'read' | 'record' | 'finance' | 'credit' | 'rate';
@@ -84,17 +85,17 @@ export function requestsCustomerScan(message: string) {
   if (/\b(khong|tom tat|phan tich|so sanh|dich|giai thich)\b/.test(text) ||
       /(^|\s)đừng(\s|$)/iu.test(message) || /^dung\s/.test(text)) return false;
   return /\b(quet|nhap|trich xuat|doc|lay|cap nhat)\b/.test(text) &&
-    /\b(cccd|can cuoc|thong tin (kh|khach hang)|to trinh|ho so tin dung)\b/.test(text);
+    /\b(cccd|can cuoc|thong tin (kh|khach hang)|to trinh|dinh gia|kqdg|ho so tin dung)\b/.test(text);
 }
 
 export function isCustomerDocument(name: string) {
   const stem = foldSearch(name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\d]+/gu, ' '));
-  return /\b(cccd|can cuoc|ttr|ctd|to ?trinh (cap )?(tin dung|td)|to ?trinh (tham dinh|phe duyet|cho vay))\b/.test(stem)
+  return creditDocumentType(stem) === 'valuation' || /\b(cccd|can cuoc|ttr|ctd|to ?trinh (cap )?(tin dung|td)|to ?trinh (tham dinh|phe duyet|cho vay))\b/.test(stem)
     || /^to ?trinh( \d+)*$/.test(stem);
 }
 
 export function hasCreditHeading(content: string) {
   const text = foldSearch(content.slice(0, 12000));
-  return /\bto trinh\b.{0,160}\b(tin dung|cho vay|han muc|cap td)\b/.test(text)
+  return creditDocumentType(text) === 'valuation' || /\bto trinh\b.{0,160}\b(tin dung|cho vay|han muc|cap td)\b/.test(text)
     || (/\bto trinh\b/.test(text) && /\bthong tin (ve )?khach hang\b/.test(text));
 }

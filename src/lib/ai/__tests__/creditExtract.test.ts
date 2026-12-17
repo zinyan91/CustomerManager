@@ -127,9 +127,10 @@ describe('extractCreditProfile', () => {
   });
 
   it('gửi tệp kèm câu lệnh trích hồ sơ tín dụng và trả kết quả đã chuẩn hóa', async () => {
-    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ customer: { fullName: 'An', cif: '9' }, collaterals: [] }) }] } }] }), { status: 200 }));
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ customer: { fullName: 'An', cif: '9' }, collaterals: [{assetCode:'X'}] }) }] } }] }), { status: 200 }));
     const out = await extractCreditProfile(att, 'gemini-test', fetchFn as unknown as typeof fetch);
     expect(out.customer).toMatchObject({ fullName: 'An', cif: '9' });
+    expect(out.collaterals).toEqual([]);
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain('/functions/v1/gemini-proxy?model=gemini-test&method=generateContent');
     expect(url).not.toContain('key=');
@@ -161,4 +162,21 @@ describe('extractCreditProfile với tệp dạng chữ (Word)', () => {
     expect(body.contents[0].parts[1]).toEqual({ text: 'Nội dung tệp "to-trinh.docx":' + String.fromCharCode(10) + 'Họ tên | Nguyễn Văn An' });
     expect(body.contents[0].parts[1]).not.toHaveProperty('inline_data');
   });
+});
+
+it('tờ trình dạng scan loại mọi tài sản dù AI trả thừa', () => {
+  const result = parseCreditExtraction(JSON.stringify({ documentType: 'proposal',
+    customer: {fullName:'An', spouseBirthDate:'1990-02-01'}, collaterals:[{assetCode:'X'}] }));
+  expect(result.customer.spouseBirthDate).toBe('1990-02-01');
+  expect(result.collaterals).toHaveLength(0);
+});
+
+it('định giá chỉ đọc định danh người vay để liên kết tài sản', () => {
+  const result = parseCreditExtraction(JSON.stringify({ documentType: 'valuation',
+    customer: {cif:'001', address:'Địa chỉ chủ tài sản', spouseName:'Bình'},
+    collaterals:[{assetCode:'X', address:'Thửa 123', appraisedValue:500000000}] }));
+  expect(result.customer.cif).toBe('001');
+  expect(result.customer.address).toBe('');
+  expect(result.customer.spouseName).toBe('');
+  expect(result.collaterals[0].address).toBe('Thửa 123');
 });

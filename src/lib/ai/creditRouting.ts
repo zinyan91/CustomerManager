@@ -5,7 +5,7 @@ import { foldSearch } from '../textFold';
 
 export function routeCreditFiles(message: string, files: AiAttachment[]): boolean | Promise<boolean> {
   const request = foldSearch(message);
-  if (/^(quet|nhap lieu|to trinh( cap tin dung)?)$/.test(request)) return true;
+  if (/^(quet|nhap lieu|ket qua dinh gia|dinh gia|kqdg|to trinh( cap tin dung)?)$/.test(request)) return true;
   if (request && !/^(nhap|doc|lay thong tin|trich xuat)$/.test(request)) {
     return requestsCustomerScan(message);
   }

@@ -23,7 +23,7 @@ Người dùng thường chỉ thấy khách của mình. Tài khoản quản tr
 - Số CCCD/CMND phải đúng 9 số (CMND) hoặc 12 số (CCCD). Số điện thoại phải đúng 10 số; nhiều số cách nhau bằng " / ". Cùng quy tắc cho người liên quan.
 - Hai tab "KH vay" và "KH hôn phối" có ngày sinh, số CCCD, ngày cấp, nơi cấp, địa chỉ thường trú và tạm trú. Chọn "Tạm trú giống thường trú" riêng cho từng người.
 - Tab "KH hôn phối" lưu một người. Chọn đúng quan hệ. Nếu chọn "Vợ / Chồng", cần nhập họ tên.
-- Gửi ảnh căn cước hoặc tờ trình cho trợ lý, chọn "Nhập hồ sơ tín dụng", kiểm tra rồi lưu. Khách mới cần CIF.
+- Căn cước và tờ trình chỉ nhập khách vay và hôn phối. Kết quả định giá chỉ lưu tài sản. Đối chiếu người vay bằng CIF hoặc CCCD trước khi lưu.
 
 ## Xóa và lưu trữ
 Khách còn khoản vay (KUNN), hợp đồng thế chấp, hợp đồng tín dụng, tài sản bảo đảm hoặc thẻ tín dụng thì không xóa được; thông báo nêu số lượng từng loại. Chỉ Master Admin xóa vĩnh viễn được; người khác dùng "Lưu trữ hồ sơ" để ẩn khỏi danh sách "Đang làm việc", "Bỏ lưu trữ" đưa trở lại.

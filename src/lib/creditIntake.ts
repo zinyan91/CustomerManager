@@ -88,7 +88,9 @@ export function fillCustomerBlanks(existing: Customer, ext: ExtractedCustomer): 
 }
 
 /** Lỗi nhập liệu trước khi ghi; null nếu hợp lệ. `matched` = khách hàng đã có trong hệ thống. */
-export function validateCreditIntake(customer: ExtractedCustomer, collaterals: ExtractedCollateral[], matched: boolean): string | null {
+export function validateCreditIntake(customer: ExtractedCustomer, collaterals: ExtractedCollateral[], matched: boolean, valuation = false): string | null {
+  if (valuation && !matched) return 'Nhập CIF hoặc CCCD của khách hàng đã có.';
+  if (valuation && !collaterals.length) return 'Chưa có tài sản để lưu.';
   if (!matched) {
     if (!customer.fullName.trim()) return 'Nhập họ tên khách hàng.';
     if (!customer.cif.trim()) return 'Nhập mã CIF khách hàng (hệ thống bắt buộc, hồ sơ này chưa nêu).';

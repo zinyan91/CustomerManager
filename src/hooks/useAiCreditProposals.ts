@@ -136,7 +136,7 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
 
       const collaterals = customerOnly ? [] : current.data.collaterals;
       const pending = collaterals.filter((_, i) => !current.saved[i]);
-      const invalid = validateCreditIntake(current.data.customer, pending, matchedStates(current.match));
+      const invalid = validateCreditIntake(current.data.customer, pending, matchedStates(current.match), current.data.documentType === 'valuation');
       if (invalid) {
         patch(id, { error: invalid });
         return;
@@ -145,7 +145,10 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
       patch(id, { status: 'saving', error: null, summary: null });
       try {
         const skip = new Set(current.saved.flatMap((s, i) => (s ? [i] : [])));
-        const result = await recordCreditIntake({ customer: current.data.customer, collaterals, skip, savedCustomerId: current.savedCustomerId });
+        const result = await recordCreditIntake({
+          customer: current.data.customer, collaterals, skip, documentType: current.data.documentType,
+          savedCustomerId: current.savedCustomerId ?? (current.data.documentType === 'valuation' ? current.match.customer?.Id : undefined),
+        });
 
         const saved = current.saved.slice();
         for (const o of result.collaterals) if (o.ok) saved[o.index] = true;

@@ -14,6 +14,7 @@ export interface DebtColumn {
   header: string;
   kind: DebtColKind;
   role?: DebtColRole;
+  perAsset?: boolean;
 }
 
 export type DebtCell = string | number | null;
@@ -21,6 +22,7 @@ export type DebtCell = string | number | null;
 export interface DebtTable {
   columns: DebtColumn[];
   rows: DebtCell[][];
+  customerRowSpans?: number[];
   /** Hàng TỔNG CỘNG: null ở cột không cộng. */
   totals: DebtCell[];
 }
@@ -120,4 +122,8 @@ export function formatDebtCell(kind: DebtColKind, value: DebtCell, formatNumber:
     return d ? `${d}/${m}/${y}` : value;
   }
   return String(value);
+}
+
+export function debtCellRowSpan(table: DebtTable, row: number, column: number): number {
+  return table.columns[column].perAsset ? 1 : (table.customerRowSpans?.[row] ?? 1);
 }

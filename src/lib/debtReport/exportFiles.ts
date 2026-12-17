@@ -1,7 +1,7 @@
 import { buildMultiSheetXlsx, columnLetter, type XlsxCell, type XlsxSheet, type XlsxStyle } from '../xlsxWriter';
 import { NUM_FMT_ACCOUNTING, ST, ST_TOTAL } from '../reports/sheetStyles';
 import type { DebtCellTone, DebtColKind, DebtTable } from './tables';
-import { debtCellTone, formatDebtCell, totalLabelSpan } from './tables';
+import { debtCellRowSpan, debtCellTone, formatDebtCell, totalLabelSpan } from './tables';
 
 export interface DebtExportSection {
   /** Tên sheet Excel. */
@@ -31,7 +31,14 @@ function sectionSheet({ sheetName, title, table }: DebtExportSection): XlsxSheet
   const last = columnLetter(width - 1);
   const titleRow: XlsxCell[] = [{ value: title, style: ST.title }, ...Array.from({ length: width - 1 }, () => ({ value: '' }))];
   const header: XlsxCell[] = table.columns.map(c => ({ value: c.header, style: ST.headerCenter }));
-  const body = table.rows.map(row => row.map((v, i): XlsxCell => {
+  const customerMerges: string[] = [];
+  const body = table.rows.map((row, r) => row.map((v, i): XlsxCell => {
+    const height = debtCellRowSpan(table, r, i);
+    if (height > 1) {
+      const col = columnLetter(i);
+      const start = r + 3;
+      customerMerges.push(`${col}${start}:${col}${start + height - 1}`);
+    }
     const kind = table.columns[i].kind;
     const tone = debtCellTone(table, row, i);
     const style = tone ? { ...bodyStyle(kind), fill: TONE_FILL[tone] } : bodyStyle(kind);
@@ -57,7 +64,7 @@ function sectionSheet({ sheetName, title, table }: DebtExportSection): XlsxSheet
     name: sheetName,
     rows,
     colWidths: table.columns.map(c => COL_WIDTH[c.kind]),
-    merges: [`A1:${last}1`, ...(span > 1 ? [`A${totalRowNo}:${columnLetter(span - 1)}${totalRowNo}`] : [])],
+    merges: [`A1:${last}1`, ...customerMerges, ...(span > 1 ? [`A${totalRowNo}:${columnLetter(span - 1)}${totalRowNo}`] : [])],
     rowHeights: { 1: 26, 2: 42 },
   };
 }
@@ -84,10 +91,13 @@ function sectionHtml({ title, table }: DebtExportSection, formatNumber: (n: numb
   const head = table.columns.map(c => `<th>${esc(c.header)}</th>`).join('');
   const body = table.rows.length === 0
     ? `<tr><td colspan="${table.columns.length}" class="c empty">Không có dòng nào.</td></tr>`
-    : table.rows.map(row => `<tr>${row.map((v, i) => {
+    : table.rows.map((row, r) => `<tr>${row.map((v, i) => {
+      const height = debtCellRowSpan(table, r, i);
+      if (!height) return '';
+      const merge = height > 1 ? ` rowspan="${height}"` : '';
       const kind = table.columns[i].kind;
       const tone = debtCellTone(table, row, i);
-      return `<td class="${ALIGN[kind]}${tone ? ` t-${tone}` : ''}">${esc(formatDebtCell(kind, v, formatNumber))}</td>`;
+      return `<td${merge} class="${ALIGN[kind]}${tone ? ` t-${tone}` : ''}">${esc(formatDebtCell(kind, v, formatNumber))}</td>`;
     }).join('')}</tr>`).join('');
   const span = totalLabelSpan(table);
   const totalCells = table.totals.slice(span).map((v, i) => {

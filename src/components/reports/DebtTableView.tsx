@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react';
 import type { DebtCellTone, DebtColKind, DebtTable } from '../../lib/debtReport/tables';
-import { debtCellTone, formatDebtCell, totalLabelSpan } from '../../lib/debtReport/tables';
+import { debtCellRowSpan, debtCellTone, formatDebtCell, totalLabelSpan } from '../../lib/debtReport/tables';
 import { fmtNumber } from '../../lib/utils';
 import { ReportTableViewport } from './ReportTableViewport';
 
@@ -102,6 +102,8 @@ export function DebtTableView({ table, label, emptyText, onRowClick, rowLabel, p
                   : { className: 'group' })}
               >
                 {row.map((v, i) => {
+                  const rowSpan = debtCellRowSpan(table, r, i);
+                  if (!rowSpan) return null;
                   const kind = table.columns[i].kind;
                   const semantic = debtCellTone(table, row, i);
                   const cell = semantic ? TONE[semantic].cell : '';
@@ -122,7 +124,7 @@ export function DebtTableView({ table, label, emptyText, onRowClick, rowLabel, p
                     ? `sticky left-0 z-[1] border-r border-line ${cell ? '' : 'bg-panel group-hover:bg-accent-soft'}`
                     : '';
                   return (
-                    <td key={i} className={`${ALIGN[kind]} ${WIDTH[kind]} ${mono} ${cell} ${sticky}`}>
+                    <td key={i} rowSpan={rowSpan > 1 ? rowSpan : undefined} className={`${ALIGN[kind]} ${WIDTH[kind]} ${mono} ${cell} ${sticky}`}>
                       {text ? <span className={text}>{content}</span> : content}
                     </td>
                   );

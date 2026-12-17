@@ -4,6 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import * as XLSX from 'xlsx';
 import type { DebtReport } from '../../../types/debtReport';
 import { useDebtReport } from '../../../hooks/useDebtReport';
+import { DebtTableView } from '../DebtTableView';
+import { buildGroupedDebtTable, listGroupedDebt } from '../../../lib/debtReport/groupedDebt';
+import { indexDebtAssets } from '../../../lib/debtReport/debtAssets';
 import { DebtReportWorkspace } from '../DebtReportWorkspace';
 
 const ME = 'u-me';
@@ -221,4 +224,21 @@ describe('DebtReportWorkspace', () => {
     const moved = await screen.findByRole('table', { name: 'Khách hàng chuyển nhóm nợ' });
     expect(within(moved).getByText('Nguyễn Văn An')).toBeTruthy();
   });
+});
+
+it('chỉ tách ba cột tài sản khi có kỳ so sánh và nhiều khách hàng', () => {
+  const report = { period: '2026-11-30', fileName: 'f.xlsx', rows: ['1', '2'].map(customerCode => ({
+    customerCode, customerName: 'KH' + customerCode, selfGroup: 2, cicGroup: 2, totalDebt: 100,
+    provisionThisMonth: 10, provisionLastMonth: 0, provisionDelta: 10, higherGroupLender: '', period: null,
+  })) };
+  const assets = indexDebtAssets([{ customer: { CifKh: '1' }, matchedCollaterals: [1, 2, 3].map(Id => ({
+    Id, CustomerId: 1, Address: 'Nhà ' + Id, Value: 200, LtvPercent: 70,
+  })) }]);
+  const table = buildGroupedDebtTable(listGroupedDebt(report, report), 'T10/2026', assets);
+  render(<DebtTableView pageScroll table={table} label="Chi tiết" emptyText="" />);
+  const rows = screen.getByRole('table', { name: 'Chi tiết' }).querySelectorAll('tbody tr');
+  expect(rows[0].querySelectorAll('td[rowspan="3"]')).toHaveLength(12);
+  for (const row of [rows[1], rows[2]]) expect(row.children).toHaveLength(3);
+  expect(rows[3].children).toHaveLength(15);
+  expect(rows[4].textContent).toContain('TỔNG CỘNG');
 });

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { indexDebtAssets, debtAssetCells } from '../debtAssets';
 import { buildGroupedDebtTable, listGroupedDebt } from '../groupedDebt';
-import { buildDebtReportWorkbook } from '../exportFiles';
+import { buildDebtReportPrintHtml, buildDebtReportWorkbook } from '../exportFiles';
 import { read, utils } from 'xlsx';
 
 const land = { Id: 1, CustomerId: 2, AssetCode: 'GCN-01', Address: 'Nhà phố', AppraisedValue: 150, LtvPercent: 65 };
@@ -28,6 +28,12 @@ it('Excel giữ từng giá trị và LTV, không nhân đôi dư nợ và dự 
   const table = buildGroupedDebtTable(customers, null, assets);
   const bytes = buildDebtReportWorkbook([{ sheetName: 'KH', title: 'KH', table }]);
   const sheet = read(bytes, { type: 'array' }).Sheets.KH;
+  const merges = sheet['!merges']?.map(range => utils.encode_range(range));
+  for (const col of 'ABCDEFGKLM') expect(merges).toContain(`${col}3:${col}4`);
+  for (const col of 'HIJ') expect(merges).not.toContain(`${col}3:${col}4`);
+  const html = buildDebtReportPrintHtml([{ sheetName: 'KH', title: 'KH', table }], String);
+  expect(html.match(/rowspan="2"/g)).toHaveLength(10);
+  expect(html.match(/>002<\/td>/g)).toHaveLength(1);
   const rows = utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: null });
   expect(rows[2].slice(6, 12)).toEqual([100, 'Nhà phố', 150, 0.65, 10, 10]);
   expect(rows[3].slice(6, 12)).toEqual([null, 'Tiền gửi / STK', 50, 1, null, null]);

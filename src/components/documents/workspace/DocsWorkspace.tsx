@@ -1,3 +1,5 @@
+import {DrawEditor} from '../disbursement/DrawEditor';
+import {NewDraw} from '../disbursement/NewDraw';
 import { useAuth } from '../../../context/AuthContext';
 import { useDocsWorkspace } from '../../../hooks/useDocsWorkspace';
 import type { useDocumentDossierController } from '../../../hooks/useDocumentDossierController';
@@ -24,6 +26,8 @@ function Workspace({ctrl,owner}:{ctrl:Controller;owner:string}) {
     <DocsSidebar c={c} ctrl={ctrl}/>
     <div className="min-w-0 flex-1">
       {(c.error || l.customerError) && <p role="alert" className="p-4 text-neg">{c.error || l.customerError}</p>}
+      {c.screen==='drawNew'&&<NewDraw c={c}/>}
+      {c.screen==='draw'&&c.gn.draft&&<DrawEditor key={c.gn.draft.id} c={c}/>}
       {c.current && <ProposalEditor key={c.current.id} c={c} row={c.current}/>}
       {c.screen==='home' && <Overview c={c}/>}
       {c.screen==='new' && <NewProposal key={c.selected} c={c}/>}

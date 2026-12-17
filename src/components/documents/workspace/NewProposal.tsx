@@ -20,6 +20,7 @@ export function NewProposal({c}:{c:DocsState}) {
   const borrowers=useProposalBorrowers(customers);
   return <section className="mx-auto my-5 max-w-xl rounded-xl border border-line bg-panel p-5 sm:p-6 space-y-5">
     <select aria-label="Biểu mẫu" className="w-full text-base font-bold bg-panel py-2 border-b border-line" value={c.selected} onChange={e=>c.openForm(e.target.value)}>
+      <option value="giai_ngan">Hồ sơ giải ngân</option>
       {forms.filter(f=>f.folder!==2).map(f=><option key={f.id} value={f.id}>{formTitle(f.id)}</option>)}
     </select>
     <div className="grid grid-cols-2 gap-1 rounded-lg bg-surface p-1 border border-line">

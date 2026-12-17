@@ -1,12 +1,13 @@
 import {createReport} from '../lib/appraisal/reportDraft';
 import {isReport} from '../lib/appraisal/reportParts';
+import {useDisbursement} from './useDisbursement';
 import type {Customer} from '../types';
 import { useEffect,useMemo,useState } from 'react';
 import { useAppraisal } from './useAppraisal';
 import { manualProposal,newProposal,updateProposal,type Proposal } from '../lib/appraisal/proposal';
 import { proposalStore } from '../lib/appraisal/proposalStore';
 
-type Screen='home'|'new'|'edit'|'view'|'legacy'|'dossier';
+type Screen='home'|'new'|'edit'|'view'|'legacy'|'dossier'|'draw'|'drawNew';
 
 export function useDocsWorkspace(owner:string) {
   const store=useMemo(()=>proposalStore(owner),[owner]);
@@ -19,6 +20,7 @@ export function useDocsWorkspace(owner:string) {
   const [linkedId,setLinkedId]=useState('');
   const [dirty,setDirty]=useState(false);
   const [menu,setMenu]=useState(false);
+  const [filter,setFilter]=useState('all');
   const [group,setGroup]=useState('appraisal');
   const [ai,setAi]=useState(false);
   const [preview,setPreview]=useState(false);
@@ -37,7 +39,9 @@ export function useDocsWorkspace(owner:string) {
     window.addEventListener('beforeunload',warn);
     return ()=>window.removeEventListener('beforeunload',warn);
   },[dirty]);
-  function navigate(next:Screen,row?:Proposal){
+  const gn=useDisbursement(owner,screen==='home',navigate,setDirty);
+  function navigate(next:Screen,row?:Proposal):boolean{
+    if(gn.busy)return false;
     if (dirty && !window.confirm('Rời biểu mẫu và bỏ thay đổi chưa lưu?')) return false;
     window.scrollTo(0,0);setLinkedId('');setMenu(false);setAi(false);setDirty(false);setError('');setCurrent(row);setPreview(next==='view');setScreen(next);
     return true;
@@ -52,7 +56,7 @@ export function useDocsWorkspace(owner:string) {
     } catch(e){setError(String(e));}
   }
   const allowed=new Map(legacy.customers.map(person=>[person.Id,person.CifKh]));
-  return {selected:current?.form??(current?'BM11':selected),legacy,screen,current,customer,dirty,menu,setMenu,ai,setAi,group,setGroup,preview,setPreview,navigate,error,
+  return {filter,setFilter,gn,selected:current?.form??(current?'BM11':selected),legacy,screen,current,customer,dirty,menu,setMenu,ai,setAi,group,setGroup,preview,setPreview,navigate,error,
     rows:rows.filter(row=>row.customerId===null || allowed.get(row.customerId)===row.cif),
     startManual:(name:string,spouse?:string|number)=>{
       if(navigate('edit',isReport(selected)?createReport(selected,crypto.randomUUID(),legacy.customers,undefined,name,spouse):manualProposal(crypto.randomUUID(),name,spouse,legacy.customers)))setDirty(true);
@@ -77,6 +81,7 @@ export function useDocsWorkspace(owner:string) {
     },
     selectPart:(part:number)=>{setCurrent(old=>old && {...old,part});setDirty(true);},
     openForm:(id:string)=>{
+      if(id==='giai_ngan'){if(navigate('drawNew'))setGroup(id);return;}
       if(id==='BM11'||isReport(id)) { if(navigate('new'))setSelected(id);return; }
       if(navigate('legacy')) legacy.select(id);
     }

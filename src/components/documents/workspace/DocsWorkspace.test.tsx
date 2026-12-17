@@ -7,6 +7,8 @@ import template from '../../../../apps/standalone/appraisal/BM11.json';
 import DocsWorkspace from './DocsWorkspace';
 import {proposalStore} from '../../../lib/appraisal/proposalStore';
 
+vi.mock('../../../lib/disbursement/store',()=>({listDrafts:vi.fn(async()=>[]),saveDraft:vi.fn(),removeDraft:vi.fn()}));
+vi.mock('../../../lib/disbursement/payees',()=>({readPayees:async()=>[]}));
 vi.mock('../../../lib/api/collateralApi',()=>({fetchProposalAssets:async()=>[{Id:4,CustomerId:1,AssetType:'Nhà',NewAddress:'12 Đường A',AppraisedValue:3000000}]}));
 vi.mock('../../../lib/api/customerClassificationApi',()=>({fetchCustomerClassificationAPI:async()=>new Map([[2,{HasDeposit:true}]])}));
 vi.mock('../../../lib/api/depositManagementApi',()=>({fetchAssignedDepositCustomers:async()=>[{Id:3}]}));
@@ -237,4 +239,44 @@ it('mở bản nháp ở tab Quan hệ ngân hàng cũ tại tab Khách hàng v�
   const values={'73.0':'X','73.1':'6'};
   store.write({id:'old',form:'BM06',customerId:null,name:'An',cif:'',part:3,values,saved:0});
   expect(store.list()[0]).toMatchObject({part:1,values});
+});
+
+it('tạo và lưu cả bộ giải ngân, mở lại đúng tab, nhân bản độc lập',async()=>{
+  const store=await import('../../../lib/disbursement/store');
+  const rows:import('../../../lib/disbursement/draft').Draft[]=[];
+  vi.mocked(store.listDrafts).mockImplementation(async()=>[...rows]);
+  vi.mocked(store.saveDraft).mockImplementation(async row=>{
+    const saved={...row,updated_at:new Date().toISOString(),revision:1};
+    rows.push(saved);
+    return saved;
+  });
+  const view=render(<Harness/>);
+  const click=(name:string)=>fireEvent.click(screen.getByText(name));
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+  click('Hồ sơ giải ngân');click('Tạo hồ sơ giải ngân');
+  click('Bảng kê bán hàng');click('Kèm giấy cam kết');click('Tạo hồ sơ');
+  fireEvent.click(await screen.findByText('Chọn An'));
+  expect(screen.getByDisplayValue('Lê An')).toBeTruthy();
+  click('Hàng hóa');click('Thêm mặt hàng');
+  fireEvent.change(screen.getByLabelText('Tên hàng hóa 1'),{target:{value:'Xi măng'}});
+  fireEvent.change(screen.getByLabelText('Số lượng 1'),{target:{value:'5'}});
+  fireEvent.change(screen.getByLabelText('Đơn giá 1'),{target:{value:'85000'}});
+  click('Thanh toán');
+  fireEvent.change(screen.getByLabelText('Số tiền giải ngân (VNĐ)'),{target:{value:'400000'}});
+  expect((screen.getByLabelText('Số tiền 1') as HTMLInputElement).value.replace(/\D/g,'')).toBe('25000');
+  click('Chứng từ');
+  expect(screen.getAllByRole('checkbox',{checked:true})).toHaveLength(5);
+  click('Lưu');
+  await screen.findByText(/Đã lưu/);
+  view.unmount();
+  render(<Harness/>);
+  fireEvent.click(await screen.findByText('Sửa'));
+  expect(screen.getByRole('tab',{selected:true}).textContent).toContain('Chứng từ');
+  click('Tổng quan');fireEvent.click(await screen.findByText('Nhân bản'));
+  click('Hàng hóa');
+  expect(screen.getByDisplayValue('Xi măng')).toBeTruthy();
+  click('Lưu');
+  await screen.findByText(/Đã lưu/);
+  expect(rows[0].id).not.toBe(rows[1].id);
+  vi.mocked(store.listDrafts).mockResolvedValue([]);
 });

@@ -94,7 +94,7 @@ export function AiChatDialog({
       if (draftRevision.current !== draftKey) return;
       loanTracking.reset();
       kqkd.reset();
-      const reportReply = await publishCombinedReports(reports.loanTracking, files[0], kqkd.prepare, loanTracking.prepare, reports.disbursements);
+      const reportReply = await publishCombinedReports(reports.loanTracking, files[0], kqkd.prepare, loanTracking.prepare, reports.disbursements, () => draftRevision.current === draftKey);
       if (draftRevision.current === draftKey) {
         await assistant.sendMessage(files[0].name, null, undefined, { reportReply });
       }
@@ -117,6 +117,7 @@ export function AiChatDialog({
   // Chat riêng theo tài khoản: nhân viên khác đăng nhập trên cùng máy không thấy chat của nhau
   const exportsState = useFelixFiles(userId, currentPath);
   const assistant = useAiAssistant(userId, {
+    canReadPayments: canImportKqkd && can('department.dashboard'),
     exportBridge: exportsState.bridge,
     liveFinancialProfile,
     freshAnswers: true,

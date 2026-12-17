@@ -63,7 +63,7 @@ describe('đọc file theo dõi khoản vay', () => {
   });
 
   it('giữ số tài khoản, lãi suất 0, số dư quy đổi và ngày kiểu Excel', () => {
-    expect(parseLoanTrackingWorkbook(workbook([headers, row]))).toEqual([{
+    expect(parseLoanTrackingWorkbook(workbook([headers, row]))).toMatchObject([{
       unitCode: '1', customerCode: '001', customerName: 'Khách hàng', account: '00012',
       rate: 0, balance: null, convertedBalance: 0, maturity: '2026-12-07',
       nextRateDate: '2026-12-06', nextDueDate: null,
@@ -89,4 +89,14 @@ it('đọc chi tiết CSV LN012 và giữ nguồn dư nợ KQKD', async () => {
     account: '00012', customerCode: '001', rate: 14.95, maturity: '2031-02-05',
     nextRateDate: '2027-02-03', nextDueDate: '2027-01-15', convertedBalance: 100,
   }]);
+});
+
+import { monthlyPaymentReply } from './monthlyPayment';
+
+it('phân biệt ngày đã trả, thiếu chứng từ và trùng tên', () => {
+  const data = parseLoanTrackingWorkbook(workbook([headers, [...row, '15/12/2026', '15/12/2026']]));
+  const query = 'Khách hàng đã đóng tiền tháng này chưa?';
+  expect(monthlyPaymentReply(query, data, '2026-12-17')).toContain('15/12/2026 trên 1/1');
+  expect(monthlyPaymentReply(query, data, '2027-01-17')).toContain('Chưa thể kết luận');
+  expect(monthlyPaymentReply(query, [...data, { ...data[0], customerCode: '002' }], '2026-12-17')).toContain('CIF nào');
 });

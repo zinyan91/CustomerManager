@@ -72,7 +72,7 @@ it.each([false, true])('một bảng cập nhật hai báo cáo, lỗi lưu kho�
   expect(reply).toContain('Đã cập nhật ngày 16/12/2025');
   expect(reply).toContain('100 đồng');
   expect(reply).toContain(fail ? 'Chưa lưu. Lỗi ghi khoản vay' : 'Đã cập nhật. Tệp có 1 khoản vay');
-  expect(saveLoans).toHaveBeenLastCalledWith(expect.any(String), file.name, batch.loanTracking?.rows, 'previous');
+  expect(saveLoans).toHaveBeenLastCalledWith(expect.any(String), file.name, batch.loanTracking?.rows.map(row => ({ ...row, cutoff: '2025-12-16' })), 'previous');
   unmount();
 });
 

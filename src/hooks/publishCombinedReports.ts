@@ -13,12 +13,12 @@ export async function publishCombinedReports(
   business: ReturnType<typeof useAiKqkdImport>['prepare'],
   tracking: ReturnType<typeof useAiLoanTrackingImport>['prepare'],
   transactions: DisbursementReport[] = [],
+  active = () => true,
 ) {
   const failure = (cause: unknown) => ({ error: reportErrorMessage(cause) });
-  const [kqkd, loan] = await Promise.all([
-    business([file], transactions, true).catch(failure),
-    loans ? tracking(loans, true).catch(failure) : undefined,
-  ]);
+  const kqkd = await business([file], transactions, true).catch(failure);
+  const cutoff = kqkd && 'periods' in kqkd ? kqkd.periods?.[0]?.day : undefined;
+  const loan = loans && kqkd && active() ? await tracking(loans, true, cutoff).catch(failure) : undefined;
   const totals = transactions[0] && disbursementTotals(transactions[0].rows);
   const total = loans ? loans.rows.reduce((sum, row) => sum + (row.convertedBalance ?? 0), 0) : totals.closingBalance;
   const status = (result: { error?: string } | undefined) =>

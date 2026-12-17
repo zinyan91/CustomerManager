@@ -32,6 +32,8 @@ function loanHeader(value: unknown) {
   return normalizeHeader(aliases.get(key) ?? key);
 }
 
+const unwrap = (value: unknown) => String(value ?? '').trim().replace(/^="(.*)"$/, '$1').trim();
+
 function readNumber(value: unknown, label: string): number | null {
   const text = String(value ?? '').trim();
   if (text === '' || text === '-') return null;
@@ -77,6 +79,7 @@ export function tryParseLoanTrackingWorkbook(buffer: ArrayBuffer, requireAccount
   const raw = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, range, raw: true, blankrows: true });
   const headerIndex = raw.findIndex(matches);
   const headers = raw[headerIndex].map(loanHeader);
+  const paidColumns = headers.flatMap((name, i) => name === 'PAIDDATE' ? [i] : []);
   const columns = new Map<Field, number>();
   for (const [field, label] of Object.entries(HEADERS)) {
     const normalized = normalizeHeader(label);
@@ -96,7 +99,7 @@ export function tryParseLoanTrackingWorkbook(buffer: ArrayBuffer, requireAccount
     if (!cells.some(value => String(value ?? '').trim() !== '')) continue;
     const value = (field: Field) => cells[columns.get(field)!];
     const cell = (field: Field) => sheet[XLSX.utils.encode_cell({ r: index, c: columns.get(field)! })];
-    const code = (field: Field) => String(cell(field)?.w ?? value(field) ?? '').trim();
+    const code = (field: Field) => unwrap(cell(field)?.w ?? value(field));
     try {
       const unitCode = code('unitCode');
       const customerCode = code('customerCode');
@@ -106,9 +109,16 @@ export function tryParseLoanTrackingWorkbook(buffer: ArrayBuffer, requireAccount
       if (keys.has(key)) throw new Error('Trùng số tài khoản trong cùng đơn vị.');
       keys.add(key);
       const rate = readNumber(value('rate'), HEADERS.rate);
+      const paidDates = new Set(paidColumns.map(i => readDate(cells[i], 'PAIDDATE')).filter(Boolean));
+      if (paidDates.size > 1) throw new Error('Hai cột PAIDDATE không khớp.');
+      const amount = (key: string) => readNumber(cells[headers.indexOf(normalizeHeader(key))], key);
       rows.push({
+        ...(paidColumns.length ? {
+          paidDate: [...paidDates][0] ?? null, overdueInterest: amount('LAIQUAHAN'),
+          nextPrincipal: amount('NEXT_LNCAPITALAMT'), nextInterest: amount('NEXT_LNINTERESTAMT'),
+        } : {}),
         unitCode, customerCode, account,
-        customerName: String(value('customerName') ?? '').trim(),
+        customerName: unwrap(value('customerName')),
         rate: rate !== null && /%$/.test(cell('rate')?.w ?? '') ? rate * 100 : rate,
         balance: readNumber(value('balance'), HEADERS.balance),
         convertedBalance: readNumber(value('convertedBalance'), HEADERS.convertedBalance),

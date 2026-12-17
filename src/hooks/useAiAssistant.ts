@@ -23,6 +23,7 @@ export interface SendOptions {
 }
 
 export interface UseAiAssistantOptions {
+  canReadPayments?: boolean;
   exportBridge?: StreamExtras['exportBridge'];
   freshAnswers?: boolean;
   /** Báo cáo tài chính doanh nghiệp đang nhập trực tiếp trên màn hình */
@@ -255,6 +256,22 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
         });
       };
 
+      if (!hasAttachments && !targetDoc && !options.reportReply && assistantOptions.canReadPayments &&
+        /(?:đóng|trả|nộp|thanh toán|dong|tra|nop|thanh toan)/i.test(cleanText) && /th[aá]ng n[aà]y/i.test(cleanText)) {
+        try {
+          const { lookupMonthlyPayment } = await import('../lib/ai/tools/lookupMonthlyPayment');
+          const reply = await lookupMonthlyPayment(cleanText);
+          if (reply) {
+            if (!abortControllerRef.current) commitAssistant(reply);
+            setIsStreaming(false);
+            return;
+          }
+        } catch (cause) {
+          setError(cause instanceof Error ? cause.message : String(cause));
+          setIsStreaming(false);
+          return;
+        }
+      }
       if (options.reportReply) {
         commitAssistant(options.reportReply);
         setIsStreaming(false);
@@ -395,7 +412,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
         );
       }
     },
-    [isStreaming, attachedDoc, activeThreadId, messages, createNewThread, model, userId, assistantOptions.freshAnswers]
+    [isStreaming, attachedDoc, activeThreadId, messages, createNewThread, model, userId, assistantOptions.freshAnswers, assistantOptions.canReadPayments]
   );
 
   /** Hỏi lại AI một câu đã nhận câu trả lời dùng chung: bỏ bộ nhớ, đọc lại văn bản và làm mới câu trả lời. */

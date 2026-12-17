@@ -20,13 +20,14 @@ export function useAiLoanTrackingImport(userId: string | null, canImport: boolea
   authorizedUser.current = canImport ? userId : null;
   const draft = canImport && pending?.owner === userId ? pending : undefined;
 
-  async function prepare(report: LoanTrackingImport, publish = false) {
+  async function prepare(report: LoanTrackingImport, publish = false, cutoff?: string) {
     if (!userId || !canImport || locked.current) throw new Error('Chưa thể nạp báo cáo khoản vay.');
     const started = revision.current;
     const period = loanTrackingUploadDate();
     const previousUpload = await fetchLoanTrackingUploadStamp(period);
     if (authorizedUser.current !== userId || revision.current !== started) return;
-    const next = { ...report, owner: userId, period, previousUpload };
+    const rows = cutoff ? report.rows.map(row => ({ ...row, cutoff })) : report.rows;
+    const next = { ...report, rows, owner: userId, period, previousUpload };
     setPending(next);
     setSaved(false);
     setError('');

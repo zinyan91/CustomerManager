@@ -9,6 +9,7 @@ import { Button } from '../ui/Button';
 import { Input, Select } from '../ui/Field';
 import { EmptyState } from '../ui/FeedbackStates';
 import { SavingsBookTable } from './SavingsBookTable';
+import { LoanDateCards } from '../reports/LoanDateCards';
 import { LoanTrackingDateLegend } from '../reports/LoanTrackingDateCell';
 
 interface Props {
@@ -17,11 +18,12 @@ interface Props {
   period: string | null;
   today: string;
   selectedId: number | null;
-  onSelect: (book: SavingsBook) => void;
+  maturityCards?: boolean;
+  onSelect?: (book: SavingsBook) => void;
 }
 
-export function SavingsPortfolioWorkspace({ rows, customers, period, today, selectedId, onSelect }: Props) {
-  const filter = useSavingsPortfolioFilters(rows, customers);
+export function SavingsPortfolioWorkspace({ rows, customers, period, today, selectedId, onSelect, maturityCards }: Props) {
+  const filter = useSavingsPortfolioFilters(rows, customers, maturityCards ? today : undefined);
   const total = filter.filtered.reduce((sum, row) => sum + currentSavingsBalance(row), 0);
   const exportExcel = () => downloadBytes(buildSavingsPortfolioWorkbook(filter.filtered, today),
     `So-tiet-kiem${period ? `-${period}` : ''}.xlsx`, MIME_XLSX);
@@ -45,9 +47,11 @@ export function SavingsPortfolioWorkspace({ rows, customers, period, today, sele
       <Button type="button" size="sm" variant="secondary" disabled={!filter.filtered.length || filter.officersLoading}
         onClick={exportExcel}>Xuất Excel</Button>
     </div>
+    {maturityCards && <div className="pt-3"><LoanDateCards deposits groups={filter.buckets}
+      active={filter.bucket} onSelect={filter.selectBucket} /></div>}
     {filter.officersError && <p role="alert" className="px-4 py-2 text-xs text-neg">{filter.officersError}</p>}
     {filter.visible.length ? <>
-      <div className="pt-3"><LoanTrackingDateLegend /></div>
+      {!maturityCards && <div className="pt-3"><LoanTrackingDateLegend /></div>}
       <SavingsBookTable rows={filter.visible} total={total} period={period} today={today} selectedId={selectedId} onSelect={onSelect} />
       {filter.pages > 1 && <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3 text-xs">
         <span className="tabular-nums">{filter.start + 1}–{filter.start + filter.visible.length} / {filter.filtered.length}</span>

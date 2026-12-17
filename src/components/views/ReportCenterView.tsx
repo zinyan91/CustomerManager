@@ -24,6 +24,7 @@ import { LoadingState } from '../ui/FeedbackStates';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../ui/Dialog';
 import { Button } from '../ui/Button';
 
+const DepositReportWorkspace = lazy(() => import('../reports/DepositReportWorkspace'));
 const LoanTrackingWorkspace = lazy(() => import('../reports/LoanTrackingWorkspace').then(module => ({ default: module.LoanTrackingWorkspace })));
 
 /** Tab KQKD tự nạp dữ liệu khi mở lần đầu, rồi giữ nguyên để không mất phần đang sửa khi đổi tab. */
@@ -78,6 +79,7 @@ export function ReportCenterView({ sidebar = false }: { sidebar?: boolean }) {
         {!sidebar && <WorkspaceTabs tabs={tabs} active={tab} onSelect={selectTab} label="Nhóm báo cáo" idPrefix={idPrefix} />}
         {tab !== 'kqkd' && (
           <div role={sidebar ? undefined : 'tabpanel'} id={`${idPrefix}-panel-${tab}`} aria-labelledby={sidebar ? undefined : `${idPrefix}-tab-${tab}`}>
+            {tab === 'huy-dong' && <Suspense fallback={<LoadingState />}><DepositReportWorkspace /></Suspense>}
             {tab === 'thu-chi' && <IncomeWorkspace />}
             {tab === 'alerts' && <AlertReportWorkspace ctrl={alerts} />}
             {tab === 'portfolio' && <LoanPortfolioWorkspace ctrl={portfolio} />}

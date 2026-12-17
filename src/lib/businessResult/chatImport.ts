@@ -69,7 +69,7 @@ export async function prepareKqkdChatImport(files: readonly File[], record: Kqkd
     const debt = inputs.find(report => report.kind === 'debt');
     if (debt) debtReports.push({ day, rows: debt.rows });
     const deposit = inputs.find((report) => report.kind === 'deposit');
-    if (deposit?.customerCifs && includeDepositClassification) depositReports.push({ day, cifs: deposit.customerCifs });
+    if (deposit?.customerCifs && includeDepositClassification) depositReports.push({ day, cifs: deposit.customerCifs, accounts: deposit.accounts });
     const filenames = group.map(({ name }) => name);
     const report = transactions.find(item => item.period === day);
     if (report) {
@@ -92,5 +92,6 @@ export async function prepareKqkdChatImport(files: readonly File[], record: Kqkd
   }
   const replaced = previous.filter(r => incomes.some(i => i.day === r.day && i.code === r.code));
   if (incomes.length) sheet = { ...sheet, incomeReports: [...incomes, ...previous.filter(r => !replaced.includes(r))].sort((a,b) => b.day.localeCompare(a.day)) };
-  return { incomes, replaced, periods, sheet, depositReports, debtReports, disbursements, version: record.version };
+  const deposits = reports.flatMap(({ report }) => report.kind === 'deposit' ? [report] : []);
+  return { deposits, incomes, replaced, periods, sheet, depositReports, debtReports, disbursements, version: record.version };
 }

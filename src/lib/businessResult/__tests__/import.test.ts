@@ -110,3 +110,12 @@ describe('nạp báo cáo KQKD', () => {
     });
   });
 });
+
+it('giữ riêng số tài khoản và số core, chặn tài khoản lặp trong cùng kỳ', () => {
+  const header = 'Ngày báo cáo,CIF,Loại sản phẩm,Số dư quy đổi,Số tài khoản,Số TK core\n';
+  const row = '15/12/2025,001,FIXDEP,5000000,="000012345678",="12345678"';
+  expect(csv('test.csv', header + row)).toMatchObject({
+    accounts: [{ account: '000012345678', core: '12345678' }],
+  });
+  expect(() => csv('test.csv', header + row + '\n' + row)).toThrow(/trùng số tài khoản/);
+});

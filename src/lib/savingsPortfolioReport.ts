@@ -1,7 +1,7 @@
 import type { Customer } from '../types';
 import type { OfficerNames } from './disbursementReport/officers';
 import { displayManagerCif } from './customerStatus';
-import { displayLoanTrackingCode, normalizeCif } from './loanTracking/management';
+import { dateBucket, type DateBucket, displayLoanTrackingCode, normalizeCif } from './loanTracking/management';
 import type { SavingsPortfolioRow } from './savingsPortfolio';
 import { foldVi } from './textFold';
 
@@ -41,6 +41,16 @@ export function filterSavingsReport(rows: readonly SavingsReportRow[], query: st
 
 export const currentSavingsBalance = (row: SavingsPortfolioRow) =>
   row.manualBook?.IsClosed ? 0 : row.balanceVnd ?? 0;
+
+export function savingsMaturityBuckets(rows: SavingsReportRow[], today?: string) {
+  const result: Record<DateBucket, SavingsReportRow[]> = { thirty: [], fifteen: [], five: [], due: [] };
+  if (today) for (const row of rows) {
+    if (row.manualBook?.IsClosed) continue;
+    const bucket = dateBucket(row.maturityDate, today);
+    if (bucket) result[bucket].push(row);
+  }
+  return result;
+}
 
 export function summarizeSavingsByOfficer(rows: readonly SavingsReportRow[]) {
   const groups = new Map<string, { key: string; code: string; name: string; count: number; balance: number }>();

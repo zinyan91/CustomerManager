@@ -33,6 +33,11 @@ export function useAiKqkdImport(userId: string | null, canEditAll: boolean) {
     setDraft(next);
     setSaved(false);
     setError('');
+    if (!publish && files.length === 1 && !transactions.length && proposal.deposits[0]?.accounts?.length) {
+      if (!canEditAll) return { error: 'Bạn không có quyền cập nhật chi tiết huy động.' };
+      const result = await persist(next);
+      return result && { ...result, deposit: proposal.deposits[0] };
+    }
     if (publish) return canSave ? persist(next) : { error: 'Bạn không có quyền lưu KQKD.' };
   }
 

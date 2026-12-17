@@ -10,13 +10,14 @@ const cards = [
 
 interface Props {
   groups: Record<DateBucket, readonly unknown[]>;
+  deposits?: boolean;
   active: DateBucket | null;
   onSelect?: (bucket: DateBucket | null) => void;
 }
 
-export function LoanDateCards({ groups, active, onSelect }: Props) {
+export function LoanDateCards({ groups, active, onSelect, deposits }: Props) {
   return (
-    <div role="group" aria-label={onSelect ? 'Lọc khoản vay theo ngày' : 'Khoản vay theo ngày'} className="grid grid-cols-2 lg:grid-cols-4 gap-3 px-4 pb-4 pt-1 bg-surface">
+    <div role="group" aria-label={deposits ? 'Lọc sổ theo ngày đáo hạn' : onSelect ? 'Lọc khoản vay theo ngày' : 'Khoản vay theo ngày'} className="grid grid-cols-2 lg:grid-cols-4 gap-3 px-4 pb-4 pt-1 bg-surface">
       {cards.map(({ id, label, icon: Icon, hue, tone }) => {
         const Tag = onSelect ? 'button' : 'div';
         const selected = id === active;
@@ -27,7 +28,7 @@ export function LoanDateCards({ groups, active, onSelect }: Props) {
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-medium text-ink-muted">{label}</span>
               <span className="block mt-1 font-bold tabular-nums text-[var(--metric-color)]">
-                <span className="text-lg">{groups[id].length.toLocaleString('vi-VN')}</span> khoản
+                <span className="text-lg">{groups[id].length.toLocaleString('vi-VN')}</span> {deposits ? 'sổ' : 'khoản'}
               </span>
             </span>
             {selected && <Check aria-hidden="true" className="size-4 shrink-0 text-ink" />}

@@ -72,7 +72,18 @@ export interface DepartmentDebtImport {
   rows: { customerCode: string; officerCode: string; group: number; totalDebt: number; loanType?: string }[];
 }
 
+export interface DepositAccountInput {
+  cif: string;
+  account: string;
+  core: string;
+  balance: number;
+  rate: number | null;
+  opened: string | null;
+  maturity: string | null;
+}
+
 export interface DepositClassificationReport {
+  accounts?: DepositAccountInput[];
   day: string;
   cifs: string[];
 }

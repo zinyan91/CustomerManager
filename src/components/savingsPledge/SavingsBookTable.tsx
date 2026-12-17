@@ -10,7 +10,7 @@ interface Props {
   period: string | null;
   today: string;
   selectedId: number | null;
-  onSelect: (book: SavingsBook) => void;
+  onSelect?: (book: SavingsBook) => void;
 }
 
 export function SavingsBookTable({ rows, total, period, today, selectedId, onSelect }: Props) {
@@ -36,7 +36,7 @@ export function SavingsBookTable({ rows, total, period, today, selectedId, onSel
             const selected = book !== undefined && book.Id === selectedId;
             return <tr key={row.id} className={selected ? 'bg-accent-soft/60' : undefined}>
               <th scope="row" className={`${TABLE_CELL} text-left font-medium tabular-nums`}>
-                {book ? <button type="button" aria-pressed={selected} className="text-accent hover:underline"
+                {book && onSelect ? <button type="button" aria-pressed={selected} className="text-accent hover:underline"
                   onClick={() => onSelect(book)}>{row.number}</button> : row.number}
                 {row.coreNumber && row.coreNumber !== row.number && <div className="text-ink-muted">TCBS {row.coreNumber}</div>}
                 {book?.IsClosed && <div className="text-ink-muted">Đã tất toán</div>}

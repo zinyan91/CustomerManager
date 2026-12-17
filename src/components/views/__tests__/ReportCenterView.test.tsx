@@ -60,7 +60,7 @@ describe('ReportCenterView', () => {
     await waitFor(() => expect(loadAlertSnapshot).toHaveBeenLastCalledWith(expect.any(String), undefined));
   });
 
-  it('mở trang với bảy tab chính và đổi tab trên cùng trang', () => {
+  it('mở trang với tám tab chính và đổi tab trên cùng trang', () => {
     actor.role = 'master_admin';
     function CurrentPath() { const location = useLocation(); return <span data-testid="path">{location.pathname}{location.search}</span>; }
     render(<MemoryRouter initialEntries={['/hub/reports']}>
@@ -68,7 +68,7 @@ describe('ReportCenterView', () => {
     </MemoryRouter>);
     expect(screen.getByRole('heading', { name: 'Trung tâm báo cáo' })).toBeTruthy();
     expect(screen.getAllByRole('tab').map(item => item.textContent)).toEqual([
-      'Báo cáo nhanh kinh doanh', 'Thu nhập và chi phí', 'Báo cáo nợ', 'Danh mục đang vay', 'Thu nợ giải ngân',
+      'Báo cáo nhanh kinh doanh', 'Báo cáo huy động', 'Thu nhập và chi phí', 'Báo cáo nợ', 'Danh mục đang vay', 'Thu nợ giải ngân',
       'Theo dõi khoản vay và lãi suất', 'Theo dõi đến hạn',
     ]);
     fireEvent.click(screen.getByRole('tab', { name: 'Thu nợ giải ngân' }));
@@ -82,7 +82,7 @@ describe('ReportCenterView', () => {
   it('có hai nhóm ngang, bốn cảnh báo và không có sidebar báo cáo lặp', async () => {
     const {container}=render(<ReportCenterView />);
     expect(screen.getAllByRole('tab').map(item => item.textContent)).toEqual([
-      'Báo cáo nhanh kinh doanh', 'Thu nhập và chi phí', 'Báo cáo nợ', 'Danh mục đang vay', 'Thu nợ giải ngân', 'Theo dõi đến hạn',
+      'Báo cáo nhanh kinh doanh', 'Báo cáo huy động', 'Thu nhập và chi phí', 'Báo cáo nợ', 'Danh mục đang vay', 'Thu nợ giải ngân', 'Theo dõi đến hạn',
     ]);
     fireEvent.click(screen.getByRole('tab',{name:'Theo dõi đến hạn'}));
     for(const label of ['Kỳ due','KUNN đến hạn','HĐTD đến hạn','Định giá TSBĐ']) expect(screen.getByRole('button',{name:new RegExp(label)})).toBeTruthy();

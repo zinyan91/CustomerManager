@@ -20,12 +20,12 @@ describe('Menu Trung tâm báo cáo', () => {
     expect(document.querySelector('button[aria-expanded=true]')).toBeNull();
   });
 
-  it('mở và thu gọn bảy liên kết, chọn đúng từng mục', () => {
+  it('mở và thu gọn tám liên kết, chọn đúng từng mục', () => {
     render(<MemoryRouter initialEntries={['/dashboard']}><ReportsNavigation pages={reportPages('master_admin').filter(page => page.id === 'center')} /></MemoryRouter>);
     const toggle = screen.getByRole('button', { name: 'Trung tâm báo cáo' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(toggle);
-    expect(screen.getAllByRole('link')).toHaveLength(7);
+    expect(screen.getAllByRole('link')).toHaveLength(8);
     for (const tab of reportTabs) {
       const link = screen.getByRole('link', { name: tab.label });
       expect(link.getAttribute('href')).toBe('/hub/reports?tab=' + tab.id);

@@ -54,7 +54,7 @@ function IncomeVisibility({ rows, toggle, showAll, columns, showAllColumns }: Pi
 function IncomeTable({ userId }: { userId: string }) {
   const c = useIncomeReports(userId);
   if (c.error) return <p className="p-4 text-neg" role="alert">{c.error}</p>;
-  if (!c.reports) return <LoadingState />;
+  if (!c.reports || (!c.visibilityReady && !c.visibilityError)) return <LoadingState />;
   if (!c.report) return <p className="p-4 text-ink-muted">Chưa có báo cáo thu nhập và chi phí.</p>;
   return <section className="min-w-0 text-ink">
     <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
@@ -67,8 +67,9 @@ function IncomeTable({ userId }: { userId: string }) {
             </select>}
         <span className="text-ink-muted">ĐVT: đồng</span>
       </div>
-      <IncomeVisibility rows={c.rows} toggle={c.toggle} showAll={c.showAll} columns={c.columns} showAllColumns={c.showAllColumns} />
+      {c.visibilityReady && <IncomeVisibility rows={c.rows} toggle={c.toggle} showAll={c.showAll} columns={c.columns} showAllColumns={c.showAllColumns} />}
     </div>
+    {c.visibilityError && <p role="alert" className="px-3 py-2 text-neg">{c.visibilityError}</p>}
     <ReportTableViewport label="Bảng thu nhập và chi phí" scrollKey={c.key(c.report)}>
       <table className="table-fintech w-full text-xs">
         <thead><tr>

@@ -123,7 +123,7 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
       }
     }
     const reportRequest = /\b(cap nhat|nap|nhap|ghi de|dong bo)\b/.test(request)
-      && /\b(bao cao|kqkd|du no|khoan vay|lai suat)\b/.test(request)
+      && /\b(bao cao|huy dong|tien gui|kqkd|du no|khoan vay|lai suat)\b/.test(request)
       && !/\b(khong|dung|chua|chi xem|chi doc)\b/.test(request);
     if ((!hasText || reportRequest) && reportFilesOnly && onImportReports) {
       setUploadError(null);

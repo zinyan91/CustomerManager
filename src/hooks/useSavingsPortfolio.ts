@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SavingsBook } from '../types';
 import { fetchAllSavingsBooksAPI } from '../lib/api';
 import { fetchDepositReportAccounts, type DepositReportAccount } from '../lib/api/depositReportAccountsApi';
+import { onReportSaved } from '../lib/reports/reportRefresh';
 import { combineSavingsPortfolio } from '../lib/savingsPortfolio';
 
 export function useSavingsPortfolio(assignedIds: number[]) {
@@ -12,6 +13,10 @@ export function useSavingsPortfolio(assignedIds: number[]) {
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const reload = useCallback(() => setRevision(value => value + 1), []);
+
+  useEffect(() => onReportSaved(change => {
+    if (change.kind === 'kqkd') reload();
+  }), [reload]);
 
   useEffect(() => {
     let canceled = false;

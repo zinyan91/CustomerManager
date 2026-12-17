@@ -1,4 +1,4 @@
-import type { DepartmentDebtImport } from '../../types/businessResult';
+import type { DepartmentDebtImport, DepositAccountInput } from '../../types/businessResult';
 import { readReportWorkbook } from '../reports/readReportWorkbook';
 import * as XLSX from 'xlsx';
 import { normalizeHeader, toIsoDate } from '../debtReport/parseWorkbook';
@@ -8,7 +8,7 @@ import { isDebitReportCard, readCardReportRow, type CardReportRow } from '../car
 type Event = { id: string; day: string };
 export type KqkdImportFile =
   | { kind: 'debt'; day?: string; total: number; rows: DepartmentDebtImport['rows'] }
-  | { kind: 'deposit'; total: number; casaAverage: number; day: string; customerCifs?: string[] }
+  | { kind: 'deposit'; total: number; casaAverage: number; day: string; customerCifs?: string[]; accounts?: DepositAccountInput[] }
   | { kind: 'customers'; events: Event[] }
   | { kind: 'cards'; count: number; unknownPlans: string[]; rows: CardReportRow[]; closedCardIds: string[]; closedCount: number };
 
@@ -74,6 +74,9 @@ export function parseKqkdImport(buffer: Uint8Array, name: string, book = readRep
   const closedCardIds = new Set<string>();
   let closedCount = 0;
   const unknownPlans = new Set<string>();
+  const accounts = new Map<string, DepositAccountInput>();
+  const accountKeys = ['SO TAI KHOAN', 'SO TK', 'STK', 'ACCOUNT', 'ACCT NO', 'SO TAI KHOAN TCBS', 'SO TK TCBS', 'SO TAI KHOAN MOI'];
+  const hasAccounts = headers.some(key => accountKeys.includes(key));
   const depositCifs = new Set<string>();
   const hasDepositCifColumn = headers.some(header => ['MA KHACH HANG', 'MA KH', 'CIF'].includes(header));
 
@@ -103,6 +106,25 @@ export function parseKqkdImport(buffer: Uint8Array, name: string, book = readRep
           if (hasDepositCifColumn && product === 'FIXDEP' && balance > 0) {
             const cif = normalizeCif(text(get(row, 'MA KHACH HANG', 'MA KH', 'CIF')));
             if (/^[1-9]\d*$/.test(cif)) depositCifs.add(cif);
+            if (hasAccounts) {
+              if (!depositCifs.has(cif)) throw new Error('CIF tiền gửi không hợp lệ.');
+              const value = get(row, ...accountKeys);
+              if (typeof value === 'number' && !Number.isSafeInteger(value)) throw new Error('Số tài khoản bị mất độ chính xác.');
+              const account = text(value);
+              if (!account || accounts.has(account)) throw new Error('Thiếu hoặc trùng số tài khoản tiền gửi.');
+              const core = text(get(row, 'SO TK CORE', 'SO TAI KHOAN CORE', 'CORE ACCOUNT', 'SO TK CU', 'SO TAI KHOAN CU'));
+              const interest = text(get(row, 'LAI SUAT', 'LAI SUAT NAM', 'INTEREST RATE')).replace(/%$/, '').replace(',', '.');
+              const rate = interest && interest !== '-' ? Number(interest) : null;
+              if (rate !== null && !(rate >= 0 && rate <= 100)) throw new Error('Lãi suất tiền gửi không hợp lệ.');
+              const date = (...keys: string[]) => {
+                const raw = get(row, ...keys);
+                return text(raw) && text(raw) !== '-' ? readDay(raw) : null;
+              };
+              const opened = date('NGAY MO', 'NGAY MO TK', 'NGAY MO TAI KHOAN', 'NGAY GUI', 'OPEN DATE');
+              const maturity = date('NGAY DAO HAN', 'NGAY DEN HAN', 'NGAY DH', 'MATURITY DATE');
+              if (opened && maturity && opened > maturity) throw new Error('Ngày mở sau ngày đáo hạn.');
+              accounts.set(account, { cif, account, core: core || account, balance, rate, opened, maturity });
+            }
           }
           total += balance;
           if (!termProducts.has(product)) casaAverage += balance;
@@ -147,6 +169,7 @@ export function parseKqkdImport(buffer: Uint8Array, name: string, book = readRep
     case 'deposit': {
       if (days.size !== 1) throw new Error(`${name}: cần đúng một ngày báo cáo huy động.`);
       return { kind, total, casaAverage, day: [...days][0],
+        ...(accounts.size ? { accounts: [...accounts.values()] } : {}),
         ...(hasDepositCifColumn ? { customerCifs: [...depositCifs].sort() } : {}) };
     }
     case 'customers': return { kind, events };

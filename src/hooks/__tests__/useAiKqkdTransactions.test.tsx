@@ -93,3 +93,24 @@ it('cùng một tệp có dư nợ quy đổi và giao dịch thì lưu chung sa
   }));
   unmount();
 });
+
+it('Felix cập nhật KQKD và tài khoản FIXDEP từ tệp không có tên chuẩn', async () => {
+  const csv = 'CIF,Loại sản phẩm,Số dư quy đổi,Ngày báo cáo,Số TK,Lãi suất,Ngày mở,Ngày đáo hạn\n' +
+    '="001",FIXDEP,5000000,15/12/2025,="00042",5.5%,01/12/2025,20/12/2025\n002,CASA,1000000,15/12/2025,777,,,';
+  const file = { name: 'abc.csv', size: csv.length, arrayBuffer: async () => new TextEncoder().encode(csv).buffer } as File;
+  const batch = await splitChatReportFiles([file]);
+  expect(batch.loanTracking).toBeNull();
+  const { result, unmount } = renderHook(() => useAiKqkdImport('editor', true));
+  rpc.mockReturnValueOnce({ single: async () => ({ data: { Version: 5 } }) });
+  await act(async () => { await result.current.prepare(batch.kqkd); });
+  expect(result.current.saved).toBe(true);
+  expect(rpc).toHaveBeenLastCalledWith('save_kqkd_with_deposit_reports', expect.objectContaining({
+    deposit_reports: [{ day: '2025-12-15', cifs: ['1'], accounts: [
+      { cif: '1', account: '00042', core: '00042', balance: 5000000, rate: 5.5, opened: '2025-12-01', maturity: '2025-12-20' },
+    ] }],
+  }));
+  const { depositReply } = await import('../../lib/businessResult/depositReply');
+  const reply = depositReply(result.current.proposal!.deposits[0], '2025-12-15');
+  for (const value of ['6.000.000', '1.000.000', '5.000.000', '1–5 ngày 1']) expect(reply).toContain(value);
+  unmount();
+});

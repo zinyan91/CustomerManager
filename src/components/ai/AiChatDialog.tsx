@@ -105,7 +105,17 @@ export function AiChatDialog({
     if (draftRevision.current !== draftKey) return;
     if (reports.loanTracking) await loanTracking.prepare(reports.loanTracking);
     if (draftRevision.current !== draftKey) return;
-    if (reports.kqkd.length) await kqkd.prepare(reports.kqkd, reports.disbursements);
+    if (reports.kqkd.length) {
+      const result = await kqkd.prepare(reports.kqkd, reports.disbursements);
+      if (result && draftRevision.current === draftKey) {
+        const { depositReply } = await import('../../lib/businessResult/depositReply');
+        const reportReply = result.error ? 'Chưa lưu KQKD và Huy động. ' + result.error
+          : 'deposit' in result ? depositReply(result.deposit) : '';
+        if (reportReply && draftRevision.current === draftKey) {
+          await assistant.sendMessage(reports.kqkd[0].name, null, undefined, { reportReply });
+        }
+      }
+    }
     if (draftRevision.current === draftKey && reports.disbursements.length) disbursements.prepare(reports.disbursements);
   };
   const provider = useAiProvider(userId, isOpen).status?.provider;

@@ -119,6 +119,11 @@ describe('DebtReportWorkspace', () => {
     ]);
     render(<Harness />);
     fireEvent.click(await screen.findByRole('tab', { name: /Nợ nhóm 2–5/ }));
+    expect(screen.getByRole('group', { name: 'Tỷ lệ nợ theo nhóm' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Tất cả 2/ })).toBeTruthy();
+    expect(screen.queryByRole('table', { name: /Tổng hợp nợ nhóm/ })).toBeNull();
+    for (const name of ['Tên tài sản', 'Giá trị', 'LTV']) expect(screen.getByRole('columnheader', { name })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Xem tổng hợp/ }));
     const summary = screen.getByRole('table', { name: 'Tổng hợp nợ nhóm T11/2026' });
     expect(within(summary).getAllByRole('row').map(x => x.textContent)).toEqual([
       expect.stringContaining('Hiện hữu'),
@@ -126,7 +131,7 @@ describe('DebtReportWorkspace', () => {
       expect.stringMatching(/^Nhóm 3s*110100/),
       expect.stringMatching(/^TỔNG CỘNGs*211150/),
     ]);
-    fireEvent.click(screen.getByRole('button', { name: 'Theo CIC' }));
+    fireEvent.click(screen.getByRole('button', { name: /Theo CIC 1/ }));
     const detail = screen.getByRole('table', { name: 'Khách hàng nợ nhóm 2–5 T11/2026' });
     expect(within(detail).getByText('KH2')).toBeTruthy();
     expect(within(detail).queryByText('KH1')).toBeNull();

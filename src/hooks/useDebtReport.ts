@@ -1,3 +1,6 @@
+import { indexDebtAssets } from '../lib/debtReport/debtAssets';
+import { buildActivePortfolioData } from '../lib/customerPortfolioExport';
+import type { AlertSnapshot } from '../lib/reports/alertData';
 import { useCallback, useMemo, useState } from 'react';
 import type { DebtReport, DebtTransitionKind } from '../types/debtReport';
 import {
@@ -41,7 +44,11 @@ function latestPair(list: DebtReport[]): [string | null, string | null] {
  * Báo cáo nợ nạp từ file Excel của ngân hàng, lưu trên CSDL ("DebtGroupReports", mỗi tháng một dòng).
  * Chỉ tải khi tab Báo cáo nợ mở lần đầu (gọi load).
  */
-export function useDebtReport() {
+export function useDebtReport(source?: { snapshot: AlertSnapshot | null; loading: boolean; error: string | null }) {
+  const snapshot = source?.loading ? null : source?.snapshot;
+  const assets = useMemo(() => indexDebtAssets(snapshot
+    ? buildActivePortfolioData({ ...snapshot, todayStr: snapshot.today })
+    : []), [snapshot]);
   const [reports, setReports] = useState<StoredDebtReport[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -170,8 +177,8 @@ export function useDebtReport() {
     [groupedSummary, previous],
   );
   const groupedTable = useMemo(
-    () => buildGroupedDebtTable(filterGroupedDebt(groupedList, groupedFilter), prevLabel),
-    [groupedList, groupedFilter, prevLabel],
+    () => buildGroupedDebtTable(filterGroupedDebt(groupedList, groupedFilter), prevLabel, assets),
+    [groupedList, groupedFilter, prevLabel, assets],
   );
 
   const sections = (): DebtExportSection[] => {
@@ -241,6 +248,7 @@ export function useDebtReport() {
     reports: resolvedReports, period, setPeriod, comparePeriod, setComparePeriod, current, previous,
     filter, setFilter, query, setQuery, rows, table,
     transitions, summary, transitionFilter, setTransitionFilter, transitionTable,
+    assetError: source?.error, assetsLoading: source?.loading,
     groupShares, groupedSummary, groupedSummaryTable, groupedTable, groupedFilter, setGroupedFilter,
     loaded, loading, loadError, load, removing,
     importing, importErrors, importFiles, removeReport, actionError, exportExcel, exportPdf,

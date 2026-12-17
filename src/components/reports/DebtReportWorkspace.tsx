@@ -105,8 +105,8 @@ export function DebtReportWorkspace({ ctrl, requestedPeriod }: Props) {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" disabled={!current} onClick={ctrl.exportPdf} leftIcon={<FileText className="w-4 h-4" />}>Xuất PDF</Button>
-          <Button disabled={!current} onClick={ctrl.exportExcel} leftIcon={<FileSpreadsheet className="w-4 h-4" />}>Xuất Excel</Button>
+          <Button variant="secondary" disabled={!current || ctrl.assetsLoading} onClick={ctrl.exportPdf} leftIcon={<FileText className="w-4 h-4" />}>Xuất PDF</Button>
+          <Button disabled={!current || ctrl.assetsLoading} onClick={ctrl.exportExcel} leftIcon={<FileSpreadsheet className="w-4 h-4" />}>Xuất Excel</Button>
         </div>
       </div>
 
@@ -117,6 +117,7 @@ export function DebtReportWorkspace({ ctrl, requestedPeriod }: Props) {
         </div>
       )}
       {ctrl.importErrors.map((msg, i) => <div key={i} role="alert" className="px-4 py-2 text-neg">{msg}</div>)}
+      {ctrl.assetError && <div role="alert" className="px-4 py-2 text-neg">{ctrl.assetError}</div>}
       {ctrl.actionError && <div role="alert" className="px-4 py-2 text-neg">{ctrl.actionError}</div>}
 
       {!current && ctrl.loading ? (

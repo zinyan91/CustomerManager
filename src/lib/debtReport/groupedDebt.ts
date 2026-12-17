@@ -1,3 +1,4 @@
+import { debtAssetCells, type DebtAssets } from './debtAssets';
 import type { DebtReport, GroupedDebtCustomer } from '../../types/debtReport';
 import { aggregateByCustomer } from './transitions';
 import type { DebtCell, DebtTable } from './tables';
@@ -115,7 +116,7 @@ export function buildGroupedSummaryTable(s: GroupedDebtSummary, withStatus: bool
 const STATUS_LABEL = { existing: 'Hiện hữu', new: 'Mới vào nhóm' } as const;
 
 /** Bảng chi tiết KH nhóm 2–5; prevLabel null = không so sánh, bỏ cột nhóm kỳ trước và tình trạng. */
-export function buildGroupedDebtTable(list: GroupedDebtCustomer[], prevLabel: string | null): DebtTable {
+export function buildGroupedDebtTable(list: GroupedDebtCustomer[], prevLabel: string | null, assets: DebtAssets = new Map()): DebtTable {
   const sum = (pick: (c: GroupedDebtCustomer) => number) => list.reduce((s, c) => s + pick(c), 0);
   const withPrev = prevLabel !== null;
   return {
@@ -128,6 +129,9 @@ export function buildGroupedDebtTable(list: GroupedDebtCustomer[], prevLabel: st
       { header: 'Xếp nhóm theo', kind: 'group' },
       ...(withPrev ? [{ header: `Nhóm ${prevLabel}`, kind: 'group' as const }, { header: 'Tình trạng', kind: 'group' as const }] : []),
       { header: 'Tổng dư nợ nội bảng', kind: 'money' },
+      { header: 'Tên tài sản', kind: 'text' },
+      { header: 'Giá trị', kind: 'money' },
+      { header: 'LTV', kind: 'percent' },
       { header: 'TLDP phải trích', kind: 'money', role: 'provision' },
       { header: '(Hoàn)/Bổ sung', kind: 'money', role: 'provisionDelta' },
       { header: 'TCTD có nhóm nợ cao hơn', kind: 'text', role: 'lender' },
@@ -135,11 +139,11 @@ export function buildGroupedDebtTable(list: GroupedDebtCustomer[], prevLabel: st
     rows: list.map((c, i) => [
       i + 1, c.customerCode, c.customerName, c.selfGroup, c.group, c.byCic ? 'CIC' : 'Tự phân loại',
       ...(withPrev ? [c.prevGroup ?? '—', c.status ? STATUS_LABEL[c.status] : null] : []),
-      c.totalDebt, c.provision, c.provisionDelta, c.higherGroupLender,
+      c.totalDebt, ...debtAssetCells(assets, c.customerCode, c.totalDebt), c.provision, c.provisionDelta, c.higherGroupLender,
     ]),
     totals: [
       null, null, null, null, null, null, ...(withPrev ? [null, null] : []),
-      sum(c => c.totalDebt), sum(c => c.provision), sum(c => c.provisionDelta), null,
+      sum(c => c.totalDebt), null, null, null, sum(c => c.provision), sum(c => c.provisionDelta), null,
     ],
   };
 }

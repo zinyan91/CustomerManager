@@ -20,7 +20,7 @@ const ALIGN: Record<DebtColKind, string> = {
 
 const WIDTH: Record<DebtColKind, string> = {
   index: 'w-10', code: 'whitespace-nowrap', text: 'min-w-[12rem]', group: 'w-20', money: 'whitespace-nowrap', date: 'whitespace-nowrap',
-  count: 'w-16 whitespace-nowrap', percent: 'whitespace-nowrap',
+  count: 'w-[13%] whitespace-nowrap', percent: 'whitespace-nowrap',
 };
 
 /** Nhóm cao hơn: nền đỏ nhạt chữ đỏ; bổ sung trích lập: đỏ; dự phòng: cam; hoàn nhập: xanh. */
@@ -62,7 +62,7 @@ export function DebtTableView({ table, label, emptyText, onRowClick, rowLabel }:
                   i === stickyCol ? 'sticky left-0 z-30 border-r border-line' : ''
                 }`}
               >
-                <span className="inline-block max-w-32 whitespace-normal">{c.header}</span>
+                <span className={c.kind === 'count' ? 'inline-block whitespace-nowrap' : 'inline-block max-w-32 whitespace-normal'}>{c.header}</span>
               </th>
             ))}
           </tr>

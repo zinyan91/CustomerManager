@@ -58,11 +58,11 @@ export function ReportCenterView({ sidebar = false }: { sidebar?: boolean }) {
   const requestedAlert = params.get('alert');
   const alerts = useAlertReports(
     requestedAlert === 'credit' || requestedAlert === 'kunn' || requestedAlert === 'collateral' ? requestedAlert : 'due',
-    tab === 'alerts' && can(role, 'department.dashboard'),
+    (tab === 'alerts' || tab === 'debt') && can(role, 'department.dashboard'),
   );
   const summary = useReportCenterController();
   const portfolio = useLoanPortfolio(alerts);
-  const debt = useDebtReport();
+  const debt = useDebtReport(alerts);
   const disbursement = useDisbursementReport();
   return (
     <Dialog open={summaryOpen} onOpenChange={toggleSummary}>

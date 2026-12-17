@@ -12,7 +12,7 @@ nguon: [src/components/views/AdminPeopleView.tsx, src/components/views/UserManag
 
 Trong Trung tâm điều hành, chỉ Admin vào **Quản trị → Người dùng** để quản lý tài khoản đăng nhập, mã nhân sự và vai trò.
 
-Trên reports.felixhome.tech, Admin và SRBO vào **Nhân sự** rồi chọn **Nhân sự kinh doanh** hoặc **Nhân sự quầy** để quản lý danh mục cán bộ. Danh mục có thể gồm cán bộ chưa có tài khoản đăng nhập. Nút **Xuất Excel** tải cả hai nhóm vào hai trang tính trong cùng một tệp.
+Trên reports.felixhome.tech, Admin và SRBO vào **Nhân sự** rồi chọn **Nhân sự kinh doanh** hoặc **Nhân sự quầy** để quản lý danh mục cán bộ. Admin và SRBO sửa được vai trò công việc, chức danh và mã nhân sự kể cả khi đã liên kết tài khoản. Vai trò GDV gồm Trưởng bộ phận DVKH và Giao dịch viên kiêm quỹ. Sửa vai trò ở đây không đổi quyền đăng nhập. Nút **Xuất Excel** tải cả hai nhóm vào hai trang tính trong cùng một tệp.
 
 # Cài đặt chức năng
 

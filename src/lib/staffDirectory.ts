@@ -1,5 +1,5 @@
-import { STAFF_POSITIONS, staffGroup, type LoanOfficer, type StaffGroup } from './disbursementReport/officers';
-import { accountJobTitle, type AdminUser } from './userAdmin';
+import { STAFF_POSITIONS, staffGroup, type LoanOfficer, type StaffGroup, type StaffPosition } from './disbursementReport/officers';
+import type { AdminUser } from './userAdmin';
 import { headerRow, ST, textCell } from './reports/sheetStyles';
 import { buildMultiSheetXlsx, type XlsxSheet } from './xlsxWriter';
 
@@ -7,16 +7,38 @@ export const staffLabels = { business: 'Nhân sự kinh doanh', transactions: 'N
 
 type Account = Pick<AdminUser, 'id' | 'employeeCode' | 'role' | 'rboLevel'>;
 
+export const staffRoles = {
+  RBO: ['rbo_staff', 'rbo_specialist'],
+  SRBO: ['srbo'],
+  PFC: ['pfc'],
+  GDV: ['controller', 'teller_cashier'],
+} satisfies Record<string, StaffPosition[]>;
+
+export type StaffRole = keyof typeof staffRoles;
+export const roles = Object.keys(staffRoles) as StaffRole[];
+
+export function roleForPosition(position: StaffPosition | '') {
+  return roles.find(role => staffRoles[role].some(id => id === position)) ?? '';
+}
+
+export function accountPosition(account?: Account): StaffPosition | '' {
+  if (account?.role === 'user_admin') return 'srbo';
+  const level = account?.rboLevel;
+  if (account?.role !== 'user' || !level || level < 1 || level > 6) return '';
+  return level <= 3 ? 'rbo_staff' : 'rbo_specialist';
+}
+
 export function staffDirectory(officers: readonly LoanOfficer[], accounts: readonly Account[]) {
   const byId = new Map(accounts.map(account => [account.id, account]));
   return officers.map(officer => {
     const account = officer.userId ? byId.get(officer.userId) : undefined;
-    const title = account && accountJobTitle(account);
+    const positionId = officer.position || accountPosition(account);
     return {
       officer,
-      group: title ? 'business' as const : staffGroup(officer.position),
-      employeeCode: officer.userId ? account?.employeeCode : officer.employeeCode,
-      position: title || (officer.position && STAFF_POSITIONS[officer.position]),
+      group: staffGroup(positionId || null),
+      role: roleForPosition(positionId), positionId,
+      employeeCode: officer.employeeCode ?? account?.employeeCode,
+      position: positionId && STAFF_POSITIONS[positionId],
     };
   });
 }
@@ -24,13 +46,13 @@ export function staffDirectory(officers: readonly LoanOfficer[], accounts: reado
 export function staffSheets(directory: ReturnType<typeof staffDirectory>): XlsxSheet[] {
   return (Object.keys(staffLabels) as StaffGroup[]).map(group => ({
     name: staffLabels[group],
-    colWidths: [8, 18, 36, 20, 52],
+    colWidths: [8, 18, 36, 20, 52, 14],
     freeze: { rows: 1, cols: 0 },
     rows: [
-      headerRow(['STT', 'Mã cán bộ', 'Họ tên', 'Mã nhân sự', 'Chức danh']),
-      ...directory.filter(row => row.group === group).map(({ officer, employeeCode, position }, i) => [
+      headerRow(['STT', 'Mã cán bộ', 'Họ tên', 'Mã nhân sự', 'Chức danh', 'Vai trò']),
+      ...directory.filter(row => row.group === group).map(({ officer, employeeCode, position, role }, i) => [
         { value: i + 1, numeric: true, style: ST.center },
-        textCell(officer.code), textCell(officer.name), textCell(employeeCode), textCell(position),
+        textCell(officer.code), textCell(officer.name), textCell(employeeCode), textCell(position), textCell(role),
       ]),
     ],
   }));

@@ -103,10 +103,10 @@ describe('AdminLoanOfficersView', () => {
     expect(within(list).getByText('Trưởng bộ phận DVKH')).toBeTruthy();
   });
 
-  it('lấy thông tin của tài khoản đã liên kết và chỉ cho sửa mã nhân sự ở Người dùng', async () => {
+  it('sửa vai trò, chức danh và mã nhân sự khi đã liên kết tài khoản', async () => {
     api.listUsers.mockReturnValue([{ id: 'u1', role: 'user', rboLevel: 4, employeeCode: 'MA-04' }]);
     api.listLoanOfficersAPI.mockResolvedValueOnce([
-      { ...officer('1001', 'Cán bộ mẫu'), userId: 'u1', employeeCode: 'MA-CU' },
+      { ...officer('1001', 'Cán bộ mẫu'), userId: 'u1', employeeCode: null },
     ]);
     render(<AdminLoanOfficersView />);
     const list = await screen.findByRole('table', { name: 'Danh mục cán bộ quản lý' });
@@ -114,8 +114,15 @@ describe('AdminLoanOfficersView', () => {
     expect(within(list).getByText('MA-04')).toBeTruthy();
     expect(within(list).queryByText('MA-CU')).toBeNull();
     fireEvent.click(within(list).getByRole('button', { name: 'Sửa cán bộ 1001' }));
-    expect(screen.queryByLabelText('Sửa mã nhân sự')).toBeNull();
-    expect(screen.queryByLabelText('Sửa chức danh')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Sửa mã nhân sự'), { target: { value: '008' } });
+    fireEvent.change(screen.getByLabelText('Sửa vai trò'), { target: { value: 'GDV' } });
+    const select = screen.getByLabelText('Sửa chức danh');
+    expect(within(select).getAllByRole('option').map(option => option.textContent))
+      .toEqual(['Trưởng bộ phận DVKH', 'Giao dịch viên kiêm quỹ']);
+    fireEvent.change(select, { target: { value: 'teller_cashier' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(api.updateLoanOfficerAPI).toHaveBeenCalledWith('1001', 'Cán bộ mẫu',
+      { employeeCode: '008', position: 'teller_cashier' }));
   });
 
   it('máy chủ từ chối thì hiện lỗi, giữ nguyên danh sách', async () => {

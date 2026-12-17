@@ -8,13 +8,14 @@ import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/Dialog';
 import { Input, Select } from '../ui/Field';
-import { STAFF_POSITIONS, staffGroup, type StaffGroup, type StaffPosition } from '../../lib/disbursementReport/officers';
-import { staffDirectory, staffLabels, staffWorkbook } from '../../lib/staffDirectory';
+import type { StaffGroup, StaffPosition } from '../../lib/disbursementReport/officers';
+import { accountPosition, staffDirectory, staffLabels, staffWorkbook } from '../../lib/staffDirectory';
 import { downloadBytes } from '../../lib/xlsExport';
 import { MIME_XLSX } from '../../lib/xlsxWriter';
 import { displayName } from '../../lib/userAdmin';
 
-const POSITIONS = Object.entries(STAFF_POSITIONS) as [StaffPosition, string][];
+import { StaffPositionFields } from '../admin/StaffPositionFields';
+
 export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGroup }) {
   const accounts = useStaffAccounts(true);
   const admin = useLoanOfficerAdmin();
@@ -44,7 +45,7 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
     if (!editing) return;
     const userId = editing.userId || null;
     const linkFields = (editingOfficer?.userId ?? null) !== userId ? { userId } : {};
-    if (await admin.update(editing.code, editing.name, userId ? linkFields : {
+    if (await admin.update(editing.code, editing.name, {
       ...linkFields, employeeCode: editing.employeeCode.trim() || null, position: editing.position || null,
     })) setEditing(null);
   };
@@ -71,15 +72,7 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
         <span className="block text-xs text-ink-muted">Mã nhân sự</span>
         <Input value={employeeCode} onChange={e => setEmployeeCode(e.target.value)} autoComplete="off" />
       </label>
-      <label className="space-y-1 w-72">
-        <span className="block text-xs text-ink-muted">Chức danh</span>
-        <Select value={position} onChange={e => setPosition(e.target.value as StaffPosition | '')}
-          required={group === 'transactions'}>
-          <option value="">{group === 'transactions' ? 'Chọn chức danh' : 'Chưa cập nhật'}</option>
-          {POSITIONS.filter(([id]) => staffGroup(id) === group).map(([id, label]) =>
-            <option key={id} value={id}>{label}</option>)}
-        </Select>
-      </label>
+      <StaffPositionFields group={group} position={position} onChange={setPosition} />
       <button type="submit" className={primaryBtn} disabled={admin.busy === 'add' || !!accounts.error}>Thêm</button>
     </form>
 
@@ -96,22 +89,24 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
                 <th className={`${th} w-40`}>Mã cán bộ</th>
                 <th className={th}>Họ tên</th>
                 <th className={th}>Mã nhân sự</th>
+                <th className={th}>Vai trò</th>
                 <th className={th}>Chức danh</th>
                 <th className={`${th} w-28 border-r-0`}><span className="sr-only">Thao tác</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {officers.map(({ officer: o, employeeCode: staffCode, position: positionLabel }, i) => {
+              {officers.map(({ officer: o, employeeCode: staffCode, position: positionLabel, positionId, role }, i) => {
                 return <tr key={o.code}>
                   <td className={`${td} text-right tabular-nums text-ink-muted`}>{i + 1}</td>
                   <td className={`${td} tabular-nums`}>{o.code}</td>
                   <td className={td}>{o.name}</td>
                   <td className={td}>{staffCode ?? '—'}</td>
+                  <td className={td}>{role || '—'}</td>
                   <td className={td}>{positionLabel || '—'}</td>
                   <td className={`${td} border-r-0`}>
                     <div className="flex justify-end gap-1">
                       <Button size="sm" variant="ghost" aria-label={`Sửa cán bộ ${o.code}`} title="Sửa cán bộ"
-                        onClick={() => setEditing({ code: o.code, name: o.name, employeeCode: o.employeeCode ?? '', position: o.position ?? '', userId: o.userId ?? '' })}>
+                        onClick={() => setEditing({ code: o.code, name: o.name, employeeCode: staffCode ?? '', position: positionId, userId: o.userId ?? '' })}>
                         <Pencil className="w-4 h-4" />
                       </Button>
                       <Button size="sm" variant="ghost" aria-label={`Xóa cán bộ ${o.code}`} title="Xóa"
@@ -140,27 +135,25 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
             </label>
             {accounts.users.length > 0 && <label className="block space-y-1">
               <span className="block text-xs text-ink-muted">Tài khoản người dùng</span>
-              <Select value={editing.userId} onChange={e => setEditing({ ...editing, userId: e.target.value })}>
+              <Select value={editing.userId} onChange={e => {
+                const account = accounts.users.find(user => user.id === e.target.value);
+                setEditing({ ...editing, userId: e.target.value,
+                  employeeCode: editing.employeeCode || account?.employeeCode || '',
+                  position: editing.position || accountPosition(account) });
+              }}>
                 <option value="">Chưa liên kết tài khoản</option>
                 {accounts.users.filter(u => u.role && (!linkedIds.has(u.id) || editingOfficer?.userId === u.id))
                   .map(u => <option key={u.id} value={u.id}>{displayName(u)}{u.employeeCode ? ` · ${u.employeeCode}` : ''}</option>)}
               </Select>
             </label>}
-            {!editing.userId && <>
-              <label className="block space-y-1">
-                <span className="block text-xs text-ink-muted">Mã nhân sự</span>
-                <Input aria-label="Sửa mã nhân sự" value={editing.employeeCode}
-                  onChange={e => setEditing({ ...editing, employeeCode: e.target.value })} />
-              </label>
-              <label className="block space-y-1">
-                <span className="block text-xs text-ink-muted">Chức danh</span>
-                <Select aria-label="Sửa chức danh" value={editing.position}
-                  onChange={e => setEditing({ ...editing, position: e.target.value as StaffPosition | '' })}>
-                  <option value="">Chưa cập nhật</option>
-                  {POSITIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-                </Select>
-              </label>
-            </>}
+            <label className="block space-y-1">
+              <span className="block text-xs text-ink-muted">Mã nhân sự</span>
+              <Input aria-label="Sửa mã nhân sự" value={editing.employeeCode}
+                required={!!accounts.users.find(user => user.id === editing.userId)?.employeeCode}
+                onChange={e => setEditing({ ...editing, employeeCode: e.target.value })} />
+            </label>
+            <StaffPositionFields editing group={group} position={editing.position}
+              onChange={position => setEditing({ ...editing, position })} />
             {admin.error && <p role="alert" className="text-sm text-neg">{admin.error}</p>}
           </div>
           <div className="flex shrink-0 justify-end gap-2.5 border-t border-line p-4 sm:p-5">

@@ -1,3 +1,4 @@
+import { WorkspaceExport } from '../reports/WorkspaceExport';
 import { useState, type FormEvent } from 'react';
 import { useStaffAccounts } from '../../hooks/useStaffAccounts';
 import { Pencil, Trash2 } from 'lucide-react';
@@ -26,6 +27,7 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
   const [editing, setEditing] = useState<{ code: string; name: string; employeeCode: string; position: StaffPosition | ''; userId: string } | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const directoryRows = staffDirectory(admin.officers, accounts.users);
+  const unavailable = admin.loading || accounts.loading || !!admin.busy || !!admin.error || !!accounts.error || !directoryRows.length;
   const officers = directoryRows.filter(row => row.group === group);
   const linkedIds = new Set(admin.officers.flatMap(officer => officer.userId ? [officer.userId] : []));
   const editingOfficer = admin.officers.find(officer => officer.code === editing?.code);
@@ -52,9 +54,10 @@ export function AdminLoanOfficersView({ group = 'business' }: { group?: StaffGro
 
   return <div className="space-y-5 text-ink">
     <AdminPageHeader title={staffLabels[group]}>
-      <button className={secondaryBtn} type="button"
-        disabled={admin.loading || accounts.loading || !!admin.busy || !!admin.error || !!accounts.error || !directoryRows.length}
+      <WorkspaceExport id="staff" source={{ build: unavailable ? undefined : () => staffWorkbook(directoryRows) }}>
+      <button className={secondaryBtn} type="button" disabled={unavailable}
         onClick={() => downloadBytes(staffWorkbook(directoryRows), 'Nhan-su.xlsx', MIME_XLSX)}>Xuất Excel</button>
+      </WorkspaceExport>
       <button className={secondaryBtn} onClick={() => void Promise.all([admin.reload(), accounts.reload()])}
         disabled={admin.loading || accounts.loading}>Làm mới</button>
     </AdminPageHeader>

@@ -253,7 +253,7 @@ export function useDebtReport(source?: { snapshot: AlertSnapshot | null; loading
     assetError: source?.error, assetsLoading: source?.loading,
     groupShares, groupedSummary, groupedSummaryTable, groupedTable, groupedFilter, setGroupedFilter,
     loaded, loading, loadError, load, removing,
-    importing, importErrors, importFiles, removeReport, actionError, exportExcel, exportPdf,
+    importing, importErrors, importFiles, removeReport, actionError, buildWorkbook: () => buildDebtReportWorkbook(sections()), exportExcel, exportPdf,
   };
 }
 

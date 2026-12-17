@@ -16,6 +16,7 @@ vi.mock('../../../lib/xlsExport', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../lib/xlsExport')>()),
   downloadBytes: vi.fn(),
 }));
+vi.mock('../../../context/ModulesContext', () => ({ useOptionalModules: () => ({ ready: true, allowed: ['rates'], disabledFeatures: [] }) }));
 const actor = vi.hoisted(() => ({ role: 'user' }));
 vi.mock('../../../context/AuthContext',()=>({useAuth:()=>({user:{id:'u1'},role:actor.role,isAdmin:false,can:()=>true})}));
 const fixture={today:'2026-10-20',customers:[],contracts:[],creditContracts:[],collaterals:[],paidPrincipalMap:{},periods:[]};
@@ -56,7 +57,7 @@ describe('ReportCenterView', () => {
     expect(loadAlertSnapshot).toHaveBeenLastCalledWith(expect.any(String), { kind: 'all' });
 
     fireEvent.click(screen.getByRole('tab', { name: 'Báo cáo nợ' }));
-    expect(screen.queryByRole('button', { name: 'Xuất Excel tổng hợp' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Xuất báo cáo' })).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Danh mục đang vay' }));
     await waitFor(() => expect(loadAlertSnapshot).toHaveBeenLastCalledWith(expect.any(String), undefined));
   });
@@ -89,42 +90,44 @@ describe('ReportCenterView', () => {
     for(const label of ['Kỳ due','KUNN đến hạn','HĐTD đến hạn','Định giá TSBĐ']) expect(screen.getByRole('button',{name:new RegExp(label)})).toBeTruthy();
     expect(container.querySelector('nav,aside')).toBeNull();
     await waitFor(()=>expect(screen.queryByRole('status')).toBeNull());
-    expect(screen.getByRole('button',{name:'Xuất Excel'}).hasAttribute('disabled')).toBe(true);
-    expect(screen.getByRole('button',{name:'In / PDF'}).hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByRole('button',{name:'Xuất Excel'})).toBeNull();
+    expect(screen.queryByRole('button',{name:'In / PDF'})).toBeNull();
   });
   it('mở popup từ tiêu đề rồi trở lại tab đang xem', () => {
     render(<ReportCenterView />);
-    expect(screen.queryByRole('button', { name: 'Xuất Excel tổng hợp' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Xuất báo cáo' })).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Danh mục đang vay' }));
     const header = screen.getByRole('heading', { name: 'Trung tâm báo cáo' }).closest('header')!;
-    fireEvent.click(within(header).getByRole('button', { name: 'Xuất Excel tổng hợp' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Chọn báo cáo xuất Excel' }));
-    expect(dialog.getAllByRole('checkbox')).toHaveLength(5);
+    fireEvent.click(within(header).getByRole('button', { name: 'Xuất báo cáo' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Xuất báo cáo' }));
+    expect(dialog.getAllByRole('radio')).toHaveLength(3);
     expect(dialog.queryByRole('table')).toBeNull();
-    fireEvent.click(dialog.getByRole('checkbox', { name: 'Danh mục đang vay' }));
-    expect(dialog.getByRole('button', { name: 'Xuất Excel' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.change(dialog.getByLabelText('Báo cáo cần xuất'), { target: { value: 'rates' } });
+    fireEvent.click(dialog.getByLabelText('Kèm COF (nội bộ)'));
+    fireEvent.change(dialog.getByLabelText('Loại lãi suất'), { target: { value: 'huy_dong' } });
+    expect((dialog.getByLabelText('Kèm VOF (nội bộ)') as HTMLInputElement).checked).toBe(false);
     fireEvent.click(dialog.getByRole('button', { name: 'Đóng' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('tab', { name: 'Danh mục đang vay' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('tabpanel', { name: 'Danh mục đang vay' })).toBeTruthy();
   });
-  it('giữ liên kết xuất cũ và tạo một workbook chỉ chứa các báo cáo đã chọn', async () => {
+  it('giữ liên kết xuất cũ và xuất đúng một báo cáo được chọn', async () => {
     vi.mocked(gatherSheets).mockImplementation(async defs => ({
       sheets: defs.map(def => ({ name: def.sheetName, rows: [[{ value: def.name }]] })),
       failed: [],
       errors: [],
     }));
     render(<MemoryRouter initialEntries={['/hub/reports?tab=summary']}><View /></MemoryRouter>);
-    const dialog = within(screen.getByRole('dialog', { name: 'Chọn báo cáo xuất Excel' }));
-    fireEvent.click(dialog.getByRole('checkbox', { name: 'Danh sách KUNN' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Xuất báo cáo' }));
+    fireEvent.change(dialog.getByLabelText('Báo cáo cần xuất'), { target: { value: 'kunn' } });
     fireEvent.change(dialog.getByRole('combobox', { name: 'Kỳ hạn' }), { target: { value: 'due' } });
-    fireEvent.click(dialog.getByRole('button', { name: 'Xuất Excel' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Xuất báo cáo' }));
     await waitFor(() => expect(downloadBytes).toHaveBeenCalledTimes(1));
     const [defs, filter] = vi.mocked(gatherSheets).mock.calls[0];
-    expect(defs.map(def => def.id)).toEqual(['portfolio', 'kunn']);
+    expect(defs.map(def => def.id)).toEqual(['kunn']);
     expect(filter).toBe('due');
     const [bytes, filename] = vi.mocked(downloadBytes).mock.calls[0];
-    expect(read(bytes, { type: 'array' }).SheetNames).toEqual(['Danh muc dang vay', 'KUNN']);
+    expect(read(bytes, { type: 'array' }).SheetNames).toEqual(['KUNN']);
     expect(filename).toMatch(/\.xlsx$/);
     fireEvent.click(dialog.getByRole('button', { name: 'Đóng' }));
     expect(screen.getByRole('tab', { name: 'Báo cáo nợ' }).getAttribute('aria-selected')).toBe('true');

@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import React from 'react';
 import { ArrowRight, FileText, ShieldAlert } from 'lucide-react';
 import type { DebtGroupStat, LoanMethodStat } from '../../lib/dashboard/portfolioStructure';
@@ -14,6 +15,7 @@ interface DashboardPortfolioStructureProps {
   /** Đơn vị đếm ở khung nhóm nợ: hợp đồng (số liệu cá nhân) hoặc khách hàng (báo cáo nợ). */
   groupCountUnit?: string;
   department?: boolean;
+  detailPath?: string;
   /** Có thì ghi chú khung nhóm nợ thành liên kết xem chi tiết (trưởng team: mở Báo cáo nợ ở Trung tâm báo cáo). */
   onGroupDetail?: () => void;
 }
@@ -39,6 +41,7 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
   groupNote,
   groupCountUnit = 'HĐ',
   department,
+  detailPath,
   onGroupDetail,
 }) => {
   const methodTotal = debtOf(loanMethodStats);
@@ -46,13 +49,13 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       {/* Cột 1: Dư nợ theo phương thức vay */}
-      <div className={`${PANEL} ${cardBg} border-t-2 border-t-accent p-4 sm:p-5 space-y-4`}>
+      <div className={`${PANEL} ${cardBg} border-t-2 border-t-accent p-4 sm:p-5 space-y-4 relative`}>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-2 border-b border-line/50">
           <div className="text-xs font-bold text-accent tracking-tight flex items-center gap-2">
             <span className="p-1.5 rounded-lg bg-accent-soft text-accent">
               <FileText className="w-3.5 h-3.5" />
             </span>
-            <span>Dư nợ theo phương thức vay</span>
+            {detailPath ? <Link className="after:absolute after:inset-0 hover:underline" to={detailPath}>Dư nợ theo phương thức vay</Link> : <span>Dư nợ theo phương thức vay</span>}
           </div>
           <span className={department ? 'text-xs font-semibold tabular-nums text-ink' : 'text-[11px] font-semibold text-ink-faint'}>
             {department ? `Tổng ${loanMethodStats.length ? formatMoney(methodTotal) : '—'}` : methodNote ?? `${loanMethodStats.length} phương thức`}
@@ -80,7 +83,7 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
                   <span className="font-mono font-bold text-accent shrink-0 whitespace-nowrap">
                     {formatMoney(item.amount)}{' '}
                     {!item.isGrantedLimit && (
-                      <span className="text-ink-faint font-normal text-[11px] ml-1">({percent.toFixed(1)}%)</span>
+                      <span className="text-ink-faint font-normal text-[11px] ml-1">({department ? percent.toFixed(1).replace('.', ',') : percent.toFixed(1)}%)</span>
                     )}
                   </span>
                 </div>
@@ -97,13 +100,13 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
       </div>
 
       {/* Cột 2: Phân bổ dư nợ theo nhóm nợ */}
-      <div className={`${PANEL} ${cardBg} border-t-2 border-t-pos p-4 sm:p-5 space-y-4`}>
+      <div className={`${PANEL} ${cardBg} border-t-2 border-t-pos p-4 sm:p-5 space-y-4 relative`}>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-2 border-b border-line/50">
           <div className="text-xs font-bold text-pos tracking-tight flex items-center gap-2">
             <span className="p-1.5 rounded-lg bg-pos-soft text-pos">
               <ShieldAlert className="w-3.5 h-3.5" />
             </span>
-            <span>Phân bổ dư nợ theo nhóm nợ</span>
+            {detailPath ? <Link className="after:absolute after:inset-0 hover:underline" to={detailPath}>Phân bổ dư nợ theo nhóm nợ</Link> : <span>Phân bổ dư nợ theo nhóm nợ</span>}
           </div>
           {onGroupDetail ? (
             <button
@@ -138,7 +141,7 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
                   </span>
                   <span className={`font-mono font-bold shrink-0 whitespace-nowrap ${textClass}`}>
                     {formatMoney(item.amount)}{' '}
-                    <span className="text-ink-faint font-normal text-[11px] ml-1">({percent.toFixed(1)}%)</span>
+                    <span className="text-ink-faint font-normal text-[11px] ml-1">({department ? percent.toFixed(1).replace('.', ',') : percent.toFixed(1)}%)</span>
                   </span>
                 </div>
                 <div className="w-full h-2 bg-panel-muted rounded-full overflow-hidden p-0.5">

@@ -1,3 +1,4 @@
+import { WorkspaceExport } from '../reports/WorkspaceExport';
 import { Link } from 'react-router';
 import { useLoanTrackingReport } from '../../hooks/useLoanTrackingReport';
 import { useReportOfficers } from '../../hooks/useReportOfficers';
@@ -58,10 +59,12 @@ export function LoanTrackingWorkspace() {
           )}
         </div>
         {report.periods.length > 0 && !report.loadError && !report.loading && (
-          <Button type="button" size="sm" variant="secondary" disabled={!filtered.length || !!report.rowError || officers.loading || !!officers.error}
+          <WorkspaceExport id="loan-tracking" source={{ period: report.selectedPeriod ?? undefined, build: filtered.length && !report.rowError && !officers.loading && !officers.error ? () => buildLoanTrackingWorkbook(filtered, today) : undefined }}>
+<Button type="button" size="sm" variant="secondary" disabled={!filtered.length || !!report.rowError || officers.loading || !!officers.error}
             onClick={() => downloadBytes(buildLoanTrackingWorkbook(filtered, today), `Khoan-vay-${report.selectedPeriod}.xlsx`, MIME_XLSX)}>
             Xuất Excel
           </Button>
+</WorkspaceExport>
         )}
       </div>
       {officers.error && <p role="alert" className="px-4 py-2 bg-neg-soft text-neg">{officers.error}</p>}

@@ -155,11 +155,11 @@ export function useBusinessResultSheet() {
     setActionError(message);
   }, []);
 
-  const exportExcel = useCallback(() => {
-    if (!draft) return;
+  const exportExcel = useCallback((source: KqkdSheet | null = draft) => {
+    if (!source) return;
     setActionError(null);
     try {
-      downloadBytes(buildKqkdWorkbook(draft, { includeHidden: showHidden }), `Bao_Cao_Nhanh_KQKD_${todayIso()}.xlsx`, MIME_XLSX);
+      downloadBytes(buildKqkdWorkbook(source, { includeHidden: showHidden }), `Bao_Cao_Nhanh_KQKD_${todayIso()}.xlsx`, MIME_XLSX);
     } catch (err) {
       setActionError(reportErrorMessage(err));
     }

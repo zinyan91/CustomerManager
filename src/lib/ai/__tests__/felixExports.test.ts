@@ -50,6 +50,12 @@ it('tách bảng VOF và giữ đúng tỷ lệ phần trăm khi mở bằng Exc
   };
   const ordinary = read(rateWorkbook(input).bytes);
   expect(ordinary.SheetNames).not.toContain('VOF');
+  expect(ordinary.SheetNames).not.toContain('Liên hệ');
+  const loan = read(rateWorkbook({ ...input, program: { ...input.program, Kind: 'cho_vay_ngan_han' },
+    preparedBy: 'Tư vấn · 0900000000' }, [tableSheet('COF', ['Kỳ hạn'], [['12 tháng']])]).bytes);
+  expect(loan.Sheets['Liên hệ'].A2.v).toBe('Tư vấn · 0900000000');
+  expect(loan.Sheets.COF.A2.v).toBe('12 tháng');
+  expect(loan.SheetNames).not.toContain('VOF');
   const internal = read(rateWorkbook({...input,includeFtp:true}).bytes);
   expect(internal.Sheets.VOF.G2.w).toBe('9.30%');
   expect(internal.Sheets['Lãi suất'].G2.w).toBe('8.10%');

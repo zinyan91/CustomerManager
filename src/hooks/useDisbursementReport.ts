@@ -152,7 +152,7 @@ export function useDisbursementReport() {
     reports: resolvedReports, period, setPeriod, current, filter, setFilter, query, setQuery, officer, setOfficer, officerOptions, officerSummary,
     rows, table, totals, cardTotals, officerTable,
     loaded, loading, loadError, load, removing, removeReport, actionError,
-    exportExcel, exportPdf,
+    buildWorkbook: () => buildDebtReportWorkbook(sections()), exportExcel, exportPdf,
   };
 }
 

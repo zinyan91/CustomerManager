@@ -1,6 +1,10 @@
+import { BusinessTrends } from './BusinessTrends';
+import type { TrendRange } from '../../lib/businessResult/trends';
+import { WorkspaceExport } from '../reports/WorkspaceExport';
+import { resultOverview } from '../../lib/businessResult/resultOverview';
 import { createPortal } from 'react-dom';
-import { BusinessResultChanges } from './BusinessResultChanges';
-import { comparisonDefaults, comparisonLabels, detailColumns, savedComparison, setComparison } from '../../lib/businessResult/comparison';
+import { ResultDatePicker } from './BusinessResultChanges';
+import { comparisonDefaults, comparisonLabels, detailColumns, olderMonthIds, savedComparison, setComparison } from '../../lib/businessResult/comparison';
 import { useRef, useState } from 'react';
 import { Columns3, Eye, FileSpreadsheet, Pencil, Plus, RefreshCw, Save, Undo2, Users } from 'lucide-react';
 import { useConfirm } from '../../context/ConfirmContext';
@@ -18,6 +22,8 @@ import { useBusinessResultColumnVisibility } from '../../hooks/useBusinessResult
 interface Props {
   ctrl: BusinessResultController;
   dashboard?: boolean;
+  initialDate?: string;
+  initialMetric?: string;
   actionsHost?: HTMLDivElement | null;
 }
 
@@ -28,14 +34,17 @@ const savedAtText = (iso: string) =>
     timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric',
   });
 
-export function BusinessResultWorkspace({ ctrl, actionsHost, dashboard = false }: Props) {
-  const columns = useBusinessResultColumnVisibility();
+export function BusinessResultWorkspace({ ctrl, actionsHost, initialDate = '', initialMetric = '', dashboard = false }: Props) {
+  const columnVisibility = useBusinessResultColumnVisibility();
   const sectionRef = useRef<HTMLElement>(null);
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState<Adding>(null);
   const [showEditors, setShowEditors] = useState(false);
   const [label, setLabel] = useState<string>(comparisonLabels[0]);
+  const [chartMode, setChartMode] = useState(Boolean(initialMetric));
+  const [range, setRange] = useState<TrendRange>('week');
+  const [cutoff, setCutoff] = useState(initialDate);
   const [dateIso, setDateIso] = useState('');
   const [minuend, setMinuend] = useState('');
   const [subtrahend, setSubtrahend] = useState('');
@@ -53,7 +62,12 @@ export function BusinessResultWorkspace({ ctrl, actionsHost, dashboard = false }
   const sheet = ctrl.sheet;
   const periods = periodColumns(sheet);
   const isEditing = editing && ctrl.canEdit;
-  const details = detailColumns(sheet, isEditing);
+  const view = dashboard || isEditing || ctrl.neverSaved ? null : resultOverview(sheet, cutoff, ctrl.showHidden);
+  const charts = chartMode && !!view?.date;
+  const selectDate = (date: string) => setCutoff(date === view?.dates.at(-1)?.date ? '' : date);
+  const displayed = view?.sheet ?? sheet;
+  const details = detailColumns(displayed, isEditing);
+  const columns = columnVisibility(olderMonthIds(displayed));
   const hiddenCount = hiddenMainRowCount(sheet);
 
   const chooseComparison = (name: string) => {
@@ -124,8 +138,8 @@ export function BusinessResultWorkspace({ ctrl, actionsHost, dashboard = false }
           Quyền sửa
         </Button>
       )}
-      {ctrl.canEdit && !isEditing && (
-        <Button size="sm" variant="secondary" onClick={() => { setEditing(true); setAdding(null); }} leftIcon={<Pencil className="w-3.5 h-3.5" />}>
+      {ctrl.canEdit && !isEditing && !charts && (
+        <Button size="sm" variant="secondary" onClick={() => { setCutoff(''); setEditing(true); setAdding(null); }} leftIcon={<Pencil className="w-3.5 h-3.5" />}>
           Sửa bảng
         </Button>
       )}
@@ -145,13 +159,16 @@ export function BusinessResultWorkspace({ ctrl, actionsHost, dashboard = false }
         </>
       )}
       <span aria-hidden="true" className="h-4 w-px bg-line mx-0.5" />
-      <BusinessResultVisibilityPicker columns={details} hidden={columns.hiddenColumns}
+      {view && <ResultDatePicker view={view} onDate={selectDate} />}
+      {!charts && <BusinessResultVisibilityPicker columns={details} hidden={columns.hiddenColumns}
         onToggle={columns.toggleColumn} onShowAll={columns.showAllColumns}
-        hiddenRowCount={hiddenCount} showHiddenRows={ctrl.showHidden} onShowHiddenRows={ctrl.setShowHidden} />
+        hiddenRowCount={hiddenCount} showHiddenRows={ctrl.showHidden} onShowHiddenRows={ctrl.setShowHidden} />}
       <Button size="sm" variant="secondary" loading={ctrl.loading} disabled={ctrl.saving} onClick={() => void handleReload()} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>
         Làm mới
       </Button>
-      <Button size="sm" variant="secondary" onClick={ctrl.exportExcel} leftIcon={<FileSpreadsheet className="w-3.5 h-3.5" />}>Xuất Excel</Button>
+      <WorkspaceExport id="kqkd" source={{ sheet, period: view?.date, trend: charts ? range : undefined, focus: initialMetric, showHidden: ctrl.showHidden }}>
+<Button size="sm" variant="secondary" onClick={() => ctrl.exportExcel(displayed)} leftIcon={<FileSpreadsheet className="w-3.5 h-3.5" />}>Xuất Excel</Button>
+</WorkspaceExport>
     </div>
   );
 
@@ -229,9 +246,16 @@ export function BusinessResultWorkspace({ ctrl, actionsHost, dashboard = false }
         </div>
       )}
 
-      {!dashboard && !isEditing && <BusinessResultChanges sheet={sheet} />}
-      <BusinessResultTable sheet={sheet} editing={isEditing} showHidden={ctrl.showHidden && hiddenCount > 0}
-        displayColumns={details} hiddenColumns={columns.hiddenColumns} allowRowVisibility onEdit={ctrl.edit} />
+      {view?.date && <div className="flex gap-1 px-4 pt-1 text-sm font-semibold">
+        {[false, true].map(mode => <button key={String(mode)} type="button" aria-pressed={mode === charts}
+          onClick={() => setChartMode(mode)}
+          className="cursor-pointer border-b-2 border-transparent px-3 py-2.5 text-ink-muted hover:text-accent aria-pressed:border-accent aria-pressed:text-accent">
+          {mode ? 'Biểu đồ biến động' : 'Bảng chi tiết'}
+        </button>)}
+      </div>}
+      {charts && view ? <BusinessTrends view={view} range={range} focus={initialMetric} onRange={setRange} onDate={selectDate} /> :
+      <BusinessResultTable sheet={displayed} editing={isEditing} showHidden={ctrl.showHidden && hiddenCount > 0}
+        displayColumns={details} hiddenColumns={columns.hiddenColumns} allowRowVisibility onEdit={ctrl.edit} />}
     </section>
   );
 }

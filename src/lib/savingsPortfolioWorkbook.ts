@@ -1,3 +1,4 @@
+import { depositLabels } from './depositMovement';
 import { buildMultiSheetXlsx } from './xlsxWriter';
 import { headerRow, moneyCell, numCell, ST, textCell, totalRow } from './reports/sheetStyles';
 import { currentSavingsBalance, summarizeSavingsByOfficer, type SavingsReportRow } from './savingsPortfolioReport';
@@ -23,7 +24,7 @@ export function buildSavingsPortfolioWorkbook(rows: readonly SavingsReportRow[],
           textCell(row.officerCode), textCell(row.officerName), date(row.openDate),
           maturityDateCell(row.maturityDate, today, !row.manualBook?.IsClosed),
           numCell(row.rate === null ? null : row.rate / 100, percent), moneyCell(row.balanceVnd),
-          textCell(row.manualBook?.IsClosed ? 'Đã tất toán' : ''),
+          textCell(row.manualBook?.IsClosed ? 'Đã tất toán' : row.depositKind ? depositLabels[row.depositKind] : ''),
         ]),
         totalRow(11, { 9: balance }),
       ],

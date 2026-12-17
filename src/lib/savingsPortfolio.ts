@@ -1,3 +1,4 @@
+import type { DepositKind } from './depositMovement';
 import type { SavingsBook } from '../types';
 import type { DepositReportAccount } from './api/depositReportAccountsApi';
 import { savingsMaturityDate, savingsPrincipalVnd } from './savingsBook';
@@ -14,6 +15,7 @@ export interface SavingsPortfolioRow {
   openDate: string | null;
   maturityDate: string | null;
   manualBook?: SavingsBook;
+  depositKind?: DepositKind;
 }
 
 function accountKey(customerId: number, number: string) {

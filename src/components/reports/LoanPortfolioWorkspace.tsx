@@ -1,3 +1,5 @@
+import { WorkspaceExport } from '../reports/WorkspaceExport';
+import { buildLoanPortfolioWorkbook } from '../../lib/reports/loanPortfolioWorkbook';
 import { FileSpreadsheet, RefreshCw } from 'lucide-react';
 import type { LoanPortfolioController } from '../../hooks/useLoanPortfolio';
 import { DEBT_GROUP_FILTER_LABELS, type DebtGroupFilter } from '../../lib/reports/debtGroup';
@@ -38,7 +40,8 @@ export function LoanPortfolioWorkspace({ ctrl }: Props) {
           >
             Làm mới
           </Button>
-          <Button
+          <WorkspaceExport id="loans" source={{ build: tables && !ctrl.loading && !ctrl.error ? () => buildLoanPortfolioWorkbook(tables) : undefined }}>
+<Button
             loading={ctrl.loading}
             disabled={Boolean(ctrl.error || !tables)}
             onClick={ctrl.exportExcel}
@@ -46,6 +49,7 @@ export function LoanPortfolioWorkspace({ ctrl }: Props) {
           >
             Xuất Excel
           </Button>
+</WorkspaceExport>
         </div>
       </div>
 

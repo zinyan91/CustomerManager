@@ -24,10 +24,11 @@ export async function depositImportStats(day: string) {
   return data as { created: number; pending: number };
 }
 
-async function readDepositReportAccounts(scope: OwnerScope, ids: number[] | null) {
+async function readDepositReportAccounts(scope: OwnerScope, ids: number[] | null, before?: string) {
   const table = () => supabase.from('CustomerDepositReportAccounts');
   const owner = scope.kind === 'all' ? '' : ',customer:Customers!inner(OwnerId)';
-  const periods = applyOwnerScope(table().select(`Period${owner}` as 'Period'), scope, 'customer.OwnerId');
+  const periods = applyOwnerScope(table().select(`Period${owner}` as 'Period').eq('IsCurrent', true), scope, 'customer.OwnerId');
+  if (before) periods.lt('Period', before);
   const { data, error } = await (ids ? periods.in('CustomerId', ids) : periods)
     .order('Period', { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(error.message);
@@ -37,17 +38,17 @@ async function readDepositReportAccounts(scope: OwnerScope, ids: number[] | null
     const query = applyOwnerScope(table()
       .select(`CustomerId, ReportCif, ReportName, Account, CoreAccount, BalanceVnd, InterestPercent, OpenDate, MaturityDate${owner}` as '*'),
       scope, 'customer.OwnerId');
-    return (ids ? query.in('CustomerId', ids) : query).eq('Period', period).order('Account').range(from, to);
+    return (ids ? query.in('CustomerId', ids) : query).eq('IsCurrent', true).eq('Period', period).order('Account').range(from, to);
   });
   return { period, accounts };
 }
 
-export async function fetchDepositReportAccounts(scope: OwnerScope = getActiveOwnerScope(), assignedIds: number[] = []) {
-  const owned = readDepositReportAccounts(scope, null);
+export async function fetchDepositReportAccounts(scope: OwnerScope = getActiveOwnerScope(), assignedIds: number[] = [], before?: string) {
+  const owned = readDepositReportAccounts(scope, null, before);
   if (scope.kind === 'all' || !assignedIds.length) return owned;
   const [regular, assigned] = await Promise.all([
     owned,
-    fetchByCustomerScope(assignedIds, async ids => [await readDepositReportAccounts({ kind: 'all' }, ids)]),
+    fetchByCustomerScope(assignedIds, async ids => [await readDepositReportAccounts({ kind: 'all' }, ids, before)]),
   ]);
   const reports = [regular, ...assigned].filter(report => report !== null);
   const period = reports.map(report => report.period).sort().at(-1);

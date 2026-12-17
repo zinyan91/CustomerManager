@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { previewResults } from '../../lib/businessResult/previewResults';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { DashboardPortfolioStructure } from '../dashboard/DashboardPortfolioStructure';
@@ -226,22 +227,26 @@ describe('DashboardBusinessResultPanel — đồng bộ ẩn cột với Trung t
   });
 });
 
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ role: 'master_admin' }) }));
 const reloadDashboard = vi.fn();
 vi.mock('../../hooks/useLeaderReports', () => ({ useLeaderReports: () => ({ reports: null, reload: reloadDashboard }) }));
 vi.mock('../../hooks/useDepartmentDashboard', () => ({ useDepartmentDashboard: () => ({ officerDebt: null, reload: vi.fn() }) }));
 vi.mock('../../hooks/useBusinessResultSheet', () => ({ useBusinessResultSheet: () => ({
-  sheet: { columns: [], rows: [] }, savedSheet: null, reload: vi.fn(),
+  sheet: { columns: [], rows: [] }, savedSheet: previewResults('2026-12-17').sheet, reload: vi.fn(),
 }) }));
 vi.mock('../../hooks/useDepartmentAlerts', () => ({ useDepartmentAlerts: () => makeAlertsState(1, 1) }));
 
 it('Tổng quan phòng giữ làm mới và bộ lọc, bỏ các lối tắt sang báo cáo', () => {
   render(<MemoryRouter><DepartmentDashboardView /></MemoryRouter>);
   expect(screen.getByRole('heading', { name: 'Tổng quan phòng' })).toBeTruthy();
-  expect(screen.getByRole('region', { name: 'Bảng kết quả kinh doanh' })).toBeTruthy();
+  expect(screen.queryByRole('table')).toBeNull();
+  expect(screen.getAllByRole('article')).toHaveLength(6);
+  fireEvent.change(screen.getByLabelText('Ngày chốt'), { target: { value: '2026-12-16' } });
+  expect(screen.getByRole('link', { name: 'Huy động' }).getAttribute('href')).toContain('cutoff=2026-12-16');
   expect(screen.queryAllByText(/Mở Trung tâm báo cáo|Xem chi tiết|Xem báo cáo/i)).toHaveLength(0);
   fireEvent.click(screen.getAllByRole('button', { name: 'Làm mới' })[0]);
   expect(reloadDashboard).toHaveBeenCalledOnce();
-  expect(screen.getByRole('button', { name: /Tất cả/ })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'KUNN đến hạn' })).toBeTruthy();
 });
 it('hai khung dư nợ giữ tổng và bỏ chú thích kỳ, đơn vị', () => {
   render(<DashboardPortfolioStructure department cardBg="bg-panel" formatMoney={fmt}

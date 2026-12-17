@@ -107,6 +107,8 @@
     font-size: 13px;
   }
 
+  #reports-sidebar .reports-search { margin-right: 38px; }
+
   .reports-search {
     display: flex;
     align-items: center;

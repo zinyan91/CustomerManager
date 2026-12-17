@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { IncomeCharts } from './IncomeCharts';
 import * as Popover from '@radix-ui/react-popover';
 import { Columns3 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -11,9 +13,9 @@ import { ReportTableViewport } from './ReportTableViewport';
 const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 6 });
 const indent = ['ps-0', 'ps-3', 'ps-6', 'ps-9', 'ps-12'];
 
-export function IncomeWorkspace() {
+export function IncomeWorkspace({ initialCharts = false }) {
   const { user } = useAuth();
-  return <IncomeTable key={user?.id} userId={user?.id ?? ''} />;
+  return <IncomeTable initialCharts={initialCharts} key={user?.id} userId={user?.id ?? ''} />;
 }
 
 function IncomeVisibility({ rows, toggle, showAll, columns, showAllColumns }: Pick<ReturnType<typeof useIncomeReports>, 'rows' | 'toggle' | 'showAll' | 'columns' | 'showAllColumns'>) {
@@ -51,7 +53,8 @@ function IncomeVisibility({ rows, toggle, showAll, columns, showAllColumns }: Pi
   </Popover.Root>;
 }
 
-function IncomeTable({ userId }: { userId: string }) {
+function IncomeTable({ userId, initialCharts }: { userId: string; initialCharts: boolean }) {
+  const [charts, setCharts] = useState(initialCharts);
   const c = useIncomeReports(userId);
   if (c.error) return <p className="p-4 text-neg" role="alert">{c.error}</p>;
   if (!c.reports || (!c.visibilityReady && !c.visibilityError)) return <LoadingState />;
@@ -65,12 +68,19 @@ function IncomeTable({ userId }: { userId: string }) {
               value={c.key(c.report)} onChange={e => c.select(e.target.value)}>
               {c.reports.map(r => <option key={c.key(r)} value={c.key(r)}>{importDateLabel(r.day)} · {r.unit} ({r.code})</option>)}
             </select>}
-        <span className="text-ink-muted">ĐVT: đồng</span>
+        <span className="text-ink-muted">{charts ? 'Lũy kế năm · Triệu đồng' : 'ĐVT: đồng'}</span>
       </div>
-      {c.visibilityReady && <IncomeVisibility rows={c.rows} toggle={c.toggle} showAll={c.showAll} columns={c.columns} showAllColumns={c.showAllColumns} />}
+      {!charts && c.visibilityReady && <IncomeVisibility rows={c.rows} toggle={c.toggle} showAll={c.showAll} columns={c.columns} showAllColumns={c.showAllColumns} />}
     </div>
     {c.visibilityError && <p role="alert" className="px-3 py-2 text-neg">{c.visibilityError}</p>}
-    <ReportTableViewport label="Bảng thu nhập và chi phí" scrollKey={c.key(c.report)}>
+    <div className="flex gap-1 px-3 text-sm font-semibold">
+      {[false, true].map(mode => <button key={String(mode)} type="button" aria-pressed={mode === charts}
+        onClick={() => setCharts(mode)}
+        className="cursor-pointer border-b-2 border-transparent px-3 py-2.5 text-ink-muted hover:text-accent aria-pressed:border-accent aria-pressed:text-accent">
+        {mode ? 'Biểu đồ' : 'Bảng chi tiết'}
+      </button>)}
+    </div>
+    {charts ? <IncomeCharts report={c.report} /> : <ReportTableViewport label="Bảng thu nhập và chi phí" scrollKey={c.key(c.report)}>
       <table className="table-fintech w-full text-xs">
         <thead><tr>
           {[headings[0], ...c.visibleColumns.map(column => column.label)].map((h,i) => <th key={h} scope="col" className={i ? 'text-right' : 'sticky left-0 z-10 min-w-48 text-left md:min-w-80'}>{h}</th>)}
@@ -85,6 +95,6 @@ function IncomeTable({ userId }: { userId: string }) {
           </tr>;
         })}</tbody>
       </table>
-    </ReportTableViewport>
+    </ReportTableViewport>}
   </section>;
 }

@@ -1,3 +1,5 @@
+import { DepositMovementCards } from '../reports/DepositMovementCards';
+import { WorkspaceExport } from '../reports/WorkspaceExport';
 import type { Customer, SavingsBook } from '../../types';
 import type { SavingsPortfolioRow } from '../../lib/savingsPortfolio';
 import { currentSavingsBalance } from '../../lib/savingsPortfolioReport';
@@ -19,10 +21,11 @@ interface Props {
   today: string;
   selectedId: number | null;
   maturityCards?: boolean;
+  previousPeriod?: string;
   onSelect?: (book: SavingsBook) => void;
 }
 
-export function SavingsPortfolioWorkspace({ rows, customers, period, today, selectedId, onSelect, maturityCards }: Props) {
+export function SavingsPortfolioWorkspace({ rows, customers, period, today, selectedId, onSelect, maturityCards, previousPeriod }: Props) {
   const filter = useSavingsPortfolioFilters(rows, customers, maturityCards ? today : undefined);
   const total = filter.filtered.reduce((sum, row) => sum + currentSavingsBalance(row), 0);
   const exportExcel = () => downloadBytes(buildSavingsPortfolioWorkbook(filter.filtered, today),
@@ -44,10 +47,14 @@ export function SavingsPortfolioWorkspace({ rows, customers, period, today, sele
           </option>)}
         </Select>
       </label>
-      <Button type="button" size="sm" variant="secondary" disabled={!filter.filtered.length || filter.officersLoading}
+      <WorkspaceExport id="huy-dong" source={{ build: filter.filtered.length && !filter.officersLoading ? () => buildSavingsPortfolioWorkbook(filter.filtered, today) : undefined }}>
+<Button type="button" size="sm" variant="secondary" disabled={!filter.filtered.length || filter.officersLoading}
         onClick={exportExcel}>Xuất Excel</Button>
+</WorkspaceExport>
     </div>
-    {maturityCards && <div className="pt-3"><LoanDateCards deposits groups={filter.buckets}
+    {previousPeriod && period && <DepositMovementCards rows={filter.matched} active={filter.kind}
+      onSelect={filter.selectKind} from={previousPeriod} to={period} />}
+    {maturityCards && <div className="pt-3 bg-surface"><LoanDateCards deposits groups={filter.buckets}
       active={filter.bucket} onSelect={filter.selectBucket} /></div>}
     {filter.officersError && <p role="alert" className="px-4 py-2 text-xs text-neg">{filter.officersError}</p>}
     {filter.visible.length ? <>

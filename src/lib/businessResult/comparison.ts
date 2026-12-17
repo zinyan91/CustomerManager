@@ -4,7 +4,7 @@ import type { KqkdDiffColumn, KqkdRow, KqkdSheet } from '../../types/businessRes
 import { readImportDate } from './importFiles';
 import { addDiffColumn, cellValue, periodColumns, updateColumn } from './sheet';
 
-function dated(sheet: KqkdSheet) {
+export function dated(sheet: KqkdSheet) {
   return periodColumns(sheet).flatMap(column => {
     const date = readImportDate(column.label);
     return date ? [{ column, date }] : [];
@@ -69,7 +69,7 @@ function monthIndex(date: string) {
 
 const DAY = 86400000;
 
-function workWeek(today: string) {
+export function workWeek(today: string) {
   const end = Date.parse(today);
   const offset = (new Date(end).getUTCDay() + 6) % 7;
   const monday = end - offset * DAY;
@@ -116,4 +116,10 @@ export function changes(sheet: KqkdSheet, row: KqkdRow, mode: 'week' | 'month', 
     });
     return delta === null ? [] : [{ from: from.column.label, to: column.label, date, delta }];
   });
+}
+export function olderMonthIds(sheet: KqkdSheet) {
+  const dates = [...monthly(dated(sheet)).values()];
+  return new Set(dates.slice(0, -5)
+    .filter(day => day.date !== '2025-12-31')
+    .map(day => day.column.id));
 }

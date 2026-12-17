@@ -14,7 +14,7 @@ function readHiddenColumns(): Set<string> {
 }
 
 export function useBusinessResultColumnVisibility() {
-  const [hiddenColumns, setHiddenColumns] = useState(readHiddenColumns);
+  const [preferences, setHiddenColumns] = useState(readHiddenColumns);
 
   useEffect(() => {
     const onChange = (event: Event) => setHiddenColumns((event as CustomEvent<Set<string>>).detail);
@@ -39,13 +39,22 @@ export function useBusinessResultColumnVisibility() {
     window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: next }));
   };
 
-  return {
-    hiddenColumns,
-    toggleColumn: (id: string) => {
-      const next = new Set(hiddenColumns);
-      if (!next.delete(id)) next.add(id);
-      save(next);
-    },
-    showAllColumns: () => save(new Set()),
+  return (defaults: ReadonlySet<string>) => {
+    const hiddenColumns = new Set(preferences);
+    for (const id of defaults) {
+      if (!preferences.has('show:' + id)) hiddenColumns.add(id);
+    }
+    return {
+      hiddenColumns,
+      toggleColumn: (id: string) => {
+        const next = new Set(preferences);
+        next.delete(id);
+        next.delete('show:' + id);
+        if (!hiddenColumns.has(id)) next.add(id);
+        else if (defaults.has(id)) next.add('show:' + id);
+        save(next);
+      },
+      showAllColumns: () => save(new Set([...defaults].map(id => 'show:' + id))),
+    };
   };
 }

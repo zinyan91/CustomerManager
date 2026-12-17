@@ -227,7 +227,7 @@ export function BusinessResultTable({ sheet, displayColumns = sheet.columns, edi
         <thead>
           <tr>
             <th className="w-10 text-center sticky left-0 z-10 bg-panel-muted">STT</th>
-            <th className="text-left min-w-36 sm:min-w-[13rem] sticky left-10 z-10 bg-panel-muted">Chỉ tiêu</th>
+            <th className="text-left w-32 min-w-32 sm:w-40 sm:min-w-40 sticky left-10 z-10 bg-panel-muted">Chỉ tiêu</th>
             <th className="text-center min-w-28 whitespace-nowrap">ĐVT</th>
             {visible.map(({ col, index }, i) => (
               <ColumnHeader key={col.id} sheet={sheet} col={col}
@@ -244,7 +244,7 @@ export function BusinessResultTable({ sheet, displayColumns = sheet.columns, edi
             return (
             <tr key={row.id} className={editing && hidden.has(row.id) ? 'bg-panel-muted/40' : !row.sub ? 'bg-surface' : undefined}>
               <td className={`text-center sticky left-0 z-[1] ${stickyBg} font-semibold`}>{nums.get(row.id) ?? ''}</td>
-              <td className={`sticky left-10 z-[1] ${stickyBg} ${row.sub ? 'italic pl-6' : 'font-semibold text-ink'}`}>
+              <td className={`max-w-32 sm:max-w-40 wrap-anywhere sticky left-10 z-[1] ${stickyBg} ${row.sub ? 'italic pl-6' : 'font-semibold text-ink'}`}>
                 {editing
                   ? <TextCell value={row.label} label="Tên chỉ tiêu" onCommit={v => onEdit(s => updateRow(s, row.id, { label: v }))} />
                   : row.sub ? `+ ${row.label}` : row.label}

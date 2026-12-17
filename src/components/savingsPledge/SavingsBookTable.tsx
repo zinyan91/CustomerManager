@@ -1,3 +1,4 @@
+import { depositLabels } from '../../lib/depositMovement';
 import { TABLE_CELL, TABLE_HEAD } from '../../lib/uiClasses';
 import { fmtDate, fmtNumber, fmtRate } from '../../lib/utils';
 import type { SavingsBook } from '../../types';
@@ -39,6 +40,7 @@ export function SavingsBookTable({ rows, total, period, today, selectedId, onSel
                 {book && onSelect ? <button type="button" aria-pressed={selected} className="text-accent hover:underline"
                   onClick={() => onSelect(book)}>{row.number}</button> : row.number}
                 {row.coreNumber && row.coreNumber !== row.number && <div className="text-ink-muted">TCBS {row.coreNumber}</div>}
+                {row.depositKind && <div className="text-xs font-normal text-ink-muted">{depositLabels[row.depositKind]}</div>}
                 {book?.IsClosed && <div className="text-ink-muted">Đã tất toán</div>}
               </th>
               <td className={`${TABLE_CELL} tabular-nums`}>{row.cif || '—'}</td>

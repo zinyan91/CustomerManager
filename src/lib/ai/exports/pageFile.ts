@@ -11,7 +11,7 @@ export function excelFile(book: { name: string; bytes: Uint8Array }): FelixFile 
   return { filename: book.name + '.xlsx', blob: new Blob([new Uint8Array(book.bytes)], {type:MIME_XLSX}) };
 }
 
-export async function pageFile(name: string, format: string, pages: AsyncIterable<Blob> | Blob[], landscape = false): Promise<FelixFile> {
+export async function pageFile(name: string, format: string, pages: AsyncIterable<Blob> | Blob[], landscape: boolean | 'auto' = false): Promise<FelixFile> {
   if (format === 'png') {
     const images = [];
     for await (const image of pages) images.push(image);
@@ -27,7 +27,8 @@ export async function pageFile(name: string, format: string, pages: AsyncIterabl
   const [w,h] = PageSizes.A4;
   for await (const image of pages) {
     const png = await pdf.embedPng(await image.arrayBuffer());
-    const page = pdf.addPage(landscape ? [h,w] : [w,h]);
+    const wide = landscape === 'auto' ? png.width > png.height : landscape;
+    const page = pdf.addPage(wide ? [h,w] : [w,h]);
     page.drawImage(png, { width:page.getWidth(),height:page.getHeight() });
     await png.embed();
   }

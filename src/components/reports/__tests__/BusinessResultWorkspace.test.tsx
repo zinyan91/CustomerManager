@@ -62,12 +62,12 @@ function Harness({ dashboard = false }: { dashboard?: boolean }) {
 
 it('đọc lại bảng KQKD sau khi Felix lưu số liệu', async () => {
   render(<Harness />);
-  await screen.findByText('25/11/2026');
+  await screen.findByRole('columnheader', { name: '25/11/2026' });
   const sheet = makeSheet();
   sheet.columns.push({ id: 'c20261209', kind: 'value', label: '09/12/2026' });
   h.fetchSheet.mockResolvedValue({ sheet, version: 4, updatedAt: null });
   notifyReportSaved({ kind: 'kqkd' });
-  expect(await screen.findByText('09/12/2026')).toBeTruthy();
+  expect(await screen.findByRole('columnheader', { name: '09/12/2026' })).toBeTruthy();
 });
 
 beforeEach(() => {
@@ -104,7 +104,7 @@ describe('BusinessResultWorkspace', () => {
     const picker = await screen.findByRole('dialog', { name: 'Hiển thị bảng' });
     fireEvent.click(within(picker).getByRole('checkbox', { name: '31/10/2026' }));
     expect(screen.queryByRole('columnheader', { name: '31/10/2026' })).toBeNull();
-    expect(screen.getByText('−18.217')).toBeTruthy();
+    expect(screen.getAllByText('(18.217)')[0]).toBeTruthy();
     screenView.unmount();
 
     render(<Harness />);
@@ -121,13 +121,10 @@ describe('BusinessResultWorkspace', () => {
   it('hiển thị chiều chọn Từ mốc -> Đến mốc cho cột +/- tuần và tính số âm khi giảm dư nợ', async () => {
     render(<Harness />);
 
-    expect(await screen.findByText('−18.217')).toBeTruthy();
+    expect(await screen.findByRole('columnheader', { name: '25/11/2026' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: '+/- tuần' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: '+/- tháng' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: /^Tuần \d+ \(/ })).toBeTruthy();
-    expect(screen.getAllByText(/^Thứ [2-6]$/).map(el => el.textContent)).toEqual(['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6']);
-    expect(screen.getByRole('heading', { name: '3 tháng gần nhất' })).toBeTruthy();
-    expect(screen.getByText('−18.217')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: /^Tuần/ })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Sửa bảng' }));
 
@@ -221,7 +218,7 @@ describe('BusinessResultWorkspace', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Sửa bảng' })).toBeTruthy());
     expect(screen.queryByLabelText('Dư nợ – 25/11/2026')).toBeNull();
     expect(screen.getByText('355.000')).toBeTruthy();
-    expect(screen.getByText('+5.101')).toBeTruthy();
+    expect(screen.getAllByText('5.101')[0]).toBeTruthy();
   });
 
   it('bấm Hủy khi đang sửa sẽ hoàn tác số cũ và thoát chế độ sửa ngay', async () => {
@@ -238,7 +235,7 @@ describe('BusinessResultWorkspace', () => {
     expect(h.saveSheet).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Sửa bảng' })).toBeTruthy();
     expect(screen.getByText('331.682')).toBeTruthy();
-    expect(screen.getByText('−18.217')).toBeTruthy();
+    expect(screen.getAllByText('(18.217)')[0]).toBeTruthy();
   });
 
   it('ô "Hiện dòng đang ẩn" ở chế độ xem bật lại dòng ẩn và dòng con, không lưu gì', async () => {
@@ -362,4 +359,44 @@ it('đưa năm nút lên tiêu đề, giữ thao tác sửa và bỏ khung cuộ
   fireEvent.click(within(host).getByRole('button', { name: 'Sửa bảng' }));
   expect(screen.getByLabelText('Đơn vị tính')).toBeTruthy();
   expect(within(host).getByRole('button', { name: 'Lưu' })).toBeTruthy();
+});
+
+it('đổi ngày chốt chỉ lọc báo cáo đang xem', async () => {
+  render(<Harness />);
+  const picker = await screen.findByLabelText('Ngày chốt');
+  expect(screen.queryByRole('article')).toBeNull();
+  fireEvent.change(picker, { target: { value: '2026-10-31' } });
+  expect(screen.queryByRole('columnheader', { name: '25/11/2026' })).toBeNull();
+  expect(screen.getByRole('columnheader', { name: '31/10/2026' })).toBeTruthy();
+  expect(h.saveSheet).not.toHaveBeenCalled();
+});
+
+it('giữ cuối năm 2025, bốn tháng trước và ngày chốt, cho phép mở lại tháng cũ', async () => {
+  const sheet = makeSheet();
+  sheet.columns.unshift(...['31/12/2025', '31/05/2026', '30/06/2026', '31/07/2026', '31/08/2026', '30/09/2026']
+    .map(label => ({ id: label, kind: 'value' as const, label })));
+  h.fetchSheet.mockResolvedValue({ sheet, version: 4, updatedAt: null });
+  render(<Harness />);
+  await screen.findByRole('columnheader', { name: '31/12/2025' });
+  expect(screen.queryByRole('columnheader', { name: '30/06/2026' })).toBeNull();
+  expect(screen.getByRole('columnheader', { name: '31/07/2026' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Hiển thị bảng' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: '30/06/2026' }));
+  expect(screen.getByRole('columnheader', { name: '30/06/2026' })).toBeTruthy();
+});
+
+it('mặc định mở bảng, chọn biểu đồ và quay về đúng ngày chốt', async () => {
+  render(<Harness />);
+  const change = await screen.findByRole('button', { name: 'Biểu đồ biến động' });
+  expect(screen.getByRole('columnheader', { name: '25/11/2026' })).toBeTruthy();
+  fireEvent.click(change);
+  expect(screen.queryByRole('table')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Năm' }));
+  expect(screen.getByText('T12')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Tháng' }));
+  fireEvent.change(screen.getByLabelText('Kỳ biến động'), { target: { value: '2026-10-31' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Bảng chi tiết' }));
+  expect(screen.getByRole('columnheader', { name: '31/10/2026' })).toBeTruthy();
+  expect(screen.queryByRole('columnheader', { name: '25/11/2026' })).toBeNull();
+  expect(h.saveSheet).not.toHaveBeenCalled();
 });

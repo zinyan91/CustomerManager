@@ -1,3 +1,5 @@
+import { WorkspaceExport } from './WorkspaceExport';
+import { buildXlsx } from '../../lib/xlsxWriter';
 import { CalendarClock, FileCheck2, FileSpreadsheet, Landmark, Printer, RefreshCw, Loader2, ShieldAlert, type LucideIcon } from 'lucide-react';
 import type { useAlertReports } from '../../hooks/useAlertReports';
 import { ALERT_REPORTS, type AlertReportId } from '../../lib/reports/alertData';
@@ -142,7 +144,8 @@ export function AlertReportWorkspace({ ctrl }: Props) {
           >
             Làm mới
           </Button>
-          <Button
+          <WorkspaceExport id="alerts" source={{ build: ctrl.output && !ctrl.loading && !ctrl.error && ctrl.rows?.[ctrl.report].length ? () => buildXlsx(ctrl.output!.sheet) : undefined }}>
+<Button
             size="sm"
             variant="secondary"
             disabled={ctrl.loading || !ctrl.rows?.[ctrl.report].length}
@@ -159,6 +162,7 @@ export function AlertReportWorkspace({ ctrl }: Props) {
           >
             Xuất Excel
           </Button>
+</WorkspaceExport>
         </div>
       </div>
 

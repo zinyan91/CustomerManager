@@ -1,57 +1,83 @@
-import { useCallback, useState } from 'react';
-import { REPORTS, buildReportWorkbook } from '../lib/reports/registry';
-import { gatherSheets } from '../lib/reports/gather';
+import type { TrendRange } from '../lib/businessResult/trends';
+import { useEffect, useState } from 'react';
+import { dated } from '../lib/businessResult/comparison';
+import { fetchKqkdSheetAPI } from '../lib/api/businessResultApi';
+import { REPORTS } from '../lib/reports/registry';
 import type { DueBucketFilter } from '../lib/reports/dueBucket';
-import type { ReportId } from '../lib/reports/types';
-import { downloadBytes } from '../lib/xlsExport';
-import { MIME_XLSX } from '../lib/xlsxWriter';
+import { exportReport, type CurrentExport, type ExportFormat, type RateOptions } from '../lib/reports/exportReport';
 import { todayIso } from '../lib/utils';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
 
-export function useReportCenterController() {
-  const [selected, setSelected] = useState<ReportId[]>(['portfolio']);
+const rates: RateOptions = { kind: 'cho_vay_ngan_han', internal: false, name: '', phone: '' };
+async function periodsFor(id: string, source?: CurrentExport) {
+  if (id === 'trends' || id === 'cards' || id === 'kqkd' || id === 'thu-chi') {
+    const record = source?.sheet ? null : await fetchKqkdSheetAPI();
+    const sheet = source?.sheet ?? record?.sheet;
+    if (!sheet || record?.version === null) throw new Error('Chưa có báo cáo đã lưu.');
+    return { source: { ...source, sheet }, dates: id === 'thu-chi'
+      ? (sheet.incomeReports ?? []).map(r => r.day) : dated(sheet).map(d => d.date) };
+  }
+  if (id === 'debt' || id === 'disbursement') {
+    const reports = id === 'debt'
+      ? await (await import('../lib/api/debtReportApi')).fetchDebtReportsAPI()
+      : await (await import('../lib/api/disbursementReportApi')).fetchDisbursementReportsAPI();
+    return { source, dates: reports.map(r => r.period) };
+  }
+  if (id === 'loan-tracking') {
+    const { fetchLoanTrackingPeriods } = await import('../lib/api/loanTrackingApi');
+    return { source, dates: (await fetchLoanTrackingPeriods()).map(r => r.period) };
+  }
+  return { source, dates: [] as string[] };
+}
+
+export function useReportCenterController(id = 'portfolio', current?: CurrentExport, periods?: string[]) {
+  const [trend, setTrend] = useState<TrendRange>(current?.trend ?? 'week');
+  const [format, setFormat] = useState<ExportFormat>(id === 'cards' || id === 'trends' ? 'png' : 'xlsx');
   const [filter, setFilter] = useState<DueBucketFilter>('all');
+  const [rate, setRate] = useState(rates);
+  const [period, setPeriod] = useState(id === 'rates' ? todayIso() : '');
+  const [choices, setChoices] = useState<string[]>([]);
+  const [source, setSource] = useState(current);
   const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const datedReport = ['trends','cards','kqkd','thu-chi','debt','disbursement','loan-tracking'].includes(id);
+  const [loading, setLoading] = useState(datedReport);
+  const periodKey = periods?.join(',');
+  useEffect(() => {
+    if (!datedReport) return;
+    let active = true;
+    const load = periodKey === undefined ? periodsFor(id, current)
+      : Promise.resolve({ source: current, dates: periodKey.split(',').filter(Boolean) });
+    void load.then(data => {
+      if (!active) return;
+      const dates = [...new Set(data.dates)].sort().reverse();
+      setChoices(dates);
+      setSource(data.source);
+      setPeriod(previous => dates.includes(previous) ? previous :
+        current?.period && dates.includes(current.period) ? current.period : dates[0] ?? '');
+      setLoadError(dates.length ? '' : 'Chưa có kỳ báo cáo.');
+    }).catch(err => { if (active) setLoadError(reportErrorMessage(err)); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [id, datedReport, current, periodKey]);
 
-  const toggle = useCallback((id: ReportId) => {
-    setSelected(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
-  }, []);
-
-  const selectAll = useCallback(() => {
-    setSelected(REPORTS.map(r => r.id));
-  }, []);
-
-  const clearSelection = useCallback(() => {
-    setSelected([]);
-  }, []);
-
-  const exportSelected = useCallback(async () => {
-    if (selected.length === 0) return;
+  const exportSelected = async (override?: CurrentExport) => {
     setExporting(true);
-    setError(null);
+    setError('');
     try {
-      const ctx = { todayIso: todayIso() };
-      const defs = REPORTS.filter(r => selected.includes(r.id));
-      const { sheets, failed, errors } = await gatherSheets(defs, filter, ctx);
-
-      if (sheets.length === 0) {
-        setError(errors?.join('; ') || 'Không xuất được báo cáo nào. Vui lòng kiểm tra kết nối và thử lại.');
-        return;
-      }
-      if (failed.length > 0) {
-        const ten = REPORTS.filter(r => failed.includes(r.id)).map(r => r.name).join(', ');
-        setError(`Đã xuất ${sheets.length} báo cáo. Không nạp được: ${ten}. ${errors?.join('; ') ?? ''}`);
-      }
-
-      downloadBytes(buildReportWorkbook(sheets), `BaoCao_${ctx.todayIso}.xlsx`, MIME_XLSX);
+      await exportReport(id, format, period, filter, rate, id === 'trends' ? { ...source, trend } : override ?? source);
+      return true;
     } catch (err) {
       console.error('exportSelected error:', err);
       setError(reportErrorMessage(err));
+      return false;
     } finally {
       setExporting(false);
     }
-  }, [selected, filter]);
-
-  return { selected, toggle, selectAll, clearSelection, filter, setFilter, exporting, error, exportSelected };
+  };
+  return { trend, setTrend, format, setFormat, filter, setFilter, rate, setRate, period, setPeriod, choices,
+    exporting, error: loadError || error, exportSelected, datedReport,
+    disabled: loading || exporting || !!loadError || ((datedReport || id === 'rates') && !period),
+    hasFilter: REPORTS.some(r => r.id === id && r.supportsDueFilter) };
 }

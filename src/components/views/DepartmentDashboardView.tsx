@@ -1,100 +1,65 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { RefreshCw, TrendingUp } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { can } from '../../lib/permissions';
 import { useBusinessResultSheet } from '../../hooks/useBusinessResultSheet';
 import { useDepartmentAlerts } from '../../hooks/useDepartmentAlerts';
 import { useDepartmentDashboard } from '../../hooks/useDepartmentDashboard';
 import { useLeaderReports } from '../../hooks/useLeaderReports';
-import { depositBalanceFromKqkd, portfolioFromReports } from '../../lib/dashboard/portfolioStructure';
+import { portfolioFromReports } from '../../lib/dashboard/portfolioStructure';
+import { billions } from '../../lib/dashboard/departmentOverview';
+import { resultOverview } from '../../lib/businessResult/resultOverview';
+import { reportCenterTabPath } from '../../lib/routes';
 import { DashboardPortfolioStructure } from '../dashboard/DashboardPortfolioStructure';
-import { DashboardBusinessResultPanel, DashboardLeaderReports } from '../dashboard/DashboardLeaderReports';
-import { DepartmentAlertPanels } from '../dashboard/DepartmentAlertPanels';
-import { DepartmentOfficerDebtPanel } from '../dashboard/DepartmentOfficerDebtPanel';
-import { DepartmentSummaryKpis } from '../dashboard/DepartmentSummaryKpis';
+import { AlertSummary, FlowSummary, OfficerRanking } from '../dashboard/DepartmentOverviewPanels';
+import { DepartmentCards, ResultDatePicker } from '../reports/BusinessResultChanges';
+import { WorkspaceExport } from '../reports/WorkspaceExport';
 import { Button } from '../ui/Button';
+import { LoadingState } from '../ui/FeedbackStates';
 import { WorkspacePageHeader } from '../ui/WorkspacePageHeader';
 
-const money = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
-
 export function DepartmentDashboardView() {
+  const { role } = useAuth();
   const leader = useLeaderReports(true);
   const data = useDepartmentDashboard(leader.reports);
-  const businessResult = useBusinessResultSheet();
-  const alertsState = useDepartmentAlerts();
-  const alertSectionRef = useRef<HTMLDivElement>(null);
-  const [focusOverdueSignal, setFocusOverdueSignal] = useState(0);
-
-  const disbursement = leader.reports?.disbursement.data;
-  const portfolio = portfolioFromReports(data.debt, disbursement);
-  const depositBalance = depositBalanceFromKqkd(businessResult.savedSheet);
-  const reloading = data.loading || leader.loading || businessResult.loading;
-
+  const business = useBusinessResultSheet();
+  const alerts = useDepartmentAlerts();
+  const [cutoff, setCutoff] = useState('');
+  const sheet = business.savedSheet;
+  const view = sheet ? resultOverview(sheet, cutoff) : null;
+  const flows = leader.reports?.disbursement;
+  const portfolio = portfolioFromReports(data.debt, flows?.data);
+  const reloading = data.loading || leader.loading || business.loading;
   const reload = () => {
     data.reload();
     void leader.reload();
-    void businessResult.reload();
-    alertsState.reload();
-  };
-
-  const handleOverdueClick = () => {
-    setFocusOverdueSignal(s => s + 1);
-    alertSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    void business.reload();
+    alerts.reload();
   };
 
   return (
     <div data-workspace-page className="min-w-0 bg-panel pb-6">
-      <WorkspacePageHeader
-        title="Tổng quan phòng"
-        icon={TrendingUp}
-        actions={(
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={reload}
-            disabled={reloading}
-            leftIcon={<RefreshCw size={14} className={reloading ? 'animate-spin' : ''} aria-hidden="true" />}
-          >
-            Làm mới
-          </Button>
-        )}
-      />
-      <div className="grid min-w-0 gap-4 px-4 py-4">
-        <DepartmentSummaryKpis
-          officerDebt={data.officerDebt}
-          debtPeriod={data.officerPeriod}
-          depositBalance={depositBalance}
-          disbursement={disbursement}
-          alertsState={alertsState}
-          formatMoney={money.format}
-          onOverdueClick={handleOverdueClick}
-        />
-        <DashboardBusinessResultPanel ctrl={businessResult} showReportLink={false} />
-        <div ref={alertSectionRef} className="min-w-0">
-          <DepartmentAlertPanels
-            showReportLink={false}
-            alertsData={alertsState}
-            focusOverdueSignal={focusOverdueSignal}
-          />
+      <WorkspacePageHeader title="Tổng quan phòng" icon={TrendingUp} actions={<div className="flex flex-wrap items-center gap-3">
+        {view && <ResultDatePicker view={view} onDate={date => setCutoff(date === view.dates.at(-1)?.date ? '' : date)} />}
+        <Button variant="secondary" size="sm" onClick={reload} disabled={reloading}
+          leftIcon={<RefreshCw size={14} className={reloading ? 'animate-spin' : ''} aria-hidden="true" />}>
+          Làm mới
+        </Button>
+      </div>} />
+      <div className="grid min-w-0 grid-cols-1 gap-4 p-4">
+        {business.error ? <p role="alert" className="text-neg">{business.error}</p> :
+          view && sheet && view.metrics.length ? <>
+            <WorkspaceExport id="kqkd" source={{ sheet, period: view.date }}>{null}</WorkspaceExport>
+            <DepartmentCards view={view} />
+          </> : business.loading ? <LoadingState /> : <p className="text-sm text-ink-muted">Chưa có số liệu kinh doanh.</p>}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <FlowSummary data={flows?.data} loading={leader.loading} error={flows?.error ?? ''} />
+          <AlertSummary state={alerts} canTrack={can(role, 'report.editAll')} />
         </div>
-        <DepartmentOfficerDebtPanel
-          data={data.officerDebt}
-          period={data.officerPeriod}
-          loading={data.loading || leader.loading}
-          error={data.error || leader.reports?.disbursement.error || ''}
-          formatMoney={money.format}
-        />
-        <DashboardPortfolioStructure
-          cardBg="bg-panel"
-          formatMoney={money.format}
-          department
-          {...portfolio}
-        />
-        <DashboardLeaderReports
-          department
-          showReportLink={false}
-          reports={leader.reports}
-          loading={leader.loading}
-          onReload={leader.reload}
-        />
+        <DashboardPortfolioStructure department cardBg="bg-panel" formatMoney={billions}
+          detailPath={reportCenterTabPath('debt')} {...portfolio} />
+        <OfficerRanking data={data.officerDebt} period={data.officerPeriod} loading={data.loading || leader.loading}
+          error={data.error || (!data.officerDebt && flows?.error) || ''} />
       </div>
     </div>
   );

@@ -14,7 +14,7 @@ export function useDepositReport() {
   const [customers, setCustomers] = useState<Customer[]>();
   const [error, setError] = useState('');
   const directory = useAssignedDepositCustomers(customers ?? []);
-  const portfolio = useSavingsPortfolio(directory.assignedIds);
+  const portfolio = useSavingsPortfolio(directory.assignedIds, true);
   useEffect(() => {
     let active = true;
     setError('');
@@ -26,6 +26,7 @@ export function useDepositReport() {
     return () => { active = false; };
   }, [revision]);
   return {
+    previousPeriod: portfolio.previousPeriod, comparisonError: portfolio.comparisonError,
     customers: directory.customers, rows: portfolio.rows, period: portfolio.period,
     error: error || directory.error || portfolio.error,
     loading: !customers || directory.loading || portfolio.loading,

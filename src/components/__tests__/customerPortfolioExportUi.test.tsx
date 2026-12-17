@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, within, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 
 const mockDownload = vi.fn();
+const mockBuild = vi.fn((_tables: unknown) => new Uint8Array([1]));
+vi.mock('../../lib/xlsExport', async original => ({
+  ...await original<object>(),
+  downloadBytes: (...args: unknown[]) => mockDownload(...args),
+}));
 const savedCustomer = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/api/depositManagementApi', () => ({ fetchAssignedDepositCustomers: async () => [] }));
 
@@ -53,7 +58,7 @@ vi.mock('../../context/AuthContext', () => ({
 
 vi.mock('../../lib/reports/loanPortfolioWorkbook', async importOriginal => ({
   ...await importOriginal<object>(),
-  exportLoanPortfolioExcel: (...args: unknown[]) => mockDownload(...args),
+  buildLoanPortfolioWorkbook: (tables: unknown) => mockBuild(tables),
 }));
 vi.mock('../../lib/reports/alertLoader',()=>({loadAlertSnapshot:async()=>({
   today:'2026-10-20',customers:[],contracts:[],collaterals:[],creditContracts:[],periods:[],paidPrincipalMap:{},
@@ -164,8 +169,12 @@ describe('Nút xuất danh mục đang vay chuyển về báo cáo', () => {
     render(<MemoryRouter><ReportCenterView /></MemoryRouter>);
     await user.click(screen.getByRole('tab',{name:'Danh mục đang vay'}));
     await user.click(await screen.findByRole('button',{name:'Nhóm 1'}));
-    await user.click(screen.getByRole('button',{name:'Xuất Excel'}));
-    expect(mockDownload).toHaveBeenCalledTimes(1);
-    expect(mockDownload).toHaveBeenCalledWith(expect.objectContaining({todayStr:'2026-10-20',paidPrincipalMap:{}}),'group1');
+    expect(screen.getByRole('button',{name:'Nhóm 1'}).getAttribute('aria-pressed')).toBe('true');
+    await user.click(screen.getByRole('button',{name:'Xuất báo cáo'}));
+    const dialog = within(await screen.findByRole('dialog',{name:'Xuất báo cáo'}));
+    await user.click(dialog.getByRole('button',{name:'Xuất báo cáo'}));
+    await waitFor(() => expect(mockDownload).toHaveBeenCalledTimes(1));
+    expect(mockBuild).toHaveBeenCalledWith(['secured','matrix','pledge'].map(id => expect.objectContaining({ id })));
+    expect(mockDownload.mock.calls[0][0]).toEqual(mockBuild.mock.results[0].value);
   });
 });

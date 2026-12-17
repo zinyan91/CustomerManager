@@ -1,3 +1,6 @@
+import { ExportContext } from '../../context/ReportExportContext';
+import type { CurrentExport } from '../../lib/reports/exportReport';
+import { ReportExportDialog } from './ReportExportDialog';
 import { lazy, Suspense, useState } from 'react';
 import { PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
 import { useLocation } from 'react-router';
@@ -21,6 +24,7 @@ export function ReportsApp() {
   const { session, loading, role, roleLoading } = useAuth();
   const { ready, scopeKey, error, refreshUsers } = useUserScope();
   const { pathname } = useLocation();
+  const [registry] = useState(() => new Map<string, CurrentExport>());
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [assistant, setAssistant] = useState<{ path: string; user: string } | null>(null);
@@ -46,16 +50,11 @@ export function ReportsApp() {
   const nav = <ReportsNavigation pages={pages} unread={unread} onSelect={() => { setDrawer(false); setAssistant(null); }} />;
 
   return (
+    <ExportContext.Provider value={registry}>
     <div className="operations-shell reports-shell [--sidebar-width:252px] min-h-screen bg-panel text-ink font-app pt-[56px]">
       <Header appName="Trung tâm điều hành" showUserScope={pathname !== '/admin' && !pathname.startsWith('/admin/') && !inChat}
         notifications={<>
-          {!mobile && (
-            <button type="button" aria-label={collapsed ? 'Hiện thanh điều hướng' : 'Ẩn thanh điều hướng'}
-              aria-expanded={!collapsed} aria-controls="reports-sidebar" onClick={() => setCollapsed(value => !value)}
-              className="reports-toggle">
-              {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-            </button>
-          )}
+          {ready && !error && <ReportExportDialog key={scopeKey + pathname} common tracking={pages.some(p => p.id === 'business')} />}
           <button type="button" aria-label="Trợ lý Felix" aria-expanded={felixOpen} onClick={toggleFelix}
             className="inline-flex h-9 min-w-9 items-center justify-center gap-2 rounded-xl text-ink-muted cursor-pointer hover:bg-surface hover:text-accent aria-expanded:bg-accent-soft aria-expanded:text-accent focus-visible:outline-accent">
             <Sparkles size={18} aria-hidden="true" />
@@ -73,11 +72,17 @@ export function ReportsApp() {
           </DialogContent>
         </Dialog>
       ) : (
-        <aside id="reports-sidebar" hidden={collapsed} className="fixed top-[56px] bottom-0 left-0 w-[var(--sidebar-width)] overflow-y-auto border-r border-line bg-panel">
-          {nav}
+        <aside id="reports-sidebar" className={'fixed top-[56px] bottom-0 left-0 overflow-y-auto border-r border-line bg-panel ' +
+          (collapsed ? 'w-12' : 'w-[var(--sidebar-width)]')}>
+          <button type="button" aria-label={collapsed ? 'Hiện thanh điều hướng' : 'Ẩn thanh điều hướng'}
+            aria-expanded={!collapsed} aria-controls="reports-sidebar-content" onClick={() => setCollapsed(value => !value)}
+            className="reports-toggle absolute right-1.5 top-[17px]">
+            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          </button>
+          <div id="reports-sidebar-content" hidden={collapsed}>{nav}</div>
         </aside>
       )}
-      <main key={scopeKey} className={collapsed ? 'min-w-0' : 'md:ml-[var(--sidebar-width)] min-w-0'}>
+      <main key={scopeKey} className={collapsed ? 'md:ml-12 min-w-0' : 'md:ml-[var(--sidebar-width)] min-w-0'}>
         <ModulesReady>
           {error ? <ErrorState message={error} onRetry={refreshUsers} /> :
             ready ? <ReportsRoutes pages={pages} /> : <LoadingState />}
@@ -89,5 +94,6 @@ export function ReportsApp() {
         </Suspense>
       </aside>}
     </div>
+    </ExportContext.Provider>
   );
 }

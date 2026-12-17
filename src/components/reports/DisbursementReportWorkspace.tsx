@@ -1,3 +1,4 @@
+import { WorkspaceExport } from './WorkspaceExport';
 import { useEffect, useState } from 'react';
 import { FileSpreadsheet, FileText, Trash2 } from 'lucide-react';
 import type { DisbursementReportController } from '../../hooks/useDisbursementReport';
@@ -85,8 +86,10 @@ export function DisbursementReportWorkspace({ ctrl }: Props) {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" disabled={!current} onClick={ctrl.exportPdf} leftIcon={<FileText className="w-4 h-4" />}>Xuất PDF</Button>
+          <WorkspaceExport id="disbursement" source={{ period: current?.period, build: current ? ctrl.buildWorkbook : undefined }}>
+<Button variant="secondary" disabled={!current} onClick={ctrl.exportPdf} leftIcon={<FileText className="w-4 h-4" />}>Xuất PDF</Button>
           <Button disabled={!current} onClick={ctrl.exportExcel} leftIcon={<FileSpreadsheet className="w-4 h-4" />}>Xuất Excel</Button>
+</WorkspaceExport>
         </div>
       </div>
 

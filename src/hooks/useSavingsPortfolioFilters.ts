@@ -1,3 +1,4 @@
+import type { DepositKind } from '../lib/depositMovement';
 import { useEffect, useMemo, useState } from 'react';
 import type { DateBucket } from '../lib/loanTracking/management';
 import type { Customer } from '../types';
@@ -10,6 +11,7 @@ import { reportErrorMessage } from '../lib/reports/errorMessage';
 const PAGE_SIZE = 50;
 
 export function useSavingsPortfolioFilters(rows: SavingsPortfolioRow[], customers: Customer[], today?: string) {
+  const [kind, setKind] = useState<DepositKind | null>(null);
   const [bucket, setBucket] = useState<DateBucket | null>(null);
   const [query, setQuery] = useState('');
   const [officer, setOfficer] = useState<string | null>(null);
@@ -34,12 +36,14 @@ export function useSavingsPortfolioFilters(rows: SavingsPortfolioRow[], customer
   const groups = useMemo(() => summarizeSavingsByOfficer(managed), [managed]);
   const selectedOfficer = groups.some(group => group.key === officer) ? officer : null;
   const matched = useMemo(() => filterSavingsReport(managed, query, selectedOfficer), [managed, query, selectedOfficer]);
-  const buckets = useMemo(() => savingsMaturityBuckets(matched, today), [matched, today]);
-  const filtered = bucket ? buckets[bucket] : matched;
+  const classified = useMemo(() => kind ? matched.filter(row => row.depositKind === kind) : matched, [matched, kind]);
+  const buckets = useMemo(() => savingsMaturityBuckets(classified, today), [classified, today]);
+  const filtered = bucket ? buckets[bucket] : classified;
   const pages = Math.ceil(filtered.length / PAGE_SIZE);
   const current = Math.min(page, Math.max(0, pages - 1));
   const start = current * PAGE_SIZE;
   return {
+    matched, kind, selectKind: (value: DepositKind | null) => { setKind(value); setPage(0); },
     bucket, buckets, selectBucket: (value: DateBucket | null) => { setBucket(value); setPage(0); },
     query, officer: selectedOfficer, groups, filtered, officersLoading, officersError,
     visible: filtered.slice(start, start + PAGE_SIZE), start, current, pages, setPage,

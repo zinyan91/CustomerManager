@@ -1,3 +1,4 @@
+import { WorkspaceExport } from './WorkspaceExport';
 import { useEffect, useRef, useState } from 'react';
 import { FileSpreadsheet, FileText, Trash2, Upload } from 'lucide-react';
 import type { DebtReportController } from '../../hooks/useDebtReport';
@@ -105,8 +106,10 @@ export function DebtReportWorkspace({ ctrl, requestedPeriod }: Props) {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" disabled={!current || ctrl.assetsLoading} onClick={ctrl.exportPdf} leftIcon={<FileText className="w-4 h-4" />}>Xuất PDF</Button>
+          <WorkspaceExport id="debt" source={{ period: current?.period, build: current && !ctrl.assetsLoading ? ctrl.buildWorkbook : undefined }}>
+<Button variant="secondary" disabled={!current || ctrl.assetsLoading} onClick={ctrl.exportPdf} leftIcon={<FileText className="w-4 h-4" />}>Xuất PDF</Button>
           <Button disabled={!current || ctrl.assetsLoading} onClick={ctrl.exportExcel} leftIcon={<FileSpreadsheet className="w-4 h-4" />}>Xuất Excel</Button>
+</WorkspaceExport>
         </div>
       </div>
 

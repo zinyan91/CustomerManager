@@ -34,7 +34,7 @@ export async function ratePng(input: RateSheetInput) {
   return { name: parts.fileBase + (input.includeFtp ? '_VOF' : ''), blob, landscape: parts.landscape };
 }
 
-export function rateWorkbook(input: RateSheetInput) {
+export function rateWorkbook(input: RateSheetInput, extra: ReturnType<typeof tableSheet>[] = []) {
   const p = input.program;
   const channels: Record<string,string> = { quay:'Tại quầy', online:'Online', ftp:'FTP mua (VOF)' };
   const sheets = [tableSheet('Chương trình', ['Văn bản','Tên','Hiệu lực từ','Đến ngày'],
@@ -51,5 +51,7 @@ export function rateWorkbook(input: RateSheetInput) {
   if (input.feeOptions?.length) sheets.push(tableSheet('Tùy chọn phí', ['Gói','Phương án','% Tối thiểu','% Tại quầy','Ghi chú'],
     input.feeOptions.map(f => [f.PackageGroup,f.OptionLabel,f.MinFeeRatio ?? null,f.CounterFeeRatio ?? null,f.Note ?? ''])));
   if (input.conditions?.length) sheets.push(tableSheet('Điều kiện', ['Nội dung'],input.conditions.map(c => [c.Content])));
+  if (input.preparedBy) sheets.push(tableSheet('Liên hệ', ['Nhân viên tư vấn'], [[input.preparedBy]]));
+  sheets.push(...extra);
   return tableBook('Lai_suat_' + p.Kind + '_' + p.EffectiveFrom + (input.includeFtp ? '_VOF' : ''),sheets);
 }

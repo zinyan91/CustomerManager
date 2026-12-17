@@ -4,7 +4,7 @@ import { creditReceipt } from '../lib/creditReceipt';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AiAttachment } from '../types/ai';
 import type { Customer } from '../types';
-import { extractCreditProfile, type CreditExtraction, type ExtractedCollateral, type ExtractedCustomer } from '../lib/ai/creditExtract';
+import { extractCreditProfiles, type CreditExtraction, type ExtractedCollateral, type ExtractedCustomer } from '../lib/ai/creditExtract';
 import { findCustomerForIntake, recordCreditIntake } from '../lib/api/creditIntakeApi';
 import { swapIdentityHolders, validateCreditIntake } from '../lib/creditIntake';
 
@@ -73,7 +73,7 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
       const token = Symbol();
       lookups.current.set(id, token);
       const { cif, nationalId } = current.customer;
-      const couple = current.documentType === 'identity' && Boolean(current.customer.spouseName);
+      const couple = current.documentType === 'identity' && !cif.trim() && Boolean(current.customer.spouseName);
       patch(id, { match: { state: 'checking' } });
       try {
         if (!couple && !cif.trim() && !nationalId.trim()) {
@@ -119,25 +119,31 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
         summary: null,
         error: null,
       }));
-      setProposals((list) => [...list.filter((p) => !added.some((a) => a.id === p.id)), ...added]);
+      setProposals((list) => [...list.filter((p) => !added.some((a) => a.attachment.id === p.attachment.id)), ...added]);
 
-      void Promise.allSettled(added.map(p => extractCreditProfile(p.attachment, model))).then(results => {
+      void Promise.allSettled(added.map(p => extractCreditProfiles(p.attachment, model))).then(results => {
         if (!mounted.current) return;
-        const linked = linkCreditBatch(results.flatMap(r => r.status === 'fulfilled' ? [r.value] : []));
+        const groups = results.map(result => result.status === 'fulfilled' ? result.value
+          : [result.reason instanceof Error ? result.reason : new Error(String(result.reason))]);
+        const linked = linkCreditBatch(groups.flat().filter((row): row is CreditExtraction => !(row instanceof Error)));
         let index = 0;
-        results.forEach((result, i) => {
-          const { id } = added[i];
-          if (result.status === 'rejected') {
-            patch(id, { status: 'error', error: result.reason instanceof Error ? result.reason.message : String(result.reason) });
-            return;
-          }
+        const drafts = groups.map((rows, i) => rows.map((row, j): CreditProposal => {
+          const base = added[i];
+          const id = j ? `${base.id}:${j}` : base.id;
+          if (row instanceof Error) return { ...base, id, status: 'error', error: row.message };
           const data = linked[index++];
-          patch(id, { status: 'ready', data, saved: data.collaterals.map(() => false) });
-          if (!data.contract) void lookup(id, data);
-        });
+          return { ...base, id, status: 'ready', data, saved: data.collaterals.map(() => false) };
+        }));
+        setProposals(list => list.flatMap(p => {
+          const i = added.indexOf(p);
+          return i < 0 ? [p] : drafts[i];
+        }));
+        for (const { id, data } of drafts.flat()) {
+          if (data && !data.contract) void lookup(id, data);
+        }
       });
     },
-    [model, patch, lookup]
+    [model, lookup]
   );
 
   const chooseCustomer = (id: string, swap: boolean) => {

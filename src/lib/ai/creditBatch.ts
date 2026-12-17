@@ -46,7 +46,7 @@ export function linkCreditBatch(files: CreditExtraction[]): CreditExtraction[] {
       return { ...file, contract: { ...file.contract, borrowers } };
     }
     const c = file.customer;
-    if (file.documentType !== 'valuation' && !(file.documentType === 'identity' && c.nationalId)) return file;
+    if (file.documentType !== 'valuation' && !((file.documentType === 'identity' || file.documentType === 'proposal') && (c.nationalId || c.cif))) return file;
     const { nationalId, cif } = resolvePerson({ name: c.fullName, nationalId: c.nationalId, cif: c.cif }, people);
     return { ...file, customer: { ...c, nationalId, cif } };
   });

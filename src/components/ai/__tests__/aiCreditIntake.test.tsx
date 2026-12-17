@@ -31,7 +31,7 @@ vi.mock('../../../hooks/useAiAssistant', () => ({
 }));
 vi.mock('../../../lib/ai/creditExtract', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/ai/creditExtract')>()),
-  extractCreditProfile: m.extract,
+  extractCreditProfiles: async (...args: unknown[]) => [await m.extract(...args)].flat(),
 }));
 vi.mock('../../../lib/api/creditIntakeApi', () => ({
   findCustomerForIntake: m.find,
@@ -93,6 +93,20 @@ describe('Chat AI - nhập hồ sơ tín dụng', () => {
     expect(m.extract).toHaveBeenCalledWith(expect.objectContaining({ name }), 'gemini-test');
     expect(m.record).not.toHaveBeenCalled();
   });
+  it('duyệt độc lập hai khách hàng trùng tên trong cùng tệp', async () => {
+    m.extract.mockResolvedValue(['001', '01'].map(cif => ({
+      documentType: 'identity', customer: { ...EXTRACTION.customer, nationalId: '', cif, spouseName: 'Người khác', spouseNationalId: '000000000009' }, collaterals: [],
+    })));
+    render(<AiChatDialog isOpen onClose={() => {}} canRecordDocs={false} />);
+    fireEvent.drop(textarea(), { dataTransfer: { types: ['Files'], files: [pdf()] } });
+    await screen.findByText('to-trinh.pdf');
+    fireEvent.click(screen.getByRole('button', { name: 'Nhập hồ sơ tín dụng' }));
+    const inputs = await screen.findAllByLabelText('Mã CIF');
+    expect(inputs.map(el => (el as HTMLInputElement).value)).toEqual(['001', '01']);
+    expect(m.find).toHaveBeenCalledTimes(2);
+    expect(m.record).not.toHaveBeenCalled();
+  });
+
   it('có cho cả tài khoản thường; AI đọc tệp, không trả lời trong chat', async () => {
     await openCard();
     expect(m.extract).toHaveBeenCalledWith(expect.objectContaining({ name: 'to-trinh.pdf' }), 'gemini-test');

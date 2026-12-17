@@ -218,20 +218,38 @@ export function parseCreditExtraction(raw: string, detected?: CreditDocumentType
 }
 
 /** Gọi Gemini đọc tờ trình, định giá TSĐB (PDF/ảnh) và trả khách hàng, tài sản đã chuẩn hóa. */
-export async function extractCreditProfile(attachment: CreditInput, model: string, fetchFn: typeof fetch = fetch): Promise<CreditExtraction> {
+export async function extractCreditProfiles(attachment: CreditInput, model: string, fetchFn: typeof fetch = fetch): Promise<(CreditExtraction | Error)[]> {
   const heading = attachment.textData ?? await startPdfIndex(attachment)?.heading ?? '';
   const filenameKind = creditDocumentType(attachment.name);
   const headingKind = creditDocumentType(heading);
   const kind = attachment.detectedKind ?? headingKind ?? filenameKind;
   const raw = await generateJsonFromAttachment({
     attachment,
-    prompt: buildCreditExtractionPrompt(kind) + (attachment.request
+    prompt: buildCreditExtractionPrompt() + `
+Các mẫu trên mô tả từng hồ sơ. Trả một đối tượng {"profiles":[...]} chứa tất cả hồ sơ độc lập trên mọi trang, dòng và sheet. Loại gợi ý ${kind ?? 'chưa rõ'} chỉ để tham khảo. Ghi documentType cho từng phần tử.
+Tách từng khách hàng theo CIF, CCCD. Giữ nguyên số 0 đầu. Cùng tên khác CIF phải tách riêng. Ghép các trang của cùng người theo định danh. Nếu cả hai vợ chồng có hồ sơ khách hàng độc lập, lập riêng từng người kèm thông tin hôn phối. Mỗi HĐTD chỉ xuất một lần, giữ các bên cùng vay trong borrowers. Chỉ gắn tài sản theo quan hệ được nêu trong nguồn. Không dùng dữ liệu dòng khác để điền chỗ trống. Không đưa người ký thay hoặc cán bộ vào danh sách khách hàng.` + (attachment.request
       ? `\nYêu cầu của người dùng: ${JSON.stringify(attachment.request)}. Giữ đúng cấu trúc JSON, chỉ lấy dữ liệu có căn cứ trong hồ sơ.` : ''),
     model,
     errorPrefix: 'Không đọc được hồ sơ bằng AI',
     fetchFn,
   });
-  const result = parseCreditExtraction(raw, kind, heading);
-  if (!result.documentType) throw new Error('Chưa xác định được loại giấy tờ. Kiểm tra tên tệp và tiêu đề.');
-  return result;
+  const body = raw.replace(/```(?:json)?/gi, '').trim();
+  let decoded;
+  try {
+    decoded = JSON.parse(body);
+  } catch {
+    throw new Error('AI trả về dữ liệu không đầy đủ. Hãy thử lại hoặc chia nhỏ tệp.');
+  }
+  const rows: unknown[] = Array.isArray(decoded) ? decoded : decoded?.profiles ?? [decoded];
+  if (!Array.isArray(rows) || !rows.length) throw new Error('Không tìm thấy hồ sơ khách hàng trong tệp.');
+  return rows.map((row, index) => {
+    try {
+      const typed = row && typeof row === 'object' && 'documentType' in row;
+      const result = parseCreditExtraction(JSON.stringify(row), typed ? undefined : kind, rows.length === 1 ? heading : '');
+      if (!result.documentType) throw new Error('Chưa xác định được loại giấy tờ.');
+      return result;
+    } catch (error) {
+      return new Error(`Hồ sơ ${index + 1} trong ${attachment.name} — ${error instanceof Error ? error.message : String(error)}`);
+    }
+  });
 }

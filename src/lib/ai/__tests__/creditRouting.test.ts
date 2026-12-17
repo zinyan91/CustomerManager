@@ -30,3 +30,10 @@ it('hỏi về cách cập nhật thì trả lời dù có từ khóa HĐTD', as
   vi.mocked(generateJsonFromAttachment).mockResolvedValueOnce(JSON.stringify({ action: 'answer', kind: 'contract' }));
   expect(await inspectCreditFile('Cập nhật HĐTD này có ảnh hưởng đến dư nợ không?', { ...scan, name: 'CTD_HDTD.pdf' }, 'test')).toBeUndefined();
 });
+
+it('đọc danh sách nhiều khách hàng khi yêu cầu cập nhật bảng tính', async () => {
+  const file = { ...scan, id: 'sheet_1', name: 'DS.xlsx', textData: 'CIF,Tên\n001,An\n01,An' };
+  vi.mocked(generateJsonFromAttachment).mockResolvedValueOnce(JSON.stringify({ action: 'draft', kind: 'identity' }));
+  expect((await inspectCreditFile('cập nhật danh sách KH', file, 'test'))?.detectedKind).toBe('identity');
+  await expect(inspectCreditFile('cập nhật KH', { ...file, textData: 'Đã cắt bớt dữ liệu' }, 'test')).rejects.toThrow('chia nhỏ');
+});

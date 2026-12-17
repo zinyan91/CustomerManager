@@ -8,7 +8,7 @@ vi.mock('../../supabase', () => ({
   supabase: { auth: { getSession: authMock.getSession } },
 }));
 
-import { buildCreditExtractionPrompt, extractCreditProfile, parseCreditExtraction, toVnd } from '../creditExtract';
+import { buildCreditExtractionPrompt, extractCreditProfiles, parseCreditExtraction, toVnd } from '../creditExtract';
 import { collateralAssetTypeValues } from '../../collateralAssetOptions';
 import { normalizeAssetTypeInput, COLLATERAL_ASSET_TYPES } from '../../collateralMath';
 
@@ -113,7 +113,7 @@ describe('buildCreditExtractionPrompt', () => {
   });
 });
 
-describe('extractCreditProfile', () => {
+describe('extractCreditProfiles', () => {
   const att = { id: 'a', name: 'to-trinh.pdf', mimeType: 'application/pdf', size: 1, base64Data: 'QQ==' };
 
   beforeEach(() => {
@@ -127,11 +127,22 @@ describe('extractCreditProfile', () => {
     vi.unstubAllGlobals();
   });
 
+  it('giữ riêng tài sản của hai CIF trùng tên và báo lỗi từng hồ sơ', async () => {
+    const row = (cif: string) => ({ documentType: 'valuation', customer: { fullName: 'Nguyễn Thành Đạt', cif }, collaterals: [{ assetCode: 'TS' + cif }] });
+    const text = JSON.stringify({ profiles: [row('001'), {}, row('01')] });
+    const fetchFn = async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }));
+    const result = await extractCreditProfiles(att, 'gemini-test', fetchFn);
+    expect(result).toMatchObject([
+      { customer: { cif: '001' }, collaterals: [{ assetCode: 'TS001' }] },
+      expect.any(Error),
+      { customer: { cif: '01' }, collaterals: [{ assetCode: 'TS01' }] },
+    ]);
+  });
+
   it('gửi tệp kèm câu lệnh trích hồ sơ tín dụng và trả kết quả đã chuẩn hóa', async () => {
     const fetchFn = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ customer: { fullName: 'An', cif: '9' }, collaterals: [{assetCode:'X'}] }) }] } }] }), { status: 200 }));
-    const out = await extractCreditProfile(att, 'gemini-test', fetchFn as unknown as typeof fetch);
-    expect(out.customer).toMatchObject({ fullName: 'An', cif: '9' });
-    expect(out.collaterals).toEqual([]);
+    const out = await extractCreditProfiles(att, 'gemini-test', fetchFn as unknown as typeof fetch);
+    expect(out).toMatchObject([{ customer: { fullName: 'An', cif: '9' }, collaterals: [] }]);
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain('/functions/v1/gemini-proxy?model=gemini-test&method=generateContent');
     expect(url).not.toContain('key=');
@@ -142,7 +153,7 @@ describe('extractCreditProfile', () => {
   });
 });
 
-describe('extractCreditProfile với tệp dạng chữ (Word)', () => {
+describe('extractCreditProfiles với tệp dạng chữ (Word)', () => {
   beforeEach(() => {
     vi.stubEnv('VITE_SUPABASE_URL', 'https://proj.supabase.co');
     vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
@@ -157,7 +168,7 @@ describe('extractCreditProfile với tệp dạng chữ (Word)', () => {
   it('gửi nội dung chữ thay vì tệp nhị phân', async () => {
     const fetchFn = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ customer: { fullName: 'An' } }) }] } }] }), { status: 200 }));
     const att = { id: 'w', name: 'to-trinh.docx', mimeType: 'word', size: 1, base64Data: '', textData: 'Họ tên | Nguyễn Văn An' };
-    await extractCreditProfile(att, 'gemini-test', fetchFn as unknown as typeof fetch);
+    await extractCreditProfiles(att, 'gemini-test', fetchFn as unknown as typeof fetch);
     const body = JSON.parse((fetchFn.mock.calls[0] as unknown as [string, { body: string }])[1].body);
     expect(body.contents[0].parts).toHaveLength(2);
     expect(body.contents[0].parts[1]).toEqual({ text: 'Nội dung tệp "to-trinh.docx":' + String.fromCharCode(10) + 'Họ tên | Nguyễn Văn An' });

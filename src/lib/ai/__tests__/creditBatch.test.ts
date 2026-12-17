@@ -34,3 +34,14 @@ it('giữ một CIF chung khi tên khớp nhưng giấy tờ trong lượt gửi
   const v = file('NGUYEN THANH DAT', '', 'valuation');
   expect(linkCreditBatch([b, v, a])[1].customer).toMatchObject({ cif: '0008', nationalId: '' });
 });
+
+it('bổ sung CCCD cho từng hồ sơ cùng tên theo CIF dù thứ tự tệp khác nhau', () => {
+  const rows = ['001', '01'].map((cif, i) => {
+    const a = file('Nguyễn Thành Đạt', String(i + 1).padStart(12, '0'), 'identity');
+    a.customer.cif = cif;
+    return a;
+  });
+  const blanks = rows.map(row => ({ ...row, customer: { ...row.customer, nationalId: '' } }));
+  const linked = linkCreditBatch([...blanks, rows[1], rows[0]]);
+  expect(linked.slice(0, 2).map(x => x.customer.nationalId)).toEqual(['000000000001', '000000000002']);
+});

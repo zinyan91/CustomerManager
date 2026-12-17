@@ -40,3 +40,56 @@ it('Felix chỉ báo cập nhật cả hai phần sau khi lưu chung thành côn
     unmount();
   }
 });
+
+import { useAiLoanTrackingImport } from '../useAiLoanTrackingImport';
+import { publishCombinedReports } from '../publishCombinedReports';
+
+const saveLoans = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/api/loanTrackingApi', () => ({
+  fetchLoanTrackingUploadStamp: async () => 'previous',
+  saveLoanTrackingReport: saveLoans,
+}));
+
+it.each([false, true])('một bảng cập nhật hai báo cáo, lỗi lưu khoản vay %s', async fail => {
+  const csv = [
+    'Danh mục',
+    'Ngày chốt;CIF;Mã đơn vị;Khách hàng;Số TK;Lãi suất;DUCUOITCBS;Dư nợ quy đổi;Ngày đáo hạn;Ngày điều chỉnh lãi;Ngày đến hạn kỳ sau',
+    '16/12/2025;001;02;An;0012;7.5;100;100;05/02/2031;03/02/2027;15/01/2027',
+  ].join('\n');
+  const file = { name: 'bang.csv', size: csv.length, arrayBuffer: async () => new TextEncoder().encode(csv).buffer } as File;
+  const batch = await splitChatReportFiles([file]);
+  const { result, unmount } = renderHook(() => ({
+    business: useAiKqkdImport('editor', true), loans: useAiLoanTrackingImport('editor', true),
+  }));
+  rpc.mockReturnValueOnce({ single: async () => ({ data: { Version: 5 } }) });
+  if (fail) saveLoans.mockRejectedValueOnce(new Error('Lỗi ghi khoản vay'));
+  let reply = '';
+  await act(async () => {
+    reply = await publishCombinedReports(batch.loanTracking!, file, result.current.business.prepare, result.current.loans.prepare);
+  });
+  expect(result.current.business.saved).toBe(true);
+  expect(result.current.loans.saved).toBe(!fail);
+  expect(reply).toContain('Đã cập nhật ngày 16/12/2025');
+  expect(reply).toContain('100 đồng');
+  expect(reply).toContain(fail ? 'Chưa lưu. Lỗi ghi khoản vay' : 'Đã cập nhật. Tệp có 1 khoản vay');
+  expect(saveLoans).toHaveBeenLastCalledWith(expect.any(String), file.name, batch.loanTracking?.rows, 'previous');
+  unmount();
+});
+
+it('cùng một tệp có dư nợ quy đổi và giao dịch thì lưu chung sau đối soát', async () => {
+  const csv = 'Mã khách hàng,Tên khách hàng,DUDAU,CREDIT,DEBIT,DUCUOI,Ngày mở,SODUQUYDOI\n001,A,0,100,20,80,10/12/2025,80';
+  const file = { name: 'bang 15.12.csv', size: csv.length, arrayBuffer: async () => new TextEncoder().encode(csv).buffer } as File;
+  const batch = await splitChatReportFiles([file]);
+  expect(batch.kqkd).toEqual([file]);
+  const { result, unmount } = renderHook(() => useAiKqkdImport('editor', true));
+  rpc.mockReturnValueOnce({ single: async () => ({ data: { Version: 5 } }) });
+  let reply = '';
+  await act(async () => {
+    reply = await publishCombinedReports(batch.loanTracking, file, result.current.prepare, vi.fn(), batch.disbursements);
+  });
+  expect(reply).toContain('Thu nợ 20 đồng, giải ngân 100 đồng');
+  expect(rpc).toHaveBeenLastCalledWith('save_kqkd_with_disbursements', expect.objectContaining({
+    debt_reports: expect.any(Array), disbursements: expect.any(Array),
+  }));
+  unmount();
+});

@@ -63,6 +63,57 @@ export function DebtTableView({ table, label, emptyText, onRowClick, rowLabel, p
     : WIDTH[table.columns[i].kind];
   const span = totalLabelSpan(table);
   const stickyCol = table.columns.findIndex(c => c.kind === 'text');
+  const rows = table.rows.map((row, r) => (
+    <tr
+      key={r}
+      {...(onRowClick
+        ? {
+            tabIndex: 0,
+            'aria-label': rowLabel?.(r),
+            className: 'group cursor-pointer hover:bg-panel-muted/60 focus-visible:outline-2 focus-visible:outline-accent',
+            onClick: () => onRowClick(r),
+            onKeyDown: (e: KeyboardEvent) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onRowClick(r);
+              }
+            },
+          }
+        : { className: 'group' })}
+    >
+      {row.map((v, i) => {
+        const rowSpan = debtCellRowSpan(table, r, i);
+        if (!rowSpan) return null;
+        const kind = table.columns[i].kind;
+        const semantic = debtCellTone(table, row, i);
+        const cell = semantic ? TONE[semantic].cell : '';
+        // Màu chữ đặt trên span: .table-fintech tbody td cố định màu chữ của ô.
+        const isZero = (kind === 'money' || kind === 'count') && typeof v === 'number' && v === 0;
+        const text = semantic
+          ? TONE[semantic].text
+          : kind === 'group'
+            ? groupTone(v)
+            : isZero
+              ? 'text-ink-faint'
+              : kind === 'money' && typeof v === 'number' && v < 0
+                ? 'text-neg'
+                : '';
+        const mono = kind === 'money' || kind === 'code' || kind === 'count' || kind === 'percent' ? 'font-mono' : '';
+        const content = formatDebtCell(kind, v, formatNumber);
+        const sticky = i === stickyCol
+          ? `sticky left-0 z-[1] border-r border-line ${cell ? '' : 'bg-panel group-hover:bg-accent-soft'}`
+          : '';
+        return (
+          <td key={i} rowSpan={rowSpan > 1 ? rowSpan : undefined} className={`${ALIGN[kind]} ${width(i)} ${mono} ${cell} ${sticky}`}>
+            {semantic === 'higherGroup' && kind === 'group' && (
+              <ArrowUp aria-hidden="true" className="inline-block size-3.5 text-neg" strokeWidth={3} />
+            )}
+            {text ? <span className={text}>{content}</span> : content}
+          </td>
+        );
+      })}
+    </tr>
+  ));
   return (
     <Viewport label={label}>
       <table aria-label={label} className="table-fintech w-full text-xs">
@@ -81,63 +132,18 @@ export function DebtTableView({ table, label, emptyText, onRowClick, rowLabel, p
             ))}
           </tr>
         </thead>
+        {table.customerRowSpans?.map((count, start) => count > 0 && (
+          <tbody key={start} className="group debt-customer">
+            {rows.slice(start, start + count)}
+          </tbody>
+        ))}
         <tbody>
           {table.rows.length === 0 ? (
             <tr>
               <td colSpan={table.columns.length} className="text-center text-ink-muted py-6">{emptyText}</td>
             </tr>
           ) : (
-            table.rows.map((row, r) => (
-              <tr
-                key={r}
-                {...(onRowClick
-                  ? {
-                      tabIndex: 0,
-                      'aria-label': rowLabel?.(r),
-                      className: 'group cursor-pointer hover:bg-panel-muted/60 focus-visible:outline-2 focus-visible:outline-accent',
-                      onClick: () => onRowClick(r),
-                      onKeyDown: (e: KeyboardEvent) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          onRowClick(r);
-                        }
-                      },
-                    }
-                  : { className: 'group' })}
-              >
-                {row.map((v, i) => {
-                  const rowSpan = debtCellRowSpan(table, r, i);
-                  if (!rowSpan) return null;
-                  const kind = table.columns[i].kind;
-                  const semantic = debtCellTone(table, row, i);
-                  const cell = semantic ? TONE[semantic].cell : '';
-                  // Màu chữ đặt trên span: .table-fintech tbody td cố định màu chữ của ô.
-                  const isZero = (kind === 'money' || kind === 'count') && typeof v === 'number' && v === 0;
-                  const text = semantic
-                    ? TONE[semantic].text
-                    : kind === 'group'
-                      ? groupTone(v)
-                      : isZero
-                        ? 'text-ink-faint'
-                        : kind === 'money' && typeof v === 'number' && v < 0
-                          ? 'text-neg'
-                          : '';
-                  const mono = kind === 'money' || kind === 'code' || kind === 'count' || kind === 'percent' ? 'font-mono' : '';
-                  const content = formatDebtCell(kind, v, formatNumber);
-                  const sticky = i === stickyCol
-                    ? `sticky left-0 z-[1] border-r border-line ${cell ? '' : 'bg-panel group-hover:bg-accent-soft'}`
-                    : '';
-                  return (
-                    <td key={i} rowSpan={rowSpan > 1 ? rowSpan : undefined} className={`${ALIGN[kind]} ${width(i)} ${mono} ${cell} ${sticky}`}>
-                      {semantic === 'higherGroup' && kind === 'group' && (
-                        <ArrowUp aria-hidden="true" className="inline-block size-3.5 text-neg" strokeWidth={3} />
-                      )}
-                      {text ? <span className={text}>{content}</span> : content}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))
+            !table.customerRowSpans && rows
           )}
           <tr className="font-bold">
             <td

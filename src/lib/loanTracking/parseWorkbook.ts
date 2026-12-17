@@ -1,3 +1,4 @@
+import { readReportWorkbook } from '../reports/readReportWorkbook';
 import * as XLSX from 'xlsx';
 import type { LoanTrackingRow } from '../../types/loanTracking';
 import { normalizeHeader, toIsoDate } from '../debtReport/parseWorkbook';
@@ -16,6 +17,20 @@ const HEADERS = {
 } as const;
 
 type Field = keyof typeof HEADERS;
+
+const aliases = new Map([
+  ['CIF', HEADERS.customerCode], ['MA KH', HEADERS.customerCode],
+  ['KHACH HANG', HEADERS.customerName], ['SO TK', HEADERS.account],
+  ['DU NO TCBS', HEADERS.balance], ['DU NO QUY DOI', HEADERS.convertedBalance],
+  ['SO DU QUY DOI', HEADERS.convertedBalance], ['NGAY DAO HAN', HEADERS.maturity],
+  ['NGAY DIEU CHINH LAI', HEADERS.nextRateDate], ['NGAY DIEU CHINH LAI SUAT', HEADERS.nextRateDate],
+  ['NGAY DEN HAN KY SAU', HEADERS.nextDueDate], ['NGAY TRA NO TIEP THEO', HEADERS.nextDueDate],
+]);
+
+function loanHeader(value: unknown) {
+  const key = normalizeHeader(value);
+  return normalizeHeader(aliases.get(key) ?? key);
+}
 
 function readNumber(value: unknown, label: string): number | null {
   const text = String(value ?? '').trim();
@@ -42,13 +57,14 @@ export function parseLoanTrackingWorkbook(buffer: ArrayBuffer): LoanTrackingRow[
   return rows;
 }
 
-export function tryParseLoanTrackingWorkbook(buffer: ArrayBuffer, requireAccountOnly = false): LoanTrackingRow[] | null {
-  const book = XLSX.read(buffer, { type: 'array', sheetRows: 10016, cellNF: true });
+export function tryParseLoanTrackingWorkbook(buffer: ArrayBuffer, requireAccountOnly = false, csv = false): LoanTrackingRow[] | null {
+  const book = csv ? readReportWorkbook(new Uint8Array(buffer), 'data.csv')
+    : XLSX.read(buffer, { type: 'array', sheetRows: 10016, cellNF: true });
   const accountHeader = normalizeHeader(HEADERS.account);
-  const reportHeaders = [HEADERS.convertedBalance, HEADERS.balance, HEADERS.nextRateDate, HEADERS.nextDueDate];
+  const reportHeaders = Object.values(HEADERS).map(normalizeHeader);
   const matches = (row: unknown[]) => {
-    const headers = row.map(normalizeHeader);
-    return headers.includes(accountHeader) && (requireAccountOnly || reportHeaders.some(header => headers.includes(header)));
+    const headers = row.map(loanHeader);
+    return headers.includes(accountHeader) && (requireAccountOnly || reportHeaders.every(header => headers.includes(header)));
   };
   const sheet = book.SheetNames.map(name => book.Sheets[name]).find(candidate =>
     XLSX.utils.sheet_to_json<unknown[]>(candidate, { header: 1, range: 'A1:CH15', raw: true })
@@ -60,7 +76,7 @@ export function tryParseLoanTrackingWorkbook(buffer: ArrayBuffer, requireAccount
   range.s = { r: 0, c: 0 };
   const raw = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, range, raw: true, blankrows: true });
   const headerIndex = raw.findIndex(matches);
-  const headers = raw[headerIndex].map(normalizeHeader);
+  const headers = raw[headerIndex].map(loanHeader);
   const columns = new Map<Field, number>();
   for (const [field, label] of Object.entries(HEADERS)) {
     const normalized = normalizeHeader(label);

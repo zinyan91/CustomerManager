@@ -11,18 +11,18 @@ const cards = [
 interface Props {
   groups: Record<DateBucket, readonly unknown[]>;
   active: DateBucket | null;
-  onSelect: (bucket: DateBucket | null) => void;
+  onSelect?: (bucket: DateBucket | null) => void;
 }
 
 export function LoanDateCards({ groups, active, onSelect }: Props) {
   return (
-    <div role="group" aria-label="Lọc khoản vay theo ngày" className="grid grid-cols-2 lg:grid-cols-4 gap-3 px-4 pb-4 pt-1 bg-surface">
+    <div role="group" aria-label={onSelect ? 'Lọc khoản vay theo ngày' : 'Khoản vay theo ngày'} className="grid grid-cols-2 lg:grid-cols-4 gap-3 px-4 pb-4 pt-1 bg-surface">
       {cards.map(({ id, label, icon: Icon, hue, tone }) => {
+        const Tag = onSelect ? 'button' : 'div';
         const selected = id === active;
         return (
-          <button key={id} type="button" aria-pressed={selected} data-metric-tone={hue}
-            className="loan-date-card flex items-center gap-2 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-accent"
-            onClick={() => onSelect(selected ? null : id)}>
+          <Tag key={id} {...(onSelect ? { type: 'button' as const, 'aria-pressed': selected, onClick: () => onSelect(selected ? null : id) } : {})} data-metric-tone={hue}
+            className="loan-date-card flex items-center gap-2 text-left enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-accent">
             <Icon aria-hidden="true" className={`size-5 shrink-0 ${tone}`} />
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-medium text-ink-muted">{label}</span>
@@ -31,7 +31,7 @@ export function LoanDateCards({ groups, active, onSelect }: Props) {
               </span>
             </span>
             {selected && <Check aria-hidden="true" className="size-4 shrink-0 text-ink" />}
-          </button>
+          </Tag>
         );
       })}
     </div>

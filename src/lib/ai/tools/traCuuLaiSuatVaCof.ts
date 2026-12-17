@@ -26,6 +26,7 @@ import {
   type RateProgramPrepaymentFee,
   type RateProgramTier,
 } from '../../rateQuote';
+import { formatRateForCustomer as rateText } from '../../rateSheet';
 import { foldSearch } from '../../textFold';
 import { fmtDate, fmtMoney, todayIso } from '../../utils';
 import type { ToolTable } from '../toolLoop';
@@ -37,7 +38,7 @@ export type PhanMucLaiSuat = 'tat-ca' | 'cho-vay-ngan-han' | 'cho-vay-tdh' | 'hu
 export const KHAI_BAO_CONG_CU_LAI_SUAT = {
   name: TEN_CONG_CU_LAI_SUAT,
   description:
-    'Tra cứu trực tiếp biểu lãi suất cho vay ngắn hạn, cho vay trung dài hạn, lãi suất huy động tiết kiệm (tại quầy/online/CASA/thẩm quyền) và bảng giá mua bán vốn nội bộ (COF) đang lưu trên hệ thống.',
+    'Tra cứu trực tiếp biểu lãi suất cho vay ngắn hạn, cho vay trung dài hạn, lãi suất huy động tiết kiệm (tại quầy/online/CASA/thẩm quyền/FTP mua VOF) và bảng giá mua bán vốn nội bộ (COF) đang lưu trên hệ thống.',
   parameters: {
     type: 'OBJECT',
     properties: {
@@ -71,7 +72,7 @@ export interface LaiSuatCofToolDeps {
   fetchCofRateItems?: (programId: number) => Promise<CofRateItem[]>;
 }
 
-const MAX_ROWS_PER_TABLE = 35;
+
 
 const KIND_LABELS: Record<RateProgramKind, string> = {
   cho_vay_ngan_han: 'Cho vay ngắn hạn',
@@ -82,7 +83,7 @@ const KIND_LABELS: Record<RateProgramKind, string> = {
 const CHANNEL_LABELS: Record<string, string> = {
   quay: 'Tại quầy',
   online: 'Online',
-  ftp: 'FTP',
+  ftp: 'FTP mua (VOF)',
 };
 
 const PAYOUT_LABELS: Record<string, string> = {
@@ -95,20 +96,10 @@ const PAYOUT_LABELS: Record<string, string> = {
 function chonPhanMuc(raw: unknown): PhanMucLaiSuat {
   const s = foldSearch(typeof raw === 'string' ? raw : '');
   if (s === 'cho-vay-ngan-han' || s === 'cho vay ngan han') return 'cho-vay-ngan-han';
-  if (s === 'cho-vay-tdh' || s === 'cho vay trung dai han' || s === 'cho-vay-trung-dai-han') return 'cho-vay-tdh';
-  if (s === 'huy-dong' || s === 'huy dong') return 'huy-dong';
+  if (s === 'dai-han' || s === 'cho-vay-dai-han' || s === 'cho-vay-tdh' || s === 'cho vay trung dai han' || s === 'cho-vay-trung-dai-han') return 'cho-vay-tdh';
+  if (['huy-dong','huy dong','vof','ftp'].includes(s)) return 'huy-dong';
   if (s === 'cof') return 'cof';
   return 'tat-ca';
-}
-
-function chonChuongTrinh(programs: RateProgram[], kind: RateProgramKind, onDate: string): { program: RateProgram | null; fallbackLatest: boolean } {
-  const active = findActiveProgram(programs, kind, onDate);
-  if (active) return { program: active, fallbackLatest: false };
-  const sameKind = programs
-    .filter((p) => p.Kind === kind)
-    .sort((a, b) => b.EffectiveFrom.localeCompare(a.EffectiveFrom));
-  if (sameKind.length === 0) return { program: null, fallbackLatest: false };
-  return { program: sameKind[0], fallbackLatest: true };
 }
 
 function dinhDangChuongTrinhLaiSuat(
@@ -122,9 +113,9 @@ function dinhDangChuongTrinhLaiSuat(
   onDate: string,
   tuKhoa: string
 ): string {
-  const { program, fallbackLatest } = chonChuongTrinh(programs, kind, onDate);
+  const program = findActiveProgram(programs, kind, onDate);
   if (!program) {
-    return `### ${KIND_LABELS[kind]}\n- Hệ thống chưa có chương trình nào.`;
+    return `### ${KIND_LABELS[kind]}\n- Không có chương trình hiệu lực tại ngày tra cứu.`;
   }
 
   const kw = foldSearch(tuKhoa);
@@ -132,11 +123,11 @@ function dinhDangChuongTrinhLaiSuat(
   const effectiveRange = `${fmtDate(program.EffectiveFrom)}${program.EffectiveTo ? ` → ${fmtDate(program.EffectiveTo)}` : ' → nay'}`;
   const lines: string[] = [
     `### ${KIND_LABELS[kind]}: ${program.Name} (VB: ${program.DocumentNumber || '—'})`,
-    `- Hiệu lực: **${effectiveRange}** | Trạng thái: ${statusTag}${fallbackLatest ? ` *(Chưa có bản hiệu lực đúng ngày ${fmtDate(onDate)}, đang lấy bản gần nhất)*` : ''}`,
+    `- Hiệu lực: **${effectiveRange}** | Trạng thái: ${statusTag}`,
   ];
   if (program.FloatingBaseLabel || program.FloatingSpreadAnnual !== null && program.FloatingSpreadAnnual !== undefined) {
     lines.push(
-      `- Thả nổi sau ưu đãi: ${program.FloatingBaseLabel || 'LS cơ sở'} + ${program.FloatingSpreadAnnual ?? '—'}%/năm | Điều chỉnh: ${program.RateResetMonths ?? '—'} tháng/lần`
+      `- Thả nổi sau ưu đãi: ${program.FloatingBaseLabel || 'LS cơ sở'} + ${rateText(program.FloatingSpreadAnnual)}/năm | Điều chỉnh: ${program.RateResetMonths ?? '—'} tháng/lần`
     );
   }
   if (program.QuotaVnd !== null && program.QuotaVnd !== undefined) {
@@ -153,12 +144,11 @@ function dinhDangChuongTrinhLaiSuat(
     : pTiers;
 
   if (filteredTiers.length > 0) {
-    const shown = filteredTiers.slice(0, MAX_ROWS_PER_TABLE);
     if (kind === 'huy_dong') {
       lines.push('| Kênh | Bậc số dư | Kỳ hạn / Nhãn | Trả lãi | Lãi suất (%/năm) | Ghi chú |');
       lines.push('| --- | --- | --- | --- | --- | --- |');
-      for (const t of shown) {
-        const rate = t.RateAnnual !== null && t.RateAnnual !== undefined ? `${t.RateAnnual}%` : '—';
+      for (const t of filteredTiers) {
+        const rate = rateText(t.RateAnnual);
         lines.push(
           `| ${CHANNEL_LABELS[t.Channel ?? ''] ?? t.Channel ?? '—'} | ${t.BalanceTierLabel || 'Chung'} | ${t.Label} | ${PAYOUT_LABELS[t.PayoutMode ?? ''] ?? t.PayoutMode ?? '—'} | ${rate} | ${t.Note || '—'} |`
         );
@@ -166,16 +156,13 @@ function dinhDangChuongTrinhLaiSuat(
     } else {
       lines.push('| Gói / Kỳ hạn | Cố định | Kỳ hạn tối thiểu | Lãi suất (%/năm) | Phí tối thiểu | Ghi chú |');
       lines.push('| --- | --- | --- | --- | --- | --- |');
-      for (const t of shown) {
-        const rate = t.RateAnnual !== null && t.RateAnnual !== undefined ? `${t.RateAnnual}%` : '—';
+      for (const t of filteredTiers) {
+        const rate = rateText(t.RateAnnual);
         const fixed = t.FixedMonths !== null && t.FixedMonths !== undefined ? `${t.FixedMonths}T` : '—';
         const minTenor = t.MinTenorMonths !== null && t.MinTenorMonths !== undefined ? `${t.MinTenorMonths}T` : '—';
-        const minFee = t.MinFeeRatio !== null && t.MinFeeRatio !== undefined ? `${t.MinFeeRatio}%` : '—';
+        const minFee = rateText(t.MinFeeRatio);
         lines.push(`| ${t.Label} | ${fixed} | ${minTenor} | ${rate} | ${minFee} | ${t.Note || '—'} |`);
       }
-    }
-    if (filteredTiers.length > shown.length) {
-      lines.push(`*(Hiển thị ${shown.length}/${filteredTiers.length} dòng; truyền thêm \`tuKhoa\` để lọc chính xác.)*`);
     }
   } else if (kw) {
     lines.push(`- Không có dòng lãi suất nào khớp "${tuKhoa}".`);
@@ -186,30 +173,30 @@ function dinhDangChuongTrinhLaiSuat(
     lines.push('', '**Phí trả nợ trước hạn:**');
     pPrepay.forEach((f) => {
       const years = f.YearTo ? `Năm ${f.YearFrom}–${f.YearTo}` : `Từ năm ${f.YearFrom}`;
-      lines.push(`- ${years}: **${f.FeeRatio ?? 0}%**${f.AppliesTo ? ` (${f.AppliesTo})` : ''}${f.Note ? ` — ${f.Note}` : ''}`);
+      lines.push(`- ${years}: **${rateText(f.FeeRatio)}**${f.AppliesTo ? ` (${f.AppliesTo})` : ''}${f.Note ? ` — ${f.Note}` : ''}`);
     });
   }
 
   const pFeeOpts = feeOptions.filter((o) => o.ProgramId === program.Id);
   if (pFeeOpts.length > 0 && (!kw || pFeeOpts.some((o) => foldSearch(`${o.OptionLabel} ${o.PackageGroup}`).includes(kw)))) {
     lines.push('', '**Tùy chọn phí bổ sung:**');
-    pFeeOpts.slice(0, 10).forEach((o) => {
-      lines.push(`- ${o.PackageGroup} · ${o.OptionLabel}: Min ${o.MinFeeRatio ?? '—'}% / Quầy ${o.CounterFeeRatio ?? '—'}%`);
+    pFeeOpts.forEach((o) => {
+      lines.push(`- ${o.PackageGroup} · ${o.OptionLabel}: Min ${rateText(o.MinFeeRatio)} / Quầy ${rateText(o.CounterFeeRatio)}`);
     });
   }
 
   const pAuth = authorities.filter((a) => a.ProgramId === program.Id);
   if (pAuth.length > 0 && (!kw || kw.includes('tham quyen') || kw.includes('dieu chinh'))) {
     lines.push('', '**Thẩm quyền điều chỉnh lãi huy động:**');
-    pAuth.slice(0, 15).forEach((a) => {
-      lines.push(`- ${a.TenorLabel} (${a.AuthorityLevel}): Hiện hành ${a.CurrentRate ?? '—'}% → Tối đa ${a.AdjustedRate ?? '—'}%`);
+    pAuth.forEach((a) => {
+      lines.push(`- ${a.TenorLabel} (${a.AuthorityLevel}): Hiện hành ${rateText(a.CurrentRate)} → Tối đa ${rateText(a.AdjustedRate)}`);
     });
   }
 
   const pConds = conditions.filter((c) => c.ProgramId === program.Id);
   if (pConds.length > 0 && !kw) {
     lines.push('', '**Điều kiện chính:**');
-    pConds.slice(0, 6).forEach((c) => {
+    pConds.forEach((c) => {
       lines.push(`- ${c.Heading ? `**${c.Heading}:** ` : ''}${c.Content}`);
     });
   }
@@ -218,19 +205,18 @@ function dinhDangChuongTrinhLaiSuat(
 }
 
 function dinhDangCof(
-  programs: CofProgram[],
+
   standardRates: CofStandardRate[],
   rateItems: CofRateItem[],
   chosen: CofProgram | null,
-  onDate: string,
   tuKhoa: string
 ): string {
-  if (!chosen) return '### Bảng giá mua bán vốn nội bộ (COF)\n- Hệ thống chưa có chương trình COF nào.';
+  if (!chosen) return '### Bảng giá mua bán vốn nội bộ (COF)\n- Không có COF hiệu lực tại ngày tra cứu.';
   const kw = foldSearch(tuKhoa);
-  const isFallback = !findActiveCofProgram(programs, onDate);
+
   const lines: string[] = [
     `### Bảng giá mua bán vốn nội bộ (COF): ${chosen.Name} (VB: ${chosen.DocumentNumber || '—'})`,
-    `- Hiệu lực: **${fmtDate(chosen.EffectiveFrom)}${chosen.EffectiveTo ? ` → ${fmtDate(chosen.EffectiveTo)}` : ' → nay'}**${isFallback ? ` *(Đang lấy bản gần nhất)*` : ''}`,
+    `- Hiệu lực: **${fmtDate(chosen.EffectiveFrom)}${chosen.EffectiveTo ? ` → ${fmtDate(chosen.EffectiveTo)}` : ' → nay'}**`,
   ];
 
   const stdMatched = kw
@@ -240,10 +226,10 @@ function dinhDangCof(
     const headers = ['Kỳ hạn', ...COF_RATE_COLUMNS.map((c) => c.label)];
     lines.push(`| ${headers.join(' | ')} |`);
     lines.push(`| ${headers.map(() => '---').join(' | ')} |`);
-    stdMatched.slice(0, MAX_ROWS_PER_TABLE).forEach((r) => {
+    stdMatched.forEach((r) => {
       const vals = COF_RATE_COLUMNS.map((c) => {
         const v = r[c.key];
-        return v !== null && v !== undefined ? `${v}%` : '—';
+        return rateText(v);
       });
       lines.push(`| ${r.TenorLabel} | ${vals.join(' | ')} |`);
     });
@@ -254,8 +240,8 @@ function dinhDangCof(
     : rateItems;
   if (itemMatched.length > 0) {
     lines.push('', '**Các mục COF đặc thù / điều chỉnh:**');
-    itemMatched.slice(0, 25).forEach((it) => {
-      const ratePart = it.RateAnnual !== null && it.RateAnnual !== undefined ? `**${it.RateAnnual}%/năm**` : it.Formula || '—';
+    itemMatched.forEach((it) => {
+      const ratePart = it.RateAnnual !== null && it.RateAnnual !== undefined ? `**${rateText(it.RateAnnual)}/năm**` : it.Formula || '—';
       lines.push(`- ${it.GroupLabel ? `[${it.GroupLabel}] ` : ''}${it.Label}: ${ratePart}${it.Note ? ` (${it.Note})` : ''}`);
     });
   }
@@ -306,7 +292,7 @@ export function taoCongCuLaiSuatVaCof(deps: LaiSuatCofToolDeps = {}): ToolTable 
                 : ['cho_vay_ngan_han', 'cho_vay_trung_dai_han', 'huy_dong'];
 
         const selectedIds = targetKinds
-          .map((k) => chonChuongTrinh(programs, k, onDate).program?.Id)
+          .map((k) => findActiveProgram(programs, k, onDate)?.Id)
           .filter((id): id is number => typeof id === 'number');
 
         const [tiers, prepayFees, feeOptions, conditions, authorities] =
@@ -328,14 +314,11 @@ export function taoCongCuLaiSuatVaCof(deps: LaiSuatCofToolDeps = {}): ToolTable 
       }
 
       if (needCof) {
-        const activeCof =
-          findActiveCofProgram(cofPrograms, onDate) ??
-          [...cofPrograms].sort((a, b) => b.EffectiveFrom.localeCompare(a.EffectiveFrom))[0] ??
-          null;
+        const activeCof = findActiveCofProgram(cofPrograms, onDate);
         const [stdRates, rateItems] = activeCof
           ? await Promise.all([getCofStd(activeCof.Id), getCofItems(activeCof.Id)])
           : [[], []];
-        sections.push(dinhDangCof(cofPrograms, stdRates, rateItems, activeCof, onDate, tuKhoa));
+        sections.push(dinhDangCof(stdRates, rateItems, activeCof, tuKhoa));
       }
 
       return {

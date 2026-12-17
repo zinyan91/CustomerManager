@@ -17,7 +17,7 @@ export const ROUTE_OF: Record<ScreenId, string> = {
 
   calculators: '/tools/calculators',
   'business-plan': '/tools/business-plan',
-  'xml-viewer': '/hub/xml-viewer',
+  'xml-viewer': '/tools/xml-viewer',
   'corporate-financial': '/tools/corporate-financial',
   inventory: '/tools/inventory',
   'shopping-checklist': '/tools/shopping-checklist',
@@ -57,6 +57,7 @@ export const HUB_SUBROUTES: Record<string, ScreenId> = {
   '/hub/quiz': 'quiz-bank',
   '/hub/cof': 'cof',
   '/hub/toi': 'business-plan',
+  '/hub/xml-viewer': 'xml-viewer',
   '/hub/reports': 'reports',
 };
 

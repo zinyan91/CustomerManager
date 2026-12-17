@@ -30,7 +30,7 @@ describe('đọc file theo dõi khoản vay', () => {
     const loan = new File([workbook([headers, row])], 'khoan-vay.xlsx');
     const kqkd = new File(['SODUQUYDOI\n1000'], 'kqkd.csv');
     expect(await splitChatReportFiles([loan, kqkd])).toMatchObject({
-      kqkd: [kqkd], disbursements: [],
+      kqkd: [loan, kqkd], disbursements: [],
       loanTracking: { filenames: ['khoan-vay.xlsx'], rows: [{ account: '00012', rate: 0, convertedBalance: 0 }] },
     });
   });
@@ -78,4 +78,15 @@ describe('đọc file theo dõi khoản vay', () => {
     expect(() => parseLoanTrackingWorkbook(workbook([headers, [...row.slice(0, 7), '31/02/2026']]))).toThrow('NGAYDHTCBS');
     expect(() => parseLoanTrackingWorkbook(workbook([['Số Tài khoản'], ['12']]))).toThrow('Thiếu cột');
   });
+});
+
+it('đọc chi tiết CSV LN012 và giữ nguồn dư nợ KQKD', async () => {
+  const csv = [headers.join(','), '01,001,An,00012,14.95,100,100,05/02/2031,03/02/2027,15/01/2027'].join('\n');
+  const file = new File([csv], 'LN012.csv');
+  const result = await splitChatReportFiles([file]);
+  expect(result.kqkd).toEqual([file]);
+  expect(result.loanTracking?.rows).toMatchObject([{
+    account: '00012', customerCode: '001', rate: 14.95, maturity: '2031-02-05',
+    nextRateDate: '2027-02-03', nextDueDate: '2027-01-15', convertedBalance: 100,
+  }]);
 });

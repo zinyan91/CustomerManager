@@ -13,7 +13,7 @@ function csvText(buffer: Uint8Array): string {
 export function readReportWorkbook(buffer: Uint8Array, name: string) {
   if (!/\.csv$/i.test(name)) return XLSX.read(buffer, { type: 'array' });
   const csv = csvText(buffer);
-  const first = csv.split(/\r?\n/, 1)[0];
+  const first = csv.split(/\r?\n/, 15).find(line => /[\t;,]/.test(line)) ?? '';
   const FS = first.includes('\t') ? '\t' : first.includes(';') ? ';' : ',';
   return XLSX.read(csv, { type: 'string', raw: true, FS });
 }

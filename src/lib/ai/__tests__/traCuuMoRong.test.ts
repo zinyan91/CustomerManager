@@ -26,8 +26,8 @@ describe('traCuuLaiSuatVaCof', () => {
         },
       ],
       fetchTiers: async () => [
-        { Id: 10, ProgramId: 1, Label: 'Gói 6 tháng ưu đãi', FixedMonths: 6, MinTenorMonths: 6, RateAnnual: 6.8, SortOrder: 1 },
-        { Id: 11, ProgramId: 1, Label: 'Gói 12 tháng', FixedMonths: 12, MinTenorMonths: 12, RateAnnual: 7.5, SortOrder: 2 },
+        { Id: 10, ProgramId: 1, Label: 'Gói 6 tháng ưu đãi', FixedMonths: 6, MinTenorMonths: 6, RateAnnual: 0.068, SortOrder: 1 },
+        { Id: 11, ProgramId: 1, Label: 'Gói 12 tháng', FixedMonths: 12, MinTenorMonths: 12, RateAnnual: 0.075, SortOrder: 2 },
       ],
       fetchPrepayFees: async () => [],
       fetchFeeOptions: async () => [],
@@ -37,17 +37,17 @@ describe('traCuuLaiSuatVaCof', () => {
         { Id: 5, Name: 'COF VND 2026', DocumentNumber: '2523/2026/TB-BĐH', EffectiveFrom: '2026-08-01', SourceVerified: true },
       ],
       fetchCofStandardRates: async () => [
-        { Id: 1, ProgramId: 5, Section: 'vnd_thong_thuong', TenorLabel: '6 tháng', FixedRate: 5.1, Reset3M: 4.9, SortOrder: 1 },
+        { Id: 1, ProgramId: 5, Section: 'vnd_thong_thuong', TenorLabel: '6 tháng', FixedRate: 0.051, Reset3M: 0.049, SortOrder: 1 },
       ],
       fetchCofRateItems: async () => [],
     })[TEN_CONG_CU_LAI_SUAT];
 
     const res = (await tool({ phanMuc: 'tat-ca', tuKhoa: '6 tháng' })) as { noiDung: string };
     expect(res.noiDung).toContain('3177/2026/TB-TGĐ');
-    expect(res.noiDung).toContain('6.8%');
-    expect(res.noiDung).not.toContain('7.5%');
+    expect(res.noiDung).toContain('6,8%');
+    expect(res.noiDung).not.toContain('7,5%');
     expect(res.noiDung).toContain('2523/2026/TB-BĐH');
-    expect(res.noiDung).toContain('5.1%');
+    expect(res.noiDung).toContain('5,1%');
   });
 });
 

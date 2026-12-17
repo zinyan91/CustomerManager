@@ -1,4 +1,5 @@
 import type { OfficialDoc, OfficialDocFilter } from '../../types/officialDoc';
+import { foldSearch } from '../textFold';
 import { OFFICIAL_CATEGORIES, categoryLabel } from '../officialDoc/categories';
 import { searchOfficialDocs, countByCategory, type CategoryCounts } from '../api/officialDocApi';
 import { fetchCustomersAPI } from '../api/customerApi';
@@ -72,6 +73,7 @@ export function mentionsCustomers(question: string): boolean {
 
 /** Câu hỏi nhắc tới Trung tâm báo cáo (/reports), theo dõi đến hạn, danh mục đang vay hoặc KQKD đơn vị. */
 export function mentionsReports(question: string): boolean {
+  if (/\b(tham hut|thieu hut|hut ke hoach|dang hut|con thieu bao nhieu|tang giam|dang giam|dang tang|so voi thang|so voi ky|no xau|no nhom|chuyen nhom|trich lap|thu no|giai ngan|thu chi|lai suat binh quan|kpi)\b/.test(foldSearch(question))) return true;
   return /\/(tools\/|hub\/)?reports\b|trung tâm báo cáo|trung tam bao cao|(^|[^\p{L}])(reports|kqkd)($|[^\p{L}])|theo dõi đến hạn|theo doi den han|danh mục đang vay|danh muc dang vay|danh mục & tổng hợp|kỳ due|ky due|kunn đến hạn|hđtd đến hạn|hdtd den han|định giá tsbđ|dinh gia tsbd|dư nợ|du no|huy động|huy dong|kết quả kinh doanh|ket qua kinh doanh|(^|[^\p{L}])báo cáo($|[^\p{L}])/iu.test(
     question
   );

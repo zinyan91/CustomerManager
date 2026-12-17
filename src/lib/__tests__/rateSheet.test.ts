@@ -587,6 +587,14 @@ describe('bảng FTP mua (VOF) — chỉ in khi được tick', () => {
     expect(html).toContain('Lãi hàng quý');
   });
 
+  it('tách VOF phong tỏa CASA dù trùng kỳ hạn và cách trả lãi', () => {
+    const special = bac({ Channel:'ftp', TenorMonths:6, PayoutMode:'cuoi_ky', BalanceTierLabel:'Phong tỏa CASA', RateAnnual:0.0725 });
+    const html = buildRateSheetHtml({ program:ct, tiers:[...tiers, special], includeFtp:true });
+    expect(html).toContain('Phong tỏa CASA');
+    expect(html).toContain('7,25%');
+    expect(html).toContain('9,5%');
+  });
+
   it('tờ huy động không còn dòng đơn vị tính ở bảng nào', () => {
     expect(dungTo(true)).not.toContain('Đơn vị tính');
     expect(dungTo(false)).not.toContain('Đơn vị tính');

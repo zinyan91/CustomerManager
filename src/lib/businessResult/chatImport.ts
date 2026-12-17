@@ -34,7 +34,10 @@ export async function prepareKqkdChatImport(files: readonly File[], record: Kqkd
     const short = /(?:^|[\s_-])(\d{1,2})\.(\d{1,2})\.(?:csv|xlsx?)$/i.exec(file.name);
     const matching = short && !dates.size ? transactions.filter(r =>
       r.period.endsWith(`-${short[2].padStart(2, '0')}-${short[1].padStart(2, '0')}`)) : [];
-    const day = report.kind === 'deposit' ? report.day : dates.size === 1 ? [...dates][0]
+    if (report.kind === 'debt' && report.day && dates.size && !dates.has(report.day)) {
+      throw new Error(file.name + ': ngày chốt trong bảng khác ngày trên tên tệp.');
+    }
+    const day = (report.kind === 'deposit' || report.kind === 'debt') && report.day ? report.day : dates.size === 1 ? [...dates][0]
       : matching.length === 1 ? matching[0].period : undefined;
     reports.push({ name: file.name, report, day, ambiguous: report.kind !== 'deposit' && dates.size > 1 });
   }
@@ -79,11 +82,14 @@ export async function prepareKqkdChatImport(files: readonly File[], record: Kqkd
         throw new Error(`${report.fileName}: dư nợ cuối kỳ không khớp tệp dư nợ ngày ${day}.`);
       }
       disbursements.push(report);
-      filenames.push(report.fileName);
+      if (!filenames.includes(report.fileName)) filenames.push(report.fileName);
     }
     periods.push({ day, preview, filenames });
   }
   const previous = sheet.incomeReports ?? [];
+  if (files.length === 1 && transactions.some(t => t.fileName === files[0].name && !disbursements.includes(t))) {
+    throw new Error('Ngày chốt KQKD không khớp kỳ thu nợ và giải ngân trong cùng tệp.');
+  }
   const replaced = previous.filter(r => incomes.some(i => i.day === r.day && i.code === r.code));
   if (incomes.length) sheet = { ...sheet, incomeReports: [...incomes, ...previous.filter(r => !replaced.includes(r))].sort((a,b) => b.day.localeCompare(a.day)) };
   return { incomes, replaced, periods, sheet, depositReports, debtReports, disbursements, version: record.version };

@@ -15,7 +15,7 @@ Chỉ Master Admin được tạo team, gán hoặc chuyển thành viên và b�
 Mỗi người chỉ có một team tại một thời điểm. Thay Leader giữ lịch sử; chuyển Leader sang team khác phải bổ nhiệm người thay trước.
 
 ## Team & KPI
-Chỉ Admin và SRBO mở Team & KPI tại https://reports.felixhome.tech/team-kpi. Trang hiển thị 7 chỉ tiêu, tiến độ hồ sơ và xu hướng tháng, lũy kế.
+Admin và SRBO xem 7 chỉ tiêu, tiến độ, xu hướng tháng và lũy kế tại https://reports.felixhome.tech/team-kpi.
 
 Admin và SRBO quản lý kỳ, giao chỉ tiêu và nhập dữ liệu mọi team tại Dữ liệu KPI trên reports.felixhome.tech.
 
@@ -35,3 +35,6 @@ Xem trước báo lỗi và chênh lệch. Bản thay thế giữ revision trư�
 Thiếu số liệu hiển thị —, khác số 0. Tăng ròng có thể âm. Lũy kế phát sinh cộng các tháng đủ dữ liệu; quy mô dư nợ lấy cuối kỳ. Chưa có chính sách quy đổi điểm RBO/SRBO thì không tính điểm hoặc thưởng.
 
 Chốt kỳ cần dữ liệu đến cuối tháng và đủ chỉ tiêu, số thực hiện từng thành viên. Mở lại kỳ cần lý do; snapshot cũ được giữ. Người có lịch sử team/KPI nên khóa đăng nhập thay cho xóa tài khoản.
+
+## Đối soát Nguyễn Ảnh Thủ
+Felix so sánh Số liệu và Điểm theo họ tên, chỉ tiêu và tháng. Mặc định dùng ba kỳ đã lưu gần nhất.

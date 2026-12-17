@@ -101,7 +101,7 @@ describe('Ánh xạ tên KH có dấu theo CIF trên các hook báo cáo & tổn
   it('hiện ngày nạp và bảng khoản vay có số quy đổi, tên cán bộ', async () => {
     render(<MemoryRouter><LoanTrackingWorkspace /></MemoryRouter>);
     const table = within(await screen.findByRole('table'));
-    expect(within(screen.getByRole('combobox', { name: 'Kỳ đã nạp' })).getByRole('option', { name: '10/12/2026' })).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: 'Kỳ đã nạp' })).toBeNull();
     expect(table.getByRole('columnheader', { name: 'Dư nợ quy đổi' })).toBeTruthy();
     expect(table.getByText('Cán bộ 1')).toBeTruthy();
     expect(table.queryByText('CB1')).toBeNull();

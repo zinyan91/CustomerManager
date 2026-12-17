@@ -240,6 +240,12 @@ it('chỉ tách ba cột tài sản khi có kỳ so sánh và nhiều khách hà
   const rows = screen.getByRole('table', { name: 'Chi tiết' }).querySelectorAll('tbody tr');
   expect(rows[0].querySelectorAll('td[rowspan="3"]')).toHaveLength(12);
   for (const row of [rows[1], rows[2]]) expect(row.children).toHaveLength(3);
+  const customer = rows[0].closest('tbody.debt-customer');
+  expect(customer).toBeTruthy();
+  expect(rows[1].parentElement).toBe(customer);
+  expect(rows[2].parentElement).toBe(customer);
+  expect(rows[3].parentElement).not.toBe(customer);
+  expect(rows[4].parentElement).not.toBe(rows[3].parentElement);
   expect(rows[3].children).toHaveLength(15);
   expect(rows[4].textContent).toContain('TỔNG CỘNG');
 });

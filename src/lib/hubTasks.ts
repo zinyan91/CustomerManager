@@ -47,7 +47,7 @@ export const HUB_TASK_GROUPS = [
   {
     id: 'analysis' as HubTaskGroupId,
     title: 'Phân Tích, Báo Cáo & Vốn',
-    badge: '4 tác vụ',
+    badge: '5 tác vụ',
     dotColor: 'bg-sky-500',
     gridCols: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
   },

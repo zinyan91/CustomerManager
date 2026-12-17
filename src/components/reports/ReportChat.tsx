@@ -15,26 +15,27 @@ export function ReportChat() {
 
 function Room({ userId }: { userId: string }) {
   const chat = useReportChat();
+  const { attach, sending, setDraft } = chat;
   const picker = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
-      if (!event.clipboardData || event.defaultPrevented || chat.sending || document.querySelector('[role="dialog"]')) return;
+      if (!event.clipboardData || event.defaultPrevented || sending || document.querySelector('[role="dialog"]')) return;
       if (event.clipboardData.files.length) {
         event.preventDefault();
-        chat.attach(Array.from(event.clipboardData.files));
+        attach(Array.from(event.clipboardData.files));
         input.current?.focus();
       } else if (!(event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement)) {
         const text = event.clipboardData.getData('text/plain');
         if (!text) return;
         event.preventDefault();
-        chat.setDraft(value => (value + text).slice(0, messageLimit));
+        setDraft(value => (value + text).slice(0, messageLimit));
         input.current?.focus();
       }
     };
     document.addEventListener('paste', paste);
     return () => document.removeEventListener('paste', paste);
-  }, [chat.attach, chat.sending, chat.setDraft]);
+  }, [attach, sending, setDraft]);
 
   return <section className="flex h-[calc(100dvh-56px)] min-h-64 flex-col bg-surface text-ink" aria-label="Chat nội bộ">
     <div className="flex items-center gap-3 px-4 sm:px-6 py-3 border-b border-line bg-panel">

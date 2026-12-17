@@ -1,4 +1,8 @@
 import { useAiInventoryImport } from '../../hooks/useAiInventoryImport';
+import { useAiKpiImport } from '../../hooks/useAiKpiImport';
+import { AiKpiImportCard } from './AiKpiImportCard';
+import { useFelixFiles } from '../../hooks/useFelixFiles';
+import { AiExportFiles } from './AiExportFiles';
 import { AiInventoryImportCard } from './AiInventoryImportCard';
 import { useRef, useState } from 'react';
 import { useLocation } from 'react-router';
@@ -78,13 +82,27 @@ export function AiChatDialog({
   const canImportKqkd = Boolean(userId && allowedModules && canOpenScreen(allowedModules, 'reports', modulesCtx?.disabledFeatures));
   const canImportLoanTracking = canImportKqkd && can('report.editAll');
   const loanTracking = useAiLoanTrackingImport(userId, canImportLoanTracking);
+  const kpi = useAiKpiImport(userId, canImportKqkd && can('report.editAll'));
   const [draftKey, setDraftKey] = useState(0);
   const draftRevision = useRef(0);
   const importReports = async (files: readonly File[]) => {
     const { splitChatReportFiles } = await import('../../lib/reports/splitChatReportFiles');
     const reports = await splitChatReportFiles(files);
     if (draftRevision.current !== draftKey) return;
+    if (files.length === 1 && reports.kqkd.length && (reports.loanTracking || reports.disbursements.length)) {
+      const { publishCombinedReports } = await import('../../hooks/publishCombinedReports');
+      if (draftRevision.current !== draftKey) return;
+      loanTracking.reset();
+      kqkd.reset();
+      const reportReply = await publishCombinedReports(reports.loanTracking, files[0], kqkd.prepare, loanTracking.prepare, reports.disbursements);
+      if (draftRevision.current === draftKey) {
+        await assistant.sendMessage(files[0].name, null, undefined, { reportReply });
+      }
+      return;
+    }
     if (reports.loanTracking && !canImportLoanTracking) throw new Error('Bạn không có quyền nạp báo cáo khoản vay.');
+    if (reports.kpi?.length) await kpi.prepare(reports.kpi);
+    if (draftRevision.current !== draftKey) return;
     if (reports.loanTracking) await loanTracking.prepare(reports.loanTracking);
     if (draftRevision.current !== draftKey) return;
     if (reports.kqkd.length) await kqkd.prepare(reports.kqkd, reports.disbursements);
@@ -97,7 +115,9 @@ export function AiChatDialog({
     canWriteInventory: canImportInventory,
   });
   // Chat riêng theo tài khoản: nhân viên khác đăng nhập trên cùng máy không thấy chat của nhau
+  const exportsState = useFelixFiles(userId, currentPath);
   const assistant = useAiAssistant(userId, {
+    exportBridge: exportsState.bridge,
     liveFinancialProfile,
     freshAnswers: true,
     currentPath,
@@ -132,6 +152,8 @@ export function AiChatDialog({
     kqkd.reset();
     disbursements.reset();
     loanTracking.reset();
+    kpi.reset();
+    exportsState.reset();
   }
 
   function startNewChat() {
@@ -300,9 +322,11 @@ export function AiChatDialog({
             scrollKey={(inventory.preview?.filename ?? '') + [...actions.proposals, ...docs.proposals, ...credit.proposals, ...rate.proposals].map((p) => `${p.id}:${p.status}`).join('|') + (kqkd.proposal?.periods.map((period) => period.day).join('|') ?? '') + disbursements.reports.map((report) => report.fileName).join('|')}
             onRefreshAnswer={(id) => void assistant.refreshAnswer(id)}
             onSelectPrompt={(p) => assistant.sendMessage(p)}
-            onClearHistory={assistant.clearMessages}
+            onClearHistory={() => { exportsState.reset(); assistant.clearMessages(); }}
             footer={[
+              ...(exportsState.files.length || exportsState.commands.length ? [<AiExportFiles key="exports" state={exportsState} />] : []),
               ...(inventory.preview && canImportInventory ? [<AiInventoryImportCard key="inventory-import" state={inventory} />] : []),
+              ...(kpi.draft ? [<AiKpiImportCard key="kpi-import" state={kpi} />] : []),
               ...(kqkd.proposal ? [<AiKqkdImportCard key="kqkd-import" state={kqkd} />] : []),
               ...(loanTracking.draft ? [<AiLoanTrackingImportCard key="loan-tracking-import" state={loanTracking} />] : []),
               ...disbursements.reports.map((report) => <AiDisbursementImportCard key={report.period} report={report}

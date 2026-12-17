@@ -76,7 +76,7 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
   const folderInputRef = useRef<HTMLInputElement>(null);
   const stockFilesOnly = Boolean(onImportInventory && sheets.length && sheets.every(file => /\.(xls|xlsx|xlsm)$/i.test(file.name))
     && !attachments.length && !words.length && !forms.length && !attachedDoc);
-  const reportFilesOnly = Boolean(onImportReports && sheets.length > 0 && sheets.every((file) => /\.(csv|xlsx|xls)$/i.test(file.name))
+  const reportFilesOnly = Boolean(onImportReports && sheets.length > 0 && sheets.every((file) => /\.(csv|xlsx|xls|xlsm)$/i.test(file.name))
     && !attachments.length && !words.length && !forms.length && !attachedDoc);
 
   // Tự động chỉnh độ cao textarea
@@ -122,11 +122,15 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
         setIsReadingFiles(false);
       }
     }
-    if (!hasText && reportFilesOnly && onImportReports) {
+    const reportRequest = /\b(cap nhat|nap|nhap|ghi de|dong bo)\b/.test(request)
+      && /\b(bao cao|kqkd|du no|khoan vay|lai suat)\b/.test(request)
+      && !/\b(khong|dung|chua|chi xem|chi doc)\b/.test(request);
+    if ((!hasText || reportRequest) && reportFilesOnly && onImportReports) {
       setUploadError(null);
       setIsReadingFiles(true);
       try {
         await onImportReports(sheets);
+        setText('');
         setSheets([]);
       } catch (error) {
         setUploadError(error instanceof Error ? error.message : 'Không đọc được tệp báo cáo.');

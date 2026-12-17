@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useLoanTrackingReport } from '../../hooks/useLoanTrackingReport';
 import { useReportOfficers } from '../../hooks/useReportOfficers';
@@ -6,7 +5,6 @@ import { useLoanTrackingFilters } from '../../hooks/useLoanTrackingFilters';
 import { displayLoanTrackingCode } from '../../lib/loanTracking/management';
 import { kunnSchedulePath } from '../../lib/customerRoutes';
 import { buildLoanTrackingWorkbook, LOAN_HEADERS } from '../../lib/loanTracking/exportWorkbook';
-import { loanTrackingPeriodOptions } from '../../lib/loanTracking/uploadDate';
 import { downloadBytes } from '../../lib/xlsExport';
 import { MIME_XLSX } from '../../lib/xlsxWriter';
 import { LoanTrackingDateCell } from './LoanTrackingDateCell';
@@ -28,24 +26,12 @@ export function LoanTrackingWorkspace() {
     query, setQuery, officer, setOfficer, officerGroups, bucket, byDate, setBucket, today, filtered,
     visible, convertedTotal, totalPages, currentPage, setPage, pageStart,
   } = useLoanTrackingFilters(report.rows, officers);
-  const periodOptions = useMemo(() => loanTrackingPeriodOptions(report.periods), [report.periods]);
   return (
     <section className="text-xs">
       <div className="flex flex-wrap items-end justify-between gap-3 px-4 py-3 border-b border-line">
         <div className="flex flex-wrap items-end gap-3">
           {report.periods.length > 0 && !report.loadError && !report.loading && (
             <>
-              <label className="grid gap-1">
-                <span>Kỳ đã nạp</span>
-                <select className={control} value={report.selectedPeriod} onChange={event => {
-                  report.selectPeriod(event.target.value);
-                  setOfficer(null);
-                  setBucket(null);
-                  setPage(0);
-                }}>
-                  {periodOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </select>
-              </label>
               <label className="grid gap-1">
                 <span>Tìm tài khoản, khách hàng hoặc KUNN</span>
                 <input type="search" className={control} value={query} onChange={event => {

@@ -1,3 +1,6 @@
+import { loansByDateBucket } from '../../lib/loanTracking/management';
+import { todayIso } from '../../lib/utils';
+import { LoanDateCards } from '../reports/LoanDateCards';
 import { useState } from 'react';
 import type { useAiLoanTrackingImport } from '../../hooks/useAiLoanTrackingImport';
 import { loanDateLabel } from '../../lib/loanTracking/exportWorkbook';
@@ -14,6 +17,7 @@ export function AiLoanTrackingImportCard({ state }: { state: ReturnType<typeof u
       <h3 className="font-semibold text-ink">Theo dõi khoản vay và lãi suất</h3>
       <p className="break-all text-xs text-ink-muted">{draft.filenames.join(', ')}</p>
       <p>Ngày nạp {day} · {draft.rows.length.toLocaleString('vi-VN')} khoản vay</p>
+      <LoanDateCards groups={loansByDateBucket(draft.rows, todayIso())} active={null} />
       {error && <p role="alert" className="text-neg">{error}</p>}
       {saved ? <p role="status" className="text-pos">Đã lưu vào báo cáo.</p> : (
         <Button size="sm" loading={saving} onClick={() => draft.previousUpload ? setConfirmReplace(true) : void save()}>

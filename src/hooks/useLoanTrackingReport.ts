@@ -32,7 +32,7 @@ export function useLoanTrackingReport() {
       if (!active) return;
       setCustomerNames(names);
       setPeriods(result);
-      selectPeriod(current => result.find(row => row.period === (refresh.period ?? current))?.period ?? result[0]?.period ?? '');
+      selectPeriod(result[0]?.period ?? '');
     }).catch(error => {
       if (active) setLoadError(reportErrorMessage(error));
     }).finally(() => {
@@ -61,6 +61,6 @@ export function useLoanTrackingReport() {
   );
 
   return {
-    periods, selectedPeriod, selectPeriod, rows, loading, loadError, rowError, reload,
+    periods, selectedPeriod, rows, loading, loadError, rowError, reload,
   };
 }

@@ -7,7 +7,7 @@ import { isDebitReportCard, readCardReportRow, type CardReportRow } from '../car
 
 type Event = { id: string; day: string };
 export type KqkdImportFile =
-  | { kind: 'debt'; total: number; rows: DepartmentDebtImport['rows'] }
+  | { kind: 'debt'; day?: string; total: number; rows: DepartmentDebtImport['rows'] }
   | { kind: 'deposit'; total: number; casaAverage: number; day: string; customerCifs?: string[] }
   | { kind: 'customers'; events: Event[] }
   | { kind: 'cards'; count: number; unknownPlans: string[]; rows: CardReportRow[]; closedCardIds: string[]; closedCount: number };
@@ -44,23 +44,25 @@ function readDay(value: unknown) {
   return result;
 }
 
-function getKind(headers: string[]) {
+export function getKqkdKind(headers: string[]) {
   if (headers.includes('PRODUC PLAN') && headers.includes('APPROVED DATE')) return 'cards';
   if (headers.includes('OPENDDATE') && headers.some(h => /^MA KHACH HANG$|^MA KH$|^CIF$/.test(h))) return 'customers';
   if (headers.includes('LOAI SAN PHAM') && headers.includes('SO DU QUY DOI') && headers.includes('NGAY BAO CAO')) return 'deposit';
-  if (headers.includes('SODUQUYDOI')) return 'debt';
+  if (headers.includes('SODUQUYDOI') || (headers.includes('LAI SUAT') &&
+    headers.some(h => ['SO TAI KHOAN', 'SO TK'].includes(h)) &&
+    headers.some(h => ['DU NO QUY DOI', 'SO DU QUY DOI'].includes(h)))) return 'debt';
   return null;
 }
 
 export function parseKqkdImport(buffer: Uint8Array, name: string, book = readReportWorkbook(buffer, name)): KqkdImportFile {
   const recognized = book.SheetNames.flatMap(sheet => {
     const rows = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[sheet], { header: 1, raw: true, defval: '', blankrows: true });
-    const index = rows.slice(0, 15).findIndex(row => getKind(row.map(normalizeHeader)));
+    const index = rows.slice(0, 15).findIndex(row => getKqkdKind(row.map(normalizeHeader)));
     return index < 0 ? [] : [{ index, rows, headers: rows[index].map(normalizeHeader) }];
   });
   if (recognized.length !== 1) throw new Error(`${name}: cần đúng một bảng Dư nợ, Huy động, SLKH hoặc Thẻ.`);
   const [{ index, rows, headers }] = recognized;
-  const kind = getKind(headers)!;
+  const kind = getKqkdKind(headers)!;
   const get = (row: unknown[], ...keys: string[]) => row[headers.findIndex(header => keys.includes(header))];
   let total = 0;
   const debtRows: DepartmentDebtImport['rows'] = [];
@@ -80,7 +82,9 @@ export function parseKqkdImport(buffer: Uint8Array, name: string, book = readRep
     try {
       switch (kind) {
         case 'debt': {
-          const totalDebt = readMoney(get(row, 'SODUQUYDOI'));
+          const cutoff = get(row, 'NGAY BAO CAO', 'NGAY CHOT', 'NGAY CHOT SO LIEU');
+          if (text(cutoff)) days.add(readDay(cutoff));
+          const totalDebt = readMoney(get(row, 'SODUQUYDOI', 'DU NO QUY DOI', 'SO DU QUY DOI'));
           total += totalDebt;
           if (!totalDebt) break;
           const customerCode = normalizeCif(text(get(row, 'MA KHACH HANG', 'MA KH', 'CIF')));
@@ -137,7 +141,9 @@ export function parseKqkdImport(buffer: Uint8Array, name: string, book = readRep
   });
 
   switch (kind) {
-    case 'debt': return { kind, total, rows: debtRows };
+    case 'debt':
+      if (days.size > 1) throw new Error(name + ': có nhiều ngày chốt dư nợ.');
+      return { kind, total, rows: debtRows, ...(days.size ? { day: [...days][0] } : {}) };
     case 'deposit': {
       if (days.size !== 1) throw new Error(`${name}: cần đúng một ngày báo cáo huy động.`);
       return { kind, total, casaAverage, day: [...days][0],

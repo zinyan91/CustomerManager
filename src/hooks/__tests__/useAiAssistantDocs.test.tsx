@@ -360,3 +360,15 @@ describe('useAiAssistant - Trung tâm báo cáo (/reports) và tệp khách hàn
     expect(m.save).not.toHaveBeenCalled();
   });
 });
+
+it('ghi kết quả lưu báo cáo vào cuộc trò chuyện mà không gửi số liệu tới mô hình', async () => {
+  const hook = setup();
+  const reportReply = 'KQKD đã cập nhật. Khoản vay chưa lưu.';
+  await act(async () => {
+    await hook.result.current.sendMessage('bang.csv', null, undefined, { reportReply });
+  });
+  expect(hook.result.current.messages.at(-1)).toMatchObject({ role: 'assistant', content: reportReply });
+  expect(hook.result.current.isStreaming).toBe(false);
+  expect(m.stream).not.toHaveBeenCalled();
+  hook.unmount();
+});

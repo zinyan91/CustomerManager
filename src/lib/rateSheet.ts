@@ -374,7 +374,13 @@ function ftpRateTable(input: RateSheetInput): string {
   if (!input.includeFtp) return '';
   if (input.program.Kind !== 'huy_dong') return '';
 
-  const m = buildDepositMatrixByTenor(input.tiers, 'ftp');
+  const rows = input.tiers.filter(t => t.Channel === 'ftp');
+  const groups = [...new Set(rows.map(t => t.BalanceTierLabel?.trim() ?? ''))];
+  return groups.map(label => ftpGroup(rows.filter(t => (t.BalanceTierLabel?.trim() ?? '') === label), label)).join('');
+}
+
+function ftpGroup(tiers: RateProgramTier[], label: string): string {
+  const m = buildDepositMatrixByTenor(tiers, 'ftp');
   if (m.tenors.length === 0 || m.payoutModes.length === 0) return '';
 
   const head = m.payoutModes
@@ -387,7 +393,7 @@ function ftpRateTable(input: RateSheetInput): string {
     </tr>`).join('');
 
   return `
-    <h2>FTP mua (VOF) chương trình</h2>
+    <h2>FTP mua (VOF) chương trình${label ? ' — ' + esc(label) : ''}</h2>
     <table>
       <thead><tr><th>Kỳ hạn</th>${head}</tr></thead>
       <tbody>${body}</tbody>

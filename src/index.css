@@ -500,6 +500,7 @@ h3, h4, h5, h6 {
     font-variant-numeric: tabular-nums;
   }
 
+  .report-center .table-fintech tbody.debt-customer:hover > tr,
   .report-center .table-fintech tbody tr:not(.font-bold):hover {
     background: var(--color-accent-soft);
   }

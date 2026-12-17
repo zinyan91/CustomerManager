@@ -1,3 +1,4 @@
+import { reportErrorMessage } from '../lib/reports/errorMessage';
 import { useRef, useState } from 'react';
 import { fetchIsKqkdEditorAPI, fetchKqkdSheetAPI, saveKqkdSheetAPI } from '../lib/api/businessResultApi';
 import { prepareKqkdChatImport } from '../lib/businessResult/chatImport';
@@ -19,7 +20,7 @@ export function useAiKqkdImport(userId: string | null, canEditAll: boolean) {
   currentUser.current = userId;
   const current = draft?.owner === userId ? draft : undefined;
 
-  async function prepare(files: readonly File[], transactions: readonly DisbursementReport[] = []) {
+  async function prepare(files: readonly File[], transactions: readonly DisbursementReport[] = [], publish = false) {
     if (!userId || lock.current) throw new Error('Chưa thể đọc báo cáo lúc này.');
     const started = revision.current;
     const [record, canSave] = await Promise.all([
@@ -28,13 +29,18 @@ export function useAiKqkdImport(userId: string | null, canEditAll: boolean) {
     ]);
     const proposal = await prepareKqkdChatImport(files, record, canEditAll, canSave ? transactions : []);
     if (currentUser.current !== userId || revision.current !== started) return;
-    setDraft({ owner: userId, proposal, canSave });
+    const next = { owner: userId, proposal, canSave };
+    setDraft(next);
     setSaved(false);
     setError('');
+    if (publish) return canSave ? persist(next) : { error: 'Bạn không có quyền lưu KQKD.' };
   }
 
   async function save() {
-    if (!current?.canSave || saved || lock.current) return;
+    if (current?.canSave && !saved && !lock.current) await persist(current);
+  }
+
+  async function persist(current: NonNullable<typeof draft>) {
     const started = revision.current;
     lock.current = true;
     setSaving(true);
@@ -51,8 +57,10 @@ export function useAiKqkdImport(userId: string | null, canEditAll: boolean) {
       const latest = reports.at(-1);
       if (latest) notifyReportSaved({ kind: 'disbursement', period: latest.period });
       if (currentUser.current === current.owner && revision.current === started) setSaved(true);
+      return { periods: current.proposal.periods, transactions: reports };
     } catch (cause) {
-      if (currentUser.current === current.owner && revision.current === started) setError(cause instanceof Error ? cause.message : 'Không lưu được báo cáo.');
+      if (currentUser.current === current.owner && revision.current === started) setError(reportErrorMessage(cause));
+      return { error: reportErrorMessage(cause) };
     } finally {
       lock.current = false;
       setSaving(false);

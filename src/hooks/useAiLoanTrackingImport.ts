@@ -20,19 +20,24 @@ export function useAiLoanTrackingImport(userId: string | null, canImport: boolea
   authorizedUser.current = canImport ? userId : null;
   const draft = canImport && pending?.owner === userId ? pending : undefined;
 
-  async function prepare(report: LoanTrackingImport) {
+  async function prepare(report: LoanTrackingImport, publish = false) {
     if (!userId || !canImport || locked.current) throw new Error('Chưa thể nạp báo cáo khoản vay.');
     const started = revision.current;
     const period = loanTrackingUploadDate();
     const previousUpload = await fetchLoanTrackingUploadStamp(period);
     if (authorizedUser.current !== userId || revision.current !== started) return;
-    setPending({ ...report, owner: userId, period, previousUpload });
+    const next = { ...report, owner: userId, period, previousUpload };
+    setPending(next);
     setSaved(false);
     setError('');
+    if (publish) return persist(next);
   }
 
   async function save() {
-    if (!draft || saved || locked.current) return;
+    if (draft && !saved && !locked.current) await persist(draft);
+  }
+
+  async function persist(draft: Draft) {
     const started = revision.current;
     locked.current = true;
     setSaving(true);
@@ -46,8 +51,10 @@ export function useAiLoanTrackingImport(userId: string | null, canImport: boolea
       await saveLoanTrackingReport(draft.period, filename, applyCustomerNames(draft.rows, names), draft.previousUpload);
       notifyReportSaved({ kind: 'loan-tracking', period: draft.period });
       if (authorizedUser.current === draft.owner && revision.current === started) setSaved(true);
+      return { period: draft.period };
     } catch (cause) {
       if (authorizedUser.current === draft.owner && revision.current === started) setError(reportErrorMessage(cause));
+      return { error: reportErrorMessage(cause) };
     } finally {
       locked.current = false;
       setSaving(false);

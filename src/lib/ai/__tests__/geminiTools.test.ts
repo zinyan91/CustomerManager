@@ -9,6 +9,7 @@ vi.mock('../../supabase', () => ({
 }));
 
 import { AiUnavailableError, resetModelMemory, streamGeminiContent, HEADER_TIMEOUT_MS, HEADER_TIMEOUT_WITH_FILES_MS, type StreamExtras } from '../geminiClient';
+import * as businessApi from '../../api/businessResultApi';
 
 const CHU_DE: ChuDe = {
   id: 'lai-lich-tra-no', tieuDe: 'Lãi và lịch trả nợ', moTa: 'm', nhom: 'Tính toán và lãi',
@@ -44,6 +45,46 @@ afterEach(() => {
 });
 
 describe('streamGeminiContent với công cụ tri thức', () => {
+  it('trong Reports có thể yêu cầu biểu lãi suất và nhận tệp trong chat', async () => {
+    const call = { name:'xuatTepFelix', args:{ nguon:'bang-phan-tich', dinhDang:'xlsx', cot:['Kỳ','Giá trị'], dong:[['T11','12']] } };
+    const f = vi.fn().mockResolvedValueOnce(khoiSse(parts([{ functionCall:call }])))
+      .mockResolvedValueOnce(khoiSse(parts([{ text:'Đã tạo.' }])));
+    vi.stubGlobal('fetch', f);
+    const deliver = vi.fn(() => true);
+    await gom({ currentPath:'/hub/reports',allowedModules:['rates','credit'],userRole:'user_admin',userId:'u',
+      exportBridge:{ deliver, current:()=>0 } });
+    const tools = bodyCuaLanGoi(f,0).tools[0].functionDeclarations;
+    const outputs = tools.find((item: {name:string}) => item.name === 'xuatTepFelix');
+    expect(outputs.parameters.properties.nguon.enum).toEqual(expect.arrayContaining(['vay-ngan-han','vay-trung-dai-han','huy-dong','cof','kqkd']));
+    expect(deliver).toHaveBeenCalledWith(expect.objectContaining({ filename:expect.stringMatching(/\.xlsx$/) }));
+    expect(bodyCuaLanGoi(f,1).contents[2].parts[0].functionResponse.response.ketQua).not.toHaveProperty('blob');
+  });
+  it('đọc GAP và biến động từ cuộc trò chuyện mới ở màn khách hàng', async () => {
+    vi.spyOn(businessApi, 'fetchKqkdSheetAPI').mockResolvedValue({
+      version: 1, updatedAt: null, sheet: {
+        title: '', subtitle: '', unitNote: 'triệu đồng',
+        columns: [
+          { kind: 'value', id: 'a', label: '30/11/2026' },
+          { kind: 'value', id: 'b', label: '16/12/2026' },
+          { kind: 'value', id: 'p', label: 'KH 2026' },
+          { kind: 'gap', id: 'g', label: 'GAP', plan: 'p' },
+        ],
+        rows: [{ id: 'dn', label: 'Dư nợ', unit: 'triệu', sub: false, cumulative: false, values: { a: 100, b: 91, p: 130 } }],
+      },
+    });
+    const call = { name: 'phanTichBaoCao', args: { baoCao: 'kqkd', tuKhoa: 'dư nợ', cacKy: ['2026-11','2026-12-16'] } };
+    const f = vi.fn().mockResolvedValueOnce(khoiSse(parts([{ functionCall: call }])))
+      .mockResolvedValueOnce(khoiSse(parts([{ text: 'Đã tra.' }])));
+    vi.stubGlobal('fetch', f);
+    const question = [{ ...hoi[0], content: 'Dư nợ 16/12 so với tháng 11 vừa rồi giảm bao nhiêu, còn cách GAP bao nhiêu?' }];
+    const stream = streamGeminiContent(question, undefined, 'gemini-3.8-flash', undefined, {
+      currentPath: '/customers', allowedModules: ['credit'], userId: 'u-1', userRole: 'user_admin',
+    });
+    expect((await stream.next()).value).toBe('Đã tra.');
+    const result = bodyCuaLanGoi(f, 1).contents[2].parts[0].functionResponse.response.ketQua.kqkd;
+    expect(result.dienBien[1].chiTieu[0].chenhLech).toBe(-9);
+    expect(result.gapTheoKy[1].keHoachTruThucHien).toBe(39);
+  });
   it('gửi tools và bản đồ chủ đề; model gọi công cụ thì gọi lại với parts nguyên vẹn và kết quả tra', async () => {
     const goiParts = [{ text: 'Để tôi tra. ' }, { functionCall: { name: 'traCuuHeThong', args: { chuDe: 'lãi' } }, thoughtSignature: 'SIG-XYZ' }];
     const f = vi.fn()
@@ -182,7 +223,9 @@ describe('streamGeminiContent với công cụ tri thức', () => {
     await gom({ currentPath: '/dashboard', allowedModules: ['credit', 'tools'], userId: 'u-1', userRole: 'user' });
     const names = bodyCuaLanGoi(f, 0).tools[0].functionDeclarations.map((d: { name: string }) => d.name);
     expect(names).not.toContain('docTrungTamBaoCao');
+    expect(names).not.toContain('phanTichBaoCao');
     expect(names).not.toContain('docTeamKpiVaTienDo');
+    expect(names).not.toContain('docKpiNhanSu');
   });
 
   it('ở trang /tools/reports với quyền credit: cấp đủ công cụ tra cứu, bộ nhớ và đề xuất theo quyền', async () => {
@@ -204,8 +247,10 @@ describe('streamGeminiContent với công cụ tri thức', () => {
     expect(names).toEqual([
       'traCuuHeThong',
       'docTrungTamBaoCao',
+      'phanTichBaoCao',
       'traCuuKhachHang',
       'docTeamKpiVaTienDo',
+      'docKpiNhanSu',
       'traCuuLaiSuatVaCof',
       'traCuuQuyDinhNghiepVu',
       'docKiemSoatSauVay',

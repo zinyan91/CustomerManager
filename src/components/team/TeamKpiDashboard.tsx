@@ -14,6 +14,7 @@ import { TeamKpiSummaryTable } from './TeamKpiSummaryTable';
 import { TeamKpiReportCharts } from './TeamKpiReportCharts';
 import { TeamKpiMonthlyReport } from './TeamKpiMonthlyReport';
 import { TeamProgressReport } from '../loanProgress/TeamProgressReport';
+import { KpiReconciliationTable } from './KpiReconciliationTable';
 
 export function TeamKpiDashboard({ teamId,members,viewTeam }: { teamId:string; members:TeamMember[]; viewTeam:boolean }) {
   const { user } = useAuth();
@@ -37,6 +38,7 @@ export function TeamKpiDashboard({ teamId,members,viewTeam }: { teamId:string; m
         <Button variant="secondary" onClick={()=>{report.reload();setProgressRevision(value=>value+1);}} disabled={report.loading} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>Làm mới</Button>
       </div>
     </div>
+    {viewTeam && <KpiReconciliationTable key={progressRevision} teamId={teamId} />}
     <Tabs value={mode} onValueChange={value => setMode(value as KpiReportMode)} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 px-3">
         <TabsList aria-label="Kỳ báo cáo"><TabsTrigger value="month">Tháng</TabsTrigger><TabsTrigger value="ytd">Lũy kế năm</TabsTrigger></TabsList>

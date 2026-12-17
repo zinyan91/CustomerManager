@@ -4,6 +4,11 @@ import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-libra
 
 const reportMocks = vi.hoisted(() => ({ split: vi.fn(), save: vi.fn(), canEdit: vi.fn(), loanStamp: vi.fn(), saveLoan: vi.fn() }));
 vi.mock('../../../lib/reports/splitChatReportFiles', () => ({ splitChatReportFiles: reportMocks.split }));
+const kpiMocks = vi.hoisted(() => ({ fetchTeams: vi.fn(), save: vi.fn(), fetch: vi.fn() }));
+vi.mock('../../../lib/api/teamApi', () => ({ fetchTeams: kpiMocks.fetchTeams }));
+vi.mock('../../../lib/api/kpiReconciliationApi', () => ({
+  fetchReconciliations: kpiMocks.fetch, saveReconciliations: kpiMocks.save,
+}));
 vi.mock('../../../context/ModulesContext', () => ({
   useOptionalModules: () => ({ ready: true, allowed: ['tools'] }),
 }));
@@ -39,6 +44,36 @@ afterEach(cleanup);
 
 const aside = () => screen.getByRole('complementary', { name: /Trợ lý Felix/ });
 const handle = () => screen.getByRole('separator', { name: /độ rộng khung chat/ });
+
+describe('Nạp KPI trong Felix', () => {
+  const report = { month: '2026-11', data: [['An']] };
+  function attach() {
+    reportMocks.split.mockResolvedValue({ kpi: [report], kqkd: [], disbursements: [] });
+    render(<AiChatDialog isOpen onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Tải văn bản, ảnh hoặc biểu mẫu lên'), {
+      target: { files: [new File(['mẫu'], 'KPI 30112026.xlsm')] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tổng hợp báo cáo' }));
+  }
+  it('kiểm tra quyền trước khi đọc team', async () => {
+    kpiMocks.fetchTeams.mockClear();
+    attach();
+    await screen.findByText('Bạn không có quyền nạp báo cáo KPI.');
+    expect(kpiMocks.fetchTeams).not.toHaveBeenCalled();
+  });
+  it('xem trước số nhân sự và hỏi trước khi nạp lại', async () => {
+    reportMocks.canEdit.mockImplementation(capability => capability === 'report.editAll');
+    kpiMocks.fetchTeams.mockResolvedValue([{ Id: 't', Name: 'Team', IsActive: true }]);
+    kpiMocks.fetch.mockResolvedValue([report]);
+    attach();
+    await screen.findByText('11/2026 · 1 nhân sự');
+    fireEvent.click(screen.getByRole('button', { name: 'Nạp lại báo cáo' }));
+    expect(kpiMocks.save).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Nạp lại' }));
+    await screen.findByText('Đã lưu vào Team & KPI.');
+    expect(kpiMocks.save).toHaveBeenCalledWith('t', [report]);
+  });
+});
 
 describe('Nạp báo cáo khoản vay trong Felix', () => {
   const row = { account: '00012', unitCode: '001', customerCode: '123', customerName: 'Khách hàng' };

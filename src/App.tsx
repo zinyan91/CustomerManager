@@ -50,7 +50,8 @@ export function App() {
         <Route path="/hub/estimate" element={<Suspense fallback={<ViewSkeleton />}><ConstructionEstimateView /></Suspense>} />
         <Route path="/hub/toi" element={<Suspense fallback={<ViewSkeleton />}><ToiProjectionView /></Suspense>} />
         <Route path="/hub/disbursement" element={<Suspense fallback={<ViewSkeleton />}><DisbursementPayeeListView /></Suspense>} />
-        <Route path={ROUTE_OF['xml-viewer']} element={<Suspense fallback={<ViewSkeleton />}><XmlViewer /></Suspense>} />
+        <Route path={ROUTE_OF['xml-viewer']} element={<Navigate to="/hub/xml-viewer" replace />} />
+        <Route path="/hub/xml-viewer" element={<Suspense fallback={<ViewSkeleton />}><XmlViewer /></Suspense>} />
         <Route path="/hub/corporate-financial" element={<Suspense fallback={<ViewSkeleton />}><CorporateFinancialView /></Suspense>} />
         <Route path="/hub/shopping" element={<Suspense fallback={<ViewSkeleton />}><ShoppingChecklistView /></Suspense>} />
         <Route path="/hub/invoice" element={<Suspense fallback={<ViewSkeleton />}><RetailInvoiceView /></Suspense>} />

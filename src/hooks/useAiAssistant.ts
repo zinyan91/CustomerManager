@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import type { AiChatMessage, AiThreadSummary, AiAttachment, AiMemoryItem, AiWriteProposal } from '../types/ai';
 import type { DispatchDocument } from '../types/dispatch';
 import type { CorporateFinancialProfile } from '../types/corporateFinancial';
-import { streamGeminiContent, DEFAULT_AI_MODEL, type ModelAttempt } from '../lib/ai/geminiClient';
+import { streamGeminiContent, DEFAULT_AI_MODEL, type ModelAttempt, type StreamExtras } from '../lib/ai/geminiClient';
 import { fetchSystemContextData, mentionsAccountData, mentionsCustomers, mentionsDispatch, mentionsReports, type SystemContextData } from '../lib/ai/systemContext';
 import type { ModuleId } from '../lib/modules';
 import type { AppRole } from '../lib/permissions';
@@ -19,9 +19,11 @@ export interface SendOptions {
   skipCache?: boolean;
   /** Lịch sử làm gốc thay cho `messages` hiện tại (khi hỏi lại một câu đã có). */
   baseHistory?: AiChatMessage[];
+  reportReply?: string;
 }
 
 export interface UseAiAssistantOptions {
+  exportBridge?: StreamExtras['exportBridge'];
   freshAnswers?: boolean;
   /** Báo cáo tài chính doanh nghiệp đang nhập trực tiếp trên màn hình */
   liveFinancialProfile?: CorporateFinancialProfile | null;
@@ -105,6 +107,8 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
   }, [assistantOptions.onProposeAction]);
 
   const abortControllerRef = useRef<boolean>(false);
+  const exportBridge = useRef(assistantOptions.exportBridge);
+  exportBridge.current = assistantOptions.exportBridge;
   // Văn bản đang bàn ở lượt trước: câu hỏi nối tiếp ("bảng lãi suất chi tiết?") không phải nêu lại số hiệu
   const focusDocIdsRef = useRef<string[]>([]);
   // Thread vừa tạo trong lúc gửi tin: tin nhắn đã nằm trong state, không nạp đè từ kho lưu
@@ -251,6 +255,12 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
         });
       };
 
+      if (options.reportReply) {
+        commitAssistant(options.reportReply);
+        setIsStreaming(false);
+        return;
+      }
+
       // Chỉ câu hỏi mở đầu một cuộc chat, không kèm tệp riêng, khách hàng, báo cáo tài chính hay số liệu đơn vị mới dùng chung được:
       // câu nối tiếp phụ thuộc ngữ cảnh, còn dữ liệu khách hàng, báo cáo tài chính và báo cáo đơn vị phụ thuộc phạm vi/ngày.
       const currentLiveProfile = liveProfileRef.current ?? getActiveLiveFinancialProfile();
@@ -330,6 +340,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
       let usedTools = false;
       try {
         const stream = streamGeminiContent(updatedHistory, docContext, model, systemData, {
+          exportBridge: exportBridge.current,
           attachments: docs.attachments,
           freshAnswers: assistantOptions.freshAnswers,
           currentPath: activePath,

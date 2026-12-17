@@ -121,9 +121,11 @@ describe('DebtReportWorkspace', () => {
     fireEvent.click(await screen.findByRole('tab', { name: /Nợ nhóm 2–5/ }));
     expect(screen.getByRole('group', { name: 'Tỷ lệ nợ theo nhóm' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Tất cả 2/ })).toBeTruthy();
-    expect(screen.queryByRole('table', { name: /Tổng hợp nợ nhóm/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Xem tổng hợp|Thu gọn tổng hợp/ })).toBeNull();
     for (const name of ['Tên tài sản', 'Giá trị', 'LTV']) expect(screen.getByRole('columnheader', { name })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Xem tổng hợp/ }));
+    for (const name of [/Tổng hợp nợ nhóm/, /Khách hàng nợ nhóm 2–5/]) {
+      expect(screen.getByRole('region', { name }).classList.contains('report-table-fit')).toBe(false);
+    }
     const summary = screen.getByRole('table', { name: 'Tổng hợp nợ nhóm T11/2026' });
     expect(within(summary).getAllByRole('row').map(x => x.textContent)).toEqual([
       expect.stringContaining('Hiện hữu'),

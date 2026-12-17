@@ -8,6 +8,7 @@ interface Props {
   table: DebtTable;
   label: string;
   emptyText: string;
+  pageScroll?: boolean;
   /** Bấm (hoặc Enter) vào một dòng; kèm nhãn đọc màn hình cho dòng đó. */
   onRowClick?: (rowIndex: number) => void;
   rowLabel?: (rowIndex: number) => string;
@@ -46,11 +47,20 @@ function groupTone(v: unknown): string {
   return GROUP_TONE[v] ?? (v >= 5 ? GROUP_TONE[5] : '');
 }
 
-export function DebtTableView({ table, label, emptyText, onRowClick, rowLabel }: Props) {
+function PageTableViewport({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div role="region" aria-label={label} tabIndex={0} className="min-w-0 overflow-x-auto bg-panel">
+      {children}
+    </div>
+  );
+}
+
+export function DebtTableView({ table, label, emptyText, onRowClick, rowLabel, pageScroll }: Props) {
+  const Viewport = pageScroll ? PageTableViewport : ReportTableViewport;
   const span = totalLabelSpan(table);
   const stickyCol = table.columns.findIndex(c => c.kind === 'text');
   return (
-    <ReportTableViewport label={label}>
+    <Viewport label={label}>
       <table aria-label={label} className="table-fintech w-full text-xs">
         <thead>
           <tr>
@@ -138,6 +148,6 @@ export function DebtTableView({ table, label, emptyText, onRowClick, rowLabel }:
           </tr>
         </tbody>
       </table>
-    </ReportTableViewport>
+    </Viewport>
   );
 }

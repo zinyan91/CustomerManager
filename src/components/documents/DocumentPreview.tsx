@@ -1,3 +1,6 @@
+import { readDocsFont, useDocsFont } from '../../hooks/useDocsFont';
+import { docsFontStyle } from '../../lib/docsFont';
+import { formatWordBytes } from '../../lib/docsWordFont';
 import React from 'react';
 import { Download, Printer } from 'lucide-react';
 import type { UiClasses } from '../../lib/uiClasses';
@@ -6,8 +9,8 @@ import { downloadBytes } from '../../lib/xlsExport';
 import { htmlToDocx, MIME_DOCX } from '../../lib/docxWriter';
 import { Toast, useToast } from '../Toast';
 
-function exportToWordDocx(filename: string, docHtml: string) {
-  downloadBytes(htmlToDocx(docHtml), `${filename}.docx`, MIME_DOCX);
+async function exportToWordDocx(filename: string, docHtml: string) {
+  downloadBytes(await formatWordBytes(htmlToDocx(docHtml),readDocsFont()), `${filename}.docx`, MIME_DOCX);
 }
 
 function exportToPDFOnly(filename: string, docHtml: string): boolean {
@@ -251,6 +254,7 @@ function exportToPDFOnly(filename: string, docHtml: string): boolean {
           padding-top: 2.5pt;
           background: #ffffff;
         }
+        ${docsFontStyle(readDocsFont(),'body')}
       </style>
     </head>
     <body>
@@ -283,6 +287,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
   docHtml,
   attachment,
 }) => {
+  const font = useDocsFont();
   const { toast, show, dismiss } = useToast();
 
   return (
@@ -582,6 +587,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
             border: none !important;
             padding: 4px 6px !important;
           }
+          ${docsFontStyle(font,'.a4-sheet-container.a4-sheet-container.a4-sheet-container')}
         `}</style>
         <div
           className="a4-sheet-container"

@@ -12,9 +12,10 @@ import { MIME_XLSX } from '../../../lib/xlsxWriter';
 import { todayIso } from '../../../lib/utils';
 
 export const DossierWorkspace: React.FC<{
+  embedded?:boolean;
   styles: UiClasses;
   ctrl: ReturnType<typeof useDocumentDossierController>;
-}> = ({ styles, ctrl }) => {
+}> = ({ styles, ctrl, embedded }) => {
   const SpecificForm = SPECIFIC_FORM_BY_ID[ctrl.state.activeDocId];
 
   const handleExportExcel = () => {
@@ -31,8 +32,8 @@ export const DossierWorkspace: React.FC<{
 
   return (
     <div className="space-y-0">
-      <DossierNavigation ctrl={ctrl} />
-
+      {!embedded && <DossierNavigation ctrl={ctrl}/>}
+      <div>
       <div role="tabpanel" id={`dossier-panel-${ctrl.activeDossier.id}`} aria-labelledby={`dossier-tab-${ctrl.activeDossier.id}`} className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-line/60">
         <div className="lg:col-span-6 lg:self-start p-4 sm:p-6 bg-panel/30 space-y-4">
           {ctrl.state.activeDossierId === 'van_hanh_tap_trung' ? (
@@ -101,6 +102,7 @@ export const DossierWorkspace: React.FC<{
             />
           )}
         </div>
+      </div>
       </div>
     </div>
   );

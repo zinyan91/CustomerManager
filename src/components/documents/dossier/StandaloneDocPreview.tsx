@@ -1,3 +1,5 @@
+import { useDocsFont } from '../../../hooks/useDocsFont';
+import { docsFontStyle } from '../../../lib/docsFont';
 import React from 'react';
 import { Download, Printer } from 'lucide-react';
 import { printHtmlDoc } from '../../../lib/printHtmlDoc';
@@ -7,7 +9,11 @@ export const StandaloneDocPreview: React.FC<{
   docFilename: string;
   docHtml: string;
   onExportExcel?: () => void;
-}> = ({ docTitle, docFilename, docHtml, onExportExcel }) => (
+}> = ({ docTitle, docFilename, docHtml, onExportExcel }) => {
+  const font = useDocsFont();
+  const style = '<style>'+docsFontStyle(font,'body')+'</style>';
+  const document = font==='original' ? docHtml : docHtml.includes('</head>') ? docHtml.replace('</head>',style+'</head>') : style+docHtml;
+  return (
   <div className="flex flex-col h-full overflow-hidden font-app">
     <div className="p-3.5 sm:p-4 border-b border-line/60 bg-surface/50 backdrop-blur-md flex flex-wrap items-center justify-between gap-3">
       <div>
@@ -27,7 +33,7 @@ export const StandaloneDocPreview: React.FC<{
         )}
         <button
           type="button"
-          onClick={() => printHtmlDoc(docHtml, docFilename)}
+          onClick={() => printHtmlDoc(document, docFilename)}
           className="flex items-center space-x-1.5 bg-neg hover:opacity-90 text-accent-ink font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs cursor-pointer"
         >
           <Printer className="w-4 h-4" />
@@ -38,10 +44,11 @@ export const StandaloneDocPreview: React.FC<{
     <div className="flex-1 bg-surface/30 p-2 overflow-auto">
       <iframe
         title={docTitle}
-        srcDoc={docHtml}
+        srcDoc={document}
         sandbox=""
         className="w-full h-full min-h-[600px] bg-white rounded-lg border border-line/50"
       />
     </div>
   </div>
 );
+};

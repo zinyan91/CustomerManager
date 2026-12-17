@@ -161,3 +161,8 @@ export async function saveCollateralAppraisalAPI(
   if (error) throw error;
   return data;
 }
+
+export function fetchProposalAssets(customerId:number) {
+  return allPages<Collateral>((from,to)=>supabase.from('Collaterals').select('*')
+    .eq('CustomerId',customerId).is('MovedToSavingsBookId',null).order('Id').range(from,to));
+}

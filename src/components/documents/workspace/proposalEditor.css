@@ -1,0 +1,123 @@
+.proposal-editor {
+  --gutter: clamp(12px, 1.4vw, 24px);
+  --edge: color-mix(in srgb, var(--t-line) 60%, var(--t-panel));
+  color: var(--t-ink);
+  font-variant-numeric: tabular-nums;
+}
+.proposal-heading,.proposal-actions,.proposal-nav {
+  display:flex;
+  align-items:center;
+  background:var(--t-panel);
+  border-bottom:1px solid var(--edge);
+  padding-inline:var(--gutter);
+}
+.proposal-heading {
+  position:relative;
+  isolation:isolate;
+  gap:16px;
+  flex-wrap:wrap;
+  padding-block:19px; padding-inline:max(16px,var(--gutter));
+  color:white;
+  background:#093c85;
+}
+.proposal-lines { position:absolute; inset:0 0 0 auto; height:100%; width:min(55%,650px); color:#74dcff; opacity:.23; z-index:-1; pointer-events:none }
+.proposal-heading > button { color:white; background:#ffffff13; border-color:#ffffff52 }
+.proposal-heading > button:hover { background:#ffffff2b; border-color:white }
+.proposal-heading h1 { color:white; text-wrap:balance }
+.proposal-heading [role=status] { color:white }
+.proposal-heading .min-w-0 > div { color:#d5ebff }
+.proposal-actions button svg { color:var(--t-accent) }
+.proposal-actions button.bg-accent svg { color:var(--t-accent-ink) }
+.proposal-actions button:has(.lucide-sparkles) svg { color:var(--t-kpi-cust) }
+.proposal-actions button:has(.lucide-file-down) svg { color:var(--t-neg) }
+.proposal-heading h1 { font-size:clamp(16px,1.35vw,21px); font-weight:650; line-height:1.35; letter-spacing:-.02em }
+.proposal-heading > button { width:36px; height:36px; padding:0; border-radius:10px }
+.proposal-actions { gap:6px; flex-wrap:wrap; padding-block:9px }
+.proposal-actions button,.proposal-body button:not([role]) {
+  border-radius:8px;
+  font-size:13px;
+  font-weight:600;
+  letter-spacing:normal;
+}
+.proposal-actions button { padding:8px 12px; min-height:36px; white-space:nowrap }
+.proposal-actions .proposal-preview { color:var(--t-accent); background:var(--t-accent-soft); border-color:transparent }
+.proposal-actions .proposal-preview:hover { border-color:currentColor }
+.proposal-nav { padding-inline:8px; }
+.proposal-nav [role=tablist] {
+  display:flex;
+  position:relative;
+  flex:1;
+  min-width:0;
+  overflow-x:auto;
+  scrollbar-width:none;
+}
+.proposal-nav button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+  min-width:32px;
+  min-height:44px;
+  color:var(--t-ink-muted);
+  cursor:pointer;
+}
+.proposal-nav button:disabled { opacity:.4; cursor:default }
+.proposal-nav [role=tab] {
+  position:relative;
+  flex:1 0 auto;
+  flex-direction:column;
+  gap:5px;
+  padding:12px 10px 11px;
+  font-weight:600;
+  font-size:13px;
+  white-space:nowrap;
+}
+.proposal-nav [role=tab]:is(:hover,[aria-selected=true]) { color:var(--t-accent); background:color-mix(in srgb,var(--t-accent-soft) 58%,transparent) }
+.proposal-nav [aria-selected=true]::after {
+  content:"";
+  position:absolute;
+  inset:auto 0 0;
+  height:3px;
+  background:var(--t-accent);
+  border-radius:3px 3px 0 0;
+}
+.proposal-nav button:focus-visible { outline:2px solid var(--t-accent); outline-offset:-3px }
+.proposal-body { padding:var(--gutter) }
+.proposal-sheet {
+  padding:clamp(12px,1.5vw,24px);
+  border:1px solid var(--edge);
+  border-radius:14px;
+
+}
+.proposal-sheet .bm11-person h2 {
+  background:var(--t-accent-soft);
+  padding:10px 14px;
+  border-left:4px solid var(--t-accent);
+  border-radius:4px 10px 10px 4px;
+  font-size:17px;
+  font-weight:650;
+}
+.proposal-sheet .bm11-fields { row-gap:14px }
+.proposal-sheet .bm11-fields input:not([type=checkbox]) {
+  background:var(--t-panel);
+  border-color:var(--t-line);
+  min-height:40px;
+}
+.proposal-sheet .bm11-fields label > span,.proposal-sheet .bm11-fields [role=group] > :first-child { font-size:13px; color:var(--t-ink-muted) }
+.proposal-sheet :is(input,textarea,select):focus-visible { outline:2px solid var(--t-accent); outline-offset:-2px }
+.proposal-sheet table :is(td,th) { border-color:var(--edge) }
+.proposal-sheet thead th { background:var(--t-panel-muted); font-weight:600 }
+.proposal-sheet tbody tr:focus-within { background:color-mix(in srgb,var(--t-accent-soft) 42%,transparent) }
+@media (max-width: 740px) {
+  .proposal-heading { gap:8px; padding-block:12px; align-items:flex-start }
+  .proposal-heading [role=status] { width:100%; padding-left:44px }
+  .proposal-actions { gap:4px; position:static; justify-content:space-between }
+  .proposal-actions button { padding:8px; min-height:40px }
+  .proposal-nav { padding-inline:0 }
+  .proposal-nav [role=tab] { flex-direction:row; padding:12px 8px }
+}
+
+@media (max-width: 639px) {
+  .proposal-actions > div:last-child { flex:1 0 100%; border-top:1px solid var(--edge); justify-content:space-evenly }
+  .proposal-actions > div:last-child button { flex:1 }
+}

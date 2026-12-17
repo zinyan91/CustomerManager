@@ -1,3 +1,4 @@
+import { DocsFontSetting } from '../documents/DocsFontSetting';
 import React from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { useDateFormat, type DateFormat } from '../../context/DateFormatContext';
@@ -173,6 +174,8 @@ export const SettingsView: React.FC = () => {
                 <span>Đặt lại</span>
               </button>
             </div>
+
+            {import.meta.env.MODE === 'docs' && <DocsFontSetting />}
 
             {/* Font Family Selection Chips */}
             <div className="space-y-1.5">

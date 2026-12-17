@@ -1,0 +1,240 @@
+// @vitest-environment jsdom
+import {beforeEach,afterEach,expect,it,vi} from 'vitest';
+import {cleanup,fireEvent,render,screen,within} from '@testing-library/react';
+import {useDocumentDossierController} from '../../../hooks/useDocumentDossierController';
+import {readFileSync} from 'node:fs';
+import template from '../../../../apps/standalone/appraisal/BM11.json';
+import DocsWorkspace from './DocsWorkspace';
+import {proposalStore} from '../../../lib/appraisal/proposalStore';
+
+vi.mock('../../../lib/api/collateralApi',()=>({fetchProposalAssets:async()=>[{Id:4,CustomerId:1,AssetType:'Nhà',NewAddress:'12 Đường A',AppraisedValue:3000000}]}));
+vi.mock('../../../lib/api/customerClassificationApi',()=>({fetchCustomerClassificationAPI:async()=>new Map([[2,{HasDeposit:true}]])}));
+vi.mock('../../../lib/api/depositManagementApi',()=>({fetchAssignedDepositCustomers:async()=>[{Id:3}]}));
+vi.mock('../../../context/AuthContext',()=>({useAuth:()=>({user:{id:'one'},can:()=>true})}));
+vi.mock('../../../lib/api/customerApi',()=>({saveCustomerAPI:vi.fn(),fetchCustomersStrictAPI:async()=>[
+  {Id:1,CifKh:'001',FullName:'Lê An',KhlqRelationship:'Vợ',SpouseName:'Lê Bình',SpousePhone:'012345',MonthlyIncome:0},
+  {Id:2,CifKh:'002',FullName:'Lê Tâm'},{Id:3,CifKh:'003',FullName:'Hà An'}
+]}));
+vi.mock('../../../hooks/useAppraisalTemplate',()=>({useAppraisalTemplate:(id:string)=>({file:{map:!id||id==='BM11'?template:JSON.parse(readFileSync('apps/standalone/appraisal/'+id+'.json','utf8'))}})}));
+vi.mock('../../../lib/appraisal/exportForm',()=>({exportPdf:async()=>new Uint8Array([1])}));
+vi.mock('../../ui/CustomerPicker',()=>({CustomerPicker:({onSelectCustomer,customers}:{onSelectCustomer:(id:number)=>void;customers:{Id:number}[]})=><button type="button" data-ids={customers.map(c=>c.Id).join(',')} onClick={()=>onSelectCustomer(1)}>Chọn An</button>}));
+
+function Harness(){
+  return <DocsWorkspace ctrl={useDocumentDossierController()}/>;
+}
+afterEach(()=>{cleanup();localStorage.clear();vi.restoreAllMocks();vi.unstubAllGlobals();});
+beforeEach(()=>{
+  const data:Record<string,string>={};
+  vi.stubGlobal('localStorage',Object.assign(data,{getItem:(k:string)=>data[k]??null,setItem:(k:string,v:string)=>{data[k]=v;},removeItem:(k:string)=>{delete data[k];},clear:vi.fn()}));
+  vi.stubGlobal('scrollTo',vi.fn());
+  vi.stubGlobal('confirm',()=>true);
+  HTMLElement.prototype.scrollIntoView=vi.fn();
+  URL.createObjectURL=()=> 'blob:test';
+  URL.revokeObjectURL=vi.fn();
+});
+it('tạo, lưu đúng phần, mở lại sau tải trang, xem và xóa riêng từng BM11',async()=>{
+  const click=(name:string)=>fireEvent.click(screen.getByText(name));
+  const view=render(<Harness/>);
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+  click('Hồ sơ giải ngân');
+  expect(screen.queryByText(/BM11 · Giấy đề nghị/)).toBeNull();
+  click('Tạo mới');expect((await screen.findByText('Chọn An')).getAttribute('data-ids')).toBe('1');click('Chọn An');
+  expect(screen.getAllByLabelText('Họ và tên').map(e=>(e as HTMLInputElement).value)).toEqual(['Lê An','Lê Bình']);
+  expect(screen.getByDisplayValue('012345')).toBeTruthy();
+  expect(screen.getByDisplayValue('0')).toBeTruthy();
+  expect(screen.getAllByRole('tab')).toHaveLength(9);
+  expect(screen.getAllByRole('tab').some(el=>/^\d/.test(el.textContent??''))).toBe(false);
+  expect(screen.queryByLabelText('Ngày ký')).toBeNull();
+  expect(screen.getByLabelText('Lương khách hàng').closest('table')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Lương khách hàng'),{target:{value:'800'}});
+  fireEvent.keyDown(screen.getByRole('tab',{selected:true}),{key:'End'});
+  expect(screen.getByRole('tab',{selected:true}).textContent).toBe('Phụ lục 2');
+  fireEvent.keyDown(screen.getByRole('tab',{selected:true}),{key:'Home'});
+  expect(screen.getByRole('tab',{selected:true}).textContent).toBe('Khách hàng');
+  click('Quan hệ ngân hàng');
+  expect(screen.queryByLabelText('TCTD 2 · Tên TCTD')).toBeNull();
+  click('Thêm TCTD');
+  fireEvent.change(screen.getByLabelText('TCTD 2 · Tên TCTD'),{target:{value:'ACB'}});
+  fireEvent.change(screen.getByLabelText('TCTD 2 · Mức cấp (trđ)'),{target:{value:'1234'}});
+  expect(screen.getByText('1,234')).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('Xóa TCTD 1'));
+  expect((screen.getByLabelText('TCTD 1 · Tên TCTD') as HTMLInputElement).value).toBe('ACB');
+  expect(screen.queryByLabelText('TCTD 2 · Tên TCTD')).toBeNull();
+  click('Phần tiếp theo');
+  expect(screen.getByRole('tab',{selected:true}).textContent).toContain('Nhu cầu tín dụng');
+  const group=screen.getByRole('group',{name:'Hình thức cấp tín dụng'});
+  fireEvent.click(within(group).getByLabelText('Khác'));
+  expect((within(group).getByLabelText('Khác') as HTMLInputElement).checked).toBe(true);
+  click('Sử dụng vốn');
+  expect(screen.getByLabelText('Khoản 2 · Thành tiền').closest('table')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Khoản 2 · Đơn giá'),{target:{value:'1200000'}});
+  fireEvent.change(screen.getByLabelText('Khoản 2 · Số lượng/Diện tích'),{target:{value:'1,5'}});
+  expect(screen.getByDisplayValue('1,200,000')).toBeTruthy();
+  expect(screen.getAllByDisplayValue('1,800,000')).toHaveLength(2);
+  click('Kinh doanh');
+  expect(screen.getByLabelText('Tên hộ kinh doanh/tổ chức').closest('table')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Doanh thu dự kiến'),{target:{value:'10000000'}});
+  fireEvent.change(screen.getByLabelText('Chi phí SXKD dự kiến'),{target:{value:'12000000'}});
+  expect(screen.getByDisplayValue('-2,000,000')).toBeTruthy();
+  expect(screen.getByDisplayValue('10,000,000')).toBeTruthy();
+  click('Tài sản bảo đảm');
+  await screen.findByRole('option',{name:/12 Đường A/});
+  fireEvent.change(screen.getByLabelText('Chọn TSBĐ từ CRM'),{target:{value:'4'}});
+  expect(screen.getByDisplayValue('12 Đường A')).toBeTruthy();
+  expect((screen.getByLabelText('Tên chủ sở hữu 1') as HTMLTextAreaElement).value).toBe('Lê An');
+  click('Thêm tài sản');
+  fireEvent.change(screen.getByLabelText('Giá trị thẩm định 2'),{target:{value:'10000'}});
+  expect(screen.getByText('3,010,000')).toBeTruthy();
+  const secured=screen.getAllByRole('radio',{name:'Đang bảo đảm'}) as HTMLInputElement[];
+  const unsecured=screen.getAllByRole('radio',{name:'Không'}) as HTMLInputElement[];
+  fireEvent.click(unsecured[0]);
+  fireEvent.click(secured[0]);
+  expect(unsecured[0].checked).toBe(false);
+  fireEvent.click(screen.getAllByLabelText('Không')[1]);
+  expect((screen.getAllByLabelText('Đang bảo đảm')[0] as HTMLInputElement).checked).toBe(true);
+  click('Phần tiếp theo');
+  expect(screen.getByText('Phần dành cho ngân hàng')).toBeTruthy();
+  click('Phần tiếp theo');
+  expect(screen.getByText('Phụ lục 2 · Danh mục hồ sơ')).toBeTruthy();
+  click('Nhu cầu tín dụng');
+  fireEvent.change(screen.getByLabelText('Tổng nguồn vốn sử dụng'),{target:{value:'500'}});
+  click('Lưu');
+  expect(proposalStore('two').list()).toHaveLength(0);
+  view.unmount();
+  render(<Harness/>);
+  await screen.findByText('Nhu cầu tín dụng');
+  click('Sửa');
+  expect(screen.getByDisplayValue('500')).toBeTruthy();
+  click('Tổng quan');click('Tạo mới');expect((await screen.findByText('Chọn An')).getAttribute('data-ids')).toBe('1');click('Chọn An');click('Lưu');click('Tổng quan');
+  const rows=screen.getAllByRole('row');
+  expect(rows).toHaveLength(3);
+  fireEvent.click(within(rows[1]).getByText('Xóa'));
+  click('Xem');
+  await screen.findByTitle('BM11 PDF');
+  expect(screen.queryByText('Lưu')).toBeNull();
+  click('Sửa');
+  expect(screen.getByDisplayValue('500')).toBeTruthy();
+  click('Khách hàng');
+  expect(screen.getAllByDisplayValue('800')).toHaveLength(2);
+  click('Sử dụng vốn');
+  expect(screen.getAllByDisplayValue('1,800,000')).toHaveLength(2);
+});
+
+it.each(['solo','manual','linked'])('lưu và mở lại khách hàng chưa có CIF · %s',async mode=>{
+  const view=render(<Harness/>);
+  const click=(text:string)=>fireEvent.click(screen.getByText(text));
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+  click('Tạo mới');click('Khách hàng mới');
+  fireEvent.change(screen.getByLabelText('Họ và tên người vay'),{target:{value:'Minh Anh'}});
+  if(mode!=='solo'){
+    click('Có người hôn phối');
+    if(mode==='linked'){click('Chọn từ danh sách KH');click('Chọn An');}
+    else fireEvent.change(screen.getByLabelText('Họ và tên người hôn phối'),{target:{value:'Bảo'}});
+  }
+  click('Tạo biểu mẫu');
+  expect(screen.queryByLabelText('Đơn vị trình')).toBeNull();
+  expect(screen.getAllByLabelText('Họ và tên')).toHaveLength(mode==='solo'?1:2);
+  fireEvent.change(screen.getByDisplayValue('Minh Anh'),{target:{value:'Minh Anh A'}});
+  click('Lưu');
+  expect(proposalStore('one').list()[0].customerId).toBeNull();
+  view.unmount();render(<Harness/>);
+  await screen.findByText('Minh Anh A');
+  click('Sửa');
+  expect(screen.getByDisplayValue('Minh Anh A')).toBeTruthy();
+  if(mode!=='solo')expect(screen.getByDisplayValue(mode==='linked'?'Lê An':'Bảo')).toBeTruthy();
+});
+
+
+it('lưu người vay kèm hôn phối, báo lỗi trùng và liên kết bản nháp khi thành công',async()=>{
+  const {saveCustomerAPI}=await import('../../../lib/api/customerApi');
+  const save=vi.mocked(saveCustomerAPI);
+  save.mockRejectedValueOnce({message:'CIF đã tồn tại'}).mockResolvedValueOnce({Id:3,FullName:'MINH',CifKh:'0003',MaritalStatus:'Đã kết hôn'});
+  render(<Harness/>);
+  const click=(label:string)=>fireEvent.click(screen.getByText(label));
+  const fill=(label:string,value:string)=>fireEvent.change(screen.getByLabelText(label),{target:{value}});
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+  click('Tạo mới');click('Khách hàng mới');
+  fill('Họ và tên người vay','Minh');
+  click('Có người hôn phối');
+  fill('Họ và tên người hôn phối','Kim');
+  click('Tạo biểu mẫu');
+  click('Lưu');
+  expect(save).not.toHaveBeenCalled();
+  click('Lưu vào Danh sách KH');
+  fill('CIF khách hàng','0001');
+  click('Lưu khách hàng');
+  await screen.findByText('CIF đã tồn tại');
+  expect(proposalStore('one').list()[0].customerId).toBeNull();
+  fill('CIF khách hàng','0003');
+  click('Lưu khách hàng');
+  await screen.findByText('Đã lưu vào Danh sách KH.');
+  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({FullName:'MINH',SpouseName:'KIM',KhlqRelationship:'Vợ / Chồng',CifKh:'0003'}));
+  expect(proposalStore('one').list()).toMatchObject([{customerId:3,cif:'0003'}]);
+  expect(screen.queryByText('Lưu vào Danh sách KH')).toBeNull();
+});
+
+
+it.each(['BM06','BM07','BM08','BM09'])('%s dùng trình soạn theo khách hàng và lưu đúng tab',async id=>{
+  const view=render(<Harness/>);
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+  fireEvent.click(screen.getByText(new RegExp('^'+id+' ·')));
+  fireEvent.click(await screen.findByText('Chọn An'));
+  expect(screen.getAllByDisplayValue('Lê An').length).toBeGreaterThan(0);
+  if(id!=='BM08')expect(screen.getAllByDisplayValue('Lê Bình').length).toBeGreaterThan(0);
+  const tabs=screen.getAllByRole('tab');
+  for(const tab of tabs){
+    fireEvent.click(tab);
+    expect(screen.getByRole('tabpanel').querySelector('input,textarea,select'),tab.textContent??'').toBeTruthy();
+  }
+  fireEvent.click(screen.getByText('Lưu'));
+  view.unmount();
+  render(<Harness/>);
+  fireEvent.click(await screen.findByText('Sửa'));
+  expect(screen.getByRole('tab',{selected:true}).textContent).toContain('Thẩm định');
+  fireEvent.click(screen.getByText('Xem PDF'));
+  await screen.findByTitle(id+' PDF');
+});
+
+it('BM06 gộp quan hệ vào khách hàng, nhập quá hạn theo dòng và chọn TCTD riêng từng người',async()=>{
+  render(<Harness/>);
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+  fireEvent.click(screen.getByText(/^BM06 ·/));
+  fireEvent.click(await screen.findByText('Chọn An'));
+  expect(screen.queryByRole('tab',{name:'Quan hệ ngân hàng'})).toBeNull();
+  expect(screen.queryByLabelText('Số ngày đang quá hạn')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Đang quá hạn'));
+  fireEvent.change(screen.getByLabelText('Số ngày đang quá hạn'),{target:{value:'6'}});
+  fireEvent.click(screen.getByLabelText('Chưa đầy đủ và đúng hạn'));
+  fireEvent.click(screen.getByLabelText('6–10 ngày'));
+  fireEvent.change(screen.getByLabelText('Số kỳ 6–10 ngày'),{target:{value:'2'}});
+  fireEvent.click(screen.getByRole('tab',{name:'CIC'}));
+  const borrower=within(screen.getByRole('region',{name:'CIC người vay'}));
+  const spouse=within(screen.getByRole('region',{name:'CIC người hôn phối'}));
+  fireEvent.change(borrower.getByRole('combobox',{name:'TCTD 1'}),{target:{value:'ACB'}});
+  fireEvent.change(spouse.getByRole('combobox',{name:'TCTD 1'}),{target:{value:'BIDV'}});
+  fireEvent.change(borrower.getByLabelText('TCTD 1 · Ngắn hạn'),{target:{value:'12345'}});
+  expect(borrower.getAllByDisplayValue('12,345')).toHaveLength(4);
+  expect(borrower.getByDisplayValue('ACB')).toBeTruthy();
+  expect(spouse.getByDisplayValue('BIDV')).toBeTruthy();
+  expect(borrower.getAllByRole('combobox')).toHaveLength(1);
+  fireEvent.click(borrower.getByText('Thêm TCTD'));
+  fireEvent.change(borrower.getByLabelText('TCTD 2'),{target:{value:'VIB'}});
+  fireEvent.click(borrower.getByText('Thêm TCTD'));
+  expect(borrower.getAllByRole('combobox')).toHaveLength(3);
+  fireEvent.click(borrower.getByLabelText('Xóa TCTD 1'));
+  expect((borrower.getByLabelText('TCTD 1') as HTMLSelectElement).value).toBe('VIB');
+  expect(spouse.getAllByRole('combobox')).toHaveLength(1);
+  expect(spouse.getByDisplayValue('BIDV')).toBeTruthy();
+  fireEvent.click(borrower.getByLabelText('Nợ bán VAMC'));
+  expect(borrower.getByLabelText('Chi tiết Nợ bán VAMC')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab',{name:'Khách hàng'}));
+  expect((screen.getByLabelText('Số ngày đang quá hạn') as HTMLInputElement).value).toBe('6');
+  expect((screen.getByLabelText('Số kỳ 6–10 ngày') as HTMLInputElement).value).toBe('2');
+});
+
+it('mở bản nháp ở tab Quan hệ ngân hàng cũ tại tab Khách hàng và giữ nguyên dữ liệu',()=>{
+  const store=proposalStore('one');
+  const values={'73.0':'X','73.1':'6'};
+  store.write({id:'old',form:'BM06',customerId:null,name:'An',cif:'',part:3,values,saved:0});
+  expect(store.list()[0]).toMatchObject({part:1,values});
+});

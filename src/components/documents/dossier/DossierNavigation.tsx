@@ -5,7 +5,7 @@ import { TEMPLATE_BY_ID } from '../registry/templates';
 import { Button } from '../../ui/Button';
 import { WorkspaceTabs } from '../../ui/WorkspaceTabs';
 
-export function DossierNavigation({ ctrl }: { ctrl: ReturnType<typeof useDocumentDossierController> }) {
+export function DossierNavigation({ ctrl, appraisal, onAppraisal }: { appraisal?: boolean; onAppraisal?: (open: boolean) => void; ctrl: ReturnType<typeof useDocumentDossierController> }) {
   const included = ctrl.visibleDocs.filter(doc => !ctrl.isExcluded(doc.templateId));
   const index = included.findIndex(doc => doc.templateId === ctrl.state.activeDocId);
   const selected = useRef<HTMLButtonElement>(null);
@@ -23,9 +23,13 @@ export function DossierNavigation({ ctrl }: { ctrl: ReturnType<typeof useDocumen
 
   return (
     <div className="border-b border-line bg-panel">
-      <WorkspaceTabs tabs={ctrl.dossiers} active={ctrl.activeDossier.id} onSelect={ctrl.selectDossier}
+      <WorkspaceTabs tabs={onAppraisal ? [...ctrl.dossiers, { id: 'appraisal', label: 'Thẩm định và phê duyệt' }] : ctrl.dossiers}
+        active={appraisal ? 'appraisal' : ctrl.activeDossier.id} onSelect={id => {
+          onAppraisal?.(id === 'appraisal');
+          if (id !== 'appraisal') ctrl.selectDossier(id);
+        }}
         label="Bộ hồ sơ" idPrefix="dossier" />
-      <div className="flex items-center gap-1 px-2 py-2">
+      <div className={appraisal ? "hidden" : "flex items-center gap-1 px-2 py-2"}>
         <Button variant="secondary" disabled={index <= 0} aria-label="Biểu mẫu trước"
           onClick={() => ctrl.selectDoc(included[index - 1].templateId)}><ChevronLeft size={16} /></Button>
         <div role="group" aria-label="Biểu mẫu" className="flex flex-1 min-w-0 overflow-x-auto divide-x divide-line">

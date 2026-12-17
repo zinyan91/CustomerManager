@@ -1,38 +1,27 @@
 import { useEffect, useState } from 'react';
-import { fetchCustomersStrictAPI } from '../lib/api/customerApi';
-import { fetchDisbursementReportsAPI } from '../lib/api/disbursementReportApi';
-import { fetchLoanOfficersAPI } from '../lib/api/loanOfficerApi';
-import type { OfficerNames } from '../lib/disbursementReport/officers';
-import { normalizeCif, uniqueOfficerByCif } from '../lib/loanTracking/management';
+import { loadOfficerDirectory } from '../lib/api/reportOfficerDirectory';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
+import { onReportSaved } from '../lib/reports/reportRefresh';
 
-export function useReportOfficers() {
-  const [officers, setOfficers] = useState<{ codes: Map<string, string>; names: OfficerNames }>({
-    codes: new Map(), names: {},
+export function useReportOfficers(cutoff?: string) {
+  const [officers, setOfficers] = useState<Awaited<ReturnType<typeof loadOfficerDirectory>>>({
+    codes: new Map(), names: {}, primary: new Map(), canonical: new Map(),
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-
+  const [revision, setRevision] = useState(0);
+  useEffect(() => onReportSaved(change => {
+    if (change.kind !== 'kpi') setRevision(n => n + 1);
+  }), []);
   useEffect(() => {
     let active = true;
-    void Promise.all([
-      fetchCustomersStrictAPI(undefined, { kind: 'all' }),
-      fetchDisbursementReportsAPI(),
-      fetchLoanOfficersAPI(),
-    ]).then(([customers, reports, names]) => {
-      const latest = reports.at(-1)?.rows ?? [];
-      const codes = uniqueOfficerByCif(latest);
-      const reported = new Set(latest.filter(row => row.officerCode.trim()).map(row => normalizeCif(row.customerCode)));
-      for (const customer of customers) {
-        const cif = normalizeCif(customer.CifKh);
-        if (customer.ManagerCif) codes.set(cif, customer.ManagerCif);
-        else if (customer.OfficerCode && !reported.has(cif)) codes.set(cif, customer.OfficerCode);
-      }
-      if (active) setOfficers({ codes, names });
+    setLoading(true);
+    setError('');
+    void loadOfficerDirectory(cutoff).then(result => {
+      if (active) setOfficers(result);
     }).catch(error => { if (active) setError(reportErrorMessage(error)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
-
+  }, [cutoff, revision]);
   return { ...officers, error, loading };
 }

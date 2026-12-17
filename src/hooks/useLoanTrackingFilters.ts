@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { foldVi } from '../lib/textFold';
 import { todayIso } from '../lib/utils';
-import { displayLoanTrackingCode, loansByDateBucket, normalizeCif, type DateBucket } from '../lib/loanTracking/management';
+import { displayLoanTrackingCode, loansByDateBucket, type DateBucket } from '../lib/loanTracking/management';
+import { managedLoan } from '../lib/loanTracking/officeDirectory';
 import { summarizeLoansByOfficer } from '../lib/loanTracking/exportWorkbook';
 import type { LoanTrackingRow } from '../types/loanTracking';
 import type { useReportOfficers } from './useReportOfficers';
@@ -14,10 +15,9 @@ export function useLoanTrackingFilters(rows: LoanTrackingRow[], officers: Return
   const [bucket, setBucket] = useState<DateBucket | null>(null);
   const [page, setPage] = useState(0);
   const today = todayIso();
-  const managedRows = useMemo(() => rows.map(row => {
-    const officerCode = officers.codes.get(normalizeCif(row.customerCode)) ?? '';
-    return { ...row, officerCode, officerName: officers.names[officerCode] ?? (officerCode || 'Chưa xác định') };
-  }), [rows, officers.codes, officers.names]);
+  const { codes, names, primary, canonical } = officers;
+  const managedRows = useMemo(() => rows.map(row => managedLoan(row, { codes, names, primary, canonical })),
+    [rows, codes, names, primary, canonical]);
   const officerGroups = useMemo(() => summarizeLoansByOfficer(managedRows), [managedRows]);
   const matched = useMemo(() => {
     const key = foldVi(query.trim());

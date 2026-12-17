@@ -21,7 +21,7 @@ const customerColumn = 'sticky left-0 sm:left-[8.5rem] min-w-[8rem] max-w-[9rem]
 
 export function LoanTrackingWorkspace() {
   const report = useLoanTrackingReport();
-  const officers = useReportOfficers();
+  const officers = useReportOfficers(report.rows[0]?.cutoff);
   const {
     query, setQuery, officer, setOfficer, officerGroups, bucket, byDate, setBucket, today, filtered,
     visible, convertedTotal, totalPages, currentPage, setPage, pageStart,

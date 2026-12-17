@@ -9,6 +9,7 @@ export interface LoanTrackingRow {
   maturity: string | null;
   nextRateDate: string | null;
   nextDueDate: string | null;
+  sourceOfficerCode?: string;
   paidDate?: string | null;
   overdueInterest?: number | null;
   nextPrincipal?: number | null;

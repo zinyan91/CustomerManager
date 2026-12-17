@@ -65,7 +65,7 @@ describe('đọc file theo dõi khoản vay', () => {
   it('giữ số tài khoản, lãi suất 0, số dư quy đổi và ngày kiểu Excel', () => {
     expect(parseLoanTrackingWorkbook(workbook([headers, row]))).toMatchObject([{
       unitCode: '1', customerCode: '001', customerName: 'Khách hàng', account: '00012',
-      rate: 0, balance: null, convertedBalance: 0, maturity: '2026-12-07',
+      rate: 0, sourceOfficerCode: '123', balance: null, convertedBalance: 0, maturity: '2026-12-07',
       nextRateDate: '2026-12-06', nextDueDate: null,
     }]);
   });

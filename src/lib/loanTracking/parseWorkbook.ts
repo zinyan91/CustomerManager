@@ -79,6 +79,7 @@ export function tryParseLoanTrackingWorkbook(buffer: ArrayBuffer, requireAccount
   const raw = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, range, raw: true, blankrows: true });
   const headerIndex = raw.findIndex(matches);
   const headers = raw[headerIndex].map(loanHeader);
+  const officerIndex = headers.findIndex(h => h === 'UDF QLTK' || h === 'MANV QLTK');
   const paidColumns = headers.flatMap((name, i) => name === 'PAIDDATE' ? [i] : []);
   const columns = new Map<Field, number>();
   for (const [field, label] of Object.entries(HEADERS)) {
@@ -112,7 +113,9 @@ export function tryParseLoanTrackingWorkbook(buffer: ArrayBuffer, requireAccount
       const paidDates = new Set(paidColumns.map(i => readDate(cells[i], 'PAIDDATE')).filter(Boolean));
       if (paidDates.size > 1) throw new Error('Hai cột PAIDDATE không khớp.');
       const amount = (key: string) => readNumber(cells[headers.indexOf(normalizeHeader(key))], key);
+      const sourceOfficerCode = unwrap(cells[officerIndex]);
       rows.push({
+        ...(sourceOfficerCode ? { sourceOfficerCode } : {}),
         ...(paidColumns.length ? {
           paidDate: [...paidDates][0] ?? null, overdueInterest: amount('LAIQUAHAN'),
           nextPrincipal: amount('NEXT_LNCAPITALAMT'), nextInterest: amount('NEXT_LNINTERESTAMT'),

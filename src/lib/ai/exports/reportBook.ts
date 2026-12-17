@@ -3,9 +3,9 @@ import { fetchDebtReportsAPI } from '../../api/debtReportApi';
 import { fetchDisbursementReportsAPI } from '../../api/disbursementReportApi';
 import { fetchLoanOfficersAPI } from '../../api/loanOfficerApi';
 import { fetchLoanTrackingPeriods, fetchLoanTrackingRows } from '../../api/loanTrackingApi';
-import { fetchCustomersStrictAPI } from '../../api/customerApi';
+import { loadOfficerDirectory } from '../../api/reportOfficerDirectory';
 import { buildLoanTrackingWorkbook } from '../../loanTracking/exportWorkbook';
-import { normalizeCif, uniqueOfficerByCif } from '../../loanTracking/management';
+import { managedLoan } from '../../loanTracking/officeDirectory';
 import { buildKqkdWorkbook } from '../../businessResult/exportXlsx';
 import { headings } from '../../businessResult/incomeExpense';
 import { buildDebtReportWorkbook } from '../../debtReport/exportFiles';
@@ -70,20 +70,9 @@ export async function reportBook(source: string, period: string, today: string) 
   }
   if (source === 'khoan-vay') {
     const selected = pickPeriod(await fetchLoanTrackingPeriods(), r => r.period, period, today);
-    const [loans, reports, names, customers] = await Promise.all([fetchLoanTrackingRows(selected.period),
-      fetchDisbursementReportsAPI(),fetchLoanOfficersAPI(),fetchCustomersStrictAPI(undefined,{ kind:'all' })]);
-    const latest = reports.at(-1)?.rows ?? [];
-    const codes = uniqueOfficerByCif(latest);
-    const reported = new Set(latest.filter(r => r.officerCode.trim()).map(r => normalizeCif(r.customerCode)));
-    for (const customer of customers) {
-      const key = normalizeCif(customer.CifKh);
-      if (customer.ManagerCif) codes.set(key, customer.ManagerCif);
-      else if (customer.OfficerCode && !reported.has(key)) codes.set(key,customer.OfficerCode);
-    }
-    const rows = loans.map(row => {
-      const officerCode = codes.get(normalizeCif(row.customerCode)) ?? '';
-      return { ...row, officerCode, officerName: names[officerCode] ?? (officerCode || 'Chưa xác định') };
-    });
+    const loans = await fetchLoanTrackingRows(selected.period);
+    const directory = await loadOfficerDirectory(loans[0]?.cutoff ?? selected.period);
+    const rows = loans.map(row => managedLoan(row, directory));
     return { name:'Khoan_vay_' + selected.period, bytes:buildLoanTrackingWorkbook(rows,today) };
   }
   if (period && period !== today && period !== today.slice(0,7)) throw new Error('Danh mục và đến hạn chỉ có số liệu hiện tại.');

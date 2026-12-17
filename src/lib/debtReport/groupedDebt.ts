@@ -136,11 +136,14 @@ export function buildGroupedDebtTable(list: GroupedDebtCustomer[], prevLabel: st
       { header: '(Hoàn)/Bổ sung', kind: 'money', role: 'provisionDelta' },
       { header: 'TCTD có nhóm nợ cao hơn', kind: 'text', role: 'lender' },
     ],
-    rows: list.map((c, i) => [
-      i + 1, c.customerCode, c.customerName, c.selfGroup, c.group, c.byCic ? 'CIC' : 'Tự phân loại',
-      ...(withPrev ? [c.prevGroup ?? '—', c.status ? STATUS_LABEL[c.status] : null] : []),
-      c.totalDebt, ...debtAssetCells(assets, c.customerCode, c.totalDebt), c.provision, c.provisionDelta, c.higherGroupLender,
-    ]),
+    rows: list.flatMap((c, i) => debtAssetCells(assets, c.customerCode).map((asset, position) => {
+      const first = position === 0;
+      return [
+        first ? i + 1 : null, c.customerCode, c.customerName, c.selfGroup, c.group, c.byCic ? 'CIC' : 'Tự phân loại',
+        ...(withPrev ? [c.prevGroup ?? '—', c.status ? STATUS_LABEL[c.status] : null] : []),
+        first ? c.totalDebt : null, ...asset, first ? c.provision : null, first ? c.provisionDelta : null, c.higherGroupLender,
+      ];
+    })),
     totals: [
       null, null, null, null, null, null, ...(withPrev ? [null, null] : []),
       sum(c => c.totalDebt), null, null, null, sum(c => c.provision), sum(c => c.provisionDelta), null,

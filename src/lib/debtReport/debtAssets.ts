@@ -1,5 +1,5 @@
 import type { Collateral } from '../../types';
-import type { DebtCell } from './tables';
+import { getEffectiveLtv } from '../collateralMath';
 
 type AssetRow = { customer: { CifKh: string }; matchedCollaterals: Collateral[] };
 export type DebtAssets = Map<string, Map<number, Collateral>>;
@@ -18,12 +18,14 @@ export function indexDebtAssets(rows: AssetRow[]): DebtAssets {
   return result;
 }
 
-export function debtAssetCells(index: DebtAssets, code: string, debt: number): DebtCell[] {
+type AssetCells = [name: string | null, value: number | null, ltv: number | null];
+
+export function debtAssetCells(index: DebtAssets, code: string): AssetCells[] {
   const assets = index.get(cif(code));
-  if (!assets) return [null, null, null];
-  const list = [...assets.values()];
-  const names = list.map(a => [a.AssetType, a.AssetCode || a.NewAddress || a.Address].filter(Boolean).join(' ') || '—');
-  const values = list.map(a => a.AppraisedValue ?? a.Value);
-  const total = values.every(v => v != null) ? values.reduce((sum, v) => sum + v, 0) : null;
-  return [names.join(', '), total, total !== null && total > 0 ? debt / total : null];
+  if (!assets?.size) return [[null, null, null]];
+  return Array.from(assets.values(), (asset): AssetCells => [
+    asset.Address?.trim() || asset.NewAddress?.trim() || asset.AssetType?.trim() || null,
+    asset.AppraisedValue ?? asset.Value ?? null,
+    getEffectiveLtv(asset) / 100,
+  ]);
 }

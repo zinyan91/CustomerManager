@@ -1,16 +1,36 @@
 import { expect, it } from 'vitest';
 import { indexDebtAssets, debtAssetCells } from '../debtAssets';
+import { buildGroupedDebtTable, listGroupedDebt } from '../groupedDebt';
+import { buildDebtReportWorkbook } from '../exportFiles';
+import { read, utils } from 'xlsx';
 
-it('ghép CIF, chỉ cộng mỗi tài sản một lần và giữ LTV 0%', () => {
-  const land = { Id: 1, CustomerId: 2, AssetCode: 'Đất', AppraisedValue: 150 };
-  const book = { ...land, Id: -1, AssetCode: 'Sổ', AppraisedValue: 50 };
-  const assets = indexDebtAssets([
-    { customer: { CifKh: '002' }, matchedCollaterals: [land] },
-    { customer: { CifKh: '002' }, matchedCollaterals: [land, book] },
-    { customer: { CifKh: '3' }, matchedCollaterals: [{ ...land, AppraisedValue: 0, Value: 100 }] },
-  ]);
-  expect(debtAssetCells(assets, '2', 100)).toEqual(['Đất, Sổ', 200, 0.5]);
-  expect(debtAssetCells(assets, '002', 0)[2]).toBe(0);
-  expect(debtAssetCells(assets, '3', 100)).toEqual(['Đất', 0, null]);
-  expect(debtAssetCells(assets, '4', 100)).toEqual([null, null, null]);
+const land = { Id: 1, CustomerId: 2, AssetCode: 'GCN-01', Address: 'Nhà phố', AppraisedValue: 150, LtvPercent: 65 };
+const book = { Id: -1, CustomerId: 2, AssetCode: 'STK-02', AssetType: 'Tiền gửi / STK', Value: 50, LtvPercent: 100 };
+const assets = indexDebtAssets([
+  { customer: { CifKh: '002' }, matchedCollaterals: [land] },
+  { customer: { CifKh: '002' }, matchedCollaterals: [land, book] },
+  { customer: { CifKh: '3' }, matchedCollaterals: [{ ...land, LtvPercent: 0, AppraisedValue: 0, Value: 100 }] },
+  { customer: { CifKh: '4' }, matchedCollaterals: [{ ...land, Address: '', NewAddress: 'Đất ở', AssetType: 'Hạn chế nhận TS', LtvPercent: undefined }] },
+]);
+
+it('ghép CIF, tách từng tài sản và giữ LTV theo hồ sơ kể cả 0%', () => {
+  expect(debtAssetCells(assets, '2')).toEqual([['Nhà phố', 150, 0.65], ['Tiền gửi / STK', 50, 1]]);
+  expect(debtAssetCells(assets, '3')).toEqual([['Nhà phố', 0, 0]]);
+  expect(debtAssetCells(assets, '4')).toEqual([['Đất ở', 150, 0]]);
+  expect(debtAssetCells(assets, '5')).toEqual([[null, null, null]]);
+});
+
+it('Excel giữ từng giá trị và LTV, không nhân đôi dư nợ và dự phòng', () => {
+  const customers = listGroupedDebt({ period: '2026-11-30', fileName: 'f.xlsx', rows: [{
+    customerCode: '002', customerName: 'KH', selfGroup: 2, cicGroup: 2, totalDebt: 100,
+    provisionThisMonth: 10, provisionLastMonth: 0, provisionDelta: 10, higherGroupLender: '', period: null,
+  }] }, null);
+  const table = buildGroupedDebtTable(customers, null, assets);
+  const bytes = buildDebtReportWorkbook([{ sheetName: 'KH', title: 'KH', table }]);
+  const sheet = read(bytes, { type: 'array' }).Sheets.KH;
+  const rows = utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: null });
+  expect(rows[2].slice(6, 12)).toEqual([100, 'Nhà phố', 150, 0.65, 10, 10]);
+  expect(rows[3].slice(6, 12)).toEqual([null, 'Tiền gửi / STK', 50, 1, null, null]);
+  expect(rows[4][6]).toBe(100);
+  expect(rows[4][10]).toBe(10);
 });

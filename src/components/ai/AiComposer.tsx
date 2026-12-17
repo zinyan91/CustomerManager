@@ -1,4 +1,4 @@
-import { isCustomerDocument, requestsCustomerScan } from '../../lib/ai/attachmentIntents';
+import { routeCreditFiles } from '../../lib/ai/creditRouting';
 import { foldSearch } from '../../lib/textFold';
 import { forwardRef, useImperativeHandle, useState, useRef, useEffect } from 'react';
 import { Send, Square, Paperclip, X, FileText, ChevronDown, Image as ImageIcon, AlertCircle, Archive, FileSpreadsheet, Folder, FolderUp } from 'lucide-react';
@@ -143,12 +143,17 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
 
     setIsReadingFiles(true);
     const sheetAtts = sheets.length + words.length > 0 ? await readTexts({ sheets: true, words: true }) : [];
-    setIsReadingFiles(false);
-    if (!sheetAtts) return;
+    if (!sheetAtts) {
+      setIsReadingFiles(false);
+      return;
+    }
 
     const msg = text;
     const all = [...attachments, ...sheetAtts];
     const atts = all.length > 0 ? all : undefined;
+    const routing = atts && !sheets.length && routeCreditFiles(msg, atts);
+    const scan = routing instanceof Promise ? await routing : routing;
+    setIsReadingFiles(false);
     setText('');
     setAttachments([]);
     setFolder(null);
@@ -156,8 +161,7 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
     setWords([]);
     setUploadError(null);
     if (atts) {
-      const scan = hasText ? requestsCustomerScan(msg) : atts.every(file => isCustomerDocument(file.name));
-      if (!sheets.length && scan) onSend(msg, atts, 'credit');
+      if (scan) onSend(msg, atts, 'credit');
       else onSend(msg, atts);
     } else {
       onSend(msg);

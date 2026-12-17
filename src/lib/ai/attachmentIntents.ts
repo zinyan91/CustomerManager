@@ -80,14 +80,21 @@ export function intentsFor(
 }
 
 export function requestsCustomerScan(message: string) {
-  const text = message.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd');
-  return /\b(quet|nhap|trich xuat|doc)\b/.test(text) &&
-    /\b(cccd|can cuoc|thong tin (kh|khach hang)|to trinh cap tin dung)\b/.test(text) &&
-    !/\b(khong|dung|tom tat|phan tich|so sanh)\b/.test(text);
+  const text = foldSearch(message);
+  if (/\b(khong|tom tat|phan tich|so sanh|dich|giai thich)\b/.test(text) ||
+      /(^|\s)đừng(\s|$)/iu.test(message) || /^dung\s/.test(text)) return false;
+  return /\b(quet|nhap|trich xuat|doc|lay|cap nhat)\b/.test(text) &&
+    /\b(cccd|can cuoc|thong tin (kh|khach hang)|to trinh|ho so tin dung)\b/.test(text);
 }
 
 export function isCustomerDocument(name: string) {
-  return /\b(cccd|can cuoc|to trinh (cap )?tin dung)\b/.test(
-    foldSearch(name.replace(/[_-]+/g, ' ')),
-  );
+  const stem = foldSearch(name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\d]+/gu, ' '));
+  return /\b(cccd|can cuoc|ttr|ctd|to ?trinh (cap )?(tin dung|td)|to ?trinh (tham dinh|phe duyet|cho vay))\b/.test(stem)
+    || /^to ?trinh( \d+)*$/.test(stem);
+}
+
+export function hasCreditHeading(content: string) {
+  const text = foldSearch(content.slice(0, 12000));
+  return /\bto trinh\b.{0,160}\b(tin dung|cho vay|han muc|cap td)\b/.test(text)
+    || (/\bto trinh\b/.test(text) && /\bthong tin (ve )?khach hang\b/.test(text));
 }

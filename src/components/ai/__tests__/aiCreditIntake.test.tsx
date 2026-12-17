@@ -74,7 +74,7 @@ async function openCard() {
 }
 
 describe('Chat AI - nhập hồ sơ tín dụng', () => {
-  it.each(['CTD_TO TRINH CAP TIN DUNG.pdf', 'CCCD.pdf', 'Căn cước.pdf'])('gửi %s để quét mà không cần nhập chữ', async name => {
+  it.each(['CTD_TO TRINH CAP TIN DUNG.pdf', 'TTr_KH.pdf', 'Tờ trình.pdf', 'Tờ trình thẩm định và phê duyệt.pdf', 'CCCD.pdf', 'Căn cước.pdf'])('gửi %s để quét mà không cần nhập chữ', async name => {
     render(<AiChatDialog isOpen onClose={() => {}} canRecordDocs={false} />);
     const file = new File(['%PDF-1.4'], name, { type: 'application/pdf' });
     fireEvent.drop(textarea(), { dataTransfer: { types: ['Files'], files: [file] } });

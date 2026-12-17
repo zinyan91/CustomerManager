@@ -5,7 +5,7 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 
 const worker = new PDFWorker();
 
-export async function indexPdf(bytes: Uint8Array<ArrayBuffer>) {
+export async function indexPdf(bytes: Uint8Array<ArrayBuffer>, onHeading?: (text: string) => void) {
   const task = getDocument({ data: bytes, worker, useSystemFonts: true });
   try {
     const doc = await task.promise;
@@ -17,6 +17,7 @@ export async function indexPdf(bytes: Uint8Array<ArrayBuffer>) {
       const content = await page.getTextContent();
       const text = content.items.map(item => 'str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '').join('').trim();
       const readable = text.length >= 40 && !/[\uFFFD\uE000-\uF8FF]/.test(text);
+      if (n <= 3 && readable) onHeading?.(text.slice(0, 4000));
       const hasImage = readable && (await page.getOperatorList()).fnArray.some(op =>
         op === OPS.paintImageXObject || op === OPS.paintInlineImageXObject || op === OPS.paintImageMaskXObject);
       pages.push(readable && !hasImage ? text : '');

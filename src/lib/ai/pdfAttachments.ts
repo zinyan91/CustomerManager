@@ -3,6 +3,7 @@ import { relevantPages } from './pdfSelection';
 import { foldSearch } from '../textFold';
 
 interface PdfCache {
+  heading: Promise<string>;
   pages: Promise<string[]>;
   subset?: { key: string; data: Promise<string> };
 }
@@ -29,8 +30,12 @@ export function startPdfIndex(file: AiAttachment): PdfCache | undefined {
       typeof Worker === 'undefined' || !file.base64Data.startsWith('JVBER')) return;
   let entry = cache.get(file);
   if (!entry) {
-    const pages = import('./pdfIndex').then(m => m.indexPdf(decode(file.base64Data))).catch(() => []);
-    entry = { pages };
+    const headings: string[] = [];
+    const pages = import('./pdfIndex')
+      .then(m => m.indexPdf(decode(file.base64Data), text => headings.push(text)))
+      .catch(() => []);
+    const heading = pages.then(items => headings.length ? headings.join(' ') : items.slice(0, 3).join(' '));
+    entry = { pages, heading };
     cache.set(file, entry);
   }
   return entry;

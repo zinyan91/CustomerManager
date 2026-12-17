@@ -1,3 +1,4 @@
+import { routeCreditFiles } from '../creditRouting';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 import { preparePdf, startPdfIndex } from '../pdfAttachments';
@@ -72,4 +73,25 @@ describe('Chuẩn bị PDF cho trợ lý', () => {
       expect(await preparePdf(file, 'Tóm tắt')).toEqual([file]);
     }
   });
+});
+
+it('nhận tờ trình theo tiêu đề PDF có logo và giữ ảnh để đọc', async () => {
+  const file = await fixture();
+  indexPdf.mockImplementationOnce(async (_, heading) => {
+    heading('TỜ TRÌNH THẨM ĐỊNH VÀ PHÊ DUYỆT CẤP TÍN DỤNG');
+    return [''];
+  });
+  expect(await routeCreditFiles('', [file])).toBe(true);
+  expect(await preparePdf(file, '')).toEqual([file]);
+  expect(indexPdf).toHaveBeenCalledTimes(1);
+});
+
+it('ưu tiên yêu cầu của người dùng và đọc tiêu đề Word', async () => {
+  const file = { ...await fixture(), textData: 'TỜ TRÌNH CẤP TÍN DỤNG', name: 'ho-so.docx' };
+  expect(await routeCreditFiles('', [file])).toBe(true);
+  expect(await routeCreditFiles('Quét tờ trình cấp tín dụng', [file])).toBe(true);
+  expect(await routeCreditFiles('Đừng quét tờ trình cấp tín dụng', [file])).toBe(false);
+  expect(await routeCreditFiles('Tóm tắt tờ trình cấp tín dụng', [file])).toBe(false);
+  expect(await routeCreditFiles('', [{ ...file, textData: 'THÔNG BÁO LÃI SUẤT' }])).toBe(false);
+  expect(await routeCreditFiles('Quét', [{ ...file, name: 'scan.pdf', textData: '', base64Data: '' }])).toBe(true);
 });

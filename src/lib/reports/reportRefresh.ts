@@ -1,4 +1,4 @@
-type ReportChange = { kind: 'kqkd' } | { kind: 'disbursement' | 'loan-tracking'; period: string }
+type ReportChange = { kind: 'kqkd'; deposits?: boolean } | { kind: 'disbursement' | 'loan-tracking'; period: string }
   | { kind: 'kpi'; teamId: string; period: string };
 
 const changes = new EventTarget();

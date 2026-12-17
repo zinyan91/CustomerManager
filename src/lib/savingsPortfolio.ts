@@ -6,7 +6,9 @@ export interface SavingsPortfolioRow {
   id: string;
   number: string;
   coreNumber?: string;
-  customerId: number;
+  customerId: number | null;
+  reportCif?: string | null;
+  reportName?: string | null;
   balanceVnd: number | null;
   rate: number | null;
   openDate: string | null;
@@ -27,7 +29,9 @@ export function combineSavingsPortfolio(books: SavingsBook[], accounts: DepositR
     byNumber.set(key, [...(byNumber.get(key) ?? []), book]);
   }
   const matches = accounts.map(account => {
-    const keys = [account.Account, account.CoreAccount].map(number => accountKey(account.CustomerId, number));
+    const id = account.CustomerId;
+    if (id === null) return undefined;
+    const keys = [account.Account, account.CoreAccount].map(number => accountKey(id, number));
     const candidates = new Set(keys.flatMap(key => byNumber.get(key) ?? []));
     return candidates.size === 1 ? [...candidates][0] : undefined;
   });
@@ -42,6 +46,7 @@ export function combineSavingsPortfolio(books: SavingsBook[], accounts: DepositR
     if (book) joined.add(book.Id);
     return {
       id: `report-${account.Account}`, number: account.Account, coreNumber: account.CoreAccount,
+      reportCif: account.ReportCif, reportName: account.ReportName,
       customerId: account.CustomerId, balanceVnd: account.BalanceVnd, rate: account.InterestPercent ?? book?.InterestRate ?? null,
       openDate: account.OpenDate ?? book?.OpenDate ?? null,
       maturityDate: account.MaturityDate ?? (book ? savingsMaturityDate(book) : null), manualBook: book,

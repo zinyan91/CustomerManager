@@ -123,7 +123,8 @@ export function parseKqkdImport(buffer: Uint8Array, name: string, book = readRep
               const opened = date('NGAY MO', 'NGAY MO TK', 'NGAY MO TAI KHOAN', 'NGAY GUI', 'OPEN DATE');
               const maturity = date('NGAY DAO HAN', 'NGAY DEN HAN', 'NGAY DH', 'MATURITY DATE');
               if (opened && maturity && opened > maturity) throw new Error('Ngày mở sau ngày đáo hạn.');
-              accounts.set(account, { cif, account, core: core || account, balance, rate, opened, maturity });
+              const name = text(get(row, 'TEN KHACH HANG', 'TEN KH', 'HO TEN', 'TEN CHU TAI KHOAN', 'CUSTOMER NAME'));
+              accounts.set(account, { cif, ...(name ? { name } : {}), account, core: core || account, balance, rate, opened, maturity });
             }
           }
           total += balance;

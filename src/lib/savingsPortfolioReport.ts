@@ -15,14 +15,19 @@ export interface SavingsReportRow extends SavingsPortfolioRow {
 
 export function savingsReportRows(rows: readonly SavingsPortfolioRow[], customers: readonly Customer[], names: OfficerNames) {
   const byId = new Map(customers.map(customer => [customer.Id, customer]));
+  const byCif = new Map<string, Customer | null>();
+  for (const customer of customers) {
+    const key = normalizeCif(customer.CifKh ?? '');
+    if (key) byCif.set(key, byCif.has(key) ? null : customer);
+  }
   return rows.map((row): SavingsReportRow => {
-    const customer = byId.get(row.customerId);
-    const cif = displayLoanTrackingCode(customer?.CifKh?.trim() ?? '', 'cif');
+    const customer = row.customerId === null ? byCif.get(row.reportCif ?? '') : byId.get(row.customerId);
+    const cif = displayLoanTrackingCode(customer?.CifKh?.trim() || row.reportCif || '', 'cif');
     const managerCif = customer?.ManagerCif?.trim();
     const code = managerCif || customer?.OfficerCode?.trim() || '';
     const officerKey = normalizeCif(code);
     return {
-      ...row, cif, customerName: customer?.FullName ?? '', officerKey,
+      ...row, cif, customerName: customer?.FullName || row.reportName || '', officerKey,
       officerCode: managerCif ? displayManagerCif(managerCif) : code,
       officerName: code ? names[code] ?? names[officerKey] ?? 'Chưa rõ tên' : 'Chưa phân công',
     };

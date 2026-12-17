@@ -81,6 +81,7 @@ describe('I5: phản hồi cũ không được đè lên khách mới', () => {
       </MemoryRouter>
     );
 
+    await waitFor(() => expect(fetchCreditContracts).toHaveBeenCalledWith(55));
     await act(async () => { screen.getByText('chuyen-77').click(); });
     await waitFor(() => expect(screen.getByTestId('ten').textContent).toBe('Lê Văn C'));
     await waitFor(() => expect(screen.getByTestId('hdtd').textContent).toBe('HDTD-77'));

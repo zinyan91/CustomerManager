@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import type { Collateral, Customer, LoanContract, CreditContract, RepaymentSchedule } from '../../types';
@@ -84,6 +84,10 @@ function dungLen(customerId?: number) {
 }
 
 let loiRender: string[] = [];
+
+beforeAll(async () => {
+  await import('../portfolio/KunnForm');
+});
 
 beforeEach(() => {
   loiRender = [];

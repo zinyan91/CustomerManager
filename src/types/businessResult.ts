@@ -73,6 +73,7 @@ export interface DepartmentDebtImport {
 }
 
 export interface DepositAccountInput {
+  name?: string;
   cif: string;
   account: string;
   core: string;

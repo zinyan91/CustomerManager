@@ -4,13 +4,24 @@ import { applyOwnerScope, fetchByCustomerScope, type OwnerScope } from '../owner
 import { getActiveOwnerScope } from '../ownerScopeStore';
 
 export interface DepositReportAccount {
-  CustomerId: number;
+  CustomerId: number | null;
+  ReportCif?: string | null;
+  ReportName?: string | null;
   Account: string;
   CoreAccount: string;
   BalanceVnd: number;
   InterestPercent: number | null;
   OpenDate: string | null;
   MaturityDate: string | null;
+}
+
+export async function depositImportStats(day: string) {
+  const { data, error } = await supabase.rpc('deposit_import_stats', { report_day: day });
+  if (error) throw new Error(error.message);
+  if (!data || !Number.isInteger(data.created) || !Number.isInteger(data.pending)) {
+    throw new Error('Thiếu kết quả đối chiếu CRM.');
+  }
+  return data as { created: number; pending: number };
 }
 
 async function readDepositReportAccounts(scope: OwnerScope, ids: number[] | null) {
@@ -24,7 +35,7 @@ async function readDepositReportAccounts(scope: OwnerScope, ids: number[] | null
   const period = data.Period as string;
   const accounts = await allPages<DepositReportAccount>((from, to) => {
     const query = applyOwnerScope(table()
-      .select(`CustomerId, Account, CoreAccount, BalanceVnd, InterestPercent, OpenDate, MaturityDate${owner}` as '*'),
+      .select(`CustomerId, ReportCif, ReportName, Account, CoreAccount, BalanceVnd, InterestPercent, OpenDate, MaturityDate${owner}` as '*'),
       scope, 'customer.OwnerId');
     return (ids ? query.in('CustomerId', ids) : query).eq('Period', period).order('Account').range(from, to);
   });

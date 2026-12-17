@@ -1,3 +1,5 @@
+import { BusinessResultChanges } from './BusinessResultChanges';
+import { detailColumns } from '../../lib/businessResult/comparison';
 import { useRef, useState } from 'react';
 import { Columns3, Eye, FileSpreadsheet, Pencil, Plus, RefreshCw, Save, Undo2, Users } from 'lucide-react';
 import { useConfirm } from '../../context/ConfirmContext';
@@ -49,6 +51,8 @@ export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }:
   const sheet = ctrl.sheet;
   const periods = periodColumns(sheet);
   const isEditing = editing && ctrl.canEdit;
+  const details = detailColumns(sheet, isEditing);
+  const hidden = new Set([...columns.hiddenColumns, ...sheet.columns.filter(c => !details.includes(c)).map(c => c.id)]);
   const hiddenCount = hiddenMainRowCount(sheet);
 
   const openAdd = (kind: Adding) => {
@@ -154,7 +158,7 @@ export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }:
             </>
           )}
           <span aria-hidden="true" className="h-4 w-px bg-line mx-0.5" />
-          <BusinessResultVisibilityPicker columns={sheet.columns} hidden={columns.hiddenColumns}
+          <BusinessResultVisibilityPicker columns={details} hidden={columns.hiddenColumns}
             onToggle={columns.toggleColumn} onShowAll={columns.showAllColumns}
             hiddenRowCount={hiddenCount} showHiddenRows={ctrl.showHidden} onShowHiddenRows={ctrl.setShowHidden} />
           <Button size="sm" variant="secondary" loading={ctrl.loading} disabled={ctrl.saving} onClick={() => void handleReload()} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>
@@ -224,8 +228,9 @@ export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }:
         </div>
       )}
 
+      {!isEditing && <BusinessResultChanges sheet={sheet} />}
       <BusinessResultTable sheet={sheet} editing={isEditing} showHidden={ctrl.showHidden && hiddenCount > 0}
-        hiddenColumns={columns.hiddenColumns} allowRowVisibility onEdit={ctrl.edit} />
+        hiddenColumns={hidden} allowRowVisibility onEdit={ctrl.edit} />
     </section>
   );
 }

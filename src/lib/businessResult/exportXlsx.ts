@@ -1,3 +1,4 @@
+import { detailColumns } from './comparison';
 import type { KqkdSheet } from '../../types/businessResult';
 import { buildXlsx, columnLetter, type XlsxCell, type XlsxStyle } from '../xlsxWriter';
 import { NUM_FMT_ACCOUNTING, ST } from '../reports/sheetStyles';
@@ -21,7 +22,8 @@ function numberCell(v: number | null, computed: boolean, sub: boolean): XlsxCell
 
 /** Xuất bảng KQKD ra một sheet Excel: số tự tính ghi thành giá trị, ô tô nền xám nhạt. Dòng ẩn chỉ có khi includeHidden. */
 export function buildKqkdWorkbook(sheet: KqkdSheet, view: KqkdViewOptions = {}): Uint8Array {
-  const width = 3 + sheet.columns.length;
+  const columns = detailColumns(sheet);
+  const width = 3 + columns.length;
   const last = columnLetter(width - 1);
   const nums = rowNumbers(sheet, view);
 
@@ -38,20 +40,20 @@ export function buildKqkdWorkbook(sheet: KqkdSheet, view: KqkdViewOptions = {}):
     { value: 'STT', style: ST.headerCenter },
     { value: 'CHỈ TIÊU', style: ST.headerCenter },
     { value: 'ĐVT', style: ST.headerCenter },
-    ...sheet.columns.map(c => ({ value: c.label, style: ST.headerCenter })),
+    ...columns.map(c => ({ value: c.label, style: ST.headerCenter })),
   ];
   const body = visibleRows(sheet, view).map((r): XlsxCell[] => [
     { value: nums.get(r.id) ?? '', numeric: nums.get(r.id) !== null, style: { ...ST.center, bold: !r.sub } },
     { value: r.sub ? `+ ${r.label}` : r.label, style: { ...ST.left, bold: !r.sub, italic: r.sub } },
     { value: r.unit, style: { ...ST.center, italic: r.sub } },
-    ...sheet.columns.map(c => numberCell(cellValue(sheet, r, c), isComputedKqkdCell(sheet, r, c), r.sub)),
+    ...columns.map(c => numberCell(cellValue(sheet, r, c), isComputedKqkdCell(sheet, r, c), r.sub)),
   ]);
 
   const rows = [titleRow, infoRow, header, ...body];
   return buildXlsx({
     name: 'KQKD',
     rows,
-    colWidths: [6, 30, 12, ...sheet.columns.map(() => 13)],
+    colWidths: [6, 30, 12, ...columns.map(() => 13)],
     merges: [`A1:${last}1`, `A2:${columnLetter(half - 1)}2`, `${columnLetter(half)}2:${last}2`],
     rowHeights: { 1: 24, 3: 30 },
   });

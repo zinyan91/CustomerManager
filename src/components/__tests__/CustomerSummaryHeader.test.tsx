@@ -33,9 +33,9 @@ describe('CustomerSummaryHeader — gom số liệu và giải ngân', () => {
     expect(screen.getByText('1.000.000.000 VNĐ')).toBeTruthy();
   });
 
-  it('vẫn còn Tổng Mức Cấp — số duy nhất không có ở thanh ngữ cảnh', () => {
+  it('vẫn còn Tổng mức cấp — số duy nhất không có ở thanh ngữ cảnh', () => {
     dung();
-    expect(screen.getByText('Tổng Mức Cấp (Tất cả)')).toBeTruthy();
+    expect(screen.getByText('Tổng mức cấp (Tất cả)')).toBeTruthy();
     expect(screen.getByText('1.460.000.000 VNĐ')).toBeTruthy();
   });
 
@@ -46,8 +46,8 @@ describe('CustomerSummaryHeader — gom số liệu và giải ngân', () => {
     expect(onNew).toHaveBeenCalledTimes(1);
   });
 
-  it('lọc theo một HĐTD thì nhãn đổi thành Mức Cấp HĐTD', () => {
+  it('lọc theo một HĐTD thì nhãn đổi thành Mức cấp HĐTD', () => {
     dung({ selectedMasterFilter: 'HDTD-01' });
-    expect(screen.getByText('Mức Cấp HĐTD')).toBeTruthy();
+    expect(screen.getByText('Mức cấp HĐTD')).toBeTruthy();
   });
 });

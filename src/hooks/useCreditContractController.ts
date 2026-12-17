@@ -138,8 +138,8 @@ export function useCreditContractController() {
     if (hydratedEndDateKeyRef.current === key) return;
     hydratedEndDateKeyRef.current = null;
     const calculatedEnd = addMonthsToDate(form.ContractStartDate, form.LoanTenorMonths);
-    if (calculatedEnd && calculatedEnd !== form.ContractEndDate) {
-      setForm(prev => ({ ...prev, ContractEndDate: calculatedEnd }));
+    if (calculatedEnd) {
+      setForm(prev => prev.ContractEndDate === calculatedEnd ? prev : { ...prev, ContractEndDate: calculatedEnd });
     }
   }, [form.ContractStartDate, form.LoanTenorMonths]);
 

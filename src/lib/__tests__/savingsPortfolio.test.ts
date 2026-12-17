@@ -23,3 +23,15 @@ it('giữ riêng khi có hai sổ cùng khớp một số tài khoản', () => {
     BalanceVnd: 100, InterestPercent: null, OpenDate: null, MaturityDate: null }]);
   expect(rows).toHaveLength(3);
 });
+
+it('hiện CIF và tên trên tệp khi chưa có hồ sơ CRM', async () => {
+  const { savingsReportRows, filterSavingsReport } = await import('../savingsPortfolioReport');
+  const rows = combineSavingsPortfolio([], [{
+    CustomerId: null, ReportCif: '1234', ReportName: 'Khách mới', Account: '006', CoreAccount: '006',
+    BalanceVnd: 500, InterestPercent: 5, OpenDate: null, MaturityDate: '2027-01-01',
+  }]);
+  const report = savingsReportRows(rows, [], {});
+  expect(filterSavingsReport(report, '1234', null)).toMatchObject([
+    { customerName: 'Khách mới', balanceVnd: 500, officerName: 'Chưa phân công' },
+  ]);
+});

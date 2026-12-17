@@ -110,7 +110,7 @@ export function AiChatDialog({
       if (result && draftRevision.current === draftKey) {
         const { depositReply } = await import('../../lib/businessResult/depositReply');
         const reportReply = result.error ? 'Chưa lưu KQKD và Huy động. ' + result.error
-          : 'deposit' in result ? depositReply(result.deposit) : '';
+          : 'deposit' in result ? depositReply(result.deposit, undefined, result.crm) : '';
         if (reportReply && draftRevision.current === draftKey) {
           await assistant.sendMessage(reports.kqkd[0].name, null, undefined, { reportReply });
         }

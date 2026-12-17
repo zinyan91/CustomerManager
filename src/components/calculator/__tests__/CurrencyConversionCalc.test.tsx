@@ -34,6 +34,7 @@ it('quy đổi hai chiều, xem biểu đồ biến động, hai bảng đối x
     { date: '2026-12-04', rate: 25_000 },
   ]);
 
+  await import('../CurrencyConversionCalc');
   render(<CalculatorView />);
   fireEvent.click(screen.getByRole('button', { name: /Ngoại tệ/i }));
 

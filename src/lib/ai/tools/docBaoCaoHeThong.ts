@@ -1,3 +1,4 @@
+import { changes, detailColumns } from '../../businessResult/comparison';
 import { incomeText } from '../../businessResult/incomeExpense';
 import { fetchKqkdSheetAPI } from '../../api/businessResultApi';
 import { fetchDebtReportsAPI } from '../../api/debtReportApi';
@@ -78,12 +79,18 @@ export function dinhDangKqkdChoAi(
     lines.push(`Không có chỉ tiêu nào khớp "${tuKhoa}".`);
     return lines.join('\n');
   }
-  const headers = ['Chỉ tiêu', 'ĐVT', ...sheet.columns.map(c => c.label)];
+  const columns = detailColumns(sheet);
+  const headers = ['Chỉ tiêu', 'ĐVT', ...columns.map(c => c.label), 'Chênh lệch 7 ngày (đến trừ từ)', 'Chênh lệch tháng gần nhất'];
   lines.push(`| ${headers.join(' | ')} |`);
   lines.push(`| ${headers.map(() => '---').join(' | ')} |`);
   for (const r of rows) {
     const label = r.sub ? `↳ ${r.label}` : r.label;
-    const cells = sheet.columns.map(c => formatKqkdNumber(cellValue(sheet, r, c), formatViNumber));
+    const cells = columns.map(c => formatKqkdNumber(cellValue(sheet, r, c), formatViNumber));
+    for (const mode of ['week', 'month'] as const) {
+      const points = changes(sheet, r, mode);
+      cells.push((mode === 'month' ? points.slice(-1) : points)
+        .map(p => `${p.from} → ${p.to}: ${p.delta}`).join('; ') || '—');
+    }
     lines.push(`| ${[label, r.unit || '—', ...cells].join(' | ')} |`);
   }
   return lines.join('\n');

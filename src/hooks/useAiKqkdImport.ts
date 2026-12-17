@@ -1,3 +1,4 @@
+import { depositImportStats } from '../lib/api/depositReportAccountsApi';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
 import { useRef, useState } from 'react';
 import { fetchIsKqkdEditorAPI, fetchKqkdSheetAPI, saveKqkdSheetAPI } from '../lib/api/businessResultApi';
@@ -36,7 +37,11 @@ export function useAiKqkdImport(userId: string | null, canEditAll: boolean) {
     if (!publish && files.length === 1 && !transactions.length && proposal.deposits[0]?.accounts?.length) {
       if (!canEditAll) return { error: 'Bạn không có quyền cập nhật chi tiết huy động.' };
       const result = await persist(next);
-      return result && { ...result, deposit: proposal.deposits[0] };
+      if (!result || result.error) return result;
+      const deposit = proposal.deposits[0];
+      const crm = await depositImportStats(deposit.day).catch(reportErrorMessage);
+      if (currentUser.current !== userId || revision.current !== started) return;
+      return { ...result, deposit, crm };
     }
     if (publish) return canSave ? persist(next) : { error: 'Bạn không có quyền lưu KQKD.' };
   }
@@ -58,7 +63,7 @@ export function useAiKqkdImport(userId: string | null, canEditAll: boolean) {
         ...report, rows: names ? applyCustomerNames(report.rows, names) : report.rows,
       }));
       await saveKqkdSheetAPI(sheet, version, depositReports, debtReports, reports);
-      notifyReportSaved({ kind: 'kqkd' });
+      notifyReportSaved(depositReports.length ? { kind: 'kqkd', deposits: true } : { kind: 'kqkd' });
       const latest = reports.at(-1);
       if (latest) notifyReportSaved({ kind: 'disbursement', period: latest.period });
       if (currentUser.current === current.owner && revision.current === started) setSaved(true);

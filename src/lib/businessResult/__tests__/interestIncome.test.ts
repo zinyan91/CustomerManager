@@ -30,8 +30,8 @@ describe('Thu nhập từ lãi', () => {
 
   it('ghi tổng tính được vào file Excel', () => {
     const book = XLSX.read(buildKqkdWorkbook(sheet), { type: 'array' });
-    expect(book.Sheets.KQKD.D4.v).toBe(3.3);
-    expect(book.Sheets.KQKD.E4.v).toBe(4);
-    expect(book.Sheets.KQKD.H4.v).toBe(42.7);
+    expect(book.Sheets.KQKD.D4.v).toBe(0.7);
+    expect(book.Sheets.KQKD.G4.v).toBe('-');
+    expect(book.Sheets.KQKD.F4.v).toBe(42.7);
   });
 });

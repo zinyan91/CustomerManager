@@ -250,3 +250,13 @@ it('đọc thu chi theo ngày chốt và giữ giá trị 0', async () => {
   expect(res.noiDung).toContain('2026-10-31');
   expect(res.noiDung).not.toContain('2026-11-30');
 });
+
+it('Felix chỉ đưa mốc mới nhất vào bảng tháng và giữ chênh lệch theo ngày', () => {
+  const record = kqkdRecord();
+  record.sheet.columns[0].label = '16/12/2026';
+  record.sheet.columns[1].label = '17/12/2026';
+  const text = dinhDangKqkdChoAi(record, 'dư nợ');
+  expect(text).toContain('| ĐVT | 17/12/2026 | KH 2026 |');
+  expect(text).toContain('16/12/2026 → 17/12/2026: -18217');
+  expect(text).not.toContain('+/- tuần');
+});

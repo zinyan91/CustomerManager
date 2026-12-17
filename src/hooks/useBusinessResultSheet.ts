@@ -63,10 +63,12 @@ export function useBusinessResultSheet() {
     }
   }, [userId]);
 
+  const invalidateRequests = useCallback(() => { seq.current++; }, []);
+
   useEffect(() => {
     void reload();
-    return () => { seq.current++; };
-  }, [reload]);
+    return invalidateRequests;
+  }, [reload, invalidateRequests]);
 
   const canEdit = isAdmin || can(role, 'report.editAll') || isEditor;
   const dirty = useMemo(

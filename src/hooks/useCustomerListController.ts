@@ -1,3 +1,4 @@
+import { onReportSaved } from '../lib/reports/reportRefresh';
 import { identityDraft, identityFields } from '../lib/customerIdentity';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import type { Customer } from '../types';
@@ -108,7 +109,10 @@ export function useCustomerListController() {
   useEffect(() => {
     const requestVersion = requestRef;
     void fetchCustomers();
-    return () => { requestVersion.current++; };
+    const stop = onReportSaved(change => {
+      if (change.kind === 'kqkd' && change.deposits) void fetchCustomers();
+    });
+    return () => { stop(); requestVersion.current++; };
   }, [fetchCustomers]);
 
   const managerCodes = useMemo(

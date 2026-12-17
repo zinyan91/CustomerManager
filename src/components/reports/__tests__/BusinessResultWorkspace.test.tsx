@@ -334,3 +334,15 @@ it('cập nhật mốc của cột tuần rồi lưu mà không nhân đôi cộ
   const [saved] = h.saveSheet.mock.calls[0] as [KqkdSheet];
   expect(saved.columns.filter(c => c.label === '+/- tuần')).toHaveLength(1);
 });
+
+it.each([true, false])('không lặp tiêu đề báo cáo, vẫn sửa được tên và mô tả khi dashboard=%s', async dashboard => {
+  render(<Harness dashboard={dashboard} />);
+  await screen.findByText('331.682');
+  const sheet = makeSheet();
+  expect(screen.queryByText(sheet.title)).toBeNull();
+  expect(screen.queryByText(sheet.subtitle)).toBeNull();
+  expect(screen.getByText(sheet.unitNote)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Sửa bảng' }));
+  expect(screen.getByDisplayValue(sheet.title)).toBeTruthy();
+  expect(screen.getByDisplayValue(sheet.subtitle)).toBeTruthy();
+});

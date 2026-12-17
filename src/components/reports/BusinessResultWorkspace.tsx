@@ -121,14 +121,12 @@ export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }:
               <Input aria-label="Đơn vị tính" value={sheet.unitNote} onChange={e => ctrl.edit(s => ({ ...s, unitNote: e.target.value }))} />
             </div>
           ) : (
-            <>
-              <h2 className="text-sm font-semibold text-ink">{sheet.title}</h2>
-              <div className="text-[11px] text-ink-muted">
-                {sheet.subtitle} · <span className="italic">{sheet.unitNote}</span>
-                {' · '}
-                {ctrl.neverSaved ? 'Bảng mẫu, chưa lưu lên hệ thống' : ctrl.savedAt ? `Lưu lúc ${savedAtText(ctrl.savedAt)}` : ''}
-              </div>
-            </>
+            <div className="flex flex-wrap items-center gap-x-3 text-xs text-ink-muted">
+              {sheet.unitNote && <span>{sheet.unitNote}</span>}
+              {ctrl.neverSaved ? <span>Bảng mẫu, chưa lưu lên hệ thống</span> : ctrl.savedAt && (
+                <span>Lưu lúc {savedAtText(ctrl.savedAt)}</span>
+              )}
+            </div>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -1,3 +1,4 @@
+import { cellValue } from '../sheet';
 import { expect, it } from 'vitest';
 import { defaultKqkdSheet } from '../seed';
 import { applyKqkdImport } from '../importPeriods';
@@ -64,4 +65,24 @@ it('ghi đủ năm thứ, phân biệt số 0 với mốc đầu và ngày chưa
   expect(weekChart(sheet, row, '2026-12-20').title).toBe(week.title);
   expect(weekChart(sheet, row, '2027-01-01').title).toBe('Tuần 1 (28/12–01/01)');
   expect(weekChart(sheet, row, '2027-01-04').title).toBe('Tuần 2 (04–08/01)');
+});
+
+it('so ngày chốt với cuối tuần làm việc trước và cuối tháng trước, không đổi bảng gốc', () => {
+  let sheet = defaultKqkdSheet();
+  for (const [day, duNo] of [['2026-11-30', 105], ['2026-12-11', 90], ['2026-12-13', 70],
+    ['2026-12-16', 50], ['2026-12-17', 100]] as const) {
+    sheet = applyKqkdImport(sheet, day, { duNo });
+  }
+  const before = structuredClone(sheet);
+  const columns = detailColumns(sheet).filter(c => c.label === '+/- tuần' || c.label === '+/- tháng');
+  expect(columns.map(c => c.label)).toEqual(['+/- tuần', '+/- tháng']);
+  expect(columns.map(c => cellValue(sheet, sheet.rows.find(r => r.id === 'duNo')!, c))).toEqual([10, -5]);
+  expect(sheet).toEqual(before);
+});
+
+it('không lấy tuần xa hơn khi thiếu mốc và so tháng qua năm kể cả số 0', () => {
+  let sheet = applyKqkdImport(defaultKqkdSheet(), '2026-12-31', { duNo: 0 });
+  sheet = applyKqkdImport(sheet, '2027-01-01', { duNo: 0 });
+  const columns = detailColumns(sheet).filter(c => c.label === '+/- tuần' || c.label === '+/- tháng');
+  expect(columns.map(c => cellValue(sheet, sheet.rows.find(r => r.id === 'duNo')!, c))).toEqual([null, 0]);
 });

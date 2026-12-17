@@ -1,10 +1,10 @@
 import { BusinessResultChanges } from './BusinessResultChanges';
-import { detailColumns } from '../../lib/businessResult/comparison';
+import { comparisonDefaults, comparisonLabels, detailColumns, savedComparison, setComparison } from '../../lib/businessResult/comparison';
 import { useRef, useState } from 'react';
 import { Columns3, Eye, FileSpreadsheet, Pencil, Plus, RefreshCw, Save, Undo2, Users } from 'lucide-react';
 import { useConfirm } from '../../context/ConfirmContext';
 import type { BusinessResultController } from '../../hooks/useBusinessResultSheet';
-import { addDiffColumn, addRow, addValueColumn, hiddenMainRowCount, periodColumns } from '../../lib/businessResult/sheet';
+import { addRow, addValueColumn, hiddenMainRowCount, periodColumns } from '../../lib/businessResult/sheet';
 import { todayIso } from '../../lib/utils';
 import { DateInput, dateToDisplay } from '../DateInput';
 import { Button } from '../ui/Button';
@@ -33,7 +33,7 @@ export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }:
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState<Adding>(null);
   const [showEditors, setShowEditors] = useState(false);
-  const [label, setLabel] = useState('');
+  const [label, setLabel] = useState<string>(comparisonLabels[0]);
   const [dateIso, setDateIso] = useState('');
   const [minuend, setMinuend] = useState('');
   const [subtrahend, setSubtrahend] = useState('');
@@ -52,19 +52,22 @@ export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }:
   const periods = periodColumns(sheet);
   const isEditing = editing && ctrl.canEdit;
   const details = detailColumns(sheet, isEditing);
-  const hidden = new Set([...columns.hiddenColumns, ...sheet.columns.filter(c => !details.includes(c)).map(c => c.id)]);
   const hiddenCount = hiddenMainRowCount(sheet);
 
+  const chooseComparison = (name: string) => {
+    setLabel(name);
+    const column = comparisonDefaults(sheet, name);
+    setMinuend(column?.minuend ?? periods.at(-1)?.id ?? '');
+    setSubtrahend(column?.subtrahend ?? periods.at(-2)?.id ?? '');
+  };
   const openAdd = (kind: Adding) => {
     setAdding(kind);
-    setLabel('');
     setDateIso(kind === 'value' ? todayIso() : '');
-    const last = periods[periods.length - 1]?.id ?? '';
-    setMinuend(last);
-    setSubtrahend(periods[periods.length - 2]?.id ?? last);
+    if (kind === 'diff') chooseComparison(comparisonLabels.find(name => !savedComparison(sheet, name)) ?? comparisonLabels[0]);
   };
+  const updating = adding === 'diff' && savedComparison(sheet, label);
   const canConfirmAdd =
-    adding === 'value' ? Boolean(dateIso.trim()) : Boolean(label.trim() && minuend && subtrahend);
+    adding === 'value' ? Boolean(dateIso.trim()) : Boolean(minuend && subtrahend && minuend !== subtrahend);
   const confirmAdd = () => {
     if (adding === 'value') {
       const displayDate = dateToDisplay(dateIso, 'dd/mm/yyyy').trim();
@@ -75,7 +78,7 @@ export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }:
     }
     const name = label.trim();
     if (!name) return;
-    if (adding === 'diff' && minuend && subtrahend) ctrl.edit(s => addDiffColumn(s, name, minuend, subtrahend));
+    if (adding === 'diff' && minuend && subtrahend) ctrl.edit(s => setComparison(s, name, minuend, subtrahend));
     setAdding(null);
   };
   const handleReload = async (force = false) => {
@@ -205,11 +208,14 @@ export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }:
                 <>
                   <label className="space-y-1 w-44">
                     <span className="block text-[11px] text-ink-muted">Tên cột chênh lệch</span>
-                    <Input autoFocus value={label} onChange={e => setLabel(e.target.value)} placeholder="+/- tuần" />
+                    <Select value={label} onChange={e => chooseComparison(e.target.value)}>
+                      {comparisonLabels.map(name => <option key={name} value={name}>{name}</option>)}
+                    </Select>
                   </label>
                   <label className="space-y-1 w-48 sm:w-52">
                     <span className="block text-[11px] text-ink-muted">Từ mốc</span>
                     <Select value={subtrahend} onChange={e => setSubtrahend(e.target.value)}>
+                      <option value="" disabled>Chọn mốc</option>
                       {periods.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
                     </Select>
                   </label>
@@ -221,7 +227,7 @@ export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }:
                   </label>
                 </>
               )}
-              <Button size="sm" type="submit" disabled={!canConfirmAdd}>Thêm</Button>
+              <Button size="sm" type="submit" disabled={!canConfirmAdd}>{updating ? 'Cập nhật' : 'Thêm'}</Button>
               <Button size="sm" type="button" variant="ghost" onClick={() => setAdding(null)}>Bỏ</Button>
             </form>
           )}
@@ -230,7 +236,7 @@ export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }:
 
       {!isEditing && <BusinessResultChanges sheet={sheet} />}
       <BusinessResultTable sheet={sheet} editing={isEditing} showHidden={ctrl.showHidden && hiddenCount > 0}
-        hiddenColumns={hidden} allowRowVisibility onEdit={ctrl.edit} />
+        displayColumns={details} hiddenColumns={columns.hiddenColumns} allowRowVisibility onEdit={ctrl.edit} />
     </section>
   );
 }

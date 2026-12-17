@@ -1,7 +1,8 @@
+import { defaultWeekColumn } from './seed';
 import { todayIso } from '../utils';
-import type { KqkdRow, KqkdSheet } from '../../types/businessResult';
+import type { KqkdDiffColumn, KqkdRow, KqkdSheet } from '../../types/businessResult';
 import { readImportDate } from './importFiles';
-import { cellValue, periodColumns } from './sheet';
+import { addDiffColumn, cellValue, periodColumns, updateColumn } from './sheet';
 
 function dated(sheet: KqkdSheet) {
   return periodColumns(sheet).flatMap(column => {
@@ -14,12 +15,52 @@ function monthly(days: ReturnType<typeof dated>) {
   return new Map(days.map(day => [day.date.slice(0, 7), day]));
 }
 
+export const comparisonLabels = ['+/- tuần', '+/- tháng'] as const;
+
+export function savedComparison(sheet: KqkdSheet, label: string) {
+  return sheet.columns.find((c): c is KqkdDiffColumn => c.kind === 'diff' && c.label.trim().toLowerCase() === label);
+}
+
+export function setComparison(sheet: KqkdSheet, label: string, minuend: string, subtrahend: string) {
+  const existing = savedComparison(sheet, label);
+  return existing
+    ? updateColumn(sheet, existing.id, { label, minuend, subtrahend })
+    : addDiffColumn(sheet, label, minuend, subtrahend);
+}
+
+export function comparisonDefaults(sheet: KqkdSheet, label: string) {
+  const days = dated(sheet);
+  const end = days.at(-1);
+  if (!end) return savedComparison(sheet, label);
+  const previousWeek = workWeek(end.date).monday - 7 * DAY;
+  const previous = days.findLast(({ date }) => {
+    if (label === '+/- tháng') return monthIndex(end.date) - monthIndex(date) === 1;
+    const time = Date.parse(date);
+    return time >= previousWeek && time <= previousWeek + 4 * DAY;
+  });
+  const saved = savedComparison(sheet, label);
+  const isSeed = saved?.id === defaultWeekColumn.id && saved.minuend === defaultWeekColumn.minuend &&
+    saved.subtrahend === defaultWeekColumn.subtrahend && label === defaultWeekColumn.label;
+  if (saved && !isSeed) return saved;
+  const column: KqkdDiffColumn = {
+    kind: 'diff', id: saved?.id ?? (label === '+/- tuần' ? 'autoWeek' : 'autoMonth'),
+    label, minuend: end.column.id, subtrahend: previous?.column.id ?? '',
+  };
+  return column;
+}
+
 export function detailColumns(sheet: KqkdSheet, editing = false) {
   const days = dated(sheet);
   const latest = monthly(days);
   const older = new Set(days.filter(day => latest.get(day.date.slice(0, 7)) !== day).map(day => day.column.id));
-  return sheet.columns.filter(c => !older.has(c.id) && (editing || days.length < 2 || c.kind !== 'diff' ||
-    !['diffWeek', 'diffMonth', 'diff0831', 'diff0930'].includes(c.id) && !/tuần|tháng/i.test(c.label)));
+  const columns = sheet.columns.filter(c => !older.has(c.id));
+  if (editing || !days.length) return columns;
+  const details = columns.filter(c => c.kind !== 'diff' || (
+    !['diff0831', 'diff0930'].includes(c.id) && !comparisonLabels.some(label => c.label.trim().toLowerCase() === label)
+  ));
+  const index = details.findIndex(c => c.id === days.at(-1)!.column.id);
+  details.splice(index + 1, 0, ...comparisonLabels.map(label => comparisonDefaults(sheet, label)!));
+  return details;
 }
 
 function monthIndex(date: string) {

@@ -24,9 +24,11 @@ const PERIODS = [
 
 const PLAN = 'plan2026';
 
+export const defaultWeekColumn = { id: 'diffWeek', kind: 'diff', label: '+/- tuần', minuend: 'c20261019', subtrahend: 'c20261016' } as const;
+
 const COLUMNS: KqkdColumn[] = [
   ...PERIODS.map(([id, label]): KqkdColumn => ({ id, kind: 'value', label })),
-  { id: 'diffWeek', kind: 'diff', label: '+/- tuần', minuend: 'c20261019', subtrahend: 'c20261016' },
+  defaultWeekColumn,
   { id: 'diff0831', kind: 'diff', label: '+/- 31/08', minuend: 'c20261019', subtrahend: 'c20260831' },
   { id: 'diff0930', kind: 'diff', label: '+/- 30/09', minuend: 'c20261019', subtrahend: 'c20260930' },
   { id: 'diffYear', kind: 'diff', label: '+/- 31/12/2025', minuend: 'c20261019', subtrahend: 'c20251231' },

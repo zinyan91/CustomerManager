@@ -1,3 +1,4 @@
+import { comparisonLabels, savedComparison } from '../../lib/businessResult/comparison';
 import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import type { KqkdColumn, KqkdRow, KqkdSheet } from '../../types/businessResult';
@@ -14,6 +15,7 @@ interface Props {
   /** Hiện cả dòng đánh dấu Ẩn (mờ) và đánh số như dòng thường. */
   showHidden?: boolean;
   hiddenColumns?: ReadonlySet<string>;
+  displayColumns?: KqkdColumn[];
   allowRowVisibility?: boolean;
   onEdit: (fn: (s: KqkdSheet) => KqkdSheet) => void;
 }
@@ -133,14 +135,23 @@ function ColumnHeader({ sheet, col, leftStep, rightStep, editing, onEdit }: {
 }) {
   const computed = col.kind !== 'value';
   const thClass = `text-center align-top ${computed ? 'bg-panel-muted' : ''}`;
-  if (!editing) return <th scope="col" className={thClass}><span className="inline-block max-w-32 whitespace-normal">{col.label}</span></th>;
+  if (!editing) return <th scope="col" className={thClass}><span className={col.kind === 'diff' ? 'whitespace-nowrap' : 'inline-block max-w-32 whitespace-normal'}>{col.label}</span></th>;
 
   const sources = sheet.columns.filter(c => c.kind === 'value');
   const periods = periodColumns(sheet);
   return (
     <th className={`${thClass} ${col.kind === 'diff' ? 'min-w-[13.5rem]' : 'min-w-[8.5rem]'}`}>
       <div className="space-y-1">
-        <TextCell value={col.label} label={`Tên cột ${col.label}`} onCommit={v => onEdit(s => updateColumn(s, col.id, { label: v }))} className="text-center font-semibold" />
+        {col.kind === 'diff' && comparisonLabels.some(name => name === col.label) ? (
+          <select aria-label={`Tên cột ${col.label}`} value={col.label} className={cellInput}
+            onChange={e => onEdit(s => updateColumn(s, col.id, { label: e.target.value }))}>
+            {comparisonLabels.map(name => (
+              <option key={name} disabled={name !== col.label && !!savedComparison(sheet, name)}>{name}</option>
+            ))}
+          </select>
+        ) : (
+          <TextCell value={col.label} label={`Tên cột ${col.label}`} onCommit={v => onEdit(s => updateColumn(s, col.id, { label: v }))} className="text-center font-semibold" />
+        )}
         {col.kind === 'diff' && (
           <div className="flex items-center gap-1 font-normal">
             <select aria-label="Từ mốc" value={col.subtrahend} onChange={e => onEdit(s => updateColumn(s, col.id, { subtrahend: e.target.value }))} className="w-full min-w-[6rem] px-1 py-0.5 text-[11px] bg-surface border border-line/60 rounded">
@@ -202,12 +213,14 @@ function RowCells({ sheet, columns, row, editing, onEdit }: {
   );
 }
 
-export function BusinessResultTable({ sheet, editing, showHidden = false, hiddenColumns, allowRowVisibility = true, onEdit }: Props) {
+export function BusinessResultTable({ sheet, displayColumns = sheet.columns, editing, showHidden = false, hiddenColumns, allowRowVisibility = true, onEdit }: Props) {
   const nums = rowNumbers(sheet, { includeHidden: showHidden });
   const hidden = hiddenRowIds(sheet);
   const shown = new Set(visibleRows(sheet, { includeHidden: showHidden }));
   const rows = sheet.rows.flatMap((row, index) => shown.has(row) ? [{ row, index }] : []);
-  const visible = sheet.columns.flatMap((col, index) => hiddenColumns?.has(col.id) ? [] : [{ col, index }]);
+  const visible = displayColumns.flatMap((col, index) => hiddenColumns?.has(col.id) ? [] : [
+    { col, index: editing ? sheet.columns.indexOf(col) : index },
+  ]);
   const columns = visible.map(({ col }) => col);
   return (
     <ReportTableViewport label="Bảng kết quả kinh doanh">

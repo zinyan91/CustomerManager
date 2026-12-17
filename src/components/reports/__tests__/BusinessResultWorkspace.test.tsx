@@ -122,6 +122,8 @@ describe('BusinessResultWorkspace', () => {
     render(<Harness />);
 
     expect(await screen.findByText('−18.217')).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: '+/- tuần' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: '+/- tháng' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: /^Tuần \d+ \(/ })).toBeTruthy();
     expect(screen.getAllByText(/^Thứ [2-6]$/).map(el => el.textContent)).toEqual(['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6']);
     expect(screen.getByRole('heading', { name: '3 tháng gần nhất' })).toBeTruthy();
@@ -149,7 +151,11 @@ describe('BusinessResultWorkspace', () => {
     expect(formFrom.closest('label')?.className).toContain('w-48');
     expect(formTo.closest('label')?.className).toContain('w-48');
 
-    fireEvent.change(within(form).getByLabelText('Tên cột chênh lệch'), { target: { value: 'Biến động mới' } });
+    const choice = within(form).getByRole('combobox', { name: 'Tên cột chênh lệch' });
+    expect(within(choice).getAllByRole('option').map(o => o.textContent)).toEqual(['+/- tuần', '+/- tháng']);
+    fireEvent.change(choice, { target: { value: '+/- tuần' } });
+    expect(within(form).getByRole('button', { name: 'Cập nhật' })).toBeTruthy();
+    fireEvent.change(choice, { target: { value: '+/- tháng' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Thêm' }));
 
     expect(screen.getAllByText('(18.217)').length).toBe(2);
@@ -307,4 +313,24 @@ describe('BusinessResultWorkspace', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('chưa đúng định dạng');
     expect(screen.getByLabelText('Dư nợ – 25/11/2026')).toBeTruthy();
   });
+});
+
+it('cập nhật mốc của cột tuần rồi lưu mà không nhân đôi cột', async () => {
+  const sheet = makeSheet();
+  sheet.columns.unshift({ id: 'c20260930', kind: 'value', label: '30/09/2026' });
+  sheet.rows[0].values.c20260930 = 331_000;
+  h.fetchSheet.mockResolvedValue({ sheet, version: 3, updatedAt: null });
+  render(<Harness />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Sửa bảng' }));
+  expect(screen.getByRole('combobox', { name: 'Tên cột +/- tuần' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm cột chênh lệch' }));
+  const form = within(screen.getByLabelText('Tên cột chênh lệch').closest('form')!);
+  fireEvent.change(form.getByLabelText('Tên cột chênh lệch'), { target: { value: '+/- tuần' } });
+  fireEvent.change(form.getByLabelText('Từ mốc'), { target: { value: 'c20260930' } });
+  fireEvent.click(form.getByRole('button', { name: 'Cập nhật' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+  expect(await screen.findByRole('columnheader', { name: '+/- tuần' })).toBeTruthy();
+  expect(screen.getByText('682')).toBeTruthy();
+  const [saved] = h.saveSheet.mock.calls[0] as [KqkdSheet];
+  expect(saved.columns.filter(c => c.label === '+/- tuần')).toHaveLength(1);
 });

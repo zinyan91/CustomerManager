@@ -262,7 +262,7 @@ it('Felix chỉ đưa mốc mới nhất vào bảng tháng và giữ chênh l�
   } finally {
     vi.useRealTimers();
   }
-  expect(text).toContain('| ĐVT | 17/12/2026 | KH 2026 |');
+  expect(text).toContain('| ĐVT | 17/12/2026 | +/- tuần | +/- tháng | KH 2026 |');
   expect(text).toContain('16/12/2026 → 17/12/2026: -18217');
-  expect(text).not.toContain('+/- tuần');
+  expect(text.split('+/- tuần')).toHaveLength(2);
 });

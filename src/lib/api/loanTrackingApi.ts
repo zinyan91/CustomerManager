@@ -1,7 +1,7 @@
 import { supabase } from '../supabase';
 import type { LoanTrackingPeriod, LoanTrackingRow } from '../../types/loanTracking';
 import { allPages } from './paging';
-import { normalizeCif } from '../loanTracking/management';
+import { attachKunn, type KunnLink } from '../loanTracking/attachKunn';
 
 const table = () => supabase.from('LoanTrackingReports');
 
@@ -25,32 +25,14 @@ export async function fetchLoanTrackingRows(period: string): Promise<LoanTrackin
   return data.Rows as LoanTrackingRow[];
 }
 
-type KunnLink = {
-  UnitCode: string;
-  Account: string;
-  CustomerCode: string;
-  kunn: { Id: number; CustomerId: number; ContractNumber: string; customer: { CifKh: string } | null } | null;
-};
-
 export async function fetchLoanTrackingRowsWithKunn(period: string): Promise<LoanTrackingRow[]> {
   const [rows, links] = await Promise.all([
     fetchLoanTrackingRows(period),
     allPages<KunnLink>((from, to) => supabase.from('LoanTrackingKunnLinks')
-      .select('UnitCode, Account, CustomerCode, kunn:LoanContracts(Id, CustomerId, ContractNumber, customer:Customers(CifKh))')
-      .eq('Period', period).order('UnitCode').order('Account').range(from, to)),
+      .select('Period, UnitCode, Account, CustomerCode, kunn:LoanContracts(Id, CustomerId, ContractNumber, customer:Customers(CifKh))')
+      .lte('Period', period).order('Period').order('UnitCode').order('Account').range(from, to)),
   ]);
-  const byAccount = new Map<string, KunnLink | null>();
-  for (const link of links) {
-    const key = JSON.stringify([link.UnitCode, normalizeCif(link.Account)]);
-    byAccount.set(key, byAccount.has(key) ? null : link);
-  }
-  return rows.map(row => {
-    const link = byAccount.get(JSON.stringify([row.unitCode, normalizeCif(row.account)]));
-    const kunn = link?.kunn;
-    const cif = normalizeCif(row.customerCode);
-    if (!link || !kunn?.customer || normalizeCif(link.CustomerCode) !== cif || normalizeCif(kunn.customer.CifKh) !== cif) return row;
-    return { ...row, kunn: { id: kunn.Id, customerId: kunn.CustomerId, number: kunn.ContractNumber } };
-  });
+  return attachKunn(rows, links, period);
 }
 
 export async function fetchLoanTrackingUploadStamp(period: string): Promise<string | null> {

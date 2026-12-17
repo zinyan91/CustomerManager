@@ -2,7 +2,7 @@ import { fetchKqkdSheetAPI } from '../../api/businessResultApi';
 import { fetchDebtReportsAPI } from '../../api/debtReportApi';
 import { fetchDisbursementReportsAPI } from '../../api/disbursementReportApi';
 import { fetchLoanOfficersAPI } from '../../api/loanOfficerApi';
-import { fetchLoanTrackingPeriods, fetchLoanTrackingRows } from '../../api/loanTrackingApi';
+import { fetchLoanTrackingPeriods, fetchLoanTrackingRowsWithKunn } from '../../api/loanTrackingApi';
 import { loadOfficerDirectory } from '../../api/reportOfficerDirectory';
 import { buildLoanTrackingWorkbook } from '../../loanTracking/exportWorkbook';
 import { managedLoan } from '../../loanTracking/officeDirectory';
@@ -70,7 +70,7 @@ export async function reportBook(source: string, period: string, today: string) 
   }
   if (source === 'khoan-vay') {
     const selected = pickPeriod(await fetchLoanTrackingPeriods(), r => r.period, period, today);
-    const loans = await fetchLoanTrackingRows(selected.period);
+    const loans = await fetchLoanTrackingRowsWithKunn(selected.period);
     const directory = await loadOfficerDirectory(loans[0]?.cutoff ?? selected.period);
     const rows = loans.map(row => managedLoan(row, directory));
     return { name:'Khoan_vay_' + selected.period, bytes:buildLoanTrackingWorkbook(rows,today) };

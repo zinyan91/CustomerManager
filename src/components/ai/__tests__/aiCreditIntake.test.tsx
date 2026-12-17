@@ -8,8 +8,16 @@ const m = vi.hoisted(() => ({
   find: vi.fn(),
   record: vi.fn(),
   word: vi.fn(),
+  directory: vi.fn(),
+  contracts: vi.fn(),
+  assets: vi.fn(),
+  mortgages: vi.fn(),
 }));
 
+vi.mock('../../../lib/api/customerApi', () => ({ fetchCustomersStrictAPI: m.directory }));
+vi.mock('../../../lib/api/creditContractApi', () => ({ fetchAllCreditContractsAPI: m.contracts }));
+vi.mock('../../../lib/api/collateralApi', () => ({ fetchCollateralsByCustomerAPI: m.assets }));
+vi.mock('../../../lib/api/mortgageContractApi', () => ({ fetchMortgageContractsAPI: m.mortgages }));
 vi.mock('../../../context/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u1' }, can: () => false }),
 }));
@@ -74,7 +82,7 @@ async function openCard() {
 }
 
 describe('Chat AI - nhập hồ sơ tín dụng', () => {
-  it.each(['CTD_TO TRINH CAP TIN DUNG.pdf', 'TTr_KH.pdf', 'Tờ trình.pdf', 'Tờ trình thẩm định và phê duyệt.pdf', 'CCCD.pdf', 'Căn cước.pdf'])('gửi %s để quét mà không cần nhập chữ', async name => {
+  it.each(['CTD_TO TRINH CAP TIN DUNG.pdf', 'TTr_KH.pdf', 'PL_PHAP LY KHACHHANG.pdf', 'Tờ trình.pdf', 'Tờ trình thẩm định và phê duyệt.pdf', 'CCCD.pdf', 'Căn cước.pdf'])('gửi %s để quét mà không cần nhập chữ', async name => {
     render(<AiChatDialog isOpen onClose={() => {}} canRecordDocs={false} />);
     const file = new File(['%PDF-1.4'], name, { type: 'application/pdf' });
     fireEvent.drop(textarea(), { dataTransfer: { types: ['Files'], files: [file] } });
@@ -185,7 +193,7 @@ describe('Chat AI - nhập hồ sơ tín dụng', () => {
 
     expect((await screen.findByRole('alert')).textContent).toMatch(/Chưa lưu được 1 tài sản\. Tài sản 2: Mã chứng thư TSĐB đã tồn tại/);
     expect(within(screen.getByLabelText('Tài sản 1')).getByText('Đã lưu')).toBeTruthy();
-    expect((within(screen.getByLabelText('Tài sản 1')).getByLabelText('Mã chứng thư') as HTMLInputElement).disabled).toBe(true);
+    expect((within(screen.getByLabelText('Tài sản 1')).getByLabelText('Mã tài sản') as HTMLInputElement).disabled).toBe(true);
     expect(screen.queryByText('Đã cập nhật')).toBeNull();
 
     m.record.mockResolvedValueOnce({
@@ -345,4 +353,109 @@ it('gửi kết quả định giá chỉ cho lưu tài sản vào khách hàng �
   expect(screen.queryByText('Chỉ lưu KH')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Lưu tài sản' }));
   expect(m.record.mock.calls[0][0]).toMatchObject({documentType:'valuation', savedCustomerId:7});
+});
+
+describe('Hồ sơ pháp lý vợ chồng', () => {
+  async function attachCouple(ids: string[]) {
+    const customer = { ...EXTRACTION.customer, cif: '', fullName: 'Người A', nationalId: '000000000001',
+      spouseName: 'Người B', spouseNationalId: '000000000002', spousePhone: '0900000002',
+      spouseAddress: 'Địa chỉ B', spouseBirthDate: '1990-01-02', maritalStatus: 'Đã kết hôn' };
+    m.extract.mockResolvedValue({ documentType: 'identity', customer, collaterals: [] });
+    m.find.mockImplementation(async (_, nationalId) => ids.includes(nationalId)
+      ? { customer: { Id: ids.indexOf(nationalId) + 1, NationalId: nationalId, CifKh: 'C' + nationalId.slice(-1) }, by: 'nationalId' } : null);
+    render(<AiChatDialog isOpen onClose={() => {}} />);
+    const file = new File(['%PDF-1.4'], 'PL_PHAP LY KHACHHANG.pdf', { type: 'application/pdf' });
+    fireEvent.drop(textarea(), { dataTransfer: { types: ['Files'], files: [file] } });
+    await screen.findByText(file.name);
+    fireEvent.click(screen.getByTitle('Gửi tin nhắn'));
+    await screen.findByLabelText('Họ tên');
+    await waitFor(() => expect(m.find).toHaveBeenCalledWith('', customer.spouseNationalId));
+    expect(m.record).not.toHaveBeenCalled();
+  }
+
+  it('người thứ hai có trong CRM thì điền đúng cả hai người trước khi lưu', async () => {
+    await attachCouple(['000000000002']);
+    await screen.findByText('Đã có thông tin');
+    expect((screen.getByLabelText('Họ tên') as HTMLInputElement).value).toBe('Người B');
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu KH' }));
+    expect(m.record.mock.calls[0][0].customer).toMatchObject({ fullName: 'Người B', cif: 'C2',
+      phone: '0900000002', birthDate: '1990-01-02', address: 'Địa chỉ B', spouseName: 'Người A',
+      spouseNationalId: '000000000001', spouseAddress: '12 Lê Lợi' });
+  });
+
+  it.each([true, false])('yêu cầu chọn khi cả hai cùng có hoặc cùng chưa có hồ sơ (%s)', async both => {
+    await attachCouple(both ? ['000000000001', '000000000002'] : []);
+    await screen.findByText('Chọn khách hàng');
+    expect((screen.getByRole('button', { name: 'Lưu KH' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Khách hàng chính' }), { target: { value: 'second' } });
+    await waitFor(() => expect((screen.getByLabelText('Họ tên') as HTMLInputElement).value).toBe('Người B'));
+    expect(m.record).not.toHaveBeenCalled();
+  });
+});
+
+it('nhận cùng lúc hai HĐTD, KQĐG thiếu CCCD và giấy tờ tùy thân, tra lại sau khi lưu KH', async () => {
+  const id = '000000000012';
+  const customer = { ...EXTRACTION.customer, nationalId: id, fullName: 'Trần Văn An', spouseName: '', spouseNationalId: '' };
+  const row = { Id: 7, NationalId: id, CifKh: customer.cif, FullName: customer.fullName };
+  let created = false;
+  m.directory.mockImplementation(async () => created ? [row] : []);
+  m.find.mockImplementation(async () => created ? { customer: row, by: 'nationalId' } : null);
+  m.record.mockImplementation(async () => {
+    created = true;
+    return { customerId: 7, customerName: row.FullName, customerAction: 'created', written: { FullName: row.FullName }, filled: [], collaterals: [] };
+  });
+  m.contracts.mockResolvedValue([{ Id: 1, CustomerId: 7, HdtdNumber: 'HS_1' }]);
+  m.assets.mockResolvedValue([{ Id: 4, CustomerId: 7, AssetCode: 'TS04' }]);
+  m.mortgages.mockResolvedValue([{ Id: 5, CustomerId: 7, MortgageNumber: 'M01', CollateralIds: [4], CreditContractIds: [] }]);
+  m.extract.mockImplementation(async ({ name }) => {
+    if (name.startsWith('CCCD')) return { customer, documentType: 'identity', collaterals: [] };
+    if (name.startsWith('KQ')) return { customer: { ...customer, fullName: 'TRAN VAN AN', nationalId: '', cif: '' },
+      documentType: 'valuation', collaterals: [{ ...EXTRACTION.collaterals[0], assetType: 'Loại 1' }] };
+    const limit = name.includes('HAN MUC');
+    return { customer, documentType: 'contract', collaterals: [], contract: {
+      number: limit ? 'HS_1' : 'HS_2', method: limit ? 'Hạn mức tín dụng' : 'Cho vay từng lần',
+      borrowers: [{ name: 'TRAN VAN AN', nationalId: '', cif: '' }], mortgages: [{ number: 'M01' }], assetCodes: [],
+    } };
+  });
+  render(<AiChatDialog isOpen onClose={() => {}} />);
+  const files = ['CTD _ HDTD HAN MUC.pdf', 'KQĐG.pdf', 'CTD _ HDTD TUNG LAN.pdf', 'CCCD.pdf']
+    .map(name => new File(['%PDF-1.4'], name, { type: 'application/pdf' }));
+  fireEvent.drop(textarea(), { dataTransfer: { types: ['Files'], files } });
+  await screen.findByText('CCCD.pdf');
+  fireEvent.click(screen.getByTitle('Gửi tin nhắn'));
+  await screen.findByRole('button', { name: 'Lưu KH' });
+  await waitFor(() => expect(m.find).toHaveBeenCalledWith(customer.cif, id));
+  expect(m.extract).toHaveBeenCalledTimes(4);
+  expect(m.record).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu KH' }));
+  await screen.findByText('HĐTD đã có');
+  expect(screen.getByText('HĐTD mới')).toBeTruthy();
+  expect(screen.getAllByText('TSBĐ TS04')).toHaveLength(2);
+  expect(screen.getAllByRole('button', { name: 'Duyệt HĐTD' })).toHaveLength(2);
+  expect((screen.getByRole('button', { name: 'Lưu tài sản' }) as HTMLButtonElement).disabled).toBe(false);
+  expect(m.record).toHaveBeenCalledTimes(1);
+  expect(m.send).not.toHaveBeenCalled();
+});
+
+it('chọn CIF cho hai khách trùng tên khi KQĐG không ghi số giấy tờ', async () => {
+  const rows = ['01', '001'].map((CifKh, index) => ({
+    Id: index + 1, FullName: 'Nguyễn Thành Đạt', NationalId: '00000000000' + (index + 1), CifKh,
+  }));
+  m.directory.mockResolvedValue(rows);
+  m.find.mockImplementation(async cif => ({ customer: rows.find(c => c.CifKh === cif), by: 'cif' }));
+  m.extract.mockResolvedValue({ documentType: 'valuation',
+    customer: { ...EXTRACTION.customer, fullName: 'NGUYEN THANH DAT', cif: '', nationalId: '' },
+    collaterals: [{ ...EXTRACTION.collaterals[0], assetType: 'Loại 1' }] });
+  render(<AiChatDialog isOpen onClose={() => {}} />);
+  const file = new File(['%PDF-1.4'], 'KQDG.pdf', { type: 'application/pdf' });
+  fireEvent.drop(textarea(), { dataTransfer: { types: ['Files'], files: [file] } });
+  await screen.findByText(file.name);
+  fireEvent.click(screen.getByTitle('Gửi tin nhắn'));
+  const choice = await screen.findByRole('combobox', { name: 'Chọn CIF người vay' });
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect((screen.getByRole('button', { name: 'Lưu tài sản' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(choice, { target: { value: '2' } });
+  await screen.findByText('Đã có thông tin');
+  expect(m.find).toHaveBeenCalledWith('001', '000000000002');
+  expect(m.record).not.toHaveBeenCalled();
 });

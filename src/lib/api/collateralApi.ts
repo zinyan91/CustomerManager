@@ -29,17 +29,14 @@ export async function fetchCollateralsAPI(scope: OwnerScope = getActiveOwnerScop
   }
 }
 
-export async function fetchCollateralsByCustomerAPI(customerId: number): Promise<Collateral[]> {
+export async function fetchCollateralsByCustomerAPI(customerId: number, strict = false): Promise<Collateral[]> {
   try {
-    const { data, error } = await supabase
-      .from('Collaterals')
-      .select('*')
-      .eq('CustomerId', customerId)
-      .is('MovedToSavingsBookId', null);
-    if (error) throw error;
-    return data || [];
+    const query = supabase.from('Collaterals').select('*').eq('CustomerId', customerId)
+      .is('MovedToSavingsBookId', null).order('Id');
+    return await allPages<Collateral>((from, to) => query.range(from, to));
   } catch (err) {
-    console.error("fetchCollateralsByCustomerAPI error:", err);
+    if (strict) throw err;
+    console.error('fetchCollateralsByCustomerAPI error:', err);
     return [];
   }
 }

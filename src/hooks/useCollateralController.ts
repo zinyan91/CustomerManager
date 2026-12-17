@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { receiveCrmAppraisal } from '../lib/archiveAppraisalTransfer';
 import { appraisalGradeOf, matchAppraisalAsset, type ArchiveAppraisalDraft } from '../lib/appraisalArchive';
 import { fetchCollateralsAPI, fetchCustomersAPI, saveCollateralAPI, deleteCollateralAPI, fetchMortgageContractsAPI, fetchContractsAPI, fetchAllCreditContractsAPI } from '../lib/api';
 import { archivedCustomerIdSet, filterActiveCustomers, isCustomerArchived } from '../lib/customerStatus';
@@ -22,6 +23,9 @@ export function useCollateralController() {
   const { key: locationKey, state: locationState, pathname, search } = useLocation();
   const navigate = useNavigate();
   const draft = locationState?.archiveAppraisal as ArchiveAppraisalDraft | undefined;
+  useEffect(() => receiveCrmAppraisal(scopedCustomerId, archiveAppraisal => {
+    navigate(pathname + search, { replace: true, state: { archiveAppraisal } });
+  }), [scopedCustomerId, navigate, pathname, search]);
   const appliedDraft = useRef<string | undefined>(undefined);
   const [appraisalSource, setAppraisalSource] = useState<ArchiveAppraisalDraft | null>(null);
   const [collaterals, setCollaterals] = useState<Collateral[]>([]);
@@ -169,7 +173,7 @@ export function useCollateralController() {
       setFormCollapsed(false);
     }
 
-    if (draft.assetCode && !existing) setInputAssetCode(draft.assetCode);
+    if (draft.assetCode && (!existing || existing.AssetCode === draft.noticeNumber)) setInputAssetCode(draft.assetCode);
     const existingGrade = appraisalGradeOf(existing?.AssetType);
     const scannedGrade = appraisalGradeOf(draft.assetType);
     if (draft.assetType && draft.assetType !== existing?.AssetType && (!existingGrade || (scannedGrade && scannedGrade !== existingGrade))) {

@@ -9,11 +9,15 @@ nguon: [src/lib/creditContract.ts, src/lib/loanProductRules.ts, src/lib/kunnForm
 ---
 # Hợp đồng tín dụng
 
+Có thể gửi cùng lúc CCCD, hợp đồng tín dụng và kết quả định giá cho Felix. Felix đối chiếu CIF, CCCD và số HĐTD rồi tra HĐ thế chấp và tài sản bảo đảm. Nếu khách trùng tên, chọn đúng CIF trên thẻ hồ sơ. Lưu hồ sơ khách hàng và định giá trước khi duyệt hợp đồng mới cần các dữ liệu này.
+
+Bấm “Duyệt HĐTD” để mở bản nháp trong Quản lý khoản vay. Kiểm tra số tiền, thời hạn và TSBĐ trước khi bấm “Tạo mới HĐTD” hoặc “Lưu cập nhật HĐTD”. Hạn giải ngân ở Điều 5 không tự điền vào ngày hết hiệu lực. Felix không tự tạo KUNN hay sửa HĐ thế chấp.
+
 Chọn "Khách hàng tác nghiệp" để xem HĐTD của khách; "TẠO HỢP ĐỒNG" để thêm. Mỗi HĐTD hiện Hạn mức cấp, Dư nợ hiện tại, Khả dụng giải ngân và bảng khoản vay (KUNN).
 
 ## Tạo và sửa
-- Bắt buộc có số HĐTD và ít nhất một tài sản bảo đảm.
-- Các ô: Phương thức cho vay, Hạn mức cấp, Thời hạn vay tối đa (tháng, không bị kiểm), ngày hiệu lực và hết hạn, Mục đích sử dụng vốn.
+- Nhập số HĐTD và chọn ít nhất một tài sản bảo đảm, trừ khi đã chọn “Không có TSBĐ”.
+- Các ô: Phương thức cho vay, Hạn mức cấp, Thời hạn vay tối đa (tháng), ngày hiệu lực và hết hạn, Mục đích sử dụng vốn.
 - "Khả năng bảo đảm" tính theo tài sản đang chọn trong form (chỉ tài sản còn hiệu lực định giá), bằng 0 khi chưa chọn. "Tỷ lệ bảo đảm" = khả năng đó / tổng hạn mức các HĐTD của khách. "Thiếu TSBĐ" chỉ cảnh báo, không chặn lưu, và chỉ hiện khi khả năng lớn hơn 0 và hạn mức nhập vượt nó.
 
 ## Khả dụng giải ngân

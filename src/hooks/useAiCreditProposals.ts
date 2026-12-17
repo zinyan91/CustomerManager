@@ -1,10 +1,12 @@
+import { fetchCustomersStrictAPI } from '../lib/api/customerApi';
+import { customersNamed, linkCreditBatch } from '../lib/ai/creditBatch';
 import { creditReceipt } from '../lib/creditReceipt';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AiAttachment } from '../types/ai';
 import type { Customer } from '../types';
 import { extractCreditProfile, type CreditExtraction, type ExtractedCollateral, type ExtractedCustomer } from '../lib/ai/creditExtract';
 import { findCustomerForIntake, recordCreditIntake } from '../lib/api/creditIntakeApi';
-import { validateCreditIntake } from '../lib/creditIntake';
+import { swapIdentityHolders, validateCreditIntake } from '../lib/creditIntake';
 
 export type CreditProposalStatus = 'reading' | 'ready' | 'saving' | 'saved' | 'error';
 
@@ -24,6 +26,8 @@ export interface CreditProposal {
   /** Song song với data.collaterals: tài sản nào đã lưu (không lưu lại khi bấm ghi lần nữa). */
   saved: boolean[];
   savedCustomerId?: number;
+  chooseHolder?: boolean;
+  cifChoices?: Customer[];
   written?: Partial<Customer>;
   receipt?: ReturnType<typeof creditReceipt>;
   summary: string | null;
@@ -44,7 +48,9 @@ const matchedStates = (m: CustomerMatchState) => m.state === 'found';
  */
 export function useAiCreditProposals({ model, onRecorded }: Options) {
   const [proposals, setProposals] = useState<CreditProposal[]>([]);
+  const [revision, setRevision] = useState(0);
   const mounted = useRef(true);
+  const lookups = useRef(new Map<string, symbol>());
   const ref = useRef<CreditProposal[]>([]);
   ref.current = proposals;
 
@@ -61,19 +67,39 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
   }, []);
 
   const lookup = useCallback(
-    async (id: string, data?: CreditExtraction) => {
+    async (id: string, data?: CreditExtraction, chosen = false) => {
       const current = data ?? ref.current.find((p) => p.id === id)?.data;
       if (!current) return;
+      const token = Symbol();
+      lookups.current.set(id, token);
       const { cif, nationalId } = current.customer;
-      if (!cif.trim() && !nationalId.trim()) {
-        patch(id, { match: { state: 'new' } });
-        return;
-      }
+      const couple = current.documentType === 'identity' && Boolean(current.customer.spouseName);
       patch(id, { match: { state: 'checking' } });
       try {
-        const found = await findCustomerForIntake(cif, nationalId);
-        patch(id, { match: found ? { state: 'found', customer: found.customer, by: found.by } : { state: 'new' } });
+        if (!couple && !cif.trim() && !nationalId.trim()) {
+          const cifChoices = current.documentType === 'valuation' && current.customer.fullName.trim()
+            ? customersNamed(await fetchCustomersStrictAPI(), current.customer.fullName) : [];
+          if (lookups.current.get(id) === token) patch(id, { cifChoices, match: { state: 'new' } });
+          return;
+        }
+        const [first, second] = await Promise.all([
+          findCustomerForIntake(cif, nationalId),
+          couple && current.customer.spouseNationalId ? findCustomerForIntake('', current.customer.spouseNationalId) : null,
+        ]);
+        if (lookups.current.get(id) !== token) return;
+        const initial = couple && !!data && !chosen;
+        const swap = initial && !first && !!second;
+        const found = swap ? second : first;
+        const holder = swap ? swapIdentityHolders(current.customer) : current.customer;
+        patch(id, {
+          ...(initial || chosen ? {
+            chooseHolder: !chosen && Boolean(first) === Boolean(second),
+            data: { ...current, customer: { ...holder, cif: found?.customer.CifKh ?? holder.cif } },
+          } : {}),
+          match: found ? { state: 'found', customer: found.customer, by: found.by } : { state: 'new' },
+        });
       } catch (err) {
+        if (lookups.current.get(id) !== token) return;
         patch(id, { match: { state: 'error', message: err instanceof Error ? err.message : String(err) } });
       }
     },
@@ -95,20 +121,49 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
       }));
       setProposals((list) => [...list.filter((p) => !added.some((a) => a.id === p.id)), ...added]);
 
-      for (const p of added) {
-        extractCreditProfile(p.attachment, model)
-          .then((data) => {
-            patch(p.id, { status: 'ready', data, saved: data.collaterals.map(() => false) });
-            void lookup(p.id, data);
-          })
-          .catch((err) => patch(p.id, { status: 'error', error: err instanceof Error ? err.message : 'AI không đọc được tệp.' }));
-      }
+      void Promise.allSettled(added.map(p => extractCreditProfile(p.attachment, model))).then(results => {
+        if (!mounted.current) return;
+        const linked = linkCreditBatch(results.flatMap(r => r.status === 'fulfilled' ? [r.value] : []));
+        let index = 0;
+        results.forEach((result, i) => {
+          const { id } = added[i];
+          if (result.status === 'rejected') {
+            patch(id, { status: 'error', error: result.reason instanceof Error ? result.reason.message : String(result.reason) });
+            return;
+          }
+          const data = linked[index++];
+          patch(id, { status: 'ready', data, saved: data.collaterals.map(() => false) });
+          if (!data.contract) void lookup(id, data);
+        });
+      });
     },
     [model, patch, lookup]
   );
 
+  const chooseCustomer = (id: string, swap: boolean) => {
+    const data = ref.current.find(p => p.id === id)?.data;
+    if (!data) return;
+    const next = swap ? { ...data, customer: swapIdentityHolders(data.customer) } : data;
+    patch(id, { data: next, chooseHolder: false });
+    void lookup(id, next, true);
+  };
+
+  const selectCif = (id: string, customerId: number) => {
+    const p = ref.current.find(item => item.id === id);
+    const row = p?.cifChoices?.find(c => c.Id === customerId);
+    if (!p?.data || !row) return;
+    const data = { ...p.data, customer: { ...p.data.customer, cif: row.CifKh, nationalId: row.NationalId ?? '' } };
+    patch(id, { data });
+    void lookup(id, data);
+  };
+
   const editCustomer = useCallback((id: string, change: Partial<ExtractedCustomer>) => {
-    setProposals((list) => list.map((p) => (p.id === id && p.data ? { ...p, data: { ...p.data, customer: { ...p.data.customer, ...change } } } : p)));
+    const changedId = 'cif' in change || 'nationalId' in change || 'spouseNationalId' in change;
+    if (changedId) lookups.current.delete(id);
+    setProposals(list => list.map(p => p.id === id && p.data ? {
+      ...p, match: changedId ? { state: 'idle' } : p.match,
+      data: { ...p.data, customer: { ...p.data.customer, ...change } },
+    } : p));
   }, []);
 
   const editCollateral = useCallback((id: string, index: number, change: Partial<ExtractedCollateral>) => {
@@ -132,7 +187,7 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
   const record = useCallback(
     async (id: string, customerOnly = false) => {
       const current = ref.current.find((p) => p.id === id);
-      if (!current?.data || current.status === 'saving' || current.status === 'saved') return;
+      if (!current?.data || current.data.contract || current.chooseHolder || current.match.state === 'checking' || current.match.state === 'error' || current.status === 'saving' || current.status === 'saved') return;
 
       const collaterals = customerOnly ? [] : current.data.collaterals;
       const pending = collaterals.filter((_, i) => !current.saved[i]);
@@ -165,18 +220,26 @@ export function useAiCreditProposals({ model, onRecorded }: Options) {
           patch(id, { status: 'saved', saved, summary, written, receipt, savedCustomerId: result.customerId });
         }
         patch(id, { match: { state: 'found', customer: { ...current.match.customer, Id: result.customerId, FullName: result.customerName } as Customer, by: current.match.by } });
+        setRevision(value => value + 1);
+        for (const p of ref.current) {
+          if (p.id !== id && p.status === 'ready' && p.data && !p.data.contract && !p.savedCustomerId) {
+            void lookup(p.id);
+          }
+        }
         onRecorded?.();
       } catch (err) {
         patch(id, { status: 'ready', error: err instanceof Error ? err.message : 'Không ghi được hồ sơ.' });
       }
     },
-    [patch, onRecorded]
+    [patch, onRecorded, lookup]
   );
 
   const dismiss = useCallback((id: string) => {
+    lookups.current.delete(id);
     setProposals((list) => list.filter((p) => p.id !== id));
   }, []);
 
   const reopen = (id: string) => patch(id, { status: 'ready', receipt: undefined, summary: null });
-  return { reopen, proposals, propose, editCustomer, editCollateral, removeCollateral, lookup, record, dismiss };
+  const order = (p: CreditProposal) => p.data?.contract ? 2 : p.data?.documentType === 'valuation' ? 1 : 0;
+  return { reopen, chooseCustomer, selectCif, revision, proposals: [...proposals].sort((a, b) => order(a) - order(b)), propose, editCustomer, editCollateral, removeCollateral, lookup, record, dismiss };
 }

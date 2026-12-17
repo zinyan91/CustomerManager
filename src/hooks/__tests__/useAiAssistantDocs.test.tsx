@@ -372,3 +372,36 @@ it('ghi kết quả lưu báo cáo vào cuộc trò chuyện mà không gửi s�
   expect(m.stream).not.toHaveBeenCalled();
   hook.unmount();
 });
+
+const selected = { id: 'selected', fileName: 'TS_KQDG 2026.pdf', title: 'TS_KQDG 2026.pdf', fileUrl: 'blob:test',
+  fileType: 'application/pdf', fileSize: 3, storageProvider: 'local' } as import('../../types/dispatch').DispatchDocument;
+
+it('cập nhật từ tệp Kho mở bản nháp định giá, không tìm văn thư khác', async () => {
+  const onCreditFiles = vi.fn();
+  const hook = renderHook(() => useAiAssistant('user-a', { onCreditFiles }));
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, blob: async () => new Blob(['abc']) })));
+  try {
+    await act(async () => hook.result.current.sendMessage('cập nhật', selected));
+    expect(onCreditFiles).toHaveBeenCalledWith([expect.objectContaining({ name: selected.fileName, base64Data: 'YWJj' })]);
+    expect(m.prepare).not.toHaveBeenCalled();
+    expect(m.stream).not.toHaveBeenCalled();
+    await act(async () => hook.result.current.sendMessage('tóm tắt', selected));
+    expect(m.stream.mock.calls[0][4].attachments[0].base64Data).toBe('YWJj');
+    expect(m.prepare).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('lỗi đọc tệp Kho thì báo lỗi và dừng', async () => {
+  const hook = setup();
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 403 })));
+  try {
+    await act(async () => hook.result.current.sendMessage('cập nhật', selected));
+    expect(hook.result.current.error).toContain('403');
+    expect(m.stream).not.toHaveBeenCalled();
+    expect(m.prepare).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

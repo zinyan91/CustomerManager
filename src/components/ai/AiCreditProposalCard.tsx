@@ -2,13 +2,16 @@ import { AiCreditReceipt } from './AiCreditReceipt';
 import { FileText, Loader2, CheckCircle2, AlertCircle, X, UserCheck, UserPlus, Trash2, RefreshCw } from 'lucide-react';
 import type { CreditProposal } from '../../hooks/useAiCreditProposals';
 import type { ExtractedCollateral, ExtractedCustomer } from '../../lib/ai/creditExtract';
-import { COLLATERAL_ASSET_TYPES, defaultLtvForAssetType } from '../../lib/collateralMath';
+import { CollateralAssetTypeOptions } from '../collateral/CollateralAssetTypeOptions';
+import { defaultLtvForAssetType } from '../../lib/collateralMath';
 import { intakeSpouseName, ownerDiffers, validateCreditIntake } from '../../lib/creditIntake';
 import { fmtMoney, formatMoneyInput } from '../../lib/utils';
 import { DateInput } from '../DateInput';
 
 interface AiCreditProposalCardProps {
   proposal: CreditProposal;
+  onSelectCif: (id: string, customerId: number) => void;
+  onChooseCustomer: (id: string, swap: boolean) => void;
   onEditCustomer: (id: string, change: Partial<ExtractedCustomer>) => void;
   onEditCollateral: (id: string, index: number, change: Partial<ExtractedCollateral>) => void;
   onRemoveCollateral: (id: string, index: number) => void;
@@ -23,7 +26,7 @@ const input =
 const lbl = 'block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5';
 
 /** Thẻ AI đề xuất nhập hồ sơ tín dụng: khách hàng và từng tài sản bảo đảm sửa được, bấm Ghi mới lưu vào hệ thống. */
-export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollateral, onRemoveCollateral, onLookup, onRecord, onReopen, onDismiss }: AiCreditProposalCardProps) {
+export function AiCreditProposalCard({ proposal, onSelectCif, onChooseCustomer, onEditCustomer, onEditCollateral, onRemoveCollateral, onLookup, onRecord, onReopen, onDismiss }: AiCreditProposalCardProps) {
   const { id, attachment, status, data, match, saved, summary, error } = proposal;
   const locked = status === 'saving' || status === 'saved';
   const pending = data ? data.collaterals.filter((_, i) => !saved[i]) : [];
@@ -57,7 +60,7 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
       {status === 'reading' && (
         <div role="status" className="flex items-center gap-2 text-slate-500 py-1">
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          AI đang đọc hồ sơ để trích khách hàng và tài sản bảo đảm...
+          Felix đang đọc hồ sơ…
         </div>
       )}
 
@@ -73,10 +76,28 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
           <section aria-label="Khách hàng">
             <div className="flex items-center justify-between mb-1.5">
               <h4 className="font-bold text-slate-800 dark:text-slate-100">Khách hàng</h4>
-              <MatchBadge proposal={proposal} onLookup={() => onLookup(id)} />
+              {!proposal.chooseHolder && <MatchBadge proposal={proposal} onLookup={() => onLookup(id)} />}
             </div>
 
-            <fieldset disabled={customerSaved} className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2">
+            {valuation && !!proposal.cifChoices?.length && (
+              <select aria-label="Chọn CIF người vay" className={input} disabled={locked || customerSaved}
+                value={linked?.Id ?? ''} onChange={e => onSelectCif(id, Number(e.target.value))}>
+                <option value="" disabled>Chọn CIF người vay</option>
+                {proposal.cifChoices.map(c => <option key={c.Id} value={c.Id}>{c.FullName} · CIF {c.CifKh}</option>)}
+              </select>
+            )}
+            {data.documentType === 'identity' && customer.spouseName && !customerSaved && (
+              <label className={lbl}>Khách hàng chính
+                <select className={input} disabled={locked || match.state === 'checking'}
+                  value={proposal.chooseHolder ? '' : 'first'}
+                  onChange={e => onChooseCustomer(id, e.target.value === 'second')}>
+                  {proposal.chooseHolder && <option value="" disabled>Chọn khách hàng</option>}
+                  <option value="first">{customer.fullName}</option>
+                  <option value="second">{customer.spouseName}</option>
+                </select>
+              </label>
+            )}
+            <fieldset disabled={customerSaved || proposal.chooseHolder || (data.documentType === 'identity' && match.state === 'checking')} className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2">
               {valuation ? <div className="col-span-2 font-semibold">{linked?.FullName || customer.fullName}</div> : <div>
                 <label className={lbl} htmlFor={`${id}-name`}>Họ tên</label>
                 <input id={`${id}-name`} disabled={locked} value={customer.fullName} onChange={(e) => onEditCustomer(id, { fullName: e.target.value })} className={input} />
@@ -112,7 +133,7 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
               </div>
               <div>
                 <label className={lbl} htmlFor={`${id}-spouse-id`}>CCCD vợ / chồng</label>
-                <input id={`${id}-spouse-id`} disabled={locked} value={customer.spouseNationalId} onChange={(e) => onEditCustomer(id, { spouseNationalId: e.target.value.replace(/\D/g, '').slice(0, 12) })} className={`${input} font-mono`} />
+                <input id={`${id}-spouse-id`} disabled={locked} value={customer.spouseNationalId} onBlur={() => onLookup(id)} onChange={(e) => onEditCustomer(id, { spouseNationalId: e.target.value.replace(/\D/g, '').slice(0, 12) })} className={`${input} font-mono`} />
               </div>
               <label className={lbl}>Ngày sinh
                 <DateInput disabled={locked} value={customer.birthDate ?? ''} onChange={iso => onEditCustomer(id, { birthDate: iso })} className={input} />
@@ -198,13 +219,11 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
                           onChange={(e) => onEditCollateral(id, i, { assetType: e.target.value, ltvPercent: defaultLtvForAssetType(e.target.value) })}
                           className={input}
                         >
-                          {COLLATERAL_ASSET_TYPES.map((t) => (
-                            <option key={t.value} value={t.value}>{t.label}</option>
-                          ))}
+                          <CollateralAssetTypeOptions currentValue={c.assetType} />
                         </select>
                       </div>
                       <div>
-                        <label className={lbl} htmlFor={`${id}-t${i}-code`}>Mã chứng thư</label>
+                        <label className={lbl} htmlFor={`${id}-t${i}-code`}>Mã tài sản</label>
                         <input id={`${id}-t${i}-code`} disabled={off} value={c.assetCode} onChange={(e) => onEditCollateral(id, i, { assetCode: e.target.value })} className={`${input} font-mono`} />
                       </div>
                       <div className="col-span-2">
@@ -257,9 +276,6 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
                         />
                       </div>
                     </div>
-                    {valuation && <label className={lbl}>Ghi chú
-                      <textarea className={input} disabled={off} value={c.note} onChange={e => onEditCollateral(id, i, { note: e.target.value })} />
-                    </label>}
                     {ownerDiffers(c.ownerName, (valuation && linked?.FullName) || customer.fullName.trim() || linked?.FullName || '', spouse) && (
                       <div role="note" className="mt-1.5 flex items-start gap-1.5 text-amber-800 dark:text-amber-300">
                         <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
@@ -288,10 +304,10 @@ export function AiCreditProposalCard({ proposal, onEditCustomer, onEditCollatera
           <div className="mt-3 flex items-center justify-end gap-2">
             {(!customerSaved || pending.length > 0) && (
               <>
-                {invalid && !(customerInvalid && canSaveSeparately) && <span className="text-amber-700 dark:text-amber-300 mr-auto">{invalid}</span>}
+                {!proposal.chooseHolder && invalid && !(customerInvalid && canSaveSeparately) && <span className="text-amber-700 dark:text-amber-300 mr-auto">{invalid}</span>}
                 <button
                   type="button"
-                  disabled={Boolean(invalid) || status === 'saving' || match.state === 'checking'}
+                  disabled={proposal.chooseHolder || Boolean(invalid) || status === 'saving' || match.state === 'checking' || match.state === 'error'}
                   onClick={() => onRecord(id)}
                   className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >

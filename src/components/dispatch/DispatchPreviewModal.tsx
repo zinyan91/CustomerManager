@@ -9,6 +9,7 @@ import { useArchiveCustomerRecognition } from '../../hooks/useArchiveCustomerRec
 import { ArchiveCustomerResult } from './ArchiveCustomerResult';
 import { Link } from 'react-router';
 import { screenPathFor } from '../../lib/customerRoutes';
+import { openCrmAppraisal } from '../../lib/archiveAppraisalTransfer';
 import type { ArchiveAppraisalDraft } from '../../lib/appraisalArchive';
 
 interface DispatchPreviewModalProps {
@@ -183,18 +184,12 @@ export function DispatchPreviewModal({ document: doc, isOpen, onClose, onOpenAiC
         {showRecognition && canAttachAppraisal && recognition.status === 'done' && recognition.result.kind === 'found' &&
           !recognition.result.multipleAssets && recognition.result.customerId > 0 && (
           <div className="shrink-0 border-b border-line px-4 py-2">
-            <Link
-              to={screenPathFor('collaterals', recognition.result.customerId)}
-              state={{ archiveAppraisal: {
+            <AppraisalLink draft={{
                 ...recognition.result.appraisal,
                 customerId: recognition.result.customerId,
                 fileName: doc.fileName,
                 newAddress: recognition.result.newAddresses?.length === 1 ? recognition.result.newAddresses[0] : undefined,
-              } satisfies ArchiveAppraisalDraft }}
-              className="inline-flex rounded-md bg-teal-700 px-3 py-2 text-sm font-medium text-white hover:bg-teal-600"
-            >
-              Đưa vào Định giá TSBĐ
-            </Link>
+            }} />
           </div>
         )}
 
@@ -236,4 +231,20 @@ export function DispatchPreviewModal({ document: doc, isOpen, onClose, onOpenAiC
       </div>
     </div>
   );
+}
+
+function AppraisalLink({ draft }: { draft: ArchiveAppraisalDraft }) {
+  const [error, setError] = useState('');
+  const label = 'Đưa vào Định giá TSBĐ';
+  const className = 'inline-flex rounded-md bg-teal-700 px-3 py-2 text-sm font-medium text-white hover:bg-teal-600';
+  if (import.meta.env.MODE !== 'office') {
+    return <Link to={screenPathFor('collaterals', draft.customerId)} state={{ archiveAppraisal: draft }} className={className}>{label}</Link>;
+  }
+  return <>
+    <button type="button" className={className} onClick={() => {
+      setError('');
+      openCrmAppraisal(draft, setError);
+    }}>{label}</button>
+    {error && <p role="alert">{error}</p>}
+  </>;
 }

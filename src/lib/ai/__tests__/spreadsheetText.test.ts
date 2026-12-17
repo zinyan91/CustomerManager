@@ -84,3 +84,23 @@ describe('fileToSpreadsheetAttachment', () => {
     expect((att.textData ?? '').length).toBeLessThan(MAX_SHEET_CHARS + 300);
   });
 });
+
+it('báo cáo mới giữ đầu và cuối từng sheet ngay cả khi sheet đầu vượt giới hạn', async () => {
+  const first = [['Vùng', 'Đơn giao'], ...Array.from({ length: 1000 }, (_, i) => ['Vùng ' + i, i]), ['Tổng cộng', 499500]];
+  const result = await spreadsheetToText(workbookBuffer({
+    'Chuyến giao': first, 'Đối chiếu': [['Tuần', 'Đơn hợp lệ'], ['Tuần 2', 73]],
+  }), 500);
+  expect(result.truncated).toBe(true);
+  expect(result.sheetCount).toBe(2);
+  expect(result.text).toContain('Vùng,Đơn giao');
+  expect(result.text).toContain('Tổng cộng,499500');
+  expect(result.text).toContain('Tuần 2,73');
+  expect(result.text.length).toBeLessThanOrEqual(500);
+});
+
+it('CSV dùng chấm phẩy giữ dấu tiếng Việt, mã có số 0 đầu và số thập phân', async () => {
+  const file = new File(['Mã trạm;Sản lượng (MWh)\n001;12,5'], 'tram.csv');
+  const result = await fileToSpreadsheetAttachment(file);
+  expect(result.textData).toContain('Mã trạm,Sản lượng (MWh)');
+  expect(result.textData).toContain('001,"12,5"');
+});

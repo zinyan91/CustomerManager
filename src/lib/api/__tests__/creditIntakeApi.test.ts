@@ -36,7 +36,7 @@ const ext = (over: Partial<ExtractedCustomer> = {}): ExtractedCustomer => ({
   accountNumber: '', maritalStatus: 'Độc thân', spouseName: '', spouseNationalId: '', spousePhone: '', monthlyIncome: null, ...over,
 });
 const col = (over: Partial<ExtractedCollateral> = {}): ExtractedCollateral => ({
-  assetCode: 'CT-1', assetType: 'Bất động sản đất ở', address: 'Thửa 1', ownerName: '', appraisedValue: 1000, appraisalDate: '2026-09-10', tenorMonths: 12, ltvPercent: 80, note: '', ...over,
+  assetCode: 'CT-1', assetType: 'Loại 1', address: 'Thửa 1', ownerName: '', appraisedValue: 1000, appraisalDate: '2026-09-10', tenorMonths: 12, ltvPercent: 80, note: '', ...over,
 });
 const cust = (over: Record<string, unknown> = {}) => ({ Id: 7, CifKh: '123', FullName: 'NGUYỄN VĂN AN', NationalId: null, MaritalStatus: 'Độc thân', ...over });
 
@@ -169,4 +169,42 @@ it('định giá chỉ cập nhật tài sản của KH đã đối chiếu và 
 it('tờ trình không ghi tài sản kể cả khi có dữ liệu thừa', async () => {
   await recordCreditIntake({customer: ext(), documentType:'proposal', collaterals:[col()]});
   expect(h.saveCollateral).not.toHaveBeenCalled();
+});
+
+it('sửa mã trên bản ghi cùng khách hàng đã lưu bằng số thông báo, giữ ghi chú cũ', async () => {
+  h.customers = [cust()];
+  const noticeNumber = '123/2026/TBKQDG.BDS-DGTS';
+  h.collaterals = [{ Id: 41, CustomerId: 7, AssetCode: noticeNumber }];
+  await recordCreditIntake({ customer: ext(), documentType: 'valuation',
+    collaterals: [col({ assetCode: '12345.2024', noticeNumber, note: 'Ghi chú AI' })] });
+  expect(h.saveCollateral.mock.calls[0][0]).toMatchObject({ Id: 41, AssetCode: '12345.2024', AssetType: 'Loại 1' });
+  expect(h.saveCollateral.mock.calls[0][0]).not.toHaveProperty('Note');
+});
+
+it('không gộp thông tin hôn phối nếu CCCD và CIF mâu thuẫn', async () => {
+  h.customers = [cust({ NationalId: '000000000001' })];
+  await expect(recordCreditIntake({ customer: ext({ nationalId: '000000000002' }), documentType: 'identity', collaterals: [] }))
+    .rejects.toThrow(/CCCD không khớp/);
+  expect(h.saveCustomer).not.toHaveBeenCalled();
+});
+
+it('không tự chọn bản ghi khi nhiều khách hàng trùng CCCD', async () => {
+  h.customers = [cust({ NationalId: '000000000001' }), cust({ Id: 8, NationalId: '000000000001' })];
+  await expect(findCustomerForIntake('', '000000000001')).rejects.toThrow(/nhiều khách hàng/);
+});
+
+it('bổ sung hồ sơ hôn phối vào khách hàng đã có, không ghi đè điện thoại', async () => {
+  h.customers = [cust({ NationalId: '000000000001', Phone: '0900000001' })];
+  await recordCreditIntake({ documentType: 'identity', collaterals: [], customer: ext({
+    nationalId: '000000000001', spouseName: 'Người B', spouseNationalId: '000000000002',
+    spousePhone: '0900000002', spouseAddress: 'Địa chỉ B', phone: '0900000003',
+  }) });
+  expect(h.saveCustomer.mock.calls[0][0]).toMatchObject({ Id: 7, SpouseName: 'NGƯỜI B',
+    SpouseNationalId: '000000000002', SpousePhone: '0900000002', KhlqAddress: 'Địa chỉ B', KhlqRelationship: 'Vợ / Chồng' });
+  expect(h.saveCustomer.mock.calls[0][0]).not.toHaveProperty('Phone');
+});
+
+it('CIF đúng tách được hai hồ sơ cùng tên ngay cả khi dữ liệu cũ trùng số giấy tờ', async () => {
+  h.customers = [cust({ Id: 1, CifKh: '01', NationalId: '000000000001' }), cust({ Id: 2, CifKh: '001', NationalId: '000000000001' })];
+  expect((await findCustomerForIntake('001', '000000000001'))?.customer.Id).toBe(2);
 });

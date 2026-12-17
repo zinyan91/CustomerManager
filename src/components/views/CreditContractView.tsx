@@ -24,6 +24,7 @@ export const CreditContractView: React.FC = () => {
     mortgages,
     notify,
     setNotify,
+    review,
     showForm,
     setShowForm,
     editing,
@@ -172,6 +173,7 @@ export const CreditContractView: React.FC = () => {
       )}
 
       <CreditContractFormModal
+        review={review}
         isOpen={showForm}
         editing={editing}
         form={form}

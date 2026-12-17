@@ -34,10 +34,10 @@ export function creditReceipt(written: Partial<Customer>, assets: ExtractedColla
   const collaterals = assets.flatMap((asset, i) => !saved[i] ? [] : [{
     title: 'Tài sản ' + (i + 1),
     fields: rows({
-      'Mã chứng thư': asset.assetCode, 'Loại tài sản': asset.assetType,
+      'Mã tài sản': asset.assetCode, 'Loại tài sản': asset.assetType,
       'Địa chỉ': asset.address, 'Địa chỉ mới': asset.newAddress,
       'Giá trị định giá': money(asset.appraisedValue), 'Ngày định giá': date(asset.appraisalDate),
-      'Hiệu lực': asset.tenorMonths + ' tháng', 'Tỷ lệ LTV': asset.ltvPercent + '%', 'Ghi chú': asset.note,
+      'Hiệu lực': asset.tenorMonths + ' tháng', 'Tỷ lệ LTV': asset.ltvPercent + '%',
     }),
   }]);
   return { customer, collaterals };

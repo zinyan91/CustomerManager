@@ -32,6 +32,20 @@ export function customerToCreate(c: ExtractedCustomer): Partial<Customer> {
   };
 }
 
+export function swapIdentityHolders(c: ExtractedCustomer): ExtractedCustomer {
+  return {
+    ...c, cif: '', email: '', accountNumber: '', monthlyIncome: null,
+    fullName: c.spouseName, spouseName: c.fullName,
+    nationalId: c.spouseNationalId, spouseNationalId: c.nationalId,
+    phone: c.spousePhone, spousePhone: c.phone,
+    birthDate: c.spouseBirthDate, spouseBirthDate: c.birthDate,
+    address: c.spouseAddress ?? '', spouseAddress: c.address,
+    temporaryAddress: c.spouseTemporaryAddress, spouseTemporaryAddress: c.temporaryAddress,
+    idCardIssueDate: c.spouseIdCardIssueDate ?? '', spouseIdCardIssueDate: c.idCardIssueDate,
+    idCardIssuePlace: c.spouseIdCardIssuePlace ?? '', spouseIdCardIssuePlace: c.idCardIssuePlace,
+  };
+}
+
 const isBlank = (v: unknown) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '') || v === 0;
 
 export interface BlankFill {
@@ -63,7 +77,8 @@ export function fillCustomerBlanks(existing: Customer, ext: ExtractedCustomer): 
   put('Address', ext.address || null, 'Địa chỉ');
   if (ext.monthlyIncome !== null) put('MonthlyIncome', ext.monthlyIncome, 'Thu nhập');
 
-  const samePerson = existing.SpouseName?.trim().toUpperCase() === ext.spouseName.trim().toUpperCase();
+  const samePerson = foldSearch(existing.SpouseName ?? '') === foldSearch(ext.spouseName) ||
+    Boolean(ext.spouseNationalId && existing.SpouseNationalId === ext.spouseNationalId);
   const conflict = existing.SpouseNationalId && ext.spouseNationalId && existing.SpouseNationalId !== ext.spouseNationalId;
   if (conflict || (existing.SpouseName && !samePerson) ||
       (existing.KhlqRelationship && !['Vợ / Chồng', 'Không có KHLQ', 'Vợ', 'Chồng'].includes(existing.KhlqRelationship))) {
@@ -100,6 +115,7 @@ export function validateCreditIntake(customer: ExtractedCustomer, collaterals: E
   const phone = validatePhone(customer.phone, 'Số điện thoại');
   if (phone) return phone;
   if (customer.spouseNationalId) {
+    if (customer.spouseNationalId === customer.nationalId) return 'Hai người trùng số CCCD. Kiểm tra lại hồ sơ.';
     const spouse = validateNationalId(customer.spouseNationalId, 'CCCD vợ/chồng');
     if (spouse) return spouse;
   }
@@ -107,6 +123,7 @@ export function validateCreditIntake(customer: ExtractedCustomer, collaterals: E
   for (const [i, c] of collaterals.entries()) {
     const label = `Tài sản ${i + 1}`;
     if (c.appraisedValue === null || c.appraisedValue <= 0) return `${label}: nhập giá trị định giá.`;
+    if (valuation && !c.assetCode.trim()) return `${label}: nhập mã tài sản.`;
     if (!c.assetType) return `${label}: chọn loại tài sản.`;
     if (c.ltvPercent < 0 || c.ltvPercent > 100) return `${label}: tỷ lệ LTV phải từ 0 đến 100.`;
   }

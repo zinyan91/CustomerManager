@@ -124,6 +124,20 @@ describe('streamGeminiContent khi Gemini không dùng được', () => {
     await expect(drain()).rejects.toThrow('Tài khoản chưa được cấp quyền dùng Antigravity.');
   });
 
+  it('báo cáo lạ vẫn gửi dữ liệu và bật suy luận dù câu hỏi không có từ khóa', async () => {
+    const send = vi.fn(async (_url: string, _init: RequestInit) => sse('Đã đọc'));
+    vi.stubGlobal('fetch', send);
+    const textData = 'Trạm,Điện phát,Tự dùng,Điện bán\nA,180,20,160';
+    const attachment = { id: 'sheet_new', name: 'z.xlsx', size: 99, mimeType: 'application/xlsx', textData, base64Data: '' };
+    let reply = '';
+    for await (const part of streamGeminiContent([{ ...msg('1', 'user', 'Xem giúp tôi'), attachments: [attachment] }], undefined, 'gemini-3.8-flash')) reply += part;
+    expect(reply).toBe('Đã đọc');
+    const request = JSON.parse(String(send.mock.calls[0][1].body));
+    expect(request.generationConfig.thinkingConfig.thinkingLevel).toBe('high');
+    expect(request.system_instruction.parts[0].text).toContain('báo cáo chưa từng gặp');
+    expect(request.contents[0].parts.some((p: { text?: string }) => p.text?.includes(textData))).toBe(true);
+  });
+
   it('chỉ khai báo công cụ tri thức khi câu hỏi là về cách dùng hệ thống', async () => {
     const bodies: any[] = [];
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {

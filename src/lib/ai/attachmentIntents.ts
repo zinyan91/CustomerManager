@@ -84,18 +84,18 @@ export function requestsCustomerScan(message: string) {
   const text = foldSearch(message);
   if (/\b(khong|tom tat|phan tich|so sanh|dich|giai thich)\b/.test(text) ||
       /(^|\s)đừng(\s|$)/iu.test(message) || /^dung\s/.test(text)) return false;
-  return /\b(quet|nhap|trich xuat|doc|lay|cap nhat)\b/.test(text) &&
-    /\b(cccd|can cuoc|thong tin (kh|khach hang)|to trinh|dinh gia|kqdg|ho so tin dung)\b/.test(text);
+  return /\b(quet|nhap|trich xuat|doc|lay|cap nhat|luu)\b/.test(text) &&
+    /\b(cccd|can cuoc|thong tin (kh|khach hang)|phap ly|vo chong|hdtd|hop dong tin dung|danh sach (kh|khach hang)|to trinh|dinh gia|kqdg|ho so tin dung)\b/.test(text);
 }
 
 export function isCustomerDocument(name: string) {
   const stem = foldSearch(name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\d]+/gu, ' '));
-  return creditDocumentType(stem) === 'valuation' || /\b(cccd|can cuoc|ttr|ctd|to ?trinh (cap )?(tin dung|td)|to ?trinh (tham dinh|phe duyet|cho vay))\b/.test(stem)
+  return ['valuation', 'identity', 'contract'].includes(creditDocumentType(stem) ?? '') || /\b(cccd|can cuoc|ttr|ctd|to ?trinh (cap )?(tin dung|td)|to ?trinh (tham dinh|phe duyet|cho vay))\b/.test(stem)
     || /^to ?trinh( \d+)*$/.test(stem);
 }
 
 export function hasCreditHeading(content: string) {
   const text = foldSearch(content.slice(0, 12000));
-  return creditDocumentType(text) === 'valuation' || /\bto trinh\b.{0,160}\b(tin dung|cho vay|han muc|cap td)\b/.test(text)
+  return ['valuation', 'identity', 'contract'].includes(creditDocumentType(text) ?? '') || /\bto trinh\b.{0,160}\b(tin dung|cho vay|han muc|cap td)\b/.test(text)
     || (/\bto trinh\b/.test(text) && /\bthong tin (ve )?khach hang\b/.test(text));
 }

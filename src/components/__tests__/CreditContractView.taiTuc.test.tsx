@@ -5,6 +5,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
 const base = { CustomerId: 55, LoanMethod: 'Hạn mức tín dụng', ContractAmount: 1_000_000_000, IsClosed: false };
+vi.mock('../../lib/api/customerClassificationApi', () => ({
+  fetchCustomerClassificationAPI: async () => new Map([[55, { HasLoan: true }]]),
+}));
+
 vi.mock('../../lib/api', () => ({
   fetchMortgageContractsAPI: async () => [],
   fetchCustomersAPI: async () => [{ Id: 55, FullName: 'Trần Thị B', CifKh: '900055' }],

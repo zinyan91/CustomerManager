@@ -45,3 +45,20 @@ it('xuất Excel và PDF KQKD ngay từ bản xem trước trong Felix', () => {
   expect(exports.print).toHaveBeenCalledWith(expect.stringContaining('Kết quả &lt;kinh doanh&gt;'), 'Ket_qua_kinh_doanh');
   expect(save).not.toHaveBeenCalled();
 });
+
+it('chuyển tệp lạ sang phân tích khi người dùng không nhập câu hỏi', async () => {
+  const onSend = vi.fn();
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([
+    ['Trạm', 'Điện phát', 'Tự dùng', 'Điện bán'], ['A', 180, 20, 160], ['B', 220, 30, 190],
+  ]), 'Sản lượng');
+  const file = new File([], 'z.xlsx');
+  Object.defineProperty(file, 'arrayBuffer', { value: async () => XLSX.write(book, { type: 'array', bookType: 'xlsx' }) });
+  const { splitChatReportFiles } = await import('../../../lib/reports/splitChatReportFiles');
+  render(<AiComposer onSend={onSend} onImportReports={async files => (await splitChatReportFiles(files)).unclassified}
+    onStop={vi.fn()} isStreaming={false} attachedDoc={null} onRemoveAttachedDoc={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Tải văn bản, ảnh hoặc biểu mẫu lên'), { target: { files: [file] } });
+  fireEvent.click(screen.getByTitle('Gửi tin nhắn'));
+  await waitFor(() => expect(onSend).toHaveBeenCalledWith('', [expect.objectContaining({ name: 'z.xlsx',
+    textData: expect.stringContaining('A,180,20,160') })]));
+});

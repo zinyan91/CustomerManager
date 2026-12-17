@@ -9,6 +9,7 @@ vi.mock('../../supabase', () => ({
 }));
 
 import { buildCreditExtractionPrompt, extractCreditProfile, parseCreditExtraction, toVnd } from '../creditExtract';
+import { collateralAssetTypeValues } from '../../collateralAssetOptions';
 import { normalizeAssetTypeInput, COLLATERAL_ASSET_TYPES } from '../../collateralMath';
 
 const NL = String.fromCharCode(10);
@@ -53,8 +54,8 @@ describe('parseCreditExtraction', () => {
       phone: '0901 234 567', address: '12 Lê Lợi, Q1', maritalStatus: 'Đã kết hôn', spouseName: 'Trần Thị Bình', spouseNationalId: '079191000111', monthlyIncome: '35.000.000',
     },
     collaterals: [
-      { assetCode: 'CT-001', assetType: 'Quyền sử dụng đất ở', address: 'Thửa 12, tờ 5', ownerName: 'Nguyễn Văn An', appraisedValue: '2.500.000.000', appraisalDate: '10/09/2026', tenorMonths: 6, note: 'Sổ hồng' },
-      { assetType: 'Xe ô tô', address: '51A-123.45', appraisedValue: 800000000 },
+      { assetCode: 'CT-001', assetType: 'Quyền sử dụng đất ở', assetGrade: 'Loại 1', address: 'Thửa 12, tờ 5', ownerName: 'Nguyễn Văn An', appraisedValue: '2.500.000.000', appraisalDate: '10/09/2026', tenorMonths: 6, note: 'Sổ hồng' },
+      { assetType: 'Phương tiện vận tải', address: '51A-123.45', appraisedValue: 800000000 },
       { assetCode: '', address: '', appraisedValue: null },
     ],
   });
@@ -70,8 +71,8 @@ describe('parseCreditExtraction', () => {
   it('chuẩn hóa tài sản: loại hợp lệ, số tiền nguyên, ngày ISO, LTV mặc định; bỏ phần tử rỗng', () => {
     const { collaterals } = parseCreditExtraction(raw);
     expect(collaterals).toHaveLength(2);
-    expect(collaterals[0]).toMatchObject({ assetCode: 'CT-001', assetType: 'Bất động sản đất ở', appraisedValue: 2500000000, appraisalDate: '2026-09-10', tenorMonths: 6, ltvPercent: 80 });
-    expect(collaterals[1]).toMatchObject({ assetType: 'Phương tiện vận tải', appraisedValue: 800000000, tenorMonths: 12, appraisalDate: '' });
+    expect(collaterals[0]).toMatchObject({ assetCode: 'CT-001', assetType: 'Loại 1', appraisedValue: 2500000000, appraisalDate: '2026-09-10', tenorMonths: 6, ltvPercent: 80 });
+    expect(collaterals[1]).toMatchObject({ assetType: 'Phương tiện vận tải (Ô tô, Xe nâng...)', appraisedValue: 800000000, tenorMonths: 12, appraisalDate: '' });
   });
 
   it('có vợ/chồng thì coi là đã kết hôn dù AI không ghi tình trạng; không có thì độc thân', () => {
@@ -106,7 +107,7 @@ describe('parseCreditExtraction', () => {
 describe('buildCreditExtractionPrompt', () => {
   it('nêu đủ các loại tài sản của form và yêu cầu không suy đoán', () => {
     const prompt = buildCreditExtractionPrompt();
-    for (const t of COLLATERAL_ASSET_TYPES) expect(prompt).toContain(`"${t.value}"`);
+    for (const t of collateralAssetTypeValues) expect(prompt).toContain(`"${t}"`);
     expect(prompt).toContain('Không suy đoán');
     expect(prompt).toContain('2500000000');
   });
@@ -179,4 +180,27 @@ it('định giá chỉ đọc định danh người vay để liên kết tài s
   expect(result.customer.address).toBe('');
   expect(result.customer.spouseName).toBe('');
   expect(result.collaterals[0].address).toBe('Thửa 123');
+});
+
+it('lấy mã và xếp loại từ thông báo thay vì lưu số văn bản, nhóm BĐS và ghi chú AI', () => {
+  const raw = JSON.stringify({ collaterals: [{ assetCode: '123/2026/TBKQDG.BDS-DGTS',
+    assetType: 'Bất động sản đất ở', note: 'Diện tích đất', appraisedValue: 1000000 }] });
+  const result = parseCreditExtraction(raw, 'valuation', 'Mã tài sản: 12345.2024\n5. Xếp loại tài sản:\nLoại 2');
+  expect(result.collaterals[0]).toMatchObject({ assetCode: '12345.2024', assetType: 'Loại 2', ltvPercent: 70, note: '' });
+  expect(parseCreditExtraction(raw, 'valuation').collaterals[0]).toMatchObject({ assetCode: '', assetType: '', note: '' });
+});
+
+it('không gán xếp loại chung cho nhiều tài sản', () => {
+  const raw = JSON.stringify({ collaterals: [{ assetCode: 'A', assetGrade: 'Loại 3' }, { assetCode: 'B', assetGrade: 'Loại 1' }] });
+  const result = parseCreditExtraction(raw, 'valuation', 'Mã tài sản: A\nXếp loại tài sản: Loại 2');
+  expect(result.collaterals.map(c => [c.assetCode, c.assetType])).toEqual([['A', 'Loại 3'], ['B', 'Loại 1']]);
+});
+
+it('đọc HĐTD riêng, không tạo khách hàng và tài sản từ các trường AI trả thừa', () => {
+  const result = parseCreditExtraction(JSON.stringify({ documentType: 'contract',
+    contract: { number: '01/HĐTD_1/TEST', amount: 6700000000, method: 'limit', borrowers: [{ nationalId: '000000000001' }] },
+    collaterals: [{ assetCode: 'X' }], customer: { fullName: 'A' } }));
+  expect(result.contract?.number).toBe('01/HĐTD_1/TEST');
+  expect(result.collaterals).toEqual([]);
+  expect(result.customer.fullName).toBe('');
 });

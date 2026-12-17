@@ -8,16 +8,22 @@ import { normalizeHeader } from '../debtReport/parseWorkbook';
 import { readReportWorkbook } from './readReportWorkbook';
 import { readReconciliation } from '../kpiReconciliation';
 
+function hasKpiLayout(buffer: ArrayBuffer) {
+  const sheet = read(buffer, { sheets: ['DSNS'], sheetRows: 6 }).Sheets.DSNS;
+  return sheet && sheet.I6?.v === 'Tên TTKD' && sheet.J6?.v === 'Mã NV' && sheet.L6?.v === 'Họ và tên';
+}
+
 export async function splitChatReportFiles(files: readonly File[]) {
   const disbursements = new Map<string, DisbursementReport>();
   const kqkd: File[] = [];
+  const unclassified: File[] = [];
   const kpi: Awaited<ReturnType<typeof readReconciliation>>[] = [];
   const loanTracking: LoanTrackingImport = { filenames: [], rows: [] };
   const accounts = new Set<string>();
   for (const file of files) {
     if (file.size > 10 * 1024 * 1024) throw new Error(`${file.name}: file vượt 10 MB.`);
     const buffer = await file.arrayBuffer();
-    if (/\.xls[mx]$/i.test(file.name) && read(buffer, { bookSheets: true }).SheetNames.includes('DSNS')) {
+    if (/\.xls[mx]$/i.test(file.name) && hasKpiLayout(buffer)) {
       const item = await readReconciliation(file, buffer);
       if (kpi.some(entry => entry.month === item.month)) throw new Error('Trùng kỳ KPI ' + item.month);
       kpi.push(item);
@@ -45,13 +51,15 @@ export async function splitChatReportFiles(files: readonly File[]) {
       }
     }
     const report = tryParseDisbursementWorkbook(buffer, file.name);
-    const hasDebt = () => {
+    const detectedKinds = () => {
       const book = readReportWorkbook(new Uint8Array(buffer), file.name);
-      return book.SheetNames.some(name => utils.sheet_to_json<unknown[]>(book.Sheets[name], {
+      return book.SheetNames.flatMap(name => utils.sheet_to_json<unknown[]>(book.Sheets[name], {
         header: 1, range: 'A1:CH15', raw: true,
-      }).some(row => getKqkdKind(row.map(normalizeHeader)) === 'debt'));
+      }).map(row => getKqkdKind(row.map(normalizeHeader)))).filter(Boolean);
     };
-    if (!report || hasLoans || hasDebt()) kqkd.push(file);
+    const kinds = detectedKinds();
+    if (hasLoans || kinds.includes('debt') || (!report && kinds.length)) kqkd.push(file);
+    else if (!report) unclassified.push(file);
     if (!report) {
       continue;
     }
@@ -59,5 +67,5 @@ export async function splitChatReportFiles(files: readonly File[]) {
     if (duplicate) throw new Error(`Hai tệp Thu nợ – Giải ngân cùng kỳ: ${duplicate.fileName} và ${file.name}.`);
     disbursements.set(report.period, report);
   }
-  return { kpi, disbursements: [...disbursements.values()], kqkd, loanTracking: loanTracking.rows.length ? loanTracking : null };
+  return { unclassified, kpi, disbursements: [...disbursements.values()], kqkd, loanTracking: loanTracking.rows.length ? loanTracking : null };
 }

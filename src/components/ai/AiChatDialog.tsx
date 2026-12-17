@@ -1,3 +1,5 @@
+import { useContractDirectory } from '../../hooks/useContractProposal';
+import { AiContractCard } from './AiContractCard';
 import { useAiInventoryImport } from '../../hooks/useAiInventoryImport';
 import { useAiKpiImport } from '../../hooks/useAiKpiImport';
 import { AiKpiImportCard } from './AiKpiImportCard';
@@ -89,6 +91,7 @@ export function AiChatDialog({
     const { splitChatReportFiles } = await import('../../lib/reports/splitChatReportFiles');
     const reports = await splitChatReportFiles(files);
     if (draftRevision.current !== draftKey) return;
+    if (reports.unclassified?.length === files.length) return reports.unclassified;
     if (files.length === 1 && reports.kqkd.length && (reports.loanTracking || reports.disbursements.length)) {
       const { publishCombinedReports } = await import('../../hooks/publishCombinedReports');
       if (draftRevision.current !== draftKey) return;
@@ -117,6 +120,7 @@ export function AiChatDialog({
       }
     }
     if (draftRevision.current === draftKey && reports.disbursements.length) disbursements.prepare(reports.disbursements);
+    if (draftRevision.current === draftKey && reports.unclassified?.length) return reports.unclassified;
   };
   const provider = useAiProvider(userId, isOpen).status?.provider;
   const memory = useAiMemories(userId);
@@ -126,6 +130,7 @@ export function AiChatDialog({
   });
   // Chat riêng theo tài khoản: nhân viên khác đăng nhập trên cùng máy không thấy chat của nhau
   const exportsState = useFelixFiles(userId, currentPath);
+  const canReviewContract = !allowedModules || canOpenScreen(allowedModules, 'credit-contracts', modulesCtx?.disabledFeatures);
   const assistant = useAiAssistant(userId, {
     canReadPayments: canImportKqkd && can('department.dashboard'),
     exportBridge: exportsState.bridge,
@@ -139,11 +144,14 @@ export function AiChatDialog({
     userMemories: memory.memories,
     onMemoryChange: memory.setMemories,
     onProposeAction: actions.addProposal,
+    onCreditFiles: canReviewContract || !allowedModules || canOpenScreen(allowedModules, 'customers', modulesCtx?.disabledFeatures) || canOpenScreen(allowedModules, 'collaterals', modulesCtx?.disabledFeatures)
+      ? (files): void => credit.propose(files) : undefined,
   });
   const composerRef = useRef<AiComposerHandle>(null);
   const recordAllowed = canRecordDocs ?? can('dispatch.upload');
   const docs = useAiDocProposals({ enabled: recordAllowed, model: assistant.model, onRecorded: onDocRecorded });
   const credit = useAiCreditProposals({ model: assistant.model });
+  const contractDirectory = useContractDirectory(isOpen && canReviewContract && credit.proposals.some(p => !!p.data?.contract), credit.revision);
   const rate = useAiRateProposals({ model: assistant.model, enabled: isAdmin });
   const { isDragging, dropHandlers } = useFileDrop((items) => composerRef.current?.addItems(items));
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -354,10 +362,16 @@ export function AiChatDialog({
               ...rate.proposals.map((p) => (
                 <AiRateProgramCard key={p.id} proposal={p} onRecord={(id) => void rate.record(id)} onDismiss={rate.dismiss} />
               )),
-              ...credit.proposals.map((p) => (
+              ...credit.proposals.map((p) => p.data?.contract ? (
+                canReviewContract
+                  ? <AiContractCard key={p.id} document={p.data.contract} directory={contractDirectory} dismiss={() => credit.dismiss(p.id)} />
+                  : <p key={p.id} role="alert">Tài khoản chưa có quyền xem HĐTD.</p>
+              ) : (
                 <AiCreditProposalCard
                   key={p.id}
                   proposal={p}
+                  onSelectCif={credit.selectCif}
+                  onChooseCustomer={credit.chooseCustomer}
                   onEditCustomer={credit.editCustomer}
                   onEditCollateral={credit.editCollateral}
                   onRemoveCollateral={credit.removeCollateral}

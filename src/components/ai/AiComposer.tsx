@@ -23,7 +23,7 @@ interface AiComposerProps {
    */
   onSend: (message: string, attachments?: AiAttachment[], intent?: AttachmentIntentId, formFiles?: File[], appendices?: File[]) => void;
   onImportInventory?: (files: readonly File[], required: boolean) => Promise<boolean>;
-  onImportReports?: (files: readonly File[]) => Promise<void>;
+  onImportReports?: (files: readonly File[]) => Promise<void | File[]>;
   /** Hiện lựa chọn "Thêm văn bản mới" (tài khoản được thêm văn bản vào Văn thư). */
   canRecord?: boolean;
   /** Hiện lựa chọn "Nhập công văn lãi suất" (admin). */
@@ -110,7 +110,7 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
       setUploadError(null);
       setIsReadingFiles(true);
       try {
-        if (await onImportInventory(sheets, intent === 'stock' || (!hasText && !reportFilesOnly) || (stockRequest && request.includes('kho')))) {
+        if (await onImportInventory(sheets, intent === 'stock' || (stockRequest && request.includes('kho')))) {
           setSheets([]);
           setText('');
           return;
@@ -129,7 +129,11 @@ export const AiComposer = forwardRef<AiComposerHandle, AiComposerProps>(function
       setUploadError(null);
       setIsReadingFiles(true);
       try {
-        await onImportReports(sheets);
+        const other = await onImportReports(sheets);
+        if (other?.length) {
+          const files = await Promise.all(other.map(fileToSpreadsheetAttachment));
+          onSend(text, files);
+        }
         setText('');
         setSheets([]);
       } catch (error) {

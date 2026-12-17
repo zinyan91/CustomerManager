@@ -7,14 +7,13 @@ import { getActiveOwnerScope } from '../ownerScopeStore';
 import { mortgageLinkErrorMessage } from '../mortgageContract';
 
 export async function fetchCreditContractsByCustomerAPI(customerId: number): Promise<CreditContract[]> {
-  const { data, error } = await supabase
-    .from('CreditContracts')
-    .select('*')
-    .eq('CustomerId', customerId)
-    .is('MovedToPledgeLoanId', null)
-    .order('HdtdNumber', { ascending: true });
-  if (error) throw new Error(`Không nạp được danh sách HĐTD: ${error.message}`);
-  return data || [];
+  const query = supabase.from('CreditContracts').select('*').eq('CustomerId', customerId)
+    .is('MovedToPledgeLoanId', null).order('HdtdNumber', { ascending: true }).order('Id');
+  try {
+    return await allPages<CreditContract>((from, to) => query.range(from, to));
+  } catch (err) {
+    throw new Error('Không nạp được danh sách HĐTD: ' + (err instanceof Error ? err.message : String(err)));
+  }
 }
 
 export async function fetchAllCreditContractsAPI(scope: OwnerScope = getActiveOwnerScope()): Promise<CreditContract[]> {

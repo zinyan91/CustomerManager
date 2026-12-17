@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router';
+import { contractCandidates, contractReview, type ContractDraft } from '../lib/contractIntake';
+import { receiveCrmContract } from '../lib/archiveAppraisalTransfer';
+import { useLocation, useNavigate } from 'react-router';
 import type { Customer, CreditContract, LoanContract, Collateral, RepaymentSchedule, MortgageContract } from '../types';
 import {
   fetchContractsByCustomerAPI,
@@ -25,9 +27,14 @@ import { useConfirm } from '../context/ConfirmContext';
 
 export function useCreditContractController() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [draft, setDraft] = useState<ContractDraft>();
+  const [review, setReview] = useState<string[]>();
+  const [mortgageError, setMortgageError] = useState('');
   const selectedCustomerId = useSelectedCustomerId();
   const setSelectedCustomerId = useCustomerNavigate();
 
+  useEffect(() => receiveCrmContract(selectedCustomerId, setDraft), [selectedCustomerId]);
   const directory = useBorrowerDirectory();
   const reloadDirectory = directory.reload;
   const allCustomers = directory.customers;
@@ -69,6 +76,8 @@ export function useCreditContractController() {
     setShowForm(false);
     setEditing(null);
     setLoadError(null);
+    setMortgageError('');
+    setReview(undefined);
     setContracts([]); setKunns([]); setCollaterals([]); setMortgages([]); setSchedulesMap({});
     setLoading(c !== null);
     if (!c) return;
@@ -76,10 +85,14 @@ export function useCreditContractController() {
       const [ccs, ks, cols, mcs] = await Promise.all([
         fetchCreditContractsByCustomerAPI(c.Id),
         fetchContractsByCustomerAPI(c.Id),
-        fetchCollateralsByCustomerAPI(c.Id),
+        fetchCollateralsByCustomerAPI(c.Id, true),
         // Dòng HĐTC chỉ để tham khảo: nạp lỗi thì màn HĐTD vẫn chạy, kèm thông báo dòng này có thể thiếu.
-        fetchMortgageContractsAPI(c.Id).catch(() => {
-          showNotify('error', 'Không nạp được danh sách HĐTC; dòng HĐTC có thể thiếu.');
+        fetchMortgageContractsAPI(c.Id).catch(err => {
+          const message = err instanceof Error ? err.message : String(err);
+          if (loadTokenRef.current === token) {
+            setMortgageError(message);
+            showNotify('error', message.startsWith('Không nạp được danh sách HĐTC') ? message : 'Không nạp được danh sách HĐTC: ' + message);
+          }
           return [] as MortgageContract[];
         }),
       ]);
@@ -133,7 +146,7 @@ export function useCreditContractController() {
   }, [directory.loading, directory.error, selectedCustomerId, allCustomers, customer, loadCustomer, showNotify]);
 
   useEffect(() => {
-    if (!form.ContractStartDate || !form.LoanTenorMonths) return;
+    if (review || !form.ContractStartDate || !form.LoanTenorMonths) return;
     const key = `${form.ContractStartDate}|${form.LoanTenorMonths}`;
     if (hydratedEndDateKeyRef.current === key) return;
     hydratedEndDateKeyRef.current = null;
@@ -141,7 +154,7 @@ export function useCreditContractController() {
     if (calculatedEnd) {
       setForm(prev => prev.ContractEndDate === calculatedEnd ? prev : { ...prev, ContractEndDate: calculatedEnd });
     }
-  }, [form.ContractStartDate, form.LoanTenorMonths]);
+  }, [form.ContractStartDate, form.LoanTenorMonths, review]);
 
   const outstandingOf = useCallback(
     (k: LoanContract) => computeOutstandingBalance(schedulesMap[k.Id], k),
@@ -189,6 +202,7 @@ export function useCreditContractController() {
   );
 
   const openNew = useCallback(() => {
+    setReview(undefined);
     hydratedEndDateKeyRef.current = null;
     setEditing(null);
     setForm({
@@ -206,6 +220,7 @@ export function useCreditContractController() {
   }, [customer]);
 
   const openEdit = useCallback((cc: CreditContract) => {
+    setReview(undefined);
     hydratedEndDateKeyRef.current = cc.ContractEndDate
       ? `${cc.ContractStartDate ?? ''}|${cc.LoanTenorMonths ?? ''}`
       : null;
@@ -220,10 +235,42 @@ export function useCreditContractController() {
     setShowForm(true);
   }, []);
 
+  useEffect(() => {
+    if (!draft || loading || loadError || !customer || customer.Id !== selectedCustomerId || draft.customerId !== customer.Id) return;
+    setDraft(undefined);
+    navigate(location.pathname + location.search, { replace: true });
+    try {
+      if (mortgageError) throw new Error(mortgageError);
+      const doc = draft.document;
+      if (!contractCandidates(doc, [customer], contracts).length) throw new Error('Thông tin bên vay không còn khớp.');
+      const { existing, fields, selected, warnings } = contractReview(doc, customer.Id, contracts, mortgages, collaterals);
+      if (existing) openEdit(existing);
+      else openNew();
+      const next = { CustomerId: customer.Id, IsClosed: false, IsUnsecured: false, ...existing, ...fields };
+      hydratedEndDateKeyRef.current = (next.ContractStartDate ?? '') + '|' + (next.LoanTenorMonths ?? '');
+      setForm(next);
+      setFormAmount(next.ContractAmount ? formatMoneyInput(String(next.ContractAmount)) : '');
+      setSelectedCollateralIds(selected);
+      setReview([
+        customer.FullName + ' · CIF ' + customer.CifKh,
+        ...(doc.signed ? ['Ngày ký ' + doc.signed.split('-').reverse().join('/')] : []),
+        ...doc.mortgages.map(m => 'HĐTC ' + m.number),
+        ...warnings,
+      ]);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : String(err));
+    }
+  }, [draft, customer, selectedCustomerId, loading, loadError, mortgageError, contracts, mortgages,
+    collaterals, openNew, openEdit, navigate, location.pathname, location.search]);
+
   const handleSave = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customer) return;
 
+    if (review && (!parseMoneyInput(formAmount) || !form.LoanTenorMonths)) {
+      showNotify('error', 'Kiểm tra số tiền và thời hạn HĐTD.');
+      return;
+    }
     const hdtd = (form.HdtdNumber || '').trim();
     if (!hdtd) {
       showNotify('error', 'Nhập số HĐTD.');
@@ -277,7 +324,7 @@ export function useCreditContractController() {
     } finally {
       setLoading(false);
     }
-  }, [customer, form, selectedCollateralIds, editing, kunns, contracts, contractIds, mortgages, formAmount, useSharedApproval, formApprovalAmount, showNotify, loadCustomer, reloadDirectory]);
+  }, [review, customer, form, selectedCollateralIds, editing, kunns, contracts, contractIds, mortgages, formAmount, useSharedApproval, formApprovalAmount, showNotify, loadCustomer, reloadDirectory]);
 
   const confirm = useConfirm();
 
@@ -388,6 +435,7 @@ export function useCreditContractController() {
     loadError,
     notify,
     setNotify,
+    review,
     showForm,
     setShowForm,
     editing,

@@ -1,3 +1,4 @@
+import { allPages } from './paging';
 import { supabase } from '../supabase';
 import type { MortgageContract } from '../../types';
 import { linkDiff, type MortgageContractDraft } from '../mortgageContract';
@@ -44,9 +45,11 @@ export async function fetchMortgageContractsAPI(
       let query = supabase.from('MortgageContracts').select(SELECT).order('Id', { ascending: false });
       if (customerId !== undefined) query = query.eq('CustomerId', customerId);
       if (part) query = query.in('CustomerId', part);
-      const { data, error } = await query;
-      if (error) throw new Error(`Không nạp được danh sách HĐTC: ${error.message}`);
-      return (data ?? []) as MortgageRow[];
+      try {
+        return await allPages<MortgageRow>((from, to) => query.range(from, to));
+      } catch (err) {
+        throw new Error('Không nạp được danh sách HĐTC: ' + (err instanceof Error ? err.message : String(err)));
+      }
     },
     (a, b) => Number(b.Id) - Number(a.Id)
   );

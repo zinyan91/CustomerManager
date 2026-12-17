@@ -9,6 +9,7 @@ import type { CloseCreditContractCheck } from '../../lib/creditContract';
 import type { Collateral, CreditContract } from '../../types';
 
 interface CreditContractFormModalProps {
+  review?: string[];
   isOpen: boolean;
   editing: CreditContract | null;
   form: Partial<CreditContract>;
@@ -36,6 +37,7 @@ import { Button } from '../ui/Button';
 
 export const CreditContractFormModal: React.FC<CreditContractFormModalProps> = ({
   isOpen,
+  review,
   editing,
   form,
   setForm,
@@ -78,8 +80,10 @@ export const CreditContractFormModal: React.FC<CreditContractFormModalProps> = (
           </div>
         </DialogHeader>
 
-        {/* Modal Form Body */}
         <form onSubmit={onSave} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 custom-scrollbar">
+          {review && <div className="space-y-1 text-sm text-ink">
+            {review.map((line, i) => <p key={i}>{line}</p>)}
+          </div>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className={`block mb-1 font-semibold ${UI.labelStyle}`}>
@@ -150,8 +154,9 @@ export const CreditContractFormModal: React.FC<CreditContractFormModalProps> = (
                 type="number"
                 min={1}
                 max={360}
-                value={form.LoanTenorMonths ?? 12}
-                onChange={e => setForm({ ...form, LoanTenorMonths: parseInt(e.target.value, 10) || 12 })}
+                required={Boolean(review)}
+                value={form.LoanTenorMonths ?? (review ? '' : 12)}
+                onChange={e => setForm({ ...form, LoanTenorMonths: parseInt(e.target.value, 10) || (review ? null : 12) })}
                 className={`w-full rounded-xl p-2.5 font-mono font-bold ${UI.inputStyle}`}
               />
             </div>

@@ -13,44 +13,50 @@ export interface SheetText {
   sheetCount: number;
 }
 
-/** Mỗi sheet thành một khối CSV có tiêu đề; sheet trống bị bỏ; quá giới hạn thì cắt và báo. Dùng giá trị đã tính của ô, không dùng công thức. */
-export async function spreadsheetToText(buffer: ArrayBuffer, maxChars: number = MAX_SHEET_CHARS): Promise<SheetText> {
-  const XLSX = await import('xlsx');
-  const workbook = XLSX.read(buffer, { type: 'array' });
-  if (workbook.SheetNames.length === 0) throw new Error('Tệp bảng tính không có sheet nào.');
-
-  const blocks: string[] = [];
-  let total = 0;
-  let truncated = false;
-  for (const name of workbook.SheetNames) {
-    const csv = XLSX.utils.sheet_to_csv(workbook.Sheets[name], { blankrows: false }).trim();
-    if (!csv) continue;
-    const header = `### Sheet "${name}"`;
-    const room = maxChars - total - header.length - 2;
-    if (room <= 0) {
-      truncated = true;
-      break;
-    }
-    const body = csv.length > room ? csv.slice(0, room) : csv;
-    if (body.length < csv.length) truncated = true;
-    blocks.push(`${header}\n${body}`);
-    total += header.length + body.length + 2;
-    if (truncated) break;
-  }
-  if (blocks.length === 0) throw new Error('Tệp bảng tính không có dữ liệu.');
-  return { text: blocks.join('\n\n'), truncated, sheetCount: blocks.length };
+function sampleSheet(csv: string, limit: number) {
+  if (csv.length <= limit) return csv;
+  const gap = '\n[… trích mẫu …]\n';
+  if (limit <= gap.length) return csv.slice(0, limit);
+  const available = limit - gap.length;
+  const head = Math.ceil(available * 0.65);
+  const end = csv.length - (available - head);
+  const firstBreak = csv.lastIndexOf('\n', head);
+  const lastBreak = csv.indexOf('\n', end);
+  return csv.slice(0, firstBreak > 0 ? firstBreak : head) + gap + csv.slice(lastBreak < 0 ? end : lastBreak + 1);
 }
 
-/** Bảng tính thành tệp đính kèm dạng chữ cho AI. Ném lỗi tiếng Việt khi tệp quá lớn hoặc không đọc được. */
+export async function spreadsheetToText(buffer: ArrayBuffer, maxChars = MAX_SHEET_CHARS, filename = ''): Promise<SheetText> {
+  const { readReportWorkbook } = await import('../reports/readReportWorkbook');
+  const { utils } = await import('xlsx');
+  const workbook = readReportWorkbook(new Uint8Array(buffer), filename);
+  const sheets = workbook.SheetNames.flatMap(name => {
+    const csv = utils.sheet_to_csv(workbook.Sheets[name], { blankrows: false }).trim();
+    return csv ? [{ header: `### Sheet "${name}"\n`, csv, limit: 0 }] : [];
+  });
+  if (!sheets.length) throw new Error('Tệp bảng tính không có dữ liệu.');
+  let room = maxChars + 2 - sheets.reduce((n, sheet) => n + sheet.header.length + 2, 0);
+  const shortestFirst = [...sheets].sort((a, b) => a.csv.length - b.csv.length);
+  shortestFirst.forEach((sheet, index) => {
+    sheet.limit = Math.max(0, Math.min(sheet.csv.length, Math.floor(room / (sheets.length - index))));
+    room -= sheet.limit;
+  });
+  const text = sheets.map(s => s.header + sampleSheet(s.csv, s.limit)).join('\n\n');
+  return {
+    text: text.slice(0, maxChars),
+    truncated: sheets.some(s => s.limit < s.csv.length),
+    sheetCount: sheets.length,
+  };
+}
+
 export async function fileToSpreadsheetAttachment(file: File): Promise<AiAttachment> {
   let sheet: SheetText;
   try {
-    sheet = await spreadsheetToText(await file.arrayBuffer());
+    sheet = await spreadsheetToText(await file.arrayBuffer(), MAX_SHEET_CHARS, file.name);
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     throw new Error(`Không đọc được bảng tính "${file.name}": ${reason}`);
   }
-  const note = sheet.truncated ? `\n\n(Đã cắt bớt vì quá dài: chỉ đọc ${MAX_SHEET_CHARS} ký tự đầu. Nói rõ điều này với người dùng.)` : '';
+  const note = sheet.truncated ? `\n\n(Đã cắt bớt dữ liệu của bảng tính có ${sheet.sheetCount} sheet chứa dữ liệu. Chỉ dùng các dòng được cung cấp, không suy tổng từ mẫu.)` : '';
   return {
     id: `sheet_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     name: file.name,

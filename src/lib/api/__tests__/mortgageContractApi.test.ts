@@ -4,7 +4,7 @@ type Result = { data?: unknown; error?: { code?: string; message: string } | nul
 
 function builder(result: Result) {
   const b: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'in', 'order', 'insert', 'update', 'delete', 'single']) {
+  for (const m of ['select', 'eq', 'in', 'range', 'order', 'insert', 'update', 'delete', 'single']) {
     b[m] = vi.fn(() => b);
   }
   b.then = (ok: (v: Result) => unknown, fail: (e: unknown) => unknown) =>

@@ -10,16 +10,17 @@ vi.mock('../../lib/api/customerClassificationApi', () => ({
 
 const save = vi.hoisted(() => vi.fn(async () => ({})));
 const mockFetchCustomers = vi.hoisted(() => vi.fn(async () => ([
-  { Id: 55, FullName: 'Trần Thị B', CifKh: '900055' },
+  { Id: 55, FullName: 'Trần Thị B', CifKh: '900055', NationalId: '000000000055' },
   { Id: 77, FullName: 'Lê Văn C', CifKh: '900077' },
   { Id: 88, FullName: 'Khách tiền gửi', CifKh: '900088' },
 ])));
 const mockFetchCreditContracts = vi.hoisted(() => vi.fn(async (): Promise<any[]> => []));
 const mockFetchCollaterals = vi.hoisted(() => vi.fn(async (): Promise<any[]> => []));
+const mockMortgages = vi.hoisted(() => vi.fn(async (): Promise<any[]> => []));
 const mockCountKunn = vi.hoisted(() => vi.fn(async () => 0));
 
 vi.mock('../../lib/api', () => ({
-  fetchMortgageContractsAPI: async () => [],
+  fetchMortgageContractsAPI: mockMortgages,
   fetchCustomersAPI: mockFetchCustomers,
   fetchCreditContractsByCustomerAPI: mockFetchCreditContracts,
   fetchPledgeLoanBundleByCustomerAPI: async () => ({ loans: [], links: [], repayments: [] }),
@@ -31,6 +32,7 @@ vi.mock('../../lib/api', () => ({
   countKunnOfCreditContractAPI: mockCountKunn,
 }));
 
+import { parseLoanDocument } from '../../lib/contractIntake';
 import { CreditContractView } from '../views/CreditContractView';
 
 function ViTri() {
@@ -140,4 +142,40 @@ describe('CreditContractView lấy khách từ URL', () => {
     dungLenO('/customers/55/credit-contracts');
     expect(await screen.findByText('Không tìm thấy khách hàng hoặc bạn không có quyền truy cập.')).toBeTruthy();
   });
+});
+
+it.each([false, true])('Felix chọn TSBĐ và đợi duyệt mới ghi, HĐTD đã có (%s)', async existing => {
+  save.mockClear();
+  mockFetchCreditContracts.mockResolvedValueOnce(existing ? [{
+    CustomerId: 55, Id: 101, HdtdNumber: '01/HĐTD_2/TEST', Note: 'Giữ ghi chú', ContractAmount: 1000000000,
+  }] : []);
+  mockFetchCollaterals.mockResolvedValueOnce([{ Id: 90, CustomerId: 55, AssetCode: 'TS90', AssetType: 'Loại 1', AppraisedValue: 5000000000 }]);
+  mockMortgages.mockResolvedValueOnce([{ Id: 1, CustomerId: 55, MortgageNumber: 'M1', CollateralIds: [90], CreditContractIds: [], IsReleased: false }]);
+  const source = { postMessage: vi.fn() } as unknown as Window;
+  vi.stubGlobal('opener', source);
+  history.replaceState(null, '', '/customers/55/credit-contracts#credit-contract');
+  try {
+    dungLenO('/customers/55/credit-contracts');
+    await screen.findByRole('button', { name: 'Tạo hợp đồng' });
+    const doc = parseLoanDocument({
+      number: '01/HĐTD_2/TEST', amount: 3000000000, method: 'single', purpose: 'Mua bất động sản',
+      loanMonths: 180, borrowers: [{ nationalId: '000000000055' }], mortgages: [{ number: 'M1' }],
+    });
+    fireEvent(window, new MessageEvent('message', { source, origin: window.location.origin,
+      data: { type: 'credit-contract', draft: { customerId: 55, document: doc } } }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByDisplayValue('01/HĐTD_2/TEST')).toBeTruthy();
+    expect(dialog.getByDisplayValue('180')).toBeTruthy();
+    expect(dialog.getByText('HĐTC M1')).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole('button', { name: existing ? 'Lưu cập nhật HĐTD' : 'Tạo mới HĐTD' }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      ...(existing ? { Id: 101, Note: 'Giữ ghi chú' } : { Id: undefined }),
+      CustomerId: 55, HdtdNumber: '01/HĐTD_2/TEST', ContractAmount: 3000000000,
+      LoanMethod: 'Cho vay từng lần', LoanPurpose: 'Mua bất động sản', LoanTenorMonths: 180, CollateralIds: '90',
+    })));
+  } finally {
+    vi.unstubAllGlobals();
+    history.replaceState(null, '', '/');
+  }
 });

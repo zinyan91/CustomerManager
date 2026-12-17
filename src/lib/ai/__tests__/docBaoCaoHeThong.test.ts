@@ -255,7 +255,13 @@ it('Felix chỉ đưa mốc mới nhất vào bảng tháng và giữ chênh l�
   const record = kqkdRecord();
   record.sheet.columns[0].label = '16/12/2026';
   record.sheet.columns[1].label = '17/12/2026';
-  const text = dinhDangKqkdChoAi(record, 'dư nợ');
+  vi.useFakeTimers({ now: new Date(2026, 11, 17, 12) });
+  let text: string;
+  try {
+    text = dinhDangKqkdChoAi(record, 'dư nợ');
+  } finally {
+    vi.useRealTimers();
+  }
   expect(text).toContain('| ĐVT | 17/12/2026 | KH 2026 |');
   expect(text).toContain('16/12/2026 → 17/12/2026: -18217');
   expect(text).not.toContain('+/- tuần');

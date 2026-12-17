@@ -80,7 +80,7 @@ export function dinhDangKqkdChoAi(
     return lines.join('\n');
   }
   const columns = detailColumns(sheet);
-  const headers = ['Chỉ tiêu', 'ĐVT', ...columns.map(c => c.label), 'Chênh lệch 7 ngày (đến trừ từ)', 'Chênh lệch tháng gần nhất'];
+  const headers = ['Chỉ tiêu', 'ĐVT', ...columns.map(c => c.label), 'Chênh lệch tuần này', 'Chênh lệch 3 tháng gần nhất'];
   lines.push(`| ${headers.join(' | ')} |`);
   lines.push(`| ${headers.map(() => '---').join(' | ')} |`);
   for (const r of rows) {
@@ -88,7 +88,7 @@ export function dinhDangKqkdChoAi(
     const cells = columns.map(c => formatKqkdNumber(cellValue(sheet, r, c), formatViNumber));
     for (const mode of ['week', 'month'] as const) {
       const points = changes(sheet, r, mode);
-      cells.push((mode === 'month' ? points.slice(-1) : points)
+      cells.push(points
         .map(p => `${p.from} → ${p.to}: ${p.delta}`).join('; ') || '—');
     }
     lines.push(`| ${[label, r.unit || '—', ...cells].join(' | ')} |`);

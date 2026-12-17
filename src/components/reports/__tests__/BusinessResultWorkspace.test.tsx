@@ -122,7 +122,9 @@ describe('BusinessResultWorkspace', () => {
     render(<Harness />);
 
     expect(await screen.findByText('−18.217')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Tháng' }));
+    expect(screen.getByRole('heading', { name: /^Tuần \d+ \(/ })).toBeTruthy();
+    expect(screen.getAllByText(/^Thứ [2-6]$/).map(el => el.textContent)).toEqual(['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6']);
+    expect(screen.getByRole('heading', { name: '3 tháng gần nhất' })).toBeTruthy();
     expect(screen.getByText('−18.217')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Sửa bảng' }));

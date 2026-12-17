@@ -89,6 +89,21 @@ it('không còn nút Office trong CRM', () => {
   expect(screen.queryByRole('link', { name: /Office/ })).toBeNull();
 });
 
+it('đổi tên ứng dụng trên header và trong menu theo VI/EN', () => {
+  render(<MemoryRouter><ThemeProvider><LanguageProvider>
+    <Header appName="Office" />
+  </LanguageProvider></ThemeProvider></MemoryRouter>);
+  const heading = screen.getByRole('heading');
+  expect(heading.textContent).toBe('Văn phòng');
+  fireEvent.click(screen.getByRole('button', { name: 'Ứng dụng' }));
+  fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+  expect(heading.textContent).toBe('Office');
+  const menu = within(screen.getByRole('dialog', { name: 'Switch apps' }));
+  expect(menu.getAllByRole('link').map(link => link.textContent)).toEqual(['CRM', 'Lookup', 'Documents', 'Operations Center']);
+  fireEvent.click(menu.getByRole('button', { name: 'VI' }));
+  expect(menu.getAllByRole('link').map(link => link.textContent)).toEqual(['CRM', 'Tra cứu', 'Hồ sơ chứng từ', 'Trung tâm điều hành']);
+});
+
 it('mở trực tiếp bốn ứng dụng khác từ CRM và đóng bằng Escape', () => {
   dungLen();
   const button = screen.getByRole('button', { name: 'Ứng dụng' });

@@ -7,8 +7,6 @@ export const LANGS: { key: Lang; label: string; htmlLang: string }[] = [
   { key: 'en', label: 'EN', htmlLang: 'en' },
 ];
 
-export const LANG_SWITCH_ENABLED = false;
-
 const dictionary = {
   vi: {
     'nav.groupOverview': 'Tổng quan',
@@ -51,6 +49,12 @@ const dictionary = {
     'nav.settings': 'Cấu hình & cài đặt',
 
     'header.title': 'Quản lý khách hàng',
+    'header.apps': 'Ứng dụng',
+    'header.switchApps': 'Chuyển ứng dụng',
+    'header.office': 'Văn phòng',
+    'header.tracuu': 'Tra cứu',
+    'header.docs': 'Hồ sơ chứng từ',
+    'header.reports': 'Trung tâm điều hành',
     'header.openMenu': 'Mở menu chức năng',
     'header.toggleTheme': 'Chuyển đổi chế độ tối / sáng',
     'header.lightMode': 'Giao diện sáng',
@@ -156,6 +160,12 @@ const dictionary = {
     'nav.settings': 'Settings',
 
     'header.title': 'Customer manager',
+    'header.apps': 'Apps',
+    'header.switchApps': 'Switch apps',
+    'header.office': 'Office',
+    'header.tracuu': 'Lookup',
+    'header.docs': 'Documents',
+    'header.reports': 'Operations Center',
     'header.openMenu': 'Open module menu',
     'header.toggleTheme': 'Switch dark / light theme',
     'header.lightMode': 'Light theme',

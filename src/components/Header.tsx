@@ -3,10 +3,10 @@ import { useNavigate } from 'react-router';
 import { useTheme } from '../context/ThemeContext';
 import { Sun, Moon, Menu, X, Search } from 'lucide-react';
 import { HeaderAppSwitcher } from './header/HeaderAppSwitcher';
+import { appLabel } from '../lib/appLabels';
 import { Logo } from './Logo';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LanguageContext';
-import { LANGS, LANG_SWITCH_ENABLED } from '../lib/i18n';
 import { useConfirm } from '../context/ConfirmContext';
 import { HeaderAccountMenu } from './header/HeaderAccountMenu';
 
@@ -22,7 +22,8 @@ interface HeaderProps {
 export const Header = memo<HeaderProps>(({ appName, notifications, onToggleMobileMenu, onOpenCommandPalette, isMobileMenuOpen = false, showUserScope = true }) => {
   const { theme, toggleTheme } = useTheme();
   const { signOut } = useAuth();
-  const { lang, setLang, t } = useLang();
+  const { t } = useLang();
+  const title = appName ? appLabel(appName, t) : t('header.title');
   const confirm = useConfirm();
 
   let navigate: (path: string) => void = () => {};
@@ -68,10 +69,10 @@ export const Header = memo<HeaderProps>(({ appName, notifications, onToggleMobil
           title={appName ? undefined : 'Trang chủ / Tổng quan CRM'}
         >
           <div className="relative inline-flex shrink-0">
-            <Logo title={appName} className="w-8 h-8" />
+            <Logo title={appName && title} className="w-8 h-8" />
           </div>
           <h1 className="text-xs sm:text-sm font-bold uppercase tracking-[0.14em] text-ink truncate hover:text-accent transition-colors">
-            {appName ?? t('header.title')}
+            {title}
           </h1>
         </button>
       </div>
@@ -110,28 +111,6 @@ export const Header = memo<HeaderProps>(({ appName, notifications, onToggleMobil
 
         {notifications}
         <HeaderAppSwitcher current={appName} />
-        {LANG_SWITCH_ENABLED && (
-          <div
-            className="hidden sm:inline-flex rounded-xl border border-line/60 bg-surface/60 p-0.5 overflow-hidden"
-            role="group"
-            aria-label={t('header.language')}
-          >
-            {LANGS.map(l => (
-              <button
-                key={l.key}
-                type="button"
-                onClick={() => setLang(l.key)}
-                aria-pressed={lang === l.key}
-                className={`px-2 py-0.5 rounded-lg text-[10px] font-bold tracking-[0.08em] transition-all duration-150 cursor-pointer ${
-                  lang === l.key ? 'bg-accent text-accent-ink shadow-2xs' : 'text-ink-faint hover:text-ink'
-                }`}
-              >
-                {l.label}
-              </button>
-            ))}
-          </div>
-        )}
-
         <button
           type="button"
           onClick={toggleTheme}

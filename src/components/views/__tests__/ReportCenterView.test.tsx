@@ -56,6 +56,7 @@ describe('ReportCenterView', () => {
     expect(loadAlertSnapshot).toHaveBeenLastCalledWith(expect.any(String), { kind: 'all' });
 
     fireEvent.click(screen.getByRole('tab', { name: 'Báo cáo nợ' }));
+    expect(screen.queryByRole('button', { name: 'Xuất Excel tổng hợp' })).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Danh mục đang vay' }));
     await waitFor(() => expect(loadAlertSnapshot).toHaveBeenLastCalledWith(expect.any(String), undefined));
   });
@@ -93,6 +94,7 @@ describe('ReportCenterView', () => {
   });
   it('mở popup từ tiêu đề rồi trở lại tab đang xem', () => {
     render(<ReportCenterView />);
+    expect(screen.queryByRole('button', { name: 'Xuất Excel tổng hợp' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Danh mục đang vay' }));
     const header = screen.getByRole('heading', { name: 'Trung tâm báo cáo' }).closest('header')!;
     fireEvent.click(within(header).getByRole('button', { name: 'Xuất Excel tổng hợp' }));

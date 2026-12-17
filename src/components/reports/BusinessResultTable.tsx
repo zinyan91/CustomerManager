@@ -7,7 +7,6 @@ import {
   hiddenRowIds, isComputedKqkdCell, removeColumn, removeRow, rowNumbers, setCell, updateColumn, updateRow, visibleRows,
 } from '../../lib/businessResult/sheet';
 import { fmtDecimals, parseDecimalNumber } from '../../lib/utils';
-import { ReportTableViewport } from './ReportTableViewport';
 
 interface Props {
   sheet: KqkdSheet;
@@ -135,7 +134,7 @@ function ColumnHeader({ sheet, col, leftStep, rightStep, editing, onEdit }: {
 }) {
   const computed = col.kind !== 'value';
   const thClass = `text-center align-top ${computed ? 'bg-panel-muted' : ''}`;
-  if (!editing) return <th scope="col" className={thClass}><span className={col.kind === 'diff' ? 'whitespace-nowrap' : 'inline-block max-w-32 whitespace-normal'}>{col.label}</span></th>;
+  if (!editing) return <th scope="col" className={`${thClass} min-w-[7rem]`}><span className={col.kind === 'diff' ? 'whitespace-nowrap' : 'inline-block max-w-32 whitespace-normal'}>{col.label}</span></th>;
 
   const sources = sheet.columns.filter(c => c.kind === 'value');
   const periods = periodColumns(sheet);
@@ -223,13 +222,13 @@ export function BusinessResultTable({ sheet, displayColumns = sheet.columns, edi
   ]);
   const columns = visible.map(({ col }) => col);
   return (
-    <ReportTableViewport label="Bảng kết quả kinh doanh">
-      <table data-kqkd-table className="table-fintech w-full text-xs">
+    <div role="region" aria-label="Bảng kết quả kinh doanh" tabIndex={0} className="w-full min-w-0 overflow-x-auto bg-panel">
+      <table data-kqkd-table className="table-fintech w-full text-[13px]">
         <thead>
           <tr>
             <th className="w-10 text-center sticky left-0 z-10 bg-panel-muted">STT</th>
-            <th className="text-left min-w-[13rem] sticky left-10 z-10 bg-panel-muted">Chỉ tiêu</th>
-            <th className="text-center w-24">ĐVT</th>
+            <th className="text-left min-w-36 sm:min-w-[13rem] sticky left-10 z-10 bg-panel-muted">Chỉ tiêu</th>
+            <th className="text-center min-w-28 whitespace-nowrap">ĐVT</th>
             {visible.map(({ col, index }, i) => (
               <ColumnHeader key={col.id} sheet={sheet} col={col}
                 leftStep={(visible[i - 1]?.index ?? index) - index}
@@ -250,7 +249,7 @@ export function BusinessResultTable({ sheet, displayColumns = sheet.columns, edi
                   ? <TextCell value={row.label} label="Tên chỉ tiêu" onCommit={v => onEdit(s => updateRow(s, row.id, { label: v }))} />
                   : row.sub ? `+ ${row.label}` : row.label}
               </td>
-              <td className={`text-center text-ink-muted ${row.sub ? 'italic' : ''}`}>
+              <td className={`text-center whitespace-nowrap text-ink-muted ${row.sub ? 'italic' : ''}`}>
                 {editing
                   ? <TextCell value={row.unit} label={`Đơn vị tính ${row.label}`} onCommit={v => onEdit(s => updateRow(s, row.id, { unit: v }))} className="text-center" />
                   : row.unit}
@@ -285,6 +284,6 @@ export function BusinessResultTable({ sheet, displayColumns = sheet.columns, edi
           })}
         </tbody>
       </table>
-    </ReportTableViewport>
+    </div>
   );
 }

@@ -341,8 +341,25 @@ it.each([true, false])('không lặp tiêu đề báo cáo, vẫn sửa được
   const sheet = makeSheet();
   expect(screen.queryByText(sheet.title)).toBeNull();
   expect(screen.queryByText(sheet.subtitle)).toBeNull();
-  expect(screen.getByText(sheet.unitNote)).toBeTruthy();
+  expect(screen.queryByText(sheet.unitNote)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Sửa bảng' }));
   expect(screen.getByDisplayValue(sheet.title)).toBeTruthy();
   expect(screen.getByDisplayValue(sheet.subtitle)).toBeTruthy();
+});
+
+it('đưa năm nút lên tiêu đề, giữ thao tác sửa và bỏ khung cuộn dọc của bảng', async () => {
+  const host = document.createElement('div');
+  function Page() {
+    const ctrl = useBusinessResultSheet();
+    return <BusinessResultWorkspace ctrl={ctrl} actionsHost={host} />;
+  }
+  render(<Page />);
+  const region = await screen.findByRole('region', { name: 'Bảng kết quả kinh doanh' });
+  expect(region.closest('.report-table-scroll')).toBeNull();
+  expect(within(host).getAllByRole('button').map(b => b.textContent)).toEqual([
+    'Quyền sửa', 'Sửa bảng', 'Hiển thị bảng', 'Làm mới', 'Xuất Excel',
+  ]);
+  fireEvent.click(within(host).getByRole('button', { name: 'Sửa bảng' }));
+  expect(screen.getByLabelText('Đơn vị tính')).toBeTruthy();
+  expect(within(host).getByRole('button', { name: 'Lưu' })).toBeTruthy();
 });

@@ -1,6 +1,5 @@
 import React from 'react';
 import { ArrowRight, FileText, ShieldAlert } from 'lucide-react';
-import { DebtReportMetadata } from './DebtReportMetadata';
 import type { DebtGroupStat, LoanMethodStat } from '../../lib/dashboard/portfolioStructure';
 import { DEBT_GROUP_COLOR, DEBT_GROUP_TEXT, PANEL } from '../../lib/uiClasses';
 
@@ -14,7 +13,7 @@ interface DashboardPortfolioStructureProps {
   groupNote?: string;
   /** Đơn vị đếm ở khung nhóm nợ: hợp đồng (số liệu cá nhân) hoặc khách hàng (báo cáo nợ). */
   groupCountUnit?: string;
-  department?: { depositBalance?: number | null; methodPeriod?: string; groupPeriod?: string };
+  department?: boolean;
   /** Có thì ghi chú khung nhóm nợ thành liên kết xem chi tiết (trưởng team: mở Báo cáo nợ ở Trung tâm báo cáo). */
   onGroupDetail?: () => void;
 }
@@ -59,7 +58,6 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
             {department ? `Tổng ${loanMethodStats.length ? formatMoney(methodTotal) : '—'}` : methodNote ?? `${loanMethodStats.length} phương thức`}
           </span>
         </div>
-        {department && <DebtReportMetadata period={department.methodPeriod} />}
         <div className="space-y-3">
           {loanMethodStats.length === 0 && EMPTY}
           {loanMethodStats.map((item, idx) => {
@@ -121,7 +119,6 @@ export const DashboardPortfolioStructure: React.FC<DashboardPortfolioStructurePr
             </span>
           )}
         </div>
-        {department && <DebtReportMetadata period={department.groupPeriod} />}
         <div className="space-y-3">
           {debtGroupStats.length === 0 && EMPTY}
           {debtGroupStats.map(item => {

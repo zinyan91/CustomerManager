@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { BusinessResultChanges } from './BusinessResultChanges';
 import { comparisonDefaults, comparisonLabels, detailColumns, savedComparison, setComparison } from '../../lib/businessResult/comparison';
 import { useRef, useState } from 'react';
@@ -17,6 +18,7 @@ import { useBusinessResultColumnVisibility } from '../../hooks/useBusinessResult
 interface Props {
   ctrl: BusinessResultController;
   dashboard?: boolean;
+  actionsHost?: HTMLDivElement | null;
 }
 
 type Adding = null | 'value' | 'diff';
@@ -26,7 +28,7 @@ const savedAtText = (iso: string) =>
     timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric',
   });
 
-export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }: Props) {
+export function BusinessResultWorkspace({ ctrl, actionsHost, dashboard = false }: Props) {
   const columns = useBusinessResultColumnVisibility();
   const sectionRef = useRef<HTMLElement>(null);
   const confirm = useConfirm();
@@ -110,64 +112,59 @@ export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }:
     }
   };
 
+  const savedText = ctrl.neverSaved ? 'Bảng mẫu, chưa lưu lên hệ thống' : ctrl.savedAt ? 'Lưu lúc ' + savedAtText(ctrl.savedAt) : null;
+  const actions = (
+    <div className="flex flex-wrap items-center gap-2">
+      {!isEditing && savedText && <span className="text-xs text-ink-muted">{savedText}</span>}
+      {!ctrl.canEdit && (
+        <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted"><Eye className="w-3.5 h-3.5" /> Chỉ xem</span>
+      )}
+      {ctrl.isAdmin && (
+        <Button variant="ghost" size="sm" onClick={() => setShowEditors(v => !v)} leftIcon={<Users className="w-3.5 h-3.5" />} aria-expanded={showEditors}>
+          Quyền sửa
+        </Button>
+      )}
+      {ctrl.canEdit && !isEditing && (
+        <Button size="sm" variant="secondary" onClick={() => { setEditing(true); setAdding(null); }} leftIcon={<Pencil className="w-3.5 h-3.5" />}>
+          Sửa bảng
+        </Button>
+      )}
+      {ctrl.canEdit && !isEditing && ctrl.neverSaved && (
+        <Button size="sm" loading={ctrl.saving} onClick={() => void handleSave()} leftIcon={<Save className="w-3.5 h-3.5" />}>
+          Lưu
+        </Button>
+      )}
+      {isEditing && (
+        <>
+          <Button size="sm" variant="ghost" disabled={ctrl.saving} onClick={() => { ctrl.discard(); setEditing(false); setAdding(null); }} leftIcon={<Undo2 className="w-3.5 h-3.5" />}>
+            Hủy
+          </Button>
+          <Button size="sm" loading={ctrl.saving} onClick={() => void handleSave()} leftIcon={<Save className="w-3.5 h-3.5" />}>
+            Lưu
+          </Button>
+        </>
+      )}
+      <span aria-hidden="true" className="h-4 w-px bg-line mx-0.5" />
+      <BusinessResultVisibilityPicker columns={details} hidden={columns.hiddenColumns}
+        onToggle={columns.toggleColumn} onShowAll={columns.showAllColumns}
+        hiddenRowCount={hiddenCount} showHiddenRows={ctrl.showHidden} onShowHiddenRows={ctrl.setShowHidden} />
+      <Button size="sm" variant="secondary" loading={ctrl.loading} disabled={ctrl.saving} onClick={() => void handleReload()} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>
+        Làm mới
+      </Button>
+      <Button size="sm" variant="secondary" onClick={ctrl.exportExcel} leftIcon={<FileSpreadsheet className="w-3.5 h-3.5" />}>Xuất Excel</Button>
+    </div>
+  );
+
   return (
     <section ref={sectionRef} aria-label="Báo cáo nhanh kết quả kinh doanh" className="divide-y divide-line">
-      <div data-workspace-panel className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-panel">
-        <div className="min-w-0 space-y-0.5">
-          {isEditing ? (
-            <div className="grid gap-1.5 sm:grid-cols-3 w-full max-w-3xl">
-              <Input aria-label="Tiêu đề bảng" value={sheet.title} onChange={e => ctrl.edit(s => ({ ...s, title: e.target.value }))} />
-              <Input aria-label="Dòng mô tả" value={sheet.subtitle} onChange={e => ctrl.edit(s => ({ ...s, subtitle: e.target.value }))} />
-              <Input aria-label="Đơn vị tính" value={sheet.unitNote} onChange={e => ctrl.edit(s => ({ ...s, unitNote: e.target.value }))} />
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-x-3 text-xs text-ink-muted">
-              {sheet.unitNote && <span>{sheet.unitNote}</span>}
-              {ctrl.neverSaved ? <span>Bảng mẫu, chưa lưu lên hệ thống</span> : ctrl.savedAt && (
-                <span>Lưu lúc {savedAtText(ctrl.savedAt)}</span>
-              )}
-            </div>
-          )}
+      {actionsHost ? createPortal(actions, actionsHost) : <div className="px-4 py-3">{actions}</div>}
+      {isEditing && (
+        <div className="grid px-4 py-3 gap-1.5 sm:grid-cols-3 w-full max-w-3xl">
+          <Input aria-label="Tiêu đề bảng" value={sheet.title} onChange={e => ctrl.edit(s => ({ ...s, title: e.target.value }))} />
+          <Input aria-label="Dòng mô tả" value={sheet.subtitle} onChange={e => ctrl.edit(s => ({ ...s, subtitle: e.target.value }))} />
+          <Input aria-label="Đơn vị tính" value={sheet.unitNote} onChange={e => ctrl.edit(s => ({ ...s, unitNote: e.target.value }))} />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {!ctrl.canEdit && (
-            <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted"><Eye className="w-3.5 h-3.5" /> Chỉ xem</span>
-          )}
-          {ctrl.isAdmin && (
-            <Button variant="ghost" size="sm" onClick={() => setShowEditors(v => !v)} leftIcon={<Users className="w-3.5 h-3.5" />} aria-expanded={showEditors}>
-              Quyền sửa
-            </Button>
-          )}
-          {ctrl.canEdit && !isEditing && (
-            <Button size="sm" variant="secondary" onClick={() => { setEditing(true); setAdding(null); }} leftIcon={<Pencil className="w-3.5 h-3.5" />}>
-              Sửa bảng
-            </Button>
-          )}
-          {ctrl.canEdit && !isEditing && ctrl.neverSaved && (
-            <Button size="sm" loading={ctrl.saving} onClick={() => void handleSave()} leftIcon={<Save className="w-3.5 h-3.5" />}>
-              Lưu
-            </Button>
-          )}
-          {isEditing && (
-            <>
-              <Button size="sm" variant="ghost" disabled={ctrl.saving} onClick={() => { ctrl.discard(); setEditing(false); setAdding(null); }} leftIcon={<Undo2 className="w-3.5 h-3.5" />}>
-                Hủy
-              </Button>
-              <Button size="sm" loading={ctrl.saving} onClick={() => void handleSave()} leftIcon={<Save className="w-3.5 h-3.5" />}>
-                Lưu
-              </Button>
-            </>
-          )}
-          <span aria-hidden="true" className="h-4 w-px bg-line mx-0.5" />
-          <BusinessResultVisibilityPicker columns={details} hidden={columns.hiddenColumns}
-            onToggle={columns.toggleColumn} onShowAll={columns.showAllColumns}
-            hiddenRowCount={hiddenCount} showHiddenRows={ctrl.showHidden} onShowHiddenRows={ctrl.setShowHidden} />
-          <Button size="sm" variant="secondary" loading={ctrl.loading} disabled={ctrl.saving} onClick={() => void handleReload()} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>
-            Làm mới
-          </Button>
-          <Button size="sm" variant="secondary" onClick={ctrl.exportExcel} leftIcon={<FileSpreadsheet className="w-3.5 h-3.5" />}>Xuất Excel</Button>
-        </div>
-      </div>
+      )}
 
       {showEditors && ctrl.isAdmin && <BusinessResultEditorsPanel editors={ctrl.editors} />}
 
@@ -232,7 +229,7 @@ export function BusinessResultWorkspace({ ctrl, dashboard: _dashboard = false }:
         </div>
       )}
 
-      {!isEditing && <BusinessResultChanges sheet={sheet} />}
+      {!dashboard && !isEditing && <BusinessResultChanges sheet={sheet} />}
       <BusinessResultTable sheet={sheet} editing={isEditing} showHidden={ctrl.showHidden && hiddenCount > 0}
         displayColumns={details} hiddenColumns={columns.hiddenColumns} allowRowVisibility onEdit={ctrl.edit} />
     </section>

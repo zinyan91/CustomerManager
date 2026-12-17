@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { DashboardPortfolioStructure } from '../dashboard/DashboardPortfolioStructure';
+import { DepartmentDashboardView } from '../views/DepartmentDashboardView';
 import { MemoryRouter } from 'react-router';
 import { DepartmentSummaryKpis } from '../dashboard/DepartmentSummaryKpis';
 import { DepartmentOfficerDebtPanel } from '../dashboard/DepartmentOfficerDebtPanel';
@@ -146,7 +148,7 @@ describe('DepartmentAlertPanels', () => {
 });
 
 describe('DashboardBusinessResultPanel — đồng bộ ẩn cột với Trung tâm báo cáo', () => {
-  it('ẩn cột theo cm_kqkd_hidden_columns ở cả bảng lẫn 2 biểu đồ KQKD', () => {
+  it('chỉ hiện bảng KQKD với các cột người dùng đã chọn', () => {
     localStorage.setItem('cm_kqkd_hidden_columns', JSON.stringify(['p1', 'gap1']));
 
     const sheet: KqkdSheet = {
@@ -206,7 +208,7 @@ describe('DashboardBusinessResultPanel — đồng bộ ẩn cột với Trung t
 
     render(
       <MemoryRouter>
-        <DashboardBusinessResultPanel ctrl={ctrl} chart showReportLink />
+        <DashboardBusinessResultPanel ctrl={ctrl} showReportLink />
       </MemoryRouter>
     );
 
@@ -216,14 +218,36 @@ describe('DashboardBusinessResultPanel — đồng bộ ẩn cột với Trung t
     expect(screen.getByRole('columnheader', { name: '09/12/2026' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'GAP Hiện' })).toBeTruthy();
 
-    // Biểu đồ GAP: chỉ còn GAP Hiện, không còn GAP Ẩn
-    expect(screen.queryByText('GAP Ẩn')).toBeNull();
-    expect(screen.getAllByText('GAP Hiện').length).toBeGreaterThan(0);
-
-    // Biểu đồ cột: chỉ tiêu chỉ có số liệu ở p1 (đang ẩn) bị loại khỏi dropdown
-    const metricSelect = screen.getByLabelText('Chỉ tiêu kinh doanh') as HTMLSelectElement;
-    const optionLabels = [...metricSelect.options].map(o => o.textContent);
-    expect(optionLabels).not.toContain('Chỉ tiêu chỉ có ở p1');
-    expect(optionLabels).toContain('Huy động vốn');
+    expect(screen.queryByLabelText('Biểu đồ chênh lệch')).toBeNull();
+    expect(screen.queryByLabelText('Chỉ tiêu kinh doanh')).toBeNull();
+    expect(screen.queryByLabelText('Tỷ lệ hoàn thành kế hoạch')).toBeNull();
+    expect(screen.getByRole('columnheader', { name: '+/- tuần' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: '+/- tháng' })).toBeTruthy();
   });
+});
+
+const reloadDashboard = vi.fn();
+vi.mock('../../hooks/useLeaderReports', () => ({ useLeaderReports: () => ({ reports: null, reload: reloadDashboard }) }));
+vi.mock('../../hooks/useDepartmentDashboard', () => ({ useDepartmentDashboard: () => ({ officerDebt: null, reload: vi.fn() }) }));
+vi.mock('../../hooks/useBusinessResultSheet', () => ({ useBusinessResultSheet: () => ({
+  sheet: { columns: [], rows: [] }, savedSheet: null, reload: vi.fn(),
+}) }));
+vi.mock('../../hooks/useDepartmentAlerts', () => ({ useDepartmentAlerts: () => makeAlertsState(1, 1) }));
+
+it('Tổng quan phòng giữ làm mới và bộ lọc, bỏ các lối tắt sang báo cáo', () => {
+  render(<MemoryRouter><DepartmentDashboardView /></MemoryRouter>);
+  expect(screen.getByRole('heading', { name: 'Tổng quan phòng' })).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Bảng kết quả kinh doanh' })).toBeTruthy();
+  expect(screen.queryAllByText(/Mở Trung tâm báo cáo|Xem chi tiết|Xem báo cáo/i)).toHaveLength(0);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Làm mới' })[0]);
+  expect(reloadDashboard).toHaveBeenCalledOnce();
+  expect(screen.getByRole('button', { name: /Tất cả/ })).toBeTruthy();
+});
+it('hai khung dư nợ giữ tổng và bỏ chú thích kỳ, đơn vị', () => {
+  render(<DashboardPortfolioStructure department cardBg="bg-panel" formatMoney={fmt}
+    loanMethodStats={[]} debtGroupStats={[]} />);
+  expect(screen.getByText('Dư nợ theo phương thức vay')).toBeTruthy();
+  expect(screen.getByText('Phân bổ dư nợ theo nhóm nợ')).toBeTruthy();
+  expect(screen.getAllByText('Tổng —')).toHaveLength(2);
+  expect(screen.queryByText(/Kỳ báo cáo|Đơn vị tính/)).toBeNull();
 });

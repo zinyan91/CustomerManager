@@ -6,12 +6,9 @@ import { PANEL } from '../../lib/uiClasses';
 import { reportCenterTabPath } from '../../lib/routes';
 import type { Block, LeaderReports } from '../../hooks/useLeaderReports';
 import { useBusinessResultSheet, type BusinessResultController } from '../../hooks/useBusinessResultSheet';
-import { useBusinessResultColumnVisibility } from '../../hooks/useBusinessResultColumnVisibility';
 import { BusinessResultWorkspace } from '../reports/BusinessResultWorkspace';
 import { DashboardDisbursementConsole } from './DashboardDisbursementConsole';
-import { BusinessResultChart } from './BusinessResultChart';
 import { DebtReportMetadata } from './DebtReportMetadata';
-import { BusinessResultGapChart } from './BusinessResultGapChart';
 
 interface Props {
   reports: LeaderReports | null;
@@ -77,17 +74,11 @@ function ReportPanel<T>({ block, loading, empty, children, ...frame }: {
 }
 
 /** Bảng Kết quả kinh doanh sửa được ngay trên dashboard, cùng quyền sửa và cách lưu với Trung tâm báo cáo. */
-export function DashboardBusinessResultPanel({ ctrl, chart = false, showReportLink }: { ctrl: BusinessResultController; chart?: boolean; showReportLink: boolean }) {
-  const { hiddenColumns } = useBusinessResultColumnVisibility();
+export function DashboardBusinessResultPanel({ ctrl, showReportLink }: { ctrl: BusinessResultController; showReportLink: boolean }) {
+
   return (
     <ReportFrame title="Kết quả kinh doanh" period={null} tab="kqkd" showReportLink={showReportLink} borderToneClass="border-t-2 border-t-accent">
       <BusinessResultWorkspace ctrl={ctrl} dashboard />
-      {chart && ctrl.sheet && (
-        <div className="grid min-w-0 border-t border-line lg:grid-cols-2 lg:divide-x lg:divide-line">
-          <BusinessResultGapChart sheet={ctrl.sheet} hiddenColumns={hiddenColumns} />
-          <BusinessResultChart sheet={ctrl.sheet} hiddenColumns={hiddenColumns} />
-        </div>
-      )}
     </ReportFrame>
   );
 }

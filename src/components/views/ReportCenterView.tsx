@@ -28,9 +28,9 @@ const DepositReportWorkspace = lazy(() => import('../reports/DepositReportWorksp
 const LoanTrackingWorkspace = lazy(() => import('../reports/LoanTrackingWorkspace').then(module => ({ default: module.LoanTrackingWorkspace })));
 
 /** Tab KQKD tự nạp dữ liệu khi mở lần đầu, rồi giữ nguyên để không mất phần đang sửa khi đổi tab. */
-function BusinessResultTab() {
+function BusinessResultTab({ actionsHost }: { actionsHost: HTMLDivElement | null }) {
   const ctrl = useBusinessResultSheet();
-  return <BusinessResultWorkspace ctrl={ctrl} />;
+  return <BusinessResultWorkspace ctrl={ctrl} actionsHost={actionsHost} />;
 }
 
 export function ReportCenterView({ sidebar = false }: { sidebar?: boolean }) {
@@ -43,6 +43,7 @@ export function ReportCenterView({ sidebar = false }: { sidebar?: boolean }) {
   const title = sidebar ? reportTabs.find(item => item.id === tab)!.label : 'Trung tâm báo cáo';
   const summaryOpen = requested === 'summary' || params.get('summary') === '1';
   const idPrefix = 'report';
+  const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null);
   const [kqkdOpened, setKqkdOpened] = useState(tab === 'kqkd');
   if (tab === 'kqkd' && !kqkdOpened) setKqkdOpened(true);
   const selectTab = (next: ReportTab) => {
@@ -70,11 +71,13 @@ export function ReportCenterView({ sidebar = false }: { sidebar?: boolean }) {
     <Dialog open={summaryOpen} onOpenChange={toggleSummary}>
       <div data-workspace-page className="report-center text-xs min-w-0 bg-panel font-app pb-8">
         <WorkspacePageHeader title={title} icon={sidebar ? reportIcons[tab] : BarChart3} actions={
+          tab === 'kqkd' ? <div ref={setActionsHost} className="min-w-0 max-sm:px-1" /> : (
           <DialogTrigger asChild>
             <Button variant="secondary" leftIcon={<FileSpreadsheet className="size-4" aria-hidden="true" />}>
               Xuất Excel tổng hợp
             </Button>
           </DialogTrigger>
+          )
         } />
         {!sidebar && <WorkspaceTabs tabs={tabs} active={tab} onSelect={selectTab} label="Nhóm báo cáo" idPrefix={idPrefix} />}
         {tab !== 'kqkd' && (
@@ -90,7 +93,7 @@ export function ReportCenterView({ sidebar = false }: { sidebar?: boolean }) {
         )}
         {(kqkdOpened || tab === 'kqkd') && (
           <div role={sidebar ? undefined : 'tabpanel'} id={`${idPrefix}-panel-kqkd`} aria-labelledby={sidebar ? undefined : `${idPrefix}-tab-kqkd`} hidden={tab !== 'kqkd'}>
-            <BusinessResultTab />
+            <BusinessResultTab actionsHost={actionsHost} />
           </div>
         )}
       </div>

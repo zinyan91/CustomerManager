@@ -29,9 +29,24 @@ describe('customerToCreate', () => {
 });
 
 describe('fillCustomerBlanks', () => {
+  it('bổ sung dấu cho tên và chuẩn hóa nơi cấp của cả hai người', () => {
+    const result = fillCustomerBlanks(existing({ FullName: 'NGUYEN  THANH DAT' }),
+      ext({ fullName: 'Nguyễn Thành Đạt'.normalize('NFD'), spouseName: 'Người B', spouseIdCardIssuePlace: 'BỘ CÔNG AN',
+        idCardIssuePlace: 'CỤC TRƯỞNG CỤC CẢNH SÁT QUẢN LÝ HÀNH CHÍNH VỀ TRẬT TỰ XÃ HỘI' }));
+    expect(result.patch).toMatchObject({ FullName: 'NGUYỄN THÀNH ĐẠT', IdCardIssuePlace: 'CCS QLHC về TTXH', SpouseIdCardIssuePlace: 'Bộ Công An' });
+  });
+
+  it.each([
+    ['NGUYỄN VĂN AN', 'Nguyễn Văn Ân', '12345678'],
+    ['NGUYEN VAN BINH', 'Nguyễn Văn An', '12345678'],
+    ['NGUYEN VAN AN', 'Nguyễn Văn An', '001'],
+  ])('giữ tên %s khi nhận %s với CIF %s', (FullName, fullName, cif) => {
+    expect(fillCustomerBlanks(existing({ FullName }), ext({ fullName, cif })).patch).not.toHaveProperty('FullName');
+  });
+
   it('chỉ điền ô còn trống, kèm tên các ô đã điền', () => {
     const { patch, labels } = fillCustomerBlanks(existing({ Phone: '0911111111' }), ext());
-    expect(patch).toMatchObject({ NationalId: '079090123456', IdCardIssuePlace: 'Cục CSQLHC', Address: '12 Lê Lợi', Email: 'an@x.vn' });
+    expect(patch).toMatchObject({ NationalId: '079090123456', IdCardIssuePlace: 'CCS QLHC về TTXH', Address: '12 Lê Lợi', Email: 'an@x.vn' });
     expect(patch).not.toHaveProperty('Phone');
     expect(labels).toContain('Số CCCD');
     expect(labels).not.toContain('Số điện thoại');

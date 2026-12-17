@@ -1,7 +1,16 @@
+import { foldSearch } from './textFold';
+
 export const CCCD_ISSUE_PLACES = [
   'CCS QLHC về TTXH',
   'Bộ Công An',
 ] as const;
+
+export function normalizeIssuePlace(value?: string | null) {
+  const key = foldSearch(value).replace(/[^a-z0-9]/g, '');
+  if (/(canhsat|ccs|cs)quanlyhanhchinh|(?:ccs|cs)qlhc/.test(key)) return CCCD_ISSUE_PLACES[0];
+  if (/^(?:botruong)?(?:bocongan|bca)$/.test(key)) return CCCD_ISSUE_PLACES[1];
+  return value?.trim() ?? '';
+}
 
 export const BANK_LIST = [
   'ABBANK',

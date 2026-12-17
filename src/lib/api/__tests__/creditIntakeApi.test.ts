@@ -216,11 +216,11 @@ it('không tạo mới khi hồ sơ đã đối chiếu biến mất trước l�
   expect(h.saveCustomer).not.toHaveBeenCalled();
 });
 
-it('điền CCCD và hôn phối vào đúng CIF đã duyệt, giữ tên không dấu trong CRM', async () => {
+it('điền CCCD và hôn phối vào đúng CIF đã duyệt, bổ sung dấu cho tên trong CRM', async () => {
   h.customers = [cust({ FullName: 'NGUYEN VAN AN' })];
   await recordCreditIntake({ customer: ext({ spouseName: 'Người B', spouseNationalId: '000000000002' }),
     documentType: 'identity', expectedCustomerId: 7, collaterals: [] });
-  expect(h.saveCustomer.mock.calls[0][0]).toMatchObject({ Id: 7, FullName: 'NGUYEN VAN AN', CifKh: '123',
+  expect(h.saveCustomer.mock.calls[0][0]).toMatchObject({ Id: 7, FullName: 'NGUYỄN VĂN AN', CifKh: '123',
     NationalId: '079090123456', SpouseNationalId: '000000000002' });
 });
 

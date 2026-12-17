@@ -1,4 +1,5 @@
-import { foldSearch } from './textFold';
+import { normalizeIssuePlace } from './documentOptions';
+import { foldSearch, stripDiacritics } from './textFold';
 import type { Collateral, Customer } from '../types';
 import { appraisalExpiryDate } from './collateralMath';
 import { validateNationalId, validatePhone } from './customerValidation';
@@ -12,14 +13,14 @@ export function customerToCreate(c: ExtractedCustomer): Partial<Customer> {
     FullName: c.fullName.trim().toUpperCase(),
     NationalId: c.nationalId || null,
     IdCardIssueDate: c.idCardIssueDate || null,
-    IdCardIssuePlace: c.idCardIssuePlace || null,
+    IdCardIssuePlace: normalizeIssuePlace(c.idCardIssuePlace) || null,
     Phone: c.phone || null,
     Email: c.email || null,
     BirthDate: c.birthDate || null,
     TemporaryAddress: c.temporaryAddress || null,
     SpouseBirthDate: c.spouseBirthDate || null,
     SpouseIdCardIssueDate: c.spouseIdCardIssueDate || null,
-    SpouseIdCardIssuePlace: c.spouseIdCardIssuePlace || null,
+    SpouseIdCardIssuePlace: normalizeIssuePlace(c.spouseIdCardIssuePlace) || null,
     KhlqAddress: c.spouseAddress || null,
     SpouseTemporaryAddress: c.spouseTemporaryAddress || null,
     Address: c.address || null,
@@ -55,7 +56,6 @@ export interface BlankFill {
 }
 
 /**
- * Khách hàng đã có: chỉ điền những ô còn trống bằng thông tin trong hồ sơ, không ghi đè thông tin đã nhập.
  * Tình trạng hôn nhân và quan hệ KHLQ chỉ đổi khi khách hàng chưa có người phụ thuộc nào được ghi.
  */
 export function fillCustomerBlanks(existing: Customer, ext: ExtractedCustomer): BlankFill {
@@ -67,9 +67,18 @@ export function fillCustomerBlanks(existing: Customer, ext: ExtractedCustomer): 
     labels.push(label);
   };
 
+  const name = ext.fullName.trim().replace(/\s+/g, ' ').normalize('NFC').toUpperCase();
+  if (name && stripDiacritics(name) !== name && stripDiacritics(existing.FullName) === existing.FullName &&
+      foldSearch(existing.FullName) === foldSearch(name) &&
+      (!ext.cif || !existing.CifKh || existing.CifKh.trim() === ext.cif.trim()) &&
+      (!ext.nationalId || !existing.NationalId || existing.NationalId.replace(/\s/g, '') === ext.nationalId)) {
+    patch.FullName = name;
+    labels.push('Họ tên');
+  }
+
   put('NationalId', ext.nationalId || null, 'Số CCCD');
   put('IdCardIssueDate', ext.idCardIssueDate || null, 'Ngày cấp CCCD');
-  put('IdCardIssuePlace', ext.idCardIssuePlace || null, 'Nơi cấp CCCD');
+  put('IdCardIssuePlace', normalizeIssuePlace(ext.idCardIssuePlace), 'Nơi cấp CCCD');
   put('Phone', ext.phone || null, 'Số điện thoại');
   put('Email', ext.email || null, 'Email');
   put('BirthDate', ext.birthDate, 'Ngày sinh');
@@ -93,7 +102,7 @@ export function fillCustomerBlanks(existing: Customer, ext: ExtractedCustomer): 
   if (ext.spouseName) {
     put('SpouseBirthDate', ext.spouseBirthDate, 'Ngày sinh hôn phối');
     put('SpouseIdCardIssueDate', ext.spouseIdCardIssueDate, 'Ngày cấp CCCD hôn phối');
-    put('SpouseIdCardIssuePlace', ext.spouseIdCardIssuePlace, 'Nơi cấp CCCD hôn phối');
+    put('SpouseIdCardIssuePlace', normalizeIssuePlace(ext.spouseIdCardIssuePlace), 'Nơi cấp CCCD hôn phối');
     put('KhlqAddress', ext.spouseAddress, 'Thường trú hôn phối');
     put('SpouseTemporaryAddress', ext.spouseTemporaryAddress, 'Tạm trú hôn phối');
     put('SpouseNationalId', ext.spouseNationalId || null, 'CCCD vợ/chồng');

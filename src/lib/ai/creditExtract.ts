@@ -1,3 +1,4 @@
+import { normalizeIssuePlace } from '../documentOptions';
 import { parseLoanDocument, type LoanDocument } from '../contractIntake';
 import { creditDocumentType, type CreditDocumentType } from './creditDocument';
 import { startPdfIndex } from './pdfAttachments';
@@ -144,11 +145,11 @@ export function normalizeCustomer(raw: Record<string, unknown> | undefined | nul
     temporaryAddress: text(c.temporaryAddress),
     spouseBirthDate: isoOrEmpty(c.spouseBirthDate),
     spouseIdCardIssueDate: isoOrEmpty(c.spouseIdCardIssueDate),
-    spouseIdCardIssuePlace: text(c.spouseIdCardIssuePlace),
+    spouseIdCardIssuePlace: normalizeIssuePlace(text(c.spouseIdCardIssuePlace)),
     spouseAddress: text(c.spouseAddress),
     spouseTemporaryAddress: text(c.spouseTemporaryAddress),
     idCardIssueDate: isoOrEmpty(c.idCardIssueDate),
-    idCardIssuePlace: text(c.idCardIssuePlace),
+    idCardIssuePlace: normalizeIssuePlace(text(c.idCardIssuePlace)),
     phone: capDigits(text(c.phone), PHONE_LENGTH),
     email: text(c.email),
     address: text(c.address),

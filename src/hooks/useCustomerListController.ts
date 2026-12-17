@@ -1,3 +1,4 @@
+import { normalizeIssuePlace } from '../lib/documentOptions';
 import { onReportSaved } from '../lib/reports/reportRefresh';
 import { identityDraft, identityFields } from '../lib/customerIdentity';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -196,7 +197,7 @@ export function useCustomerListController() {
     setInputNationalId(cus.NationalId || '');
     const rawIssueDate = cus.IdCardIssueDate || '';
     setInputIdCardIssueDate(rawIssueDate.includes('T') ? rawIssueDate.split('T')[0] : rawIssueDate);
-    setInputIdCardIssuePlace(cus.IdCardIssuePlace || '');
+    setInputIdCardIssuePlace(normalizeIssuePlace(cus.IdCardIssuePlace));
     setInputPhone(cus.Phone || '');
     setInputEmail(cus.Email || '');
     setIdentity(identityDraft(cus));
@@ -223,7 +224,7 @@ export function useCustomerListController() {
     if (parsed.fullName) { setInputFullName(parsed.fullName.toUpperCase()); appliedCount++; }
     if (parsed.nationalId) { setInputNationalId(capDigits(parsed.nationalId, NATIONAL_ID_CCCD_LENGTH)); appliedCount++; }
     if (parsed.idCardIssueDate) { setInputIdCardIssueDate(parsed.idCardIssueDate); appliedCount++; }
-    if (parsed.idCardIssuePlace) { setInputIdCardIssuePlace(parsed.idCardIssuePlace); appliedCount++; }
+    if (parsed.idCardIssuePlace) { setInputIdCardIssuePlace(normalizeIssuePlace(parsed.idCardIssuePlace)); appliedCount++; }
     if (parsed.phone) { setInputPhone(capNumberList(parsed.phone, PHONE_LENGTH)); appliedCount++; }
     if (parsed.email) { setInputEmail(parsed.email); appliedCount++; }
     if (parsed.accountNumber) { setInputAccountNumber(normalizeNumberList(parsed.accountNumber)); appliedCount++; }

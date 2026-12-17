@@ -1,3 +1,4 @@
+import { CCCD_ISSUE_PLACES } from '../../lib/documentOptions';
 import { AiCreditReceipt } from './AiCreditReceipt';
 import { FileText, Loader2, CheckCircle2, AlertCircle, X, UserCheck, UserPlus, Trash2, RefreshCw } from 'lucide-react';
 import type { CreditProposal } from '../../hooks/useAiCreditProposals';
@@ -122,7 +123,10 @@ export function AiCreditProposalCard({ proposal, onSelectCif, onChooseCustomer, 
               </div>
               <div>
                 <label className={lbl} htmlFor={`${id}-place`}>Nơi cấp</label>
-                <input id={`${id}-place`} disabled={locked} value={customer.idCardIssuePlace} onChange={(e) => onEditCustomer(id, { idCardIssuePlace: e.target.value })} className={input} />
+                <select id={`${id}-place`} disabled={locked} value={customer.idCardIssuePlace} onChange={(e) => onEditCustomer(id, { idCardIssuePlace: e.target.value })} className={input}>
+                  <option value="">-- Chọn nơi cấp --</option>
+                  {Array.from(new Set([...CCCD_ISSUE_PLACES, customer.idCardIssuePlace])).filter(Boolean).map(place => <option key={place} value={place}>{place}</option>)}
+                </select>
               </div>
               <div className="col-span-2">
                 <label className={lbl} htmlFor={`${id}-address`}>Địa chỉ thường trú</label>
@@ -149,7 +153,10 @@ export function AiCreditProposalCard({ proposal, onSelectCif, onChooseCustomer, 
                 <DateInput disabled={locked} value={customer.spouseIdCardIssueDate ?? ''} onChange={iso => onEditCustomer(id, { spouseIdCardIssueDate: iso })} className={input} />
               </label>
               <label className={lbl}>Nơi cấp CCCD hôn phối
-                <input disabled={locked} value={customer.spouseIdCardIssuePlace ?? ''} onChange={e => onEditCustomer(id, { spouseIdCardIssuePlace: e.target.value })} className={input} />
+                <select disabled={locked} value={customer.spouseIdCardIssuePlace ?? ''} onChange={e => onEditCustomer(id, { spouseIdCardIssuePlace: e.target.value })} className={input}>
+                  <option value="">-- Chọn nơi cấp --</option>
+                  {Array.from(new Set([...CCCD_ISSUE_PLACES, customer.spouseIdCardIssuePlace])).filter(Boolean).map(place => <option key={place} value={place}>{place}</option>)}
+                </select>
               </label>
               <label className={lbl}>Thường trú hôn phối
                 <input disabled={locked} value={customer.spouseAddress ?? ''} onChange={e => onEditCustomer(id, { spouseAddress: e.target.value })} className={input} />

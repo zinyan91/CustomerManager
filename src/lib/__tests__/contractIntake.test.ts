@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { creditDocumentType } from '../ai/creditDocument';
-import { contractCandidates, contractReview, parseLoanDocument } from '../contractIntake';
+import { contractCandidates, contractReview, reviewedContract, parseLoanDocument } from '../contractIntake';
 import type { Customer, CreditContract, MortgageContract } from '../../types';
 
 const customer = { Id: 7, FullName: 'A', NationalId: '000000000001', CifKh: '001' } as Customer;
@@ -65,4 +65,15 @@ it('đối chiếu CIF trước khi xử lý số HĐTD và CCCD trùng giữa n
   const duplicate = { ...customer, Id: 8, CifKh: '002' };
   const doc = parseLoanDocument({ ...raw, borrowers: [{ name: 'A', nationalId: customer.NationalId, cif: '002' }] });
   expect(contractCandidates(doc, [customer, duplicate], [existing, { ...existing, Id: 6, CustomerId: 8 }])).toEqual([duplicate]);
+});
+
+it('chặn lưu nếu TSBĐ thay đổi hoặc HĐTD đã có người tạo trong lúc duyệt', () => {
+  const doc = parseLoanDocument(raw);
+  const before = contractReview(doc, 7, [], [mortgage], assets);
+  const after = contractReview(doc, 7, [], [], assets);
+  expect(() => reviewedContract(before, after, 7, [], 1000, 12)).toThrow('đã thay đổi');
+  expect(() => reviewedContract(after, after, 7, [], 1000, 12)).toThrow('TSBĐ');
+  const created = contractReview(doc, 7, [existing], [mortgage], assets);
+  expect(() => reviewedContract(before, created, 7, [existing], 1000, 12)).toThrow('đã thay đổi');
+  expect(() => reviewedContract(before, before, 7, [], 1000, 0)).toThrow('kỳ hạn');
 });

@@ -11,7 +11,7 @@ nguon: [src/lib/creditContract.ts, src/lib/loanProductRules.ts, src/lib/kunnForm
 
 Có thể gửi cùng lúc CCCD, hợp đồng tín dụng và kết quả định giá cho Felix. Felix đối chiếu CIF, CCCD và số HĐTD rồi tra HĐ thế chấp và tài sản bảo đảm. Nếu khách trùng tên, chọn đúng CIF trên thẻ hồ sơ. Lưu hồ sơ khách hàng và định giá trước khi duyệt hợp đồng mới cần các dữ liệu này.
 
-Bấm “Duyệt HĐTD” để mở bản nháp trong Quản lý khoản vay. Kiểm tra số tiền, thời hạn và TSBĐ trước khi bấm “Tạo mới HĐTD” hoặc “Lưu cập nhật HĐTD”. Hạn giải ngân ở Điều 5 không tự điền vào ngày hết hiệu lực. Felix không tự tạo KUNN hay sửa HĐ thế chấp.
+Kiểm tra số tiền, kỳ hạn, ngày hiệu lực và TSBĐ trên thẻ rồi bấm “Lưu HĐTD” ngay trong chat. Nếu cần sửa liên kết tài sản, chọn “Mở biểu mẫu khoản vay”. Hạn giải ngân ở Điều 5 không tự điền vào ngày hết hiệu lực. Felix không tự tạo KUNN hay sửa HĐ thế chấp.
 
 Chọn "Khách hàng tác nghiệp" để xem HĐTD của khách; "TẠO HỢP ĐỒNG" để thêm. Mỗi HĐTD hiện Hạn mức cấp, Dư nợ hiện tại, Khả dụng giải ngân và bảng khoản vay (KUNN).
 

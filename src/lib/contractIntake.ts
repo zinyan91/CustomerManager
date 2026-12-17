@@ -1,4 +1,5 @@
 import type { Collateral, CreditContract, Customer, MortgageContract } from '../types';
+import { renewalError } from './hdtdRenewal';
 import { allowedPurposes } from './loanProductRules';
 import { addMonthsToDate } from './loanMath';
 import { toIsoDate } from './utils';
@@ -123,5 +124,26 @@ export function contractReview(doc: LoanDocument, customerId: number, contracts:
   }
   if (!ids.size && !old.length && !existing?.IsUnsecured && !conflict) warnings.push('Chưa xác định được TSBĐ từ hợp đồng.');
   const selected = conflict || old.length ? old : [...ids];
-  return { existing, fields, selected, warnings };
+  return { existing, fields, selected, warnings, conflict };
+}
+
+export type ContractCheck = ReturnType<typeof contractReview>;
+
+export function reviewedContract(before: ContractCheck, current: ContractCheck, customerId: number,
+  contracts: CreditContract[], amount: number, months: number): Partial<CreditContract> {
+  if (JSON.stringify(before) !== JSON.stringify(current)) {
+    throw new Error('Hồ sơ đã thay đổi. Tra lại trước khi lưu.');
+  }
+  const { existing, selected, fields, conflict } = current;
+  if (conflict || (!selected.length && !existing?.IsUnsecured)) throw new Error('Cần đối chiếu lại TSBĐ.');
+  if (!Number.isSafeInteger(amount) || amount <= 0 || !Number.isInteger(months) || months < 1 || months > 360) {
+    throw new Error('Kiểm tra số tiền và kỳ hạn HĐTD.');
+  }
+  const start = fields.ContractStartDate ?? existing?.ContractStartDate;
+  const end = fields.ContractEndDate ?? existing?.ContractEndDate;
+  if (start && end && end <= start) throw new Error('Ngày hết hiệu lực phải sau ngày hiệu lực.');
+  const problem = renewalError(contracts.filter(c => c.CustomerId === customerId), existing?.Id, start, existing?.RenewsCreditContractId);
+  if (problem) throw new Error(problem);
+  return { ...fields, Id: existing?.Id, CustomerId: customerId, ContractAmount: amount, LoanTenorMonths: months,
+    IsUnsecured: !!existing?.IsUnsecured, CollateralIds: selected.length ? selected.join(',') : null };
 }

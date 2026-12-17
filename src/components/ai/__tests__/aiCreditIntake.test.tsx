@@ -10,12 +10,13 @@ const m = vi.hoisted(() => ({
   word: vi.fn(),
   directory: vi.fn(),
   contracts: vi.fn(),
+  saveContract: vi.fn(),
   assets: vi.fn(),
   mortgages: vi.fn(),
 }));
 
 vi.mock('../../../lib/api/customerApi', () => ({ fetchCustomersStrictAPI: m.directory }));
-vi.mock('../../../lib/api/creditContractApi', () => ({ fetchAllCreditContractsAPI: m.contracts }));
+vi.mock('../../../lib/api/creditContractApi', () => ({ fetchAllCreditContractsAPI: m.contracts, saveCreditContractAPI: m.saveContract }));
 vi.mock('../../../lib/api/collateralApi', () => ({ fetchCollateralsByCustomerAPI: m.assets }));
 vi.mock('../../../lib/api/mortgageContractApi', () => ({ fetchMortgageContractsAPI: m.mortgages }));
 vi.mock('../../../context/AuthContext', () => ({
@@ -452,7 +453,7 @@ it('nhận cùng lúc hai HĐTD, KQĐG thiếu CCCD và giấy tờ tùy thân, 
       documentType: 'valuation', collaterals: [{ ...EXTRACTION.collaterals[0], assetType: 'Loại 1' }] };
     const limit = name.includes('HAN MUC');
     return { customer, documentType: 'contract', collaterals: [], contract: {
-      number: limit ? 'HS_1' : 'HS_2', method: limit ? 'Hạn mức tín dụng' : 'Cho vay từng lần',
+      amount: 3000000, months: 60, number: limit ? 'HS_1' : 'HS_2', method: limit ? 'Hạn mức tín dụng' : 'Cho vay từng lần',
       borrowers: [{ name: 'TRAN VAN AN', nationalId: '', cif: '' }], mortgages: [{ number: 'M01' }], assetCodes: [],
     } };
   });
@@ -470,7 +471,19 @@ it('nhận cùng lúc hai HĐTD, KQĐG thiếu CCCD và giấy tờ tùy thân, 
   await screen.findByText('HĐTD đã có');
   expect(screen.getByText('HĐTD mới')).toBeTruthy();
   expect(screen.getAllByText('TSBĐ TS04')).toHaveLength(2);
-  expect(screen.getAllByRole('button', { name: 'Duyệt HĐTD' })).toHaveLength(2);
+  m.saveContract.mockReset().mockResolvedValue({ Id: 9 });
+  expect(screen.getAllByRole('button', { name: 'Lưu HĐTD' })).toHaveLength(2);
+  expect(m.saveContract).not.toHaveBeenCalled();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Lưu HĐTD' })[1]);
+  await screen.findByText('Đã lưu HĐTD HS_2');
+  expect(m.saveContract).toHaveBeenCalledWith(expect.objectContaining({
+    HdtdNumber: 'HS_2', CustomerId: 7, ContractAmount: 3000000, LoanTenorMonths: 60, CollateralIds: '4',
+  }));
+  await screen.findByText('HĐTD đã có');
+  fireEvent.change(await screen.findByRole('spinbutton', { name: 'Kỳ hạn (tháng)' }), { target: { value: '12' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu HĐTD' }));
+  await screen.findByText('Đã cập nhật HĐTD HS_1');
+  expect(m.saveContract).toHaveBeenLastCalledWith(expect.objectContaining({ Id: 1, LoanTenorMonths: 12 }));
   expect((screen.getByRole('button', { name: 'Lưu tài sản' }) as HTMLButtonElement).disabled).toBe(false);
   expect(m.record).toHaveBeenCalledTimes(1);
   expect(m.send).not.toHaveBeenCalled();

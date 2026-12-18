@@ -21,7 +21,7 @@ import { CatalogTab } from '../shopping/CatalogTab';
 import { PresetsModal } from '../shopping/PresetsModal';
 import { fmtNumber } from '../../lib/utils';
 import { UI } from '../../lib/uiClasses';
-import { useToast } from '../Toast';
+import { useToast } from '../../hooks/useToast';
 import { Toast } from '../Toast';
 
 export const ShoppingChecklistView: React.FC = () => {

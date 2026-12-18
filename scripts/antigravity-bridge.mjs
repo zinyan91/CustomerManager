@@ -18,7 +18,10 @@ function log(event, fields = {}) {
   const line = JSON.stringify({ at: new Date().toISOString(), event, ...fields });
   void appendFile(logPath, `${line}\n`).catch((cause) => console.error('Bridge log:', cause.code));
 }
-const { GEMINI_API_KEY, GOOGLE_API_KEY, ANTIGRAVITY_BRIDGE_TOKEN, ...cliEnv } = process.env;
+const cliEnv = { ...process.env };
+delete cliEnv.GEMINI_API_KEY;
+delete cliEnv.GOOGLE_API_KEY;
+delete cliEnv.ANTIGRAVITY_BRIDGE_TOKEN;
 if (process.env.ANTIGRAVITY_PROFILE_HOME) {
   cliEnv.USERPROFILE = process.env.ANTIGRAVITY_PROFILE_HOME;
   cliEnv.AGY_CLI_FORCE_FILE_TOKEN_STORAGE = '1';

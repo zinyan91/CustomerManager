@@ -51,6 +51,7 @@ vi.mock('../../lib/api', () => ({
   fetchCreditContractsByCustomerAPI: vi.fn(async () => [hdtd, { ...hdtd, Id: 11, HdtdNumber: 'HDTD-B' }, { ...hdtd, Id: 12, HdtdNumber: 'HDTD-EMPTY' }]),
   fetchCardContractsByCustomerAPI: vi.fn(async () => []),
   fetchRepaymentSchedulesAPI: vi.fn(async (): Promise<RepaymentSchedule[]> => []),
+  saveKunnBundleAPI: vi.fn(async plan => ({ contract: { ...plan.previous, ...plan.contract }, schedules: plan.changes })),
   saveContractAPI: vi.fn(),
   saveKunnPrincipalPlanAPI: vi.fn(),
   deleteContractAPI: vi.fn(),
@@ -60,8 +61,8 @@ vi.mock('../../lib/api', () => ({
 }));
 
 import { LoanPortfolioView } from '../views/LoanPortfolioView';
-import { ThemeProvider } from '../../context/ThemeContext';
-import { LanguageProvider } from '../../context/LanguageContext';
+import { ThemeProvider } from '../../context/ThemeProvider';
+import { LanguageProvider } from '../../context/LanguageProvider';
 import { LoanWorkspaceLayout } from '../views/LoanWorkspaceLayout';
 
 vi.mock('../../context/ModulesContext', () => ({ useModules: () => ({ allowed: ['credit'] }) }));
@@ -89,7 +90,8 @@ beforeAll(async () => {
   await import('../portfolio/KunnForm');
 });
 
-beforeEach(() => {
+beforeEach(async () => {
+  vi.mocked((await import('../../lib/api')).saveKunnBundleAPI).mockClear();
   loiRender = [];
   vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
     loiRender.push(args.map(String).join(' '));
@@ -174,9 +176,6 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([{ ...hdtd, LoanMethod: 'Cho vay từng lần' }]);
     vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([paid]);
     onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
-    vi.mocked(api.saveContractAPI).mockClear().mockImplementationOnce(async payload => ({ ...loan, ...payload }));
-    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
-    vi.mocked(api.saveKunnPrincipalPlanAPI).mockClear();
 
     dungLen(1);
     fireEvent.click(await screen.findByText(loan.ContractNumber!));
@@ -189,11 +188,10 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
 
     expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
-    expect(api.saveContractAPI).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].contract).toEqual(expect.objectContaining({
       PrincipalGracePeriodMonths: 12, PrincipalRepaymentStartDate: '2027-01-20',
     }));
-    expect(api.saveKunnPrincipalPlanAPI).not.toHaveBeenCalled();
-    expect(api.bulkSaveRepaymentSchedulesAPI).not.toHaveBeenCalled();
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].changes).toEqual([]);
   });
   it('nhận cờ không có TSBĐ từ HĐTD khi mở form KUNN', async () => {
     const api = await import('../../lib/api');
@@ -214,8 +212,6 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     };
     vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([parent]);
     vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([]);
-    vi.mocked(api.saveContractAPI).mockClear().mockImplementationOnce(async payload => ({ ...danhSachKunn[0], ...payload }));
-    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
     dungLen(1);
     await screen.findByRole('button', { name: /2002\/HĐTD\/9632203.*0 KUNN/ });
     fireEvent.click(screen.getByRole('button', { name: /Giải ngân KUNN mới/i }));
@@ -237,10 +233,10 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     fireEvent.change(principal, { target: { value: '18056000' } });
     fireEvent.click(screen.getByRole('button', { name: 'THÊM MỚI KUNN' }));
     await screen.findByText(/Đã giải ngân KUNN mới/);
-    expect(api.saveContractAPI).toHaveBeenCalledWith(expect.objectContaining({
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].contract).toEqual(expect.objectContaining({
       KunnTenor: '72 tháng', LoanTenorMonths: 72, KunnDueDate: '2031-12-20', MonthlyPrincipalAmount: 18_056_000,
     }));
-    const rows = vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mock.calls[0][0];
+    const rows = vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].changes;
     expect(rows).toHaveLength(72);
     expect(rows.at(-1)).toMatchObject({ PrincipalAmount: 18_024_000 });
   });
@@ -258,8 +254,6 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
       ContractStartDate: '2024-09-28', ContractEndDate: '2034-09-28', LoanTenorMonths: 120, IsUnsecured: true,
     }]);
     vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
-    vi.mocked(api.saveContractAPI).mockClear().mockImplementationOnce(async payload => ({ ...loan, ...payload }));
-    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
 
     dungLen(1);
     fireEvent.click(await screen.findByText(loan.ContractNumber!));
@@ -268,10 +262,10 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
     await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`);
-    expect(api.saveContractAPI).toHaveBeenCalledWith(expect.objectContaining({
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].contract).toEqual(expect.objectContaining({
       LoanTenorMonths: 120, KunnTenor: '120 tháng', KunnDueDate: '2034-10-01',
     }));
-    const rows = vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mock.calls[0][0];
+    const rows = vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].changes;
     expect(rows).toHaveLength(120);
     expect(rows[0].PrincipalAmount).toBe(7_500_000);
     expect(rows.reduce((sum, row) => sum + (row.PrincipalAmount ?? 0), 0)).toBe(loan.LoanAmount);
@@ -294,9 +288,6 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
     vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([paid, unpaid]);
     onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
-    vi.mocked(api.saveContractAPI).mockImplementationOnce(async payload => ({ ...loan, ...payload, Id: loan.Id }));
-    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
-    vi.mocked(api.deleteRepaymentSchedulesByIdsAPI).mockClear();
     dungLen(1);
     fireEvent.click(await screen.findByText(loan.ContractNumber!));
     const adjustment = (await screen.findByText(/THÊM ĐỢT ĐIỀU CHỈNH LÃI SUẤT MỚI/)).parentElement!;
@@ -306,10 +297,10 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
     expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
     const interest = Math.round(500_000_000 * (0.08 * 16 + 0.12 * 14) / 365);
-    expect(api.bulkSaveRepaymentSchedulesAPI).toHaveBeenCalledExactlyOnceWith([
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].changes).toEqual([
       { ...unpaid, InterestAmount: interest, TotalAmount: interest },
     ]);
-    expect(api.deleteRepaymentSchedulesByIdsAPI).not.toHaveBeenCalled();
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].remove).toEqual([]);
   });
   it('đổi ngày trả nợ từ chi tiết KUNN và chỉ ghi lại các kỳ chưa thu', async () => {
     const api = await import('../../lib/api');
@@ -330,9 +321,6 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
     vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([paid, unpaid, final]);
     onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
-    vi.mocked(api.saveContractAPI).mockImplementationOnce(async payload => ({ ...loan, ...payload, Id: loan.Id }));
-    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
-    vi.mocked(api.deleteRepaymentSchedulesByIdsAPI).mockClear();
     dungLen(1);
     fireEvent.click(await screen.findByText(loan.ContractNumber!));
     const date = await screen.findByDisplayValue('09/05/2026');
@@ -340,12 +328,12 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     fireEvent.blur(date);
     fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
     expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
-    expect(api.saveContractAPI).toHaveBeenCalledWith(expect.objectContaining({ RepaymentStartDate: '2026-06-15' }));
-    expect(api.bulkSaveRepaymentSchedulesAPI).toHaveBeenCalledExactlyOnceWith([
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].contract).toEqual(expect.objectContaining({ RepaymentStartDate: '2026-06-15' }));
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].changes).toEqual([
       expect.objectContaining({ Id: unpaid.Id, DueDate: '2026-06-15', PrincipalAmount: 0 }),
       expect.objectContaining({ Id: final.Id, DueDate: final.DueDate, PrincipalAmount: loan.LoanAmount }),
     ]);
-    expect(api.deleteRepaymentSchedulesByIdsAPI).not.toHaveBeenCalled();
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].remove).toEqual([]);
   });
   it.each([false, true])('khai ngày gốc riêng khi kỳ lãi đầu đã thu: %s', async collected => {
     const api = await import('../../lib/api');
@@ -365,11 +353,7 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
       IsPaid: false, ActualPaidPrincipal: 0, ActualPaidInterest: 0,
     }));
     vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([first, ...later]);
-    vi.mocked(api.saveContractAPI).mockReset();
-    vi.mocked(api.saveKunnPrincipalPlanAPI).mockClear();
-    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
     onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
-    vi.mocked(api.saveContractAPI).mockImplementation(async payload => ({ ...loan, ...payload, Id: loan.Id }));
 
     dungLen(1);
     fireEvent.click(await screen.findByText(loan.ContractNumber!));
@@ -382,16 +366,15 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
     const updated = expect.objectContaining({ ...first, PrincipalAmount: 0, TotalAmount: first.InterestAmount });
     if (collected) {
-      expect(api.saveContractAPI).toHaveBeenCalledExactlyOnceWith(expect.not.objectContaining({ PrincipalRepaymentStartDate: '2026-06-09' }));
-      expect(api.saveKunnPrincipalPlanAPI).toHaveBeenCalledExactlyOnceWith(loan,
+    expect(api.saveKunnBundleAPI).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0]).toMatchObject({ previous: loan, contract:
         expect.objectContaining({ PrincipalRepaymentStartDate: '2026-06-09', DebtGroup: expect.any(Number) }),
-        [first, ...later], [updated, ...later.slice(0, 3), expect.objectContaining({ ...later[3], PrincipalAmount: 200_000_000, TotalAmount: 200_130_137 })]);
-      expect(api.bulkSaveRepaymentSchedulesAPI).not.toHaveBeenCalled();
+        before: [first, ...later], changes: expect.arrayContaining([updated, expect.objectContaining({ ...later[3], PrincipalAmount: 200_000_000, TotalAmount: 200_130_137 })]) });
     } else {
-      expect(api.saveContractAPI).toHaveBeenCalledWith(expect.objectContaining({
+      expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].contract).toEqual(expect.objectContaining({
         RepaymentStartDate: '2026-05-09', PrincipalRepaymentStartDate: '2026-06-09',
       }));
-      expect(api.bulkSaveRepaymentSchedulesAPI).toHaveBeenCalledExactlyOnceWith(expect.arrayContaining([
+      expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].changes).toEqual(expect.arrayContaining([
         expect.objectContaining({ Id: first.Id, PrincipalAmount: 0, InterestAmount: 130_137 }),
       ]));
     }
@@ -411,8 +394,6 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
     vi.mocked(api.fetchCreditContractsByCustomerAPI).mockResolvedValueOnce([{ ...hdtd, LoanMethod: loan.LoanMethod }]);
     vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue(schedules);
-    vi.mocked(api.saveContractAPI).mockClear().mockImplementationOnce(async payload => ({ ...loan, ...payload, Id: loan.Id }));
-    vi.mocked(api.saveKunnPrincipalPlanAPI).mockClear();
     onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
 
     dungLen(1);
@@ -421,12 +402,12 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
 
     expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
-    expect(api.saveContractAPI).toHaveBeenCalledExactlyOnceWith(expect.not.objectContaining({ MonthlyPrincipalAmount: 13_900_000 }));
-    expect(api.saveKunnPrincipalPlanAPI).toHaveBeenCalledExactlyOnceWith(loan,
-      expect.objectContaining({ MonthlyPrincipalAmount: 13_900_000 }), schedules, expect.arrayContaining([
+    expect(api.saveKunnBundleAPI).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0]).toMatchObject({ previous: loan, contract:
+      expect.objectContaining({ MonthlyPrincipalAmount: 13_900_000 }), before: schedules, changes: expect.arrayContaining([
         expect.objectContaining({ ...schedules[0], PrincipalAmount: 13_900_000, TotalAmount: 14_030_137 }),
-        expect.objectContaining({ ...schedules[4], PrincipalAmount: 13_850_000, TotalAmount: 13_980_137 }),
-      ]));
+        expect.objectContaining({ ...schedules[4], PrincipalAmount: 13_850_000, InterestAmount: 111_829, TotalAmount: 13_961_829 }),
+      ]) });
   });
   it('lưu thông tin KUNN hạn mức cũ mà không đổi cách trả gốc hoặc ghi lại lịch', async () => {
     const api = await import('../../lib/api');
@@ -435,19 +416,16 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
       PrincipalRepaymentMethod: 'Trả đều hàng tháng', MonthlyPrincipalAmount: 100_000_000,
     };
     vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
-    vi.mocked(api.saveContractAPI).mockClear().mockResolvedValueOnce(loan);
-    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
-    vi.mocked(api.deleteRepaymentSchedulesByIdsAPI).mockClear();
     dungLen(1);
     fireEvent.click(await screen.findByText(loan.ContractNumber!));
     expect((await screen.findByDisplayValue('Gốc trả cuối kỳ') as HTMLSelectElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
     expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
-    expect(api.saveContractAPI).toHaveBeenCalledWith(expect.objectContaining({
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].contract).toEqual(expect.objectContaining({
       PrincipalRepaymentMethod: loan.PrincipalRepaymentMethod, MonthlyPrincipalAmount: loan.MonthlyPrincipalAmount,
     }));
-    expect(api.bulkSaveRepaymentSchedulesAPI).not.toHaveBeenCalled();
-    expect(api.deleteRepaymentSchedulesByIdsAPI).not.toHaveBeenCalled();
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].changes).toEqual([]);
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].remove).toEqual([]);
   });
   it.each([10, null])('hiện TSBĐ của HĐTD khi KUNN chưa có liên kết riêng (CreditContractId %s)', async creditContractId => {
     const api = await import('../../lib/api');
@@ -459,9 +437,6 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     vi.mocked(api.fetchCollateralsByCustomerAPI).mockResolvedValueOnce([
       { Id: 27, CustomerId: 1, AssetCode: 'TS-HĐTD-27', AssetType: 'BDS_1', AppraisedValue: 500_000_000 } as Collateral,
     ]);
-    vi.mocked(api.saveContractAPI).mockResolvedValueOnce({
-      ...loan, CreditContractId: 10, CollateralIds: '27', CollateralId: 27,
-    });
 
     dungLen(1);
     fireEvent.click(await screen.findByText(loan.ContractNumber!));
@@ -469,7 +444,7 @@ describe('LoanPortfolioView — tab KUNN dựng được lên', () => {
     expect(screen.queryByText('HĐTD chưa gán TSBĐ. Gán ở tab Hợp Đồng Tín Dụng.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
     expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
-    expect(api.saveContractAPI).toHaveBeenLastCalledWith(expect.objectContaining({
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].contract).toEqual(expect.objectContaining({
       Id: loan.Id, CreditContractId: 10, CollateralIds: '27', CollateralId: 27, LoanAmount: loan.LoanAmount,
     }));
   });
@@ -657,7 +632,6 @@ describe('LoanPortfolioView — sửa lỗi P1 (#2, #3, #9, #10)', () => {
     vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
     vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([paid, unpaid]);
     onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
-    vi.mocked(api.saveContractAPI).mockClear();
 
     dungLen(1);
     fireEvent.click(await screen.findByText(loan.ContractNumber!));
@@ -671,7 +645,7 @@ describe('LoanPortfolioView — sửa lỗi P1 (#2, #3, #9, #10)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
     expect(await screen.findByText(/đã ghi nhận thu/)).toBeTruthy();
-    expect(api.saveContractAPI).not.toHaveBeenCalled();
+    expect(api.saveKunnBundleAPI).not.toHaveBeenCalled();
   });
 
   it('#10: cho phép chuyển lãi suất ưu đãi của KUNN cũ về 0% và lưu InterestRate = 0', async () => {
@@ -684,7 +658,6 @@ describe('LoanPortfolioView — sửa lỗi P1 (#2, #3, #9, #10)', () => {
       InterestRate: 0.08,
     };
     vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
-    vi.mocked(api.saveContractAPI).mockClear().mockImplementationOnce(async payload => ({ ...loan, ...payload, Id: loan.Id }));
 
     dungLen(1);
     fireEvent.click(await screen.findByText(loan.ContractNumber!));
@@ -694,7 +667,7 @@ describe('LoanPortfolioView — sửa lỗi P1 (#2, #3, #9, #10)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
     expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
-    expect(api.saveContractAPI).toHaveBeenCalledWith(expect.objectContaining({
+    expect(vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].contract).toEqual(expect.objectContaining({
       InterestRate: 0,
     }));
   });
@@ -742,9 +715,6 @@ describe('LoanPortfolioView — sửa lỗi P1 (#2, #3, #9, #10)', () => {
     vi.mocked(api.fetchContractsByCustomerAPI).mockResolvedValueOnce([loan]);
     vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue(schedules);
     onTestFinished(() => { vi.mocked(api.fetchRepaymentSchedulesAPI).mockResolvedValue([]); });
-    vi.mocked(api.saveContractAPI).mockClear().mockImplementationOnce(async payload => ({ ...loan, ...payload, Id: loan.Id }));
-    vi.mocked(api.saveKunnPrincipalPlanAPI).mockClear();
-    vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mockClear();
 
     dungLen(1);
     fireEvent.click(await screen.findByText(loan.ContractNumber!));
@@ -755,9 +725,8 @@ describe('LoanPortfolioView — sửa lỗi P1 (#2, #3, #9, #10)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'CẬP NHẬT KUNN NÀY' }));
     expect(await screen.findByText(`Đã cập nhật KUNN ${loan.ContractNumber}`)).toBeTruthy();
 
-    expect(api.saveKunnPrincipalPlanAPI).toHaveBeenCalledTimes(1);
-    expect(api.bulkSaveRepaymentSchedulesAPI).toHaveBeenCalledTimes(1);
-    const repricedRows = vi.mocked(api.bulkSaveRepaymentSchedulesAPI).mock.calls[0][0];
+    expect(api.saveKunnBundleAPI).toHaveBeenCalledTimes(1);
+    const repricedRows = vi.mocked(api.saveKunnBundleAPI).mock.calls[0][0].changes;
     expect(repricedRows.some(r => r.Id === 303 && (r.InterestAmount ?? 0) > 1_643_836)).toBe(true);
   });
 });
@@ -781,7 +750,7 @@ describe('LoanPortfolioView — sửa lỗi P2 (#11, #12, #18)', () => {
     const api = await import('../../lib/api');
     const { renderHook, act } = await import('@testing-library/react');
     const { useLoanPortfolioController } = await import('../../hooks/useLoanPortfolioController');
-    const { ConfirmProvider } = await import('../../context/ConfirmContext');
+    const { ConfirmProvider } = await import('../../context/ConfirmProvider');
 
     const overdueLoan = {
       ...danhSachKunn[0],

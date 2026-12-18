@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
-import { ThemeProvider } from '../../context/ThemeContext';
-import { LanguageProvider } from '../../context/LanguageContext';
+import { ThemeProvider } from '../../context/ThemeProvider';
+import { LanguageProvider } from '../../context/LanguageProvider';
 
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({

@@ -70,7 +70,7 @@ describe('saveSavingsBookAPI', () => {
     h.result = { data: { Id: 1 }, error: null };
     await saveSavingsBookAPI({ CustomerId: 1, BookNumber: 'STK-1', Amount: 1, OpenDate: '2026-04-15', Tenor: 12, TenorUnit: 'thang', InterestRate: 5 });
     const insert = h.calls.find((c) => c.op === 'insert');
-    expect((insert?.args[0] as Record<string, unknown>).MaturityDate).toBe('2027-04-15');
+    expect((insert?.args[0] as Record<string, unknown> | undefined)?.MaturityDate).toBe('2027-04-15');
   });
 
   it('sua so chi gui cot duoc sua va chi sua so chua tat toan', async () => {

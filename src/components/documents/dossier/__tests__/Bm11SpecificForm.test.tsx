@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 
-vi.mock('../../../../lib/api', () => ({ fetchCustomersAPI: vi.fn(async () => []) }));
+vi.mock('../../../../lib/api', () => ({ fetchCustomersStrictAPI: vi.fn(async () => []) }));
 
 import { Bm11SpecificForm } from '../Bm11SpecificForm';
 import { emptyCommon } from '../../registry/types';

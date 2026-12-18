@@ -22,8 +22,7 @@ import { PurchaseStatementKpiCards } from './PurchaseStatementKpiCards';
 import { PurchaseStatementAddItemForm } from './PurchaseStatementAddItemForm';
 import { PurchaseStatementTable } from './PurchaseStatementTable';
 import { useConfirm } from '../../context/ConfirmContext';
-import { fetchCustomersAPI } from '../../lib/api';
-import type { Customer } from '../../types';
+import { useCustomerOptions } from '../../hooks/useCustomerOptions';
 
 interface PurchaseStatementTabProps {
   showNotify: (type: 'success' | 'error', message: string) => void;
@@ -51,12 +50,7 @@ export const PurchaseStatementTab: React.FC<PurchaseStatementTabProps> = ({ show
   const [showHistoryModal, setShowHistoryModal] = useState<boolean>(false);
   const [editingItem, setEditingItem] = useState<StatementItem | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [customers, setCustomers] = useState<Customer[]>([]);
-
-  // Fetch Customers on mount
-  useEffect(() => {
-    fetchCustomersAPI().then(setCustomers);
-  }, []);
+  const { customers, customerLoad } = useCustomerOptions();
 
   // Fetch Inventory items on mount
   useEffect(() => {
@@ -189,6 +183,7 @@ export const PurchaseStatementTab: React.FC<PurchaseStatementTabProps> = ({ show
         onChangeSellerInfo={setSellerInfo}
         itemsCount={items.length}
         customers={customers}
+        customerLoad={customerLoad}
         onSaveToDb={handleSaveToDb}
         onOpenHistory={() => setShowHistoryModal(true)}
         onExportExcel={handleExportExcel}

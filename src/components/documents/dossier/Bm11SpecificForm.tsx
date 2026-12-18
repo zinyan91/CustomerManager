@@ -28,7 +28,7 @@ export const Bm11SpecificForm: React.FC<{
   specific: Bm11Specific;
   patch: (p: Partial<Bm11Specific>) => void;
 }> = ({ common, specific, patch, isBm14 }) => {
-  const { customers, customerError, selectedCustomerId, setSelectedCustomerId, contractCustomerId } =
+  const { customers, customerLoad, selectedCustomerId, setSelectedCustomerId, contractCustomerId } =
     useDocumentCustomer(specific?.cif || common?.partyA?.cif);
 
   // Tự động đồng bộ từ common nếu có
@@ -70,11 +70,11 @@ export const Bm11SpecificForm: React.FC<{
             <label className={LABEL}>Chọn nhanh từ Danh sách Khách hàng</label>
             <CustomerPicker
               customers={customers}
+              customerLoad={customerLoad}
               selectedCustomerId={selectedCustomerId}
               onSelectCustomer={handleSelectCustomer}
               placeholder="— Tìm theo tên, CIF, SĐT để điền hồ sơ —"
             />
-            {customerError && <div role="alert" className="text-neg">{customerError}</div>}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

@@ -9,9 +9,8 @@ import { DisbursementPayeePicker } from '../../ui/DisbursementPayeePicker';
 import { formatMoneyInput, fmtDate, formatMoneyWith, parseMoneyInput } from '../../../lib/utils';
 import { firstStageAmount, newStage, sameStages, stagesWithDisbursement } from '../../../lib/documents/paymentStages';
 import { CCCD_ISSUE_PLACES, BANK_LIST } from '../../../lib/documentOptions';
-import { fetchCustomersAPI } from '../../../lib/api';
+import { useCustomerOptions } from '../../../hooks/useCustomerOptions';
 import { fetchDisbursementPayeesDb, type DisbursementPayee } from '../../../lib/disbursementDb';
-import type { Customer } from '../../../types';
 import { InventoryItemPickerModal, type SelectedInventoryItemPayload } from '../../inventory/InventoryItemPickerModal';
 
 const INPUT = 'w-full rounded-xl p-2.5 border border-line/70 bg-surface/80 focus:border-accent text-xs';
@@ -111,14 +110,13 @@ export const CommonInfoForm: React.FC<CommonInfoFormProps> = ({
   activeDocId,
   dossierId,
 }) => {
-  const [customers, setCustomers] = React.useState<Customer[]>([]);
+  const { customers, customerLoad } = useCustomerOptions();
   const [payees, setPayees] = React.useState<DisbursementPayee[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = React.useState<number | null>(null);
   const [selectedPayeeId, setSelectedPayeeId] = React.useState<string | null>(null);
   const [isInventoryPickerOpen, setIsInventoryPickerOpen] = React.useState(false);
 
   React.useEffect(() => {
-    fetchCustomersAPI().then(setCustomers).catch(() => {});
     fetchDisbursementPayeesDb().then(setPayees).catch(() => {});
   }, []);
 
@@ -262,6 +260,7 @@ export const CommonInfoForm: React.FC<CommonInfoFormProps> = ({
             <div className="mb-3">
               <CustomerPicker
                 customers={customers}
+                customerLoad={customerLoad}
                 selectedCustomerId={selectedCustomerId}
                 onSelectCustomer={handleSelectCustomer}
                 placeholder="— Tìm theo tên, CIF, SĐT để điền Bên A —"

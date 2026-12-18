@@ -15,6 +15,7 @@ export interface CustomerSummaryItem {
 }
 
 export interface CustomerPickerProps {
+  customerLoad?: { error: string; loading: boolean; retry: () => void };
   customers: CustomerSummaryItem[];
   selectedCustomerId: number | null;
   onSelectCustomer: (customerId: number | null) => void;
@@ -26,6 +27,7 @@ export interface CustomerPickerProps {
 }
 
 export const CustomerPicker: React.FC<CustomerPickerProps> = ({
+  customerLoad,
   customers,
   selectedCustomerId,
   onSelectCustomer,
@@ -62,9 +64,16 @@ export const CustomerPicker: React.FC<CustomerPickerProps> = ({
     setSearch('');
   };
 
+  if (customerLoad?.error) return (
+    <div role="alert" className="flex items-center gap-2 text-neg">
+      <span>{customerLoad.error}</span>
+      <button type="button" onClick={customerLoad.retry} className="underline">Thử lại</button>
+    </div>
+  );
+
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild disabled={disabled}>
+      <Popover.Trigger asChild disabled={disabled || customerLoad?.loading}>
         <button
           type="button"
           aria-expanded={open}
@@ -76,7 +85,7 @@ export const CustomerPicker: React.FC<CustomerPickerProps> = ({
             <span className="truncate">
               {selectedCustomer
                 ? selectedCustomer.FullName + (showCifInTrigger ? ` (${selectedCustomer.CifKh})` : '')
-                : placeholder}
+                : customerLoad?.loading ? 'Đang tải khách hàng…' : placeholder}
             </span>
           </div>
           <ChevronDown className="w-3.5 h-3.5 text-ink-faint shrink-0 ml-1" />

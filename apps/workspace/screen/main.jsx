@@ -3,12 +3,12 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { ProviderComposer } from "../../../src/components/ProviderComposer";
 import { ErrorBoundary } from "../../../src/components/ErrorBoundary";
-import { ThemeProvider } from "../../../src/context/ThemeContext";
-import { LanguageProvider } from "../../../src/context/LanguageContext";
-import { DateFormatProvider } from "../../../src/context/DateFormatContext";
-import { FormatSettingsProvider } from "../../../src/context/FormatSettingsContext";
-import { FontSettingsProvider } from "../../../src/context/FontSettingsContext";
-import { ConfirmProvider } from "../../../src/context/ConfirmContext";
+import { ThemeProvider } from "../../../src/context/ThemeProvider";
+import { LanguageProvider } from "../../../src/context/LanguageProvider";
+import { DateFormatProvider } from "../../../src/context/DateFormatProvider";
+import { FormatSettingsProvider } from "../../../src/context/FormatSettingsProvider";
+import { FontSettingsProvider } from "../../../src/context/FontSettingsProvider";
+import { ConfirmProvider } from "../../../src/context/ConfirmProvider";
 import { profile } from "./session";
 if (!localStorage.getItem("app_theme"))
   localStorage.setItem("app_theme", "light");

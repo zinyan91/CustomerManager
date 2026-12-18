@@ -1,9 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Plus, Trash2, CreditCard } from 'lucide-react';
 import type { DossierCommon, Party, CreditCardCommon, CardProductItem } from '../registry/types';
 import { CustomerPicker } from '../../ui/CustomerPicker';
-import { fetchCustomersAPI } from '../../../lib/api';
-import type { Customer } from '../../../types';
+import { useCustomerOptions } from '../../../hooks/useCustomerOptions';
 import { CCCD_ISSUE_PLACES, SALE_SUPPORT_LIST } from '../../../lib/documentOptions';
 import { loadCardFeeProfiles } from '../../../lib/cardFeeStore';
 import {
@@ -41,12 +40,8 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
   common,
   patch,
 }) => {
-  const [customers, setCustomers] = useState<Customer[]>([]);
+  const { customers, customerLoad } = useCustomerOptions();
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
-
-  useEffect(() => {
-    fetchCustomersAPI().then(setCustomers).catch(() => {});
-  }, []);
 
   const feeProfiles = useMemo(() => loadCardFeeProfiles(), []);
 
@@ -223,6 +218,7 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
           <label className={LABEL}>Chọn nhanh từ Danh sách Khách hàng</label>
           <CustomerPicker
             customers={customers}
+            customerLoad={customerLoad}
             selectedCustomerId={selectedCustomerId}
             onSelectCustomer={handleSelectCustomer}
             placeholder="— Tìm theo tên, CIF, CCCD để điền thông tin Chủ thẻ —"

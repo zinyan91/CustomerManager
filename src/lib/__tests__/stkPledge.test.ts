@@ -159,6 +159,25 @@ describe('calcStkPledge — đối chiếu bảng tính mẫu', () => {
   });
 
   describe('Quy chế TSBĐ: 2. Tiền gửi ngoại tệ', () => {
+    const deposit = {
+      savingsAmount: 10_000, depositDate: '2026-03-01', tenor: 6,
+      tenorUnit: 'thang', savingsRateAnnual: 0.01, depositType: 'tg_foreign', exchangeRate: 25_450,
+    } as const;
+
+    it('giữ hạn mức bằng 0 nếu LTV bằng 0', () => {
+      const result = calcStkPledge({ ...deposit, customLtvPercent: 0 });
+      expect(result.maxPrincipalCap).toBe(0);
+      expect(result.maxAllowableLoan).toBe(0);
+    });
+
+    it.each([-1, 101, Infinity, NaN])('từ chối LTV %s', customLtvPercent => {
+      expect(() => calcStkPledge({ ...deposit, customLtvPercent })).toThrow(/LTV/);
+    });
+
+    it.each([0, -1, Infinity, NaN, undefined])('từ chối tỷ giá %s', exchangeRate => {
+      expect(() => calcStkPledge({ ...deposit, exchangeRate })).toThrow(/Tỷ giá/);
+    });
+
     it('Quy đổi tỷ giá và thỏa mãn LTV + P_VND + I_vay_VND <= Gốc quy đổi VND', () => {
       const r = calcStkPledge({
         depositType: 'tg_foreign',

@@ -1,5 +1,6 @@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/Dialog';
-import { Field, Select, controlClass } from '../ui/Field';
+import { Field, Select } from '../ui/Field';
+import { controlClass } from '../ui/controlClass';
 import { Button } from '../ui/Button';
 import { DateInput } from '../DateInput';
 import { fmtDate, fmtNumber, fmtRate } from '../../lib/utils';

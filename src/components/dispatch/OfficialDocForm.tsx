@@ -7,7 +7,8 @@ import { STORAGE_KIND_LABELS } from '../../types/storageRepo';
 import { validateOfficialDoc } from '../../lib/officialDoc/validate';
 import { todayIso } from '../../lib/utils';
 import { DateInput } from '../DateInput';
-import { FilePickerModal, pickedKey } from './FilePickerModal';
+import { FilePickerModal } from './FilePickerModal';
+import { pickedKey } from './pickedKey';
 
 interface OfficialDocFormProps {
   /** Văn bản đang sửa; null khi tạo mới. */

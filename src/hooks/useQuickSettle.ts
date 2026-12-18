@@ -76,7 +76,7 @@ export function useQuickSettle({ onNotify, onDone, confirm }: QuickSettleParams)
     } finally {
       setBusyScheduleId(null);
     }
-  }, [onNotify, onDone, confirm]);
+  }, [onNotify, onDone, confirm, globalConfirm]);
 
   return { settle, busyScheduleId };
 }

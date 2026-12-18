@@ -11,6 +11,7 @@ import { repoKindOfFile, selectableRepos } from '../../lib/officialDoc/docFiles'
 import { browseFolder } from '../../lib/dispatch/folderBrowse';
 import { joinArchivePath } from '../../lib/archivePath';
 import { formatBytes } from '../../lib/formatBytes';
+import { pickedKey } from './pickedKey';
 
 export interface PickedFile {
   repoId: string;
@@ -31,7 +32,7 @@ interface FilePickerModalProps {
   onClose: () => void;
 }
 
-export const pickedKey = (repoId: string, path: string) => `${repoId}/${path}`;
+
 
 /** Chọn tệp có sẵn trong kho tương ứng với loại tệp để gắn vào văn bản. Không tải tệp lên. */
 export function FilePickerModal({ fileKind, title, pickedKeys, onPick, onClose }: FilePickerModalProps) {

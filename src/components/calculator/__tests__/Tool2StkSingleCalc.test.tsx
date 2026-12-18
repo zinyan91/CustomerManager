@@ -10,6 +10,34 @@ describe('Tool2StkSingleCalc Component Tests', () => {
     cleanup();
   });
 
+  it('giữ LTV 0%, chặn kết quả khi vượt 100% hoặc bỏ trống', () => {
+    render(<Tool2StkSingleCalc styles={UI} />);
+    const ltv = screen.getByRole('spinbutton', { name: /LTV/ });
+    fireEvent.change(ltv, { target: { value: '0' } });
+    expect(screen.getByText(/Hạn mức gốc tối đa/).querySelector('strong')?.textContent).toMatch(/^0/);
+    for (const value of ['110', '']) {
+      fireEvent.change(ltv, { target: { value } });
+      expect(screen.getByRole('alert').textContent).toMatch(/LTV/);
+      expect(screen.queryByText('TỔNG GỐC LÃI SỔ NHẬN')).toBeNull();
+    }
+  });
+
+  it('chỉ tính lại sau khi nhập tỷ giá hợp lệ', () => {
+    render(<Tool2StkSingleCalc styles={UI} />);
+    fireEvent.click(screen.getByText('Tiền gửi Ngoại tệ'));
+    const rate = screen.getByPlaceholderText('25.450');
+    for (const value of ['', '0', '-1', '25.45', '123abc']) {
+      fireEvent.change(rate, { target: { value } });
+      expect(screen.getByRole('alert').textContent).toMatch(/Tỷ giá/);
+      expect(screen.getByRole('button', { name: /Xuất Excel BM12/ }).hasAttribute('disabled')).toBe(true);
+      expect(screen.getByRole('button', { name: /Vay tối đa/ }).hasAttribute('disabled')).toBe(true);
+    }
+    fireEvent.change(rate, { target: { value: '25.450,5' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: /Xuất Excel BM12/ }).hasAttribute('disabled')).toBe(false);
+    expect(screen.getByText('TỔNG GỐC LÃI SỔ NHẬN')).toBeDefined();
+  });
+
   it('renders header, classification buttons, and 2 KPI cards', () => {
     render(<Tool2StkSingleCalc styles={UI} />);
 

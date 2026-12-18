@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 
 const api = vi.hoisted(() => ({
-  fetchCustomersAPI: vi.fn(async (): Promise<{ Id: number; CifKh: string }[]> => []),
+  fetchCustomersStrictAPI: vi.fn(async (): Promise<{ Id: number; CifKh: string }[]> => []),
   fetchCreditContractsByCustomerAPI: vi.fn(async (_id: number) => [{ HdtdNumber: 'HD-123' }]),
 }));
 vi.mock('../../../../lib/api', () => api);
@@ -14,6 +14,16 @@ import { emptyCommon } from '../../registry/types';
 import { defaultBm01Specific } from '../../registry/templates/bm01DeNghiGiaiNgan';
 
 afterEach(cleanup);
+
+it('hiện lỗi tải khách hàng và cho thử lại, phân biệt danh sách trống', async () => {
+  api.fetchCustomersStrictAPI.mockRejectedValueOnce({ message: 'Không có quyền đọc danh sách' });
+  render(<Bm01SpecificForm common={emptyCommon()} specific={defaultBm01Specific} patch={vi.fn()} />);
+  expect((await screen.findByRole('alert')).textContent).toContain('Không có quyền đọc danh sách');
+  fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: /Chọn Khách hàng/i }).hasAttribute('disabled')).toBe(false));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(api.fetchCustomersStrictAPI).toHaveBeenLastCalledWith({ includeArchived: false });
+});
 
 describe('Bm01SpecificForm — chọn CN hoặc PGD', () => {
   it('chọn PGD thì ghi branchType = PGD', () => {
@@ -86,7 +96,7 @@ describe('Bm01SpecificForm — khu vực xếp theo thứ tự văn bản', () =
 });
 
 it('lấy số HĐTD đúng CIF, không tự gán ngày ký', async () => {
-  api.fetchCustomersAPI.mockResolvedValueOnce([{ Id: 17, CifKh: '001' }, { Id: 18, CifKh: '002' }]);
+  api.fetchCustomersStrictAPI.mockResolvedValueOnce([{ Id: 17, CifKh: '001' }, { Id: 18, CifKh: '002' }]);
   const patch = vi.fn();
   render(<Bm01SpecificForm common={emptyCommon()} specific={{ ...defaultBm01Specific, cif1: '002' }} patch={patch} />);
   const input = screen.getByLabelText('Hợp đồng tín dụng số') as HTMLInputElement;

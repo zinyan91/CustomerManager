@@ -38,7 +38,7 @@ describe('CommonInfoForm', () => {
   ];
 
   it('loads customers and allows selecting customer for Bên A', async () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue(mockCustomers as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue(mockCustomers as any);
 
     const patch = vi.fn();
     render(<CommonInfoForm common={emptyCommon()} patch={patch} />);
@@ -69,7 +69,7 @@ describe('CommonInfoForm', () => {
   });
 
   it('never displays Năm sinh field in the entire form', async () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     const patch = vi.fn();
 
     render(<CommonInfoForm common={emptyCommon()} patch={patch} />);
@@ -78,7 +78,7 @@ describe('CommonInfoForm', () => {
   });
 
   it('for Bảng kê (bang_ke): hides buyer CCCD, hides seller CustomerPicker/KHLQ, hides stages, and adjusts timeline', async () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue(mockCustomers as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue(mockCustomers as any);
     const patch = vi.fn();
 
     render(
@@ -116,7 +116,7 @@ describe('CommonInfoForm', () => {
   });
 
   it('hình thức thanh toán nằm trong Bên B: tiền mặt hiện CCCD, chuyển khoản hiện tài khoản; không có ô chủ tài khoản', async () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     const patch = vi.fn();
     const cash = { ...emptyCommon(), payMethod: 'cash' as const };
 
@@ -144,7 +144,7 @@ describe('CommonInfoForm', () => {
   });
 
   it('đổi tên Bên B thì chủ tài khoản đổi theo', () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     const patch = vi.fn();
     render(<CommonInfoForm common={emptyCommon()} patch={patch} activeDocId="sale_contract" dossierId="giai_ngan" />);
     fireEvent.change(document.getElementById('partyB-name')!, { target: { value: 'TRẦN THỊ PHƯƠNG' } });
@@ -155,7 +155,7 @@ describe('CommonInfoForm', () => {
   });
 
   it('payment request: shows salutation under Bên A and hides the goods list', async () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     const patch = vi.fn();
     const common = emptyCommon();
     common.partyA = { ...common.partyA, name: 'TRẦN THỊ PHƯƠNG' };
@@ -174,7 +174,7 @@ describe('CommonInfoForm', () => {
   });
 
   it('sale contract still shows the goods list', async () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     render(
       <CommonInfoForm common={emptyCommon()} patch={vi.fn()} activeDocId="sale_contract" dossierId="giai_ngan" />
     );
@@ -182,7 +182,7 @@ describe('CommonInfoForm', () => {
   });
 
   it('allows selecting payee for Bên B from Thông tin giải ngân and auto-fills partyB and bank', async () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     vi.spyOn(disbursementDb, 'fetchDisbursementPayeesDb').mockResolvedValue(mockPayees);
 
     const patch = vi.fn();
@@ -232,7 +232,7 @@ describe('CommonInfoForm — tổng tiền theo bảng hàng hóa', () => {
   };
 
   it('HĐ mua bán: tổng giá trị tự lấy từ bảng hàng, không hiện ô nhập tổng tiền', async () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     const patch = vi.fn();
     render(<CommonInfoForm common={coHang()} patch={patch} activeDocId="sale_contract" dossierId="giai_ngan" />);
     await waitFor(() => expect(patch).toHaveBeenCalledWith({ totalAmount: '214.500.000' }));
@@ -241,7 +241,7 @@ describe('CommonInfoForm — tổng tiền theo bảng hàng hóa', () => {
   });
 
   it('xưng hô nằm cùng dòng với Họ tên của Bên A, không chiếm dòng riêng', () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     render(<CommonInfoForm common={emptyCommon()} patch={vi.fn()} activeDocId="sale_contract" dossierId="giai_ngan" />);
     const xungHo = screen.getByLabelText(/Xưng hô/i);
     const oTen = screen.getAllByLabelText('Họ tên')[0];
@@ -249,14 +249,14 @@ describe('CommonInfoForm — tổng tiền theo bảng hàng hóa', () => {
   });
 
   it('Đề nghị thanh toán mua bán cũng lấy tổng từ bảng hàng dù khung hàng bị ẩn', async () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     const patch = vi.fn();
     render(<CommonInfoForm common={coHang()} patch={patch} activeDocId="payment_request_sale" dossierId="giai_ngan" />);
     await waitFor(() => expect(patch).toHaveBeenCalledWith({ totalAmount: '214.500.000' }));
   });
 
   it('hồ sơ không có bảng hàng (sửa chữa nhà) vẫn nhập tay tổng giá trị', () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     const patch = vi.fn();
     render(<CommonInfoForm common={coHang()} patch={patch} activeDocId="construction" dossierId="sua_chua_nha" />);
     expect(patch).not.toHaveBeenCalledWith(expect.objectContaining({ totalAmount: expect.anything() }));
@@ -266,7 +266,7 @@ describe('CommonInfoForm — tổng tiền theo bảng hàng hóa', () => {
 
 describe('CommonInfoForm — đợt thanh toán theo từng biểu mẫu', () => {
   it('HĐ mua bán chỉ có ô "Thanh toán Lần 1", không có danh sách đợt; nhập thì tạo Đợt 1', () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     const patch = vi.fn();
     render(<CommonInfoForm common={emptyCommon()} patch={patch} activeDocId="sale_contract" dossierId="giai_ngan" />);
     expect(screen.queryByText('Các đợt thanh toán')).toBeNull();
@@ -277,7 +277,7 @@ describe('CommonInfoForm — đợt thanh toán theo từng biểu mẫu', () =>
   });
 
   it('HĐ mua bán: sửa Lần 1 chỉ đổi số tiền Đợt 1, giữ nguyên các đợt khác', () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     const patch = vi.fn();
     const c = emptyCommon();
     c.stages = [
@@ -292,7 +292,7 @@ describe('CommonInfoForm — đợt thanh toán theo từng biểu mẫu', () =>
   });
 
   it('Đề nghị thanh toán thi công có danh sách đợt; HĐ thi công thì không', () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     const { unmount } = render(<CommonInfoForm common={emptyCommon()} patch={vi.fn()} activeDocId="payment_request_const" dossierId="sua_chua_nha" />);
     expect(screen.getByText('Các đợt thanh toán')).toBeTruthy();
     unmount();
@@ -302,7 +302,7 @@ describe('CommonInfoForm — đợt thanh toán theo từng biểu mẫu', () =>
   });
 
   it('Đề nghị thanh toán bảng kê có danh sách đợt như đề nghị thanh toán hợp đồng; thêm đợt thì tạo Đợt 1', () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     const patch = vi.fn();
     render(<CommonInfoForm common={emptyCommon()} patch={patch} activeDocId="payment_request_bang_ke" dossierId="giai_ngan" />);
     expect(screen.getByText('Các đợt thanh toán')).toBeTruthy();
@@ -315,7 +315,7 @@ describe('CommonInfoForm — đợt thanh toán theo từng biểu mẫu', () =>
 
 describe('CommonInfoForm — gọn ghi chú và mốc thời gian', () => {
   it('hồ sơ mua bán: không có ghi chú phụ, ngày giao hàng trùng ngày ký nên không có ô riêng', () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     render(<CommonInfoForm common={emptyCommon()} patch={vi.fn()} activeDocId="sale_contract" dossierId="giai_ngan" />);
     expect(screen.queryByText('Dùng làm Đợt 1 của Đề nghị thanh toán.')).toBeNull();
     expect(screen.queryByText(/Chọn nhanh từ/)).toBeNull();
@@ -325,7 +325,7 @@ describe('CommonInfoForm — gọn ghi chú và mốc thời gian', () => {
   });
 
   it('hồ sơ thi công vẫn có ngày bắt đầu riêng', () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     render(<CommonInfoForm common={emptyCommon()} patch={vi.fn()} activeDocId="construction" dossierId="sua_chua_nha" />);
     expect(screen.getByText('Ngày bắt đầu / giao hàng')).toBeTruthy();
   });
@@ -333,7 +333,7 @@ describe('CommonInfoForm — gọn ghi chú và mốc thời gian', () => {
 
 describe('CommonInfoForm — số tiền giải ngân và đơn giá', () => {
   it('nhập số tiền giải ngân: Đợt 1 = tổng − giải ngân, đã thanh toán; Đợt 2 = số giải ngân, đề nghị thanh toán', async () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     const patch = vi.fn();
     const c = { ...emptyCommon(), totalAmount: '500.000.000', disbursementAmount: '350.000.000' };
     render(<CommonInfoForm common={c} patch={patch} activeDocId="payment_request_sale" dossierId="giai_ngan" />);
@@ -346,7 +346,7 @@ describe('CommonInfoForm — số tiền giải ngân và đơn giá', () => {
   });
 
   it('HĐ mua bán: có ô số tiền giải ngân, Lần 1 tự tính và chỉ đọc', () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     const patch = vi.fn();
     const c = { ...emptyCommon(), totalAmount: '500.000.000', disbursementAmount: '' };
     const { rerender } = render(<CommonInfoForm common={c} patch={patch} activeDocId="sale_contract" dossierId="giai_ngan" />);
@@ -359,7 +359,7 @@ describe('CommonInfoForm — số tiền giải ngân và đơn giá', () => {
   });
 
   it('đơn giá hiện dấu phân cách và lưu thành số', () => {
-    vi.spyOn(api, 'fetchCustomersAPI').mockResolvedValue([] as any);
+    vi.spyOn(api, 'fetchCustomersStrictAPI').mockResolvedValue([] as any);
     const patch = vi.fn();
     const c = { ...emptyCommon(), items: [{ id: '1', name: 'Lúa', unit: 'Kg', quantity: 10, price: 8_500_000 }] };
     render(<CommonInfoForm common={c} patch={patch} activeDocId="sale_contract" dossierId="giai_ngan" />);

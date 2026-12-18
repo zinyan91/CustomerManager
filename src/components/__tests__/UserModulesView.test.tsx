@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { can, type Capability } from '../../lib/permissions';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { LanguageProvider } from '../../context/LanguageContext';
-import { ConfirmProvider } from '../../context/ConfirmContext';
+import { LanguageProvider } from '../../context/LanguageProvider';
+import { ConfirmProvider } from '../../context/ConfirmProvider';
 import type { AdminUser } from '../../lib/userAdmin';
 
 const h = vi.hoisted(() => ({

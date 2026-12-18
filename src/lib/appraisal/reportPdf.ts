@@ -1,6 +1,6 @@
 import type {Content,TDocumentDefinitions} from 'pdfmake/interfaces';
 import type {FormValues,TemplateMap} from '../../types/appraisal';
-import {readDocsFont} from '../../hooks/useDocsFont';
+import {readDocsFont} from '../docsFontStore';
 import {filledTemplate} from './filledTemplate';
 import {layoutWord} from './soloWord';
 import {pdfEngine} from './bm11PdfFonts';

@@ -7,7 +7,8 @@ import type { UiClasses } from '../../lib/uiClasses';
 import { printHtmlDoc } from '../../lib/printHtmlDoc';
 import { downloadBytes } from '../../lib/xlsExport';
 import { htmlToDocx, MIME_DOCX } from '../../lib/docxWriter';
-import { Toast, useToast } from '../Toast';
+import { Toast } from '../Toast';
+import { useToast } from '../../hooks/useToast';
 
 async function exportToWordDocx(filename: string, docHtml: string) {
   downloadBytes(await formatWordBytes(htmlToDocx(docHtml),readDocsFont()), `${filename}.docx`, MIME_DOCX);

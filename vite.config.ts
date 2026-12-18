@@ -1,9 +1,16 @@
-import { defineConfig } from 'vite'
+import { configDefaults, defineConfig } from 'vitest/config'
+import { allowedNodeEnvironmentFlags } from 'node:process'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 // https://vite.dev/config/
 export default defineConfig({
+  test: {
+    maxWorkers: 6,
+    exclude: [...configDefaults.exclude, '**/.tmp/**'],
+    execArgv: allowedNodeEnvironmentFlags.has('--no-experimental-webstorage')
+      ? ['--no-experimental-webstorage'] : [],
+  },
   cacheDir: '.tmp/vite-dev',
   plugins: [
     react(),

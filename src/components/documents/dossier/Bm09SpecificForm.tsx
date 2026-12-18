@@ -4,8 +4,7 @@ import type { DossierCommon } from '../registry/types';
 import type { Bm09Specific, Bm09Section, Bm09Item, Bm09DocType } from '../registry/templates/bm09DanhMucHoSo';
 import { CustomerPicker } from '../../ui/CustomerPicker';
 import { DateInput } from '../../DateInput';
-import { fetchCustomersAPI } from '../../../lib/api';
-import type { Customer } from '../../../types';
+import { useCustomerOptions } from '../../../hooks/useCustomerOptions';
 
 const INPUT = 'w-full rounded-xl p-2.5 border border-line/70 bg-surface/80 focus:border-accent text-xs';
 const LABEL = 'block mb-1 text-[11px] font-semibold text-ink-muted';
@@ -22,7 +21,7 @@ export const Bm09SpecificForm: React.FC<{
   specific: Bm09Specific;
   patch: (p: Partial<Bm09Specific>) => void;
 }> = ({ common, specific, patch }) => {
-  const [customers, setCustomers] = useState<Customer[]>([]);
+  const { customers, customerLoad } = useCustomerOptions();
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
   const [expandedParts, setExpandedParts] = useState<Record<number, boolean>>({
     1: true,
@@ -33,10 +32,6 @@ export const Bm09SpecificForm: React.FC<{
     6: false,
     7: false,
   });
-
-  useEffect(() => {
-    fetchCustomersAPI().then(setCustomers).catch(() => {});
-  }, []);
 
   // Tự động đồng bộ từ common nếu specific còn trống
   useEffect(() => {
@@ -125,6 +120,7 @@ export const Bm09SpecificForm: React.FC<{
             <label className={LABEL}>Chọn nhanh từ Danh sách Khách hàng</label>
             <CustomerPicker
               customers={customers}
+              customerLoad={customerLoad}
               selectedCustomerId={selectedCustomerId}
               onSelectCustomer={handleSelectCustomer}
               placeholder="— Tìm theo tên, CIF để điền thông tin —"

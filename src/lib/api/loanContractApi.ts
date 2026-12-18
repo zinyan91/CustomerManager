@@ -7,6 +7,7 @@ import { unarchiveCustomer } from './customerApi';
 import { applyOwnerScope, customerEmbed, type OwnerScope } from '../ownerScope';
 import { getActiveOwnerScope } from '../ownerScopeStore';
 import { allPages } from './paging';
+import type { KunnSavePlan } from '../kunnSavePlan';
 
 export async function fetchContractsStrictAPI(scope: OwnerScope = getActiveOwnerScope()): Promise<LoanContract[]> {
   const rows = await allPages<LoanContract>((from, to) => applyOwnerScope(
@@ -45,7 +46,7 @@ async function assertKunnNumberFree(contractNumber: string, selfId?: number | nu
     .select('Id, ContractNumber')
     .ilike('ContractNumber', `%${contractNumber}%`);
 
-  if (error) return;
+  if (error) throw error;
 
   const clashId = findKunnNumberClash(contractNumber, data || [], selfId ?? null);
   if (clashId !== null) {
@@ -67,7 +68,7 @@ function kunnNumberError(error: any, contractNumber: string): Error {
   return error;
 }
 
-export async function saveContractAPI(contract: Partial<LoanContract>): Promise<LoanContract> {
+function cleanKunnPayload(contract: Partial<LoanContract>) {
   const isUpdate = !!contract.Id;
   const hasContractNumber = !isUpdate || contract.ContractNumber !== undefined;
   const contractNumber = (contract.ContractNumber || '').trim();
@@ -81,11 +82,10 @@ export async function saveContractAPI(contract: Partial<LoanContract>): Promise<
     }
   }
 
-  const cleanContract: any = { ...contract };
+  const cleanContract = { ...contract };
   delete cleanContract.customer;
   delete cleanContract.collateral;
   delete cleanContract.contractCollaterals;
-
 
   if (!isUpdate) {
     delete cleanContract.Id;
@@ -100,9 +100,28 @@ export async function saveContractAPI(contract: Partial<LoanContract>): Promise<
     cleanContract.IsRestructured = cleanContract.IsRestructured ?? false;
   }
 
-  if (hasContractNumber) {
-    await assertKunnNumberFree(contractNumber, isUpdate ? cleanContract.Id : null);
-  }
+  return cleanContract;
+}
+
+async function prepareKunn(contract: Partial<LoanContract>) {
+  const cleaned = cleanKunnPayload(contract);
+  if (cleaned.ContractNumber) await assertKunnNumberFree(cleaned.ContractNumber, cleaned.Id ?? null);
+  return cleaned;
+}
+
+export async function saveKunnBundleAPI(plan: KunnSavePlan): Promise<{contract: LoanContract; schedules: RepaymentSchedule[]}> {
+  const contract = await prepareKunn(plan.contract);
+  const previous = plan.previous ? cleanKunnPayload(plan.previous) : null;
+  if (previous) previous.ContractNumber = plan.previous?.ContractNumber;
+  const { data, error } = await supabase.rpc('save_kunn_bundle', { plan: { ...plan, previous, contract } });
+  if (error) throw kunnNumberError(error, contract.ContractNumber ?? '');
+  return { contract: { ...data.contract, customer: plan.previous?.customer ?? plan.contract.customer }, schedules: data.schedules };
+}
+
+export async function saveContractAPI(contract: Partial<LoanContract>): Promise<LoanContract> {
+  const cleanContract = await prepareKunn(contract);
+  const contractNumber = cleanContract.ContractNumber ?? '';
+  const isUpdate = !!cleanContract.Id;
 
   if (isUpdate) {
     const { data, error } = await supabase
@@ -128,15 +147,8 @@ export async function saveContractAPI(contract: Partial<LoanContract>): Promise<
 export async function deleteContractAPI(contractId: number): Promise<void> {
   if (!contractId) throw new Error('Thiếu khoản vay!');
 
-  const { data, error } = await supabase
-    .from('LoanContracts')
-    .delete()
-    .eq('Id', contractId)
-    .select('Id');
+  const { error } = await supabase.rpc('delete_kunn_with_schedule', { contract_id: contractId });
   if (error) throw error;
-  if (!data || data.length === 0) {
-    throw new Error('Xoá thất bại: bạn không có quyền xoá KUNN này, hoặc khoản vay đã bị xoá trước đó.');
-  }
 }
 
 export async function fetchRepaymentSchedulesAPI(contractId: number): Promise<RepaymentSchedule[]> {

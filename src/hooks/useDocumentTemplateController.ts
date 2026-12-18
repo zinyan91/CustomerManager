@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import type { TemplateType } from '../types/documents';
-import { TEMPLATE_LIST } from '../components/documents/TemplateSelector';
+import { TEMPLATE_LIST } from '../components/documents/templateList';
 import type { SaleItem, ConstItem, PaymentStageItem } from '../types/documents';
 import { DEFAULT_DEPOSIT_CONTRACT } from '../components/documents/depositContract';
 import type { DepositContractData } from '../types/documents';

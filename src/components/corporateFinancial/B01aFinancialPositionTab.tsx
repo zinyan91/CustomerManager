@@ -1,3 +1,4 @@
+import { updateStatementItem } from '../../lib/updateStatementItem';
 import React from 'react';
 import { Printer, CheckCircle2, AlertCircle } from 'lucide-react';
 import type { B01aStatement } from '../../types/corporateFinancial';
@@ -22,14 +23,8 @@ export const B01aFinancialPositionTab: React.FC<B01aFinancialPositionTabProps> =
     field: 'currentPeriod' | 'previousPeriod',
     rawVal: string
   ) => {
-    const num = parseMoneyDecimalInput(rawVal);
-    const updatedItems = statement.items.map(it => {
-      if (it.id === id) {
-        return { ...it, [field]: num };
-      }
-      return it;
-    });
-    onChange({ ...statement, items: updatedItems });
+    const items = updateStatementItem(statement.items, id, field, parseMoneyDecimalInput(rawVal));
+    onChange({ ...statement, items });
   };
 
   const handlePrint = () => {

@@ -4,15 +4,15 @@ import { BrowserRouter } from 'react-router';
 import type { ReactNode } from 'react';
 import { ProviderComposer } from './components/ProviderComposer';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { ThemeProvider } from './context/ThemeContext.tsx';
-import { LanguageProvider } from './context/LanguageContext.tsx';
-import { AuthProvider } from './context/AuthContext.tsx';
-import { UserScopeProvider } from './context/UserScopeContext.tsx';
-import { ModulesProvider } from './context/ModulesContext.tsx';
-import { DateFormatProvider } from './context/DateFormatContext.tsx';
-import { FormatSettingsProvider } from './context/FormatSettingsContext.tsx';
-import { FontSettingsProvider } from './context/FontSettingsContext.tsx';
-import { ConfirmProvider } from './context/ConfirmContext.tsx';
+import { ThemeProvider } from './context/ThemeProvider';
+import { LanguageProvider } from './context/LanguageProvider';
+import { AuthProvider } from './context/AuthProvider';
+import { UserScopeProvider } from './context/UserScopeProvider';
+import { ModulesProvider } from './context/ModulesProvider';
+import { DateFormatProvider } from './context/DateFormatProvider';
+import { FormatSettingsProvider } from './context/FormatSettingsProvider';
+import { FontSettingsProvider } from './context/FontSettingsProvider';
+import { ConfirmProvider } from './context/ConfirmProvider';
 
 const providers = [
   ThemeProvider,

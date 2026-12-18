@@ -49,12 +49,3 @@ export const Toast: React.FC<ToastProps> = ({ toast, onDismiss, autoHideMs = 400
     </div>
   );
 };
-
-export function useToast() {
-  const [toast, setToast] = React.useState<ToastMessage | null>(null);
-  const show = React.useCallback((type: ToastKind, message: string) => {
-    setToast({ type, message });
-  }, []);
-  const dismiss = React.useCallback(() => setToast(null), []);
-  return { toast, show, dismiss };
-}

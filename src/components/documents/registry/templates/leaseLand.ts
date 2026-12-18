@@ -1,3 +1,4 @@
+import { contractParties } from '../../../../lib/dossier';
 import { LandPlot } from 'lucide-react';
 import { buildLeaseLandHtml } from '../../../../lib/documentHtml';
 import type { DocTemplate, DossierCommon } from '../types';
@@ -31,22 +32,7 @@ export const leaseLandTemplate: DocTemplate<LeaseLandSpecific> = {
   specificDefaults: DEFAULT_LEASE_LAND_SPECIFIC,
   buildHtml: (common: DossierCommon, s: LeaseLandSpecific) =>
     buildLeaseLandHtml({
-      partyA: {
-        name: common.partyA.name,
-        birthYear: common.partyA.birthYear,
-        cccd: common.partyA.cccd,
-        cccdDate: common.partyA.cccdDate,
-        cccdPlace: common.partyA.cccdPlace,
-        address: common.partyA.address,
-      },
-      partyB: {
-        name: common.partyB.name,
-        birthYear: common.partyB.birthYear,
-        cccd: common.partyB.cccd,
-        cccdDate: common.partyB.cccdDate,
-        cccdPlace: common.partyB.cccdPlace,
-        address: common.partyB.address,
-      },
+      ...contractParties(common),
       contractNo: s.contractNo,
       contractDate: common.contractDate,
       location: s.location,

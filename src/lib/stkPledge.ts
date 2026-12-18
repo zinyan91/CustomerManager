@@ -145,19 +145,33 @@ export interface StkPledgeResult {
   formulaDescription: string;
 }
 
+function pledgeTermsError(ltv: number, rate: number): string | null {
+  if (!Number.isFinite(ltv) || ltv < 0 || ltv > 100) return 'LTV phải từ 0% đến 100%.';
+  if (!Number.isFinite(rate) || rate <= 0) return 'Tỷ giá phải lớn hơn 0.';
+  return null;
+}
+
+export function parsePledgeTerms(type: PledgeDepositType, ltvText: string, rateText: string) {
+  const customLtv = ltvText.trim() ? Number(ltvText) : NaN;
+  const rate = rateText.trim();
+  const validRate = /^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?$/.test(rate);
+  const exchangeRate = type !== 'tg_foreign' ? 1
+    : validRate ? Number(rate.replaceAll('.', '').replace(',', '.')) : NaN;
+  return { customLtv, exchangeRate, error: pledgeTermsError(customLtv, exchangeRate) };
+}
+
 export function calcStkPledge(input: StkPledgeInput): StkPledgeResult {
   const depositType: PledgeDepositType = input.depositType || 'tg_vnd';
   const interestPaymentMethod: DepositInterestPaymentMethod = input.interestPaymentMethod || 'end_term';
   const currency = (input.currency || (depositType === 'tg_foreign' ? 'USD' : 'VND')).toUpperCase();
-  const exchangeRate = depositType === 'tg_foreign' && isNum(input.exchangeRate) && input.exchangeRate > 0
-    ? input.exchangeRate
-    : 1;
+  const exchangeRate = depositType === 'tg_foreign' ? input.exchangeRate ?? NaN : 1;
+  const ltvPercent = input.customLtvPercent ?? (depositType === 'tg_foreign' ? 90 : 100);
+  const error = pledgeTermsError(ltvPercent, exchangeRate);
+  if (error) throw new RangeError(error);
 
   const rawSavingsAmount = isNum(input.savingsAmount) ? Math.max(0, input.savingsAmount) : 0;
   const savingsPrincipalVnd = Math.round(rawSavingsAmount * exchangeRate);
 
-  const defaultLtv = depositType === 'tg_foreign' ? 90 : 100;
-  const ltvPercent = isNum(input.customLtvPercent) ? Math.max(0, input.customLtvPercent) : defaultLtv;
   const maxPrincipalCap = Math.round(savingsPrincipalVnd * (ltvPercent / 100));
 
   const savingsDueDate = addTenor(input.depositDate, input.tenor, input.tenorUnit);

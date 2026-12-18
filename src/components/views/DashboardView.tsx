@@ -1,40 +1,28 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { UI } from '../../lib/uiClasses';
 import { selectAlertRows } from '../../lib/reports/alertData';
-import {
-  fetchCustomersStrictAPI, fetchCollateralsStrictAPI, fetchContractsStrictAPI, fetchCardContractsStrictAPI,
-  fetchOutstandingSchedulesAPI, fetchAllCreditContractsAPI, fetchPaidPrincipalMapAPI,
-  fetchAllPledgeLoanBundlesAPI,
-} from '../../lib/api';
-import { archivedCustomerIdSet, filterActiveCustomers, isCustomerArchived } from '../../lib/customerStatus';
-import { PLEDGE_LOAN_METHOD, summarizePledgePortfolio } from '../../lib/pledgePortfolio';
-import { dueCutoffIso, UPCOMING_DAYS, type DuePeriodRow } from '../../lib/duePeriod';
-import { totalCardGrantedLimit } from '../../lib/cardContract';
-import { fmtDate, fmtDecimals, fmtMoney, toIsoDate, daysUntil, todayIso, getMasterHdtdNumber } from '../../lib/utils';
+import { UPCOMING_DAYS } from '../../lib/duePeriod';
+import { fmtDate, fmtDecimals, fmtMoney, todayIso } from '../../lib/utils';
 import { assetClassLabel, collateralValue } from '../../lib/collateralMath';
-import { buildCollateralUsage } from '../../lib/collateralUsage';
-import {
-  filterByDue, countByDue,
-  DUE_FILTER_LABELS, type DueFilter,
-} from '../../lib/dueList';
-import { kunnPrincipal, outstandingOf, canQuickSettle, debtGroupFromOverdueDays } from '../../lib/loanMath';
+import { filterByDue, countByDue, DUE_FILTER_LABELS, type DueFilter } from '../../lib/dueList';
+import { outstandingOf, canQuickSettle } from '../../lib/loanMath';
 import { useQuickSettle } from '../../hooks/useQuickSettle';
 import { useNavigate } from 'react-router';
 import { customerPath } from '../../lib/customerRoutes';
-import { isKunnOfClosedHdtd, summarizeCreditContracts, totalsOfCreditContracts } from '../../lib/creditContract';
-import { Toast, useToast } from '../Toast';
+import { Toast } from '../Toast';
+import { useToast } from '../../hooks/useToast';
 import { ROUTE_OF } from '../../lib/routes';
-import type { Customer, Collateral, LoanContract, CardContract, CreditContract, PledgeBundle } from '../../types';
-import {
-  Building2, RefreshCw, Calendar, Clock,
-  AlertTriangle, Search, X
-} from 'lucide-react';
-import { DueSectionPanel, dueBadgeClass, dueBadgeText } from '../dashboard/DueSectionPanel';
+import type { LoanContract } from '../../types';
+import { Building2, RefreshCw, Calendar, Clock, AlertTriangle, Search, X } from 'lucide-react';
+import { DueSectionPanel } from '../dashboard/DueSectionPanel';
+import { dueBadgeClass, dueBadgeText } from '../dashboard/dueBadge';
 import { DashboardSummaryKpis } from '../dashboard/DashboardSummaryKpis';
 import { ErrorState } from '../ui/FeedbackStates';
 import { DashboardPortfolioStructure } from '../dashboard/DashboardPortfolioStructure';
 import type { ColumnDef } from '../ui/DataTable';
 import { appraisalTone, hdtdEndTone, type PortfolioTone } from '../../lib/reports/portfolioTone';
+import { useDashboardData } from '../../hooks/useDashboardData';
+import { dashboardSummary } from '../../lib/dashboard/summary';
 
 const STATUS_TONE_CLASS: Record<PortfolioTone, string> = {
   pos: 'bg-pos-soft text-pos border border-pos/30',
@@ -45,114 +33,9 @@ const STATUS_TONE_CLASS: Record<PortfolioTone, string> = {
 export const DashboardView: React.FC = () => {
   const { toast, show, dismiss } = useToast();
   const navigate = useNavigate();
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [collaterals, setCollaterals] = useState<Collateral[]>([]);
-  const [contracts, setContracts] = useState<LoanContract[]>([]);
-  const [cardContracts, setCardContracts] = useState<CardContract[]>([]);
-  const [duePeriods, setDuePeriods] = useState<DuePeriodRow[]>([]);
-  const [creditContracts, setCreditContracts] = useState<CreditContract[]>([]);
-  const [paidPrincipalMap, setPaidPrincipalMap] = useState<Record<number, number>>({});
-  const [pledge, setPledge] = useState<PledgeBundle>({ loans: [], links: [], repayments: [], books: [] });
-  const [scheduleError, setScheduleError] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetchDashboardData();
-  }, []);
-
-  const fetchDashboardData = async () => {
-    setLoading(true);
-    try {
-      const [resCus, resCol, resCon, resCard, resCc, resPaid] = await Promise.all([
-        fetchCustomersStrictAPI(),
-        fetchCollateralsStrictAPI(),
-        fetchContractsStrictAPI(),
-        fetchCardContractsStrictAPI(),
-        fetchAllCreditContractsAPI(),
-        fetchPaidPrincipalMapAPI().catch((err) => {
-          show('error', `Không nạp được gốc đã thu: ${err instanceof Error ? err.message : String(err)}. Dư nợ tạm tính theo số dư ghi nhận.`);
-          return {} as Record<number, number>;
-        }),
-      ]);
-
-      const archivedIds = archivedCustomerIdSet(resCus);
-      const isRecordOfActiveCustomer = <T extends { CustomerId: number; customer?: Customer }>(item: T) =>
-        !archivedIds.has(item.CustomerId) && !isCustomerArchived(item.customer);
-
-      const activeCus = filterActiveCustomers(resCus);
-      const activeCol = resCol.filter(isRecordOfActiveCustomer);
-      const activeCon = resCon.filter(isRecordOfActiveCustomer);
-      const activeCard = resCard.filter(isRecordOfActiveCustomer);
-      const activeCc = resCc.filter(isRecordOfActiveCustomer);
-
-      setCustomers(activeCus);
-      setCollaterals(activeCol);
-      setContracts(activeCon);
-      setCardContracts(activeCard);
-      setCreditContracts(activeCc);
-      setPaidPrincipalMap(resPaid);
-      setLoadError(null);
-      try {
-        const rawPledge = await fetchAllPledgeLoanBundlesAPI();
-        setPledge({
-          ...rawPledge,
-          loans: rawPledge.loans.filter(l => !archivedIds.has(l.CustomerId)),
-          books: rawPledge.books.filter(b => !archivedIds.has(b.CustomerId)),
-        });
-      } catch (err) {
-        setPledge({ loans: [], links: [], repayments: [], books: [] });
-        show('error', `Không nạp được khoản vay cầm cố: ${err instanceof Error ? err.message : String(err)}. Tổng dư nợ chưa gồm phần cầm cố.`);
-      }
-
-      const idsChuaTatToan = activeCon.filter(c => !c.IsSettled && !isKunnOfClosedHdtd(c, activeCc)).map(c => c.Id);
-      try {
-        setDuePeriods(await fetchOutstandingSchedulesAPI(idsChuaTatToan, dueCutoffIso()));
-        setScheduleError(null);
-      } catch (err) {
-        setDuePeriods([]);
-        setScheduleError(err instanceof Error ? err.message : 'Không nạp được lịch trả nợ.');
-      }
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const periodsByContract = useMemo(() => {
-    const map = new Map<number, DuePeriodRow[]>();
-    duePeriods.forEach(p => {
-      const at = map.get(p.ContractId);
-      if (at) at.push(p);
-      else map.set(p.ContractId, [p]);
-    });
-    return map;
-  }, [duePeriods]);
-
-  // Nhóm nợ HIỆU LỰC: lấy CAO HƠN giữa nhóm lưu trong CSDL và nhóm tự tính từ số
-  // ngày quá hạn thực tế của các kỳ chưa trả. Field DebtGroup lưu hay bị cũ (không
-  // cập nhật khi kỳ due trôi qua hạn), nên nếu chỉ đọc field lưu thì KH trễ 22 ngày
-  // vẫn hiện Nhóm 1. Lấy max để không bỏ sót quá hạn mà vẫn giữ nhóm banker hạ tay
-  // xuống thấp hơn (vì lý do định tính / chéo nhóm).
-  const debtGroupByContract = useMemo(() => {
-    const today = todayIso();
-    const map = new Map<number, number>();
-    for (const c of contracts) {
-      if (c.IsSettled || isKunnOfClosedHdtd(c, creditContracts)) continue;
-      let maxOverdue = 0;
-      for (const p of periodsByContract.get(c.Id) || []) {
-        if (p.IsPaid) continue;
-        const iso = toIsoDate(p.DueDate);
-        if (!iso) continue;
-        const dl = daysUntil(iso, today);
-        if (dl !== null && dl < 0 && -dl > maxOverdue) maxOverdue = -dl;
-      }
-      map.set(c.Id, Math.max(c.DebtGroup ?? 1, debtGroupFromOverdueDays(maxOverdue)));
-    }
-    return map;
-  }, [contracts, creditContracts, periodsByContract]);
-
+  const { customers, collaterals, contracts, cardContracts, duePeriods, creditContracts,
+    paidPrincipalMap, pledge, scheduleError, loadError, loading, fetchDashboardData } = useDashboardData(show);
+  const today = todayIso();
   const {
     chuaTatToan,
     totalCustomersCount,
@@ -166,103 +49,9 @@ export const DashboardView: React.FC = () => {
     hanMucTheDaCap,
     loanMethodStats,
     debtGroupStats,
-  } = useMemo(() => {
-    const duNoCua = (c: LoanContract) => outstandingOf(c, paidPrincipalMap[c.Id]);
-    const unSettled = contracts.filter(c => !c.IsSettled && !isKunnOfClosedHdtd(c, creditContracts));
-    const activeLoans = unSettled.filter(c => duNoCua(c) > 0);
-
-    const tongHopDong = totalsOfCreditContracts(
-      summarizeCreditContracts(creditContracts, contracts, {
-        getOutstanding: duNoCua,
-        today: todayIso(),
-      })
-    );
-    const ccIds = new Set(creditContracts.map(cc => cc.Id));
-    const ccCustomerHdtdSet = new Set(
-      creditContracts.map(cc => `${cc.CustomerId}:${(cc.HdtdNumber || '').trim().toLowerCase()}`)
-    );
-    const orphanLoans = activeLoans.filter(c => {
-      if (c.CreditContractId !== null && c.CreditContractId !== undefined && ccIds.has(c.CreditContractId)) {
-        return false;
-      }
-      const key = `${c.CustomerId}:${getMasterHdtdNumber(c).trim().toLowerCase()}`;
-      return !ccCustomerHdtdSet.has(key);
-    });
-    const orphanGranted = orphanLoans.reduce(
-      (sum, c) => sum + (c.CreditLimitAmount || c.ContractAmount || kunnPrincipal(c)),
-      0
-    );
-
-    const camCo = summarizePledgePortfolio(pledge, todayIso());
-    const debt = activeLoans.reduce((sum, c) => sum + duNoCua(c), 0) + camCo.outstanding;
-    const limit = tongHopDong.granted + orphanGranted + camCo.granted;
-    const usageOf = buildCollateralUsage({
-      loans: contracts,
-      creditContracts,
-      mortgages: [],
-      today: todayIso(),
-    });
-    const activeCollaterals = collaterals.filter(c => usageOf(c.Id) !== 'released');
-    const colVal = activeCollaterals.reduce((acc, c) => acc + collateralValue(c), 0) + camCo.collateralValue;
-    const ltv = colVal > 0 ? (debt / colVal) * 100 : 0;
-
-    const validCards = cardContracts.filter(c => !c.IsClosed);
-    const cardLimit = totalCardGrantedLimit(cardContracts);
-
-    const knownMethods = [
-      'Hạn mức tín dụng',
-      'Cho vay từng lần',
-      'Cầm cố sổ tiết kiệm',
-      'Hạn mức tín dụng từng lần'
-    ];
-    const methodStats = knownMethods.map(method => {
-      const matched = activeLoans.filter(c => (c.LoanMethod || 'Cho vay từng lần') === method);
-      const amount = matched.reduce((sum, c) => sum + duNoCua(c), 0);
-      const pledgeExtra = method === PLEDGE_LOAN_METHOD ? camCo : { count: 0, outstanding: 0 };
-      return { method, count: matched.length + pledgeExtra.count, amount: amount + pledgeExtra.outstanding, isGrantedLimit: false };
-    });
-    const otherMethodLoans = activeLoans.filter(c => !knownMethods.includes(c.LoanMethod || 'Cho vay từng lần'));
-    if (otherMethodLoans.length > 0) {
-      methodStats.push({
-        method: 'Phương thức khác',
-        count: otherMethodLoans.length,
-        amount: otherMethodLoans.reduce((sum, c) => sum + duNoCua(c), 0),
-        isGrantedLimit: false,
-      });
-    }
-
-    methodStats.push({
-      method: 'Hạn mức thẻ tín dụng',
-      count: validCards.length,
-      amount: cardLimit,
-      isGrantedLimit: true,
-    });
-
-    const groupStats = [1, 2, 3, 4, 5].map(group => {
-      const matched = activeLoans.filter(c => (debtGroupByContract.get(c.Id) ?? (c.DebtGroup ?? 1)) === group);
-      const amount = matched.reduce((sum, c) => sum + duNoCua(c), 0);
-      const pledgeGroup = camCo.byDebtGroup[group as 1 | 2 | 3 | 4 | 5];
-      return { group, count: matched.length + pledgeGroup.count, amount: amount + pledgeGroup.amount };
-    });
-
-    return {
-      chuaTatToan: unSettled,
-      totalCustomersCount: customers.length,
-      customersWithDebtCount: new Set([
-        ...activeLoans.map(c => c.CustomerId),
-        ...camCo.customerIds,
-      ]).size,
-      totalDebt: debt,
-      totalLimit: limit,
-      totalCollateralVal: colVal,
-      collateralsCount: activeCollaterals.length + camCo.collateralCount,
-      weightedLtv: ltv,
-      theConHieuLuc: validCards,
-      hanMucTheDaCap: cardLimit,
-      loanMethodStats: methodStats,
-      debtGroupStats: groupStats,
-    };
-  }, [customers, contracts, collaterals, cardContracts, creditContracts, paidPrincipalMap, debtGroupByContract, pledge]);
+  } = useMemo(() => dashboardSummary({
+    customers, contracts, collaterals, cardContracts, creditContracts, paidPrincipalMap, duePeriods, pledge, today,
+  }), [customers, contracts, collaterals, cardContracts, creditContracts, paidPrincipalMap, duePeriods, pledge, today]);
 
   const [onlyGroup1, setOnlyGroup1] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');

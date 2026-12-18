@@ -6,8 +6,8 @@ import userEvent from '@testing-library/user-event';
 import type { LoanContract, RepaymentSchedule } from '../../types';
 
 import { ScheduleTab } from '../portfolio/ScheduleTab';
-import { LanguageProvider } from '../../context/LanguageContext';
-import { ThemeProvider } from '../../context/ThemeContext';
+import { LanguageProvider } from '../../context/LanguageProvider';
+import { ThemeProvider } from '../../context/ThemeProvider';
 
 const kunn = {
   Id: 1047, CustomerId: 1,

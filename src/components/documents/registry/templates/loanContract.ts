@@ -1,3 +1,4 @@
+import { contractParties } from '../../../../lib/dossier';
 import { Coins } from 'lucide-react';
 import { buildLoanContractHtml } from '../../../../lib/documentHtml';
 import type { DocTemplate, DossierCommon } from '../types';
@@ -23,22 +24,7 @@ export const loanContractTemplate: DocTemplate<LoanContractSpecific> = {
   specificDefaults: DEFAULT_LOAN_CONTRACT_SPECIFIC,
   buildHtml: (common: DossierCommon, s: LoanContractSpecific) =>
     buildLoanContractHtml({
-      partyA: {
-        name: common.partyA.name,
-        birthYear: common.partyA.birthYear,
-        cccd: common.partyA.cccd,
-        cccdDate: common.partyA.cccdDate,
-        cccdPlace: common.partyA.cccdPlace,
-        address: common.partyA.address,
-      },
-      partyB: {
-        name: common.partyB.name,
-        birthYear: common.partyB.birthYear,
-        cccd: common.partyB.cccd,
-        cccdDate: common.partyB.cccdDate,
-        cccdPlace: common.partyB.cccdPlace,
-        address: common.partyB.address,
-      },
+      ...contractParties(common),
       contractDate: common.contractDate,
       location: s.location,
       loanAmount: s.loanAmount || common.totalAmount,

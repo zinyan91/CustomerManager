@@ -1,3 +1,4 @@
+import { contractParties } from '../../../../lib/dossier';
 import { DoorOpen } from 'lucide-react';
 import { buildLeaseRoomHtml } from '../../../../lib/documentHtml';
 import type { DocTemplate, DossierCommon } from '../types';
@@ -33,22 +34,7 @@ export const leaseRoomTemplate: DocTemplate<LeaseRoomSpecific> = {
   specificDefaults: DEFAULT_LEASE_ROOM_SPECIFIC,
   buildHtml: (common: DossierCommon, s: LeaseRoomSpecific) =>
     buildLeaseRoomHtml({
-      partyA: {
-        name: common.partyA.name,
-        birthYear: common.partyA.birthYear,
-        cccd: common.partyA.cccd,
-        cccdDate: common.partyA.cccdDate,
-        cccdPlace: common.partyA.cccdPlace,
-        address: common.partyA.address,
-      },
-      partyB: {
-        name: common.partyB.name,
-        birthYear: common.partyB.birthYear,
-        cccd: common.partyB.cccd,
-        cccdDate: common.partyB.cccdDate,
-        cccdPlace: common.partyB.cccdPlace,
-        address: common.partyB.address,
-      },
+      ...contractParties(common),
       contractDate: common.contractDate,
       partyAPhone: s.partyAPhone,
       partyBPhone: s.partyBPhone,

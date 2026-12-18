@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, useEffectEvent } from 'react';
 import type { Data } from '../lib/disbursement/draft';
-import type { Output } from '../lib/disbursement/output';
+import type { DrawTemplates, Output } from '../lib/disbursement/output';
 import { errorText } from './useDisbursement';
 
-export function useDrawOutput(data: Data, initial: boolean) {
+export function useDrawOutput(data: Data, initial: boolean, loadTemplates: () => Promise<DrawTemplates>) {
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -27,7 +27,7 @@ export function useDrawOutput(data: Data, initial: boolean) {
     const ticket = ++current.current.ticket;
     try {
       const { output } = await import('../lib/disbursement/output');
-      const blob = await output(data, action, docs ?? ids);
+      const blob = await output(data, action, await loadTemplates(), docs ?? ids);
       if (blob && current.current.ticket === ticket) {
         printing.current = action === 'print';
         setIds(docs);

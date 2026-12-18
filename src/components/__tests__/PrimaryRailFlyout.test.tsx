@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
-import { LanguageProvider } from '../../context/LanguageContext';
-import { SidebarCollapseProvider } from '../../context/SidebarCollapseContext';
+import { LanguageProvider } from '../../context/LanguageProvider';
+import { SidebarCollapseProvider } from '../../context/SidebarCollapseProvider';
 import { PrimaryRail } from '../PrimaryRail';
 import { MODULE_IDS } from '../../lib/modules';
 import { sidebarWorkspaceSections } from '../../lib/workspaceNavigation';

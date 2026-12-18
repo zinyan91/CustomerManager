@@ -3,8 +3,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
-import { LanguageProvider } from '../../context/LanguageContext';
-import { ThemeProvider } from '../../context/ThemeContext';
+import { LanguageProvider } from '../../context/LanguageProvider';
+import { ThemeProvider } from '../../context/ThemeProvider';
 import { can, type AppRole, type Capability } from '../../lib/permissions';
 import { Header } from '../Header';
 

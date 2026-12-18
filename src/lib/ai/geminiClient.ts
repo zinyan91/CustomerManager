@@ -695,7 +695,7 @@ export function extractDocumentMetadataFromFileName(fileName: string): {
   }
 
   // Cố gắng tìm số hiệu dạng 112/QD, 112_QD, BBTD_2026_01, HDTD-2026-99
-  const directMatch = withoutExt.match(/([A-Za-z0-9]+(?:[\/-][A-Za-z0-9]+)+)/);
+  const directMatch = withoutExt.match(/([A-Za-z0-9]+(?:[/-][A-Za-z0-9]+)+)/);
   if (directMatch) {
     documentNumber = directMatch[1].toUpperCase();
   } else {

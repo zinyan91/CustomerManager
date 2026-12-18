@@ -1,5 +1,5 @@
 import type {FormValues,TemplateMap} from '../../types/appraisal';
-import {readDocsFont} from '../../hooks/useDocsFont';
+import {readDocsFont} from '../docsFontStore';
 import {bm11Definition} from './bm11PdfDefinition';
 import {pdfEngine} from './bm11PdfFonts';
 import {filledTemplate} from './filledTemplate';

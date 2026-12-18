@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useEffectEvent, useRef } from 'react';
 import { X, Search, CheckSquare, Square, Package, Plus, Layers } from 'lucide-react';
 import { fetchInventoryItemsDb } from '../../lib/inventoryDb';
 import { loadInventoryTemplates } from '../../lib/templateStore';
@@ -51,19 +51,22 @@ export const InventoryItemPickerModal: React.FC<InventoryItemPickerModalProps> =
   });
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
-  const [customQuantities, setCustomQuantities] = useState<Record<string, string>>(() => {
-    const tpls = loadInventoryTemplates();
-    const initialItems = tpls[0] ? getTemplateItems(tpls[0]) : [];
+  const [customQuantities, setCustomQuantities] = useState<Record<string, string>>({});
+  const [loadError, setLoadError] = useState('');
+  const requestId = useRef(0);
+  const currentCategory = useEffectEvent(() => selectedCategoryId);
+
+  const initQuantities = useCallback((items: InventoryItem[]) => {
     const initialQty: Record<string, string> = {};
-    initialItems.forEach(it => {
+    items.forEach(it => {
       let defaultQty = 1;
       if (defaultQtyType === 'import' && it.importQty > 0) defaultQty = it.importQty;
       else if (defaultQtyType === 'export' && it.exportQty > 0) defaultQty = it.exportQty;
       else if (it.beginningQty > 0) defaultQty = it.beginningQty;
       initialQty[it.id] = formatMoneyInput(String(defaultQty));
     });
-    return initialQty;
-  });
+    setCustomQuantities(initialQty);
+  }, [defaultQtyType]);
 
   const syncCategoryItems = useCallback((catId: string, tpls: InventoryCategoryTemplate[]) => {
     if (catId === 'all') {
@@ -92,42 +95,38 @@ export const InventoryItemPickerModal: React.FC<InventoryItemPickerModalProps> =
         initQuantities(catItems);
       }
     }
-  }, [defaultQtyType]);
-
-  const initQuantities = (items: InventoryItem[]) => {
-    const initialQty: Record<string, string> = {};
-    items.forEach(it => {
-      let defaultQty = 1;
-      if (defaultQtyType === 'import' && it.importQty > 0) defaultQty = it.importQty;
-      else if (defaultQtyType === 'export' && it.exportQty > 0) defaultQty = it.exportQty;
-      else if (it.beginningQty > 0) defaultQty = it.beginningQty;
-      initialQty[it.id] = formatMoneyInput(String(defaultQty));
-    });
-    setCustomQuantities(initialQty);
-  };
+  }, [initQuantities]);
 
   useEffect(() => {
     if (isOpen) {
       const tpls = loadInventoryTemplates();
       setTemplates(tpls);
-      const initialCat = selectedCategoryId !== 'all' ? selectedCategoryId : (tpls[0]?.id || 'all');
+      const request = ++requestId.current;
+      let active = true;
+      setLoadError('');
+      const category = currentCategory();
+      const initialCat = category !== 'all' ? category : (tpls[0]?.id || 'all');
       setSelectedCategoryId(initialCat);
       setSelectedIds({});
       syncCategoryItems(initialCat, tpls);
 
       fetchInventoryItemsDb()
         .then(dbItems => {
-          if (dbItems && dbItems.length > 0) {
+          if (active && request === requestId.current && dbItems?.length) {
             setInventoryList(dbItems);
             initQuantities(dbItems);
           }
         })
-        .catch(() => {});
+        .catch(error => {
+          if (active && request === requestId.current) setLoadError(error?.message || String(error));
+        });
+      return () => { active = false; };
     }
-  }, [isOpen, syncCategoryItems]);
+  }, [isOpen, syncCategoryItems, initQuantities]);
 
   // Handle changing category / industry
   const handleCategoryChange = (catId: string) => {
+    requestId.current++;
     setSelectedCategoryId(catId);
     setSelectedIds({});
     syncCategoryItems(catId, templates);
@@ -189,7 +188,7 @@ export const InventoryItemPickerModal: React.FC<InventoryItemPickerModalProps> =
           if (e.key === 'Escape') onClose();
         }}
       >
-        {/* Header */}
+        {loadError && <div role="alert" className="text-neg">{loadError}</div>}
         <div className="p-3.5 border-b border-line bg-panel-muted/70 flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <Package className="w-4 h-4 text-accent" />

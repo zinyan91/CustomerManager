@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useEffectEvent, useCallback, useEffect, useRef, useState } from 'react';
 import type { Collateral, CardContract, CreditContract, Customer, LoanContract, RepaymentSchedule } from '../types';
 import {
   fetchCollateralsByCustomerAPI, fetchContractsByCustomerAPI, fetchCreditContractsByCustomerAPI,
@@ -45,8 +45,13 @@ export function useCustomerPortfolio({
   const contractTokenRef = useRef(0);
   const cancelContractLoad = useCallback(() => { contractTokenRef.current++; }, []);
 
-  useEffect(() => {
-    let canceled = false;
+  const syncCustomer = useEffectEvent((id?: number) => {
+    onCustomerChanged();
+    if (id && selectedCustomerId !== id) setSelectedCustomerId(id);
+  });
+  const reportLoadError = useEffectEvent((message: string) => onNotify('error', message));
+
+  useLayoutEffect(() => {
     setSchedules([]);
     contractTokenRef.current++;
     setScheduleError(null);
@@ -54,27 +59,24 @@ export function useCustomerPortfolio({
     setCreditContracts([]);
     setAllSchedulesMap({});
     setSelectedContract(null);
-    onCustomerChanged();
+    syncCustomer(foundCustomer?.Id);
+    return cancelContractLoad;
+  }, [foundCustomer?.Id, cancelContractLoad]);
 
+  useEffect(() => {
     const id = foundCustomer?.Id;
-    if (!id) {
-      setCreditContracts([]);
-      return;
-    }
-    if (selectedCustomerId !== id) setSelectedCustomerId(id);
+    if (!id) return;
+    let canceled = false;
     fetchCreditContractsByCustomerAPI(id).then(rows => {
       if (!canceled) setCreditContracts(rows);
     }).catch(error => {
       if (canceled) return;
       const message = error instanceof Error ? error.message : String(error);
       setLoadError(message);
-      onNotify('error', message);
+      reportLoadError(message);
     });
-    return () => {
-      canceled = true;
-      cancelContractLoad();
-    };
-  }, [foundCustomer?.Id, cancelContractLoad]);
+    return () => { canceled = true; };
+  }, [foundCustomer?.Id]);
 
   const pickTokenRef = useRef(0);
 
@@ -130,7 +132,7 @@ export function useCustomerPortfolio({
   };
 
   const previousCustomerId = useRef(selectedCustomerId);
-  useEffect(() => {
+  const applyCustomerSelection = useEffectEvent(() => {
     const previous = previousCustomerId.current;
     previousCustomerId.current = selectedCustomerId;
     if (selectedCustomerId === null) {
@@ -151,7 +153,8 @@ export function useCustomerPortfolio({
       setCards([]);
       onNotify('error', 'Không tìm thấy khách hàng hoặc bạn không có quyền truy cập.');
     }
-  }, [selectedCustomerId, allCustomers]);
+  });
+  useEffect(() => { applyCustomerSelection(); }, [selectedCustomerId, allCustomers]);
 
   const search = async (e: React.FormEvent) => {
     e.preventDefault();

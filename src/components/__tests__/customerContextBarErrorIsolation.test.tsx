@@ -3,8 +3,8 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
-import { ThemeProvider } from '../../context/ThemeContext';
-import { LanguageProvider } from '../../context/LanguageContext';
+import { ThemeProvider } from '../../context/ThemeProvider';
+import { LanguageProvider } from '../../context/LanguageProvider';
 
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({

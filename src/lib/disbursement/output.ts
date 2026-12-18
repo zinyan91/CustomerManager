@@ -1,18 +1,24 @@
-import { TEMPLATE_BY_ID } from '../../components/documents/registry/templates';
-import type { DossierCommon } from '../../components/documents/registry/types';
+import type { DossierCommon } from '../dossier';
 import type { Data } from './draft';
 import { documentsFor, bases } from './draft';
 import { fmtDate } from '../utils';
 import { htmlToDocx, MIME_DOCX } from '../docxWriter';
 import { formatWordBytes } from '../docsWordFont';
-import { readDocsFont } from '../../hooks/useDocsFont';
+import { readDocsFont } from '../docsFontStore';
 import { downloadBytes } from '../download';
 import { MIME_XLSX } from '../xlsxWriter';
+
+export type DrawTemplates = Record<string, {
+  label: string;
+  filename?: string;
+  buildHtml: (common: DossierCommon, specific: Record<string, never>) => string;
+  buildXlsx?: (common: DossierCommon, specific: Record<string, never>) => Uint8Array;
+}>;
 
 export type Output = 'preview' | 'print' | 'pdf' | 'word' | 'excel';
 export const fileName = (data: Data) =>
   'Hồ sơ giải ngân - ' + (data.common.partyA.name.trim() || 'Bản nháp').replace(/[\\/:*?"<>|]/g, '-');
-export function documents(data: Data, ids: string[]) {
+export function documents(data: Data, ids: string[], templates: DrawTemplates) {
   const common: DossierCommon = JSON.parse(
     JSON.stringify(data.common, (_, v) =>
       typeof v === 'string' ? v.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') : v,
@@ -24,7 +30,7 @@ export function documents(data: Data, ids: string[]) {
   const docs = documentsFor(bases, true)
     .filter((id) => ids.includes(id))
     .map((id) => {
-      const t = TEMPLATE_BY_ID[id];
+      const t = templates[id];
       const source =
         id === 'bang_ke' && common.contractDate
           ? { ...common, contractDate: fmtDate(common.contractDate, 'dd/mm/yyyy') }
@@ -46,12 +52,12 @@ export function documents(data: Data, ids: string[]) {
   return docs;
 }
 
-export async function output(data: Data, action: Output, ids = data.selected) {
-  const docs = documents(data, ids);
+export async function output(data: Data, action: Output, templates: DrawTemplates, ids = data.selected) {
+  const docs = documents(data, ids, templates);
   const name = docs.length === 1 ? docs[0].name : fileName(data);
   if (action === 'excel') {
     downloadBytes(
-      TEMPLATE_BY_ID.bang_ke.buildXlsx!(
+      templates.bang_ke.buildXlsx!(
         {
           ...data.common,
           contractDate: data.common.contractDate ? fmtDate(data.common.contractDate, 'dd/mm/yyyy') : '',

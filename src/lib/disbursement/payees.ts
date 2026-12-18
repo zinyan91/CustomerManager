@@ -1,6 +1,6 @@
 import { supabase } from '../supabase';
 import type { DisbursementPayee } from '../disbursementDb';
-import type { DossierCommon } from '../../components/documents/registry/types';
+import type { DossierCommon } from '../dossier';
 import { toIsoDate } from '../utils';
 
 export async function readPayees() {

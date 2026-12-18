@@ -2,7 +2,7 @@ import React from 'react';
 import { FileText, Save, History, Download, Printer, Package, Trash2 } from 'lucide-react';
 import { getComputedBankAccText, type StatementSellerInfo } from '../../lib/statement';
 import { BANK_LIST } from '../../lib/documentOptions';
-import { CustomerPicker } from '../ui/CustomerPicker';
+import { CustomerPicker, type CustomerPickerProps } from '../ui/CustomerPicker';
 import type { Customer } from '../../types';
 import { UI } from '../../lib/uiClasses';
 
@@ -17,6 +17,7 @@ interface PurchaseStatementSellerCardProps {
   onOpenInventoryPicker: () => void;
   onClearAllItems: () => void;
   customers?: Customer[];
+  customerLoad?: CustomerPickerProps['customerLoad'];
 }
 
 export const PurchaseStatementSellerCard: React.FC<PurchaseStatementSellerCardProps> = ({
@@ -30,6 +31,7 @@ export const PurchaseStatementSellerCard: React.FC<PurchaseStatementSellerCardPr
   onOpenInventoryPicker,
   onClearAllItems,
   customers = [],
+  customerLoad,
 }) => {
   return (
     <div data-workspace-panel className={`${UI.containerCardBg} rounded-2xl p-4 sm:p-5 border border-line/65 bg-panel/85 backdrop-blur-xl shadow-xs specular-card space-y-4 font-app animate-in fade-in duration-150`}>
@@ -123,8 +125,9 @@ export const PurchaseStatementSellerCard: React.FC<PurchaseStatementSellerCardPr
                 Bên mua hàng (Họ tên & Địa chỉ)
               </label>
             </div>
-            {customers.length > 0 && (
+            {(customers.length > 0 || customerLoad?.loading || customerLoad?.error) && (
               <CustomerPicker
+                customerLoad={customerLoad}
                 customers={customers}
                 selectedCustomerId={null}
                 onSelectCustomer={(id) => {

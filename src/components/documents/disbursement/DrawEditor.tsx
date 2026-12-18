@@ -18,7 +18,7 @@ export function DrawEditor({ c }: { c: DocsState }) {
   const row = gn.draft!;
   const data = row.payload;
   const { part, common } = data;
-  const out = useDrawOutput(data, gn.view);
+  const out = useDrawOutput(data, gn.view, async () => (await import('../registry/templates')).TEMPLATE_BY_ID);
   const busy = out.busy || gn.busy;
   const select = (part: number) => {
     gn.patch({}, { part });

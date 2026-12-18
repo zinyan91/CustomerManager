@@ -9,31 +9,27 @@ nguon: [src/lib/creditContract.ts, src/lib/loanProductRules.ts, src/lib/kunnForm
 ---
 # Hợp đồng tín dụng
 
-Có thể gửi cùng lúc CCCD, hợp đồng tín dụng và kết quả định giá cho Felix. Felix đối chiếu CIF, CCCD và số HĐTD rồi tra HĐ thế chấp và tài sản bảo đảm. Nếu khách trùng tên, chọn đúng CIF trên thẻ hồ sơ. Lưu hồ sơ khách hàng và định giá trước khi duyệt hợp đồng mới cần các dữ liệu này.
+Gửi cùng lúc CCCD, HĐTD và định giá. Felix đối chiếu CIF, CCCD, số HĐTD rồi tra HĐ thế chấp và TSBĐ. Trùng tên thì chọn CIF trên thẻ. Lưu khách hàng và định giá trước nếu hợp đồng mới cần chúng.
 
-Kiểm tra số tiền, kỳ hạn, ngày hiệu lực và TSBĐ trên thẻ rồi bấm “Lưu HĐTD” ngay trong chat. Nếu cần sửa liên kết tài sản, chọn “Mở biểu mẫu khoản vay”. Hạn giải ngân ở Điều 5 không tự điền vào ngày hết hiệu lực. Felix không tự tạo KUNN hay sửa HĐ thế chấp.
-
-Chọn "Khách hàng tác nghiệp" để xem HĐTD của khách; "TẠO HỢP ĐỒNG" để thêm. Mỗi HĐTD hiện Hạn mức cấp, Dư nợ hiện tại, Khả dụng giải ngân và bảng khoản vay (KUNN).
+Kiểm tra tiền, kỳ hạn, hiệu lực và TSBĐ rồi bấm “Lưu HĐTD” trong chat. Chọn “Mở biểu mẫu khoản vay” để sửa liên kết tài sản. Hạn giải ngân Điều 5 không tự điền ngày hết hiệu lực. Felix không tự tạo KUNN hay sửa HĐ thế chấp.
 
 ## Tạo và sửa
-- Nhập số HĐTD và chọn ít nhất một tài sản bảo đảm, trừ khi đã chọn “Không có TSBĐ”.
-- Các ô: Phương thức cho vay, Hạn mức cấp, Thời hạn vay tối đa (tháng), ngày hiệu lực và hết hạn, Mục đích sử dụng vốn.
-- "Khả năng bảo đảm" tính theo tài sản đang chọn trong form (chỉ tài sản còn hiệu lực định giá), bằng 0 khi chưa chọn. "Tỷ lệ bảo đảm" = khả năng đó / tổng hạn mức các HĐTD của khách. "Thiếu TSBĐ" chỉ cảnh báo, không chặn lưu, và chỉ hiện khi khả năng lớn hơn 0 và hạn mức nhập vượt nó.
+Chọn “Khách hàng tác nghiệp” để xem hạn mức, dư nợ, khả dụng và KUNN. Bấm “TẠO HỢP ĐỒNG” để thêm.
+- Nhập số HĐTD, phương thức, hạn mức, thời hạn tối đa (tháng), ngày hiệu lực, hết hạn và mục đích. Chọn TSBĐ hoặc “Không có TSBĐ”.
+- Khả năng bảo đảm chỉ tính tài sản đã chọn còn hiệu lực định giá, mặc định 0. Tỷ lệ bảo đảm bằng khả năng này chia tổng hạn mức HĐTD của khách. Chỉ cảnh báo thiếu TSBĐ khi 0 < khả năng < hạn mức nhập, vẫn cho lưu.
 
 ## Khả dụng giải ngân
-- Hạn mức xoay vòng (Hạn mức tín dụng, Hạn mức thẻ tín dụng): hạn mức trừ dư nợ các KUNN chưa tất toán; tất toán xong dùng lại được.
-- Loại khác (Cho vay từng lần, Cầm cố sổ tiết kiệm): hạn mức trừ tổng đã giải ngân, kể cả khoản đã tất toán; hết là hết.
-- Khả dụng bằng 0 khi HĐTD đã đóng, hết hiệu lực, chưa hiệu lực hoặc hết hạn mức.
-- Trạng thái: ĐÃ ĐÓNG, HẾT HIỆU LỰC, CHƯA HIỆU LỰC, SẮP HẾT HẠN (còn ≤ 30 ngày), ĐANG HIỆU LỰC.
+- Hạn mức tín dụng và thẻ xoay vòng trừ dư nợ KUNN chưa tất toán. Tất toán xong dùng lại được.
+- Cho vay từng lần và cầm cố sổ tiết kiệm trừ toàn bộ đã giải ngân, kể cả khoản đã tất toán.
+- Đóng, hết hoặc chưa hiệu lực, hết hạn mức thì khả dụng bằng 0 và khóa giải ngân. Còn ≤ 30 ngày là sắp hết hạn.
 
 ## Đóng và xóa
-Chỉ đóng ("Tất toán HĐTD") được khi mọi KUNN đã tất toán; "Mở lại HĐTD" cho giải ngân tiếp. Chỉ xóa được HĐTD không còn KUNN nào (kể cả đã tất toán) và không nằm trong HĐTC.
+“Tất toán HĐTD” khi mọi KUNN đã tất toán. “Mở lại HĐTD” để giải ngân tiếp. Chỉ xóa khi không còn KUNN kể cả đã tất toán và không thuộc HĐTC.
 
-## Số KUNN và giải ngân
-"Giải ngân từ HĐTD" điền sẵn số KUNN dạng số HĐTD/GNN-01, GNN-02… = số KUNN đã có cộng 1; đã xóa bớt KUNN thì số gợi ý có thể trùng. Trùng số (không phân biệt hoa thường) thì không lưu được.
-Nút khóa khi HĐTD đóng, hết hoặc chưa hiệu lực, hay hết khả dụng; HĐTD đã đóng cũng không chọn được trong form KUNN. Chỉ cảnh báo: giải ngân ngoài thời gian hiệu lực, kỳ hạn KUNN ngoài khoảng của sản phẩm. KUNN đáo hạn sau ngày hết hiệu lực HĐTD thì sau khi tất toán không giải ngân lại được.
+## Giải ngân từ HĐTD
+Số gợi ý dạng số HĐTD/GNN-01, lấy số lượng KUNN cộng 1 nên có thể trùng sau khi xóa. Trùng số dù khác hoa thường đều không lưu được. HĐTD đã đóng không chọn được trong KUNN. Giải ngân ngoài thời gian hiệu lực chỉ cảnh báo. Nếu KUNN đáo hạn sau hiệu lực HĐTD thì tất toán xong không giải ngân lại được.
 
-## Quy tắc theo sản phẩm
-- Hạn mức tín dụng: xoay vòng, mục đích cố định Kinh doanh; thông lệ HĐTD 12 hoặc 24 tháng, mỗi KUNN 3 đến 12 tháng.
-- Cho vay từng lần: không xoay vòng, kỳ hạn 60 đến 360 tháng, ân hạn gốc 6, 12, 15, 18, 24 hoặc 36 tháng; mục đích tiêu dùng, xây sửa nhà, mua bất động sản, mua nhà hình thành trong tương lai.
-- Kỳ hạn KUNN ngoài khoảng: cảnh báo cần phê duyệt ngoại lệ.
+## Sản phẩm
+- Hạn mức tín dụng dùng cho kinh doanh, thường 12 hoặc 24 tháng, KUNN 3–12 tháng.
+- Vay từng lần 60–360 tháng, ân hạn gốc 6, 12, 15, 18, 24 hoặc 36 tháng để tiêu dùng, xây sửa nhà, mua bất động sản hoặc nhà hình thành trong tương lai.
+- Kỳ hạn KUNN ngoài khoảng chỉ cảnh báo cần phê duyệt ngoại lệ.

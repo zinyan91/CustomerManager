@@ -353,7 +353,7 @@ export function useCustomerListController() {
     } catch (err: any) {
       showNotify('error', `Lỗi xoá khách hàng: ${err.message}`);
     }
-  }, [selectedCustomer, can, showNotify, clearForm, fetchCustomers]);
+  }, [selectedCustomer, can, showNotify, clearForm, fetchCustomers, confirm]);
 
   return {
     customers,

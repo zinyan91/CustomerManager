@@ -3,8 +3,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import React from 'react';
-import { UserScopeProvider, useUserScope } from '../UserScopeContext';
-import { AuthProvider } from '../AuthContext';
+import { UserScopeProvider } from '../UserScopeProvider';
+import { useUserScope } from '../UserScopeContext';
+import { AuthProvider } from '../AuthProvider';
 import { getActiveOwnerScope } from '../../lib/ownerScopeStore';
 
 const state = vi.hoisted(() => ({

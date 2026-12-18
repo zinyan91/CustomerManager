@@ -1,4 +1,4 @@
-import { emptyCommon, type DossierCommon } from '../../components/documents/registry/types';
+import { emptyCommon, type DossierCommon } from '../dossier';
 import { formatMoneyInput, parseMoneyInput, fmtDate } from '../utils';
 import { stagesWithDisbursement } from '../documents/paymentStages';
 import type { Customer } from '../../types';

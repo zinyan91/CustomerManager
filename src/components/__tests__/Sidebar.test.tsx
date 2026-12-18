@@ -4,7 +4,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import { Sidebar } from '../Sidebar';
-import { LanguageProvider } from '../../context/LanguageContext';
+import { LanguageProvider } from '../../context/LanguageProvider';
 import { translate } from '../../lib/i18n';
 
 const modulesState = vi.hoisted(() => ({ allowed: null as string[] | null }));

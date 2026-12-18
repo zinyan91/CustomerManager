@@ -235,13 +235,7 @@ export function parseNumberWith(
       cleaned = cleaned.replace(/\./g, '');
     } else {
       const afterDot = cleaned.split('.')[1] || '';
-      if (style === 'en') {
-        cleaned = cleaned;
-      } else if (afterDot.length === 3) {
-        cleaned = cleaned.replace(/\./g, '');
-      } else {
-        cleaned = cleaned;
-      }
+      if (style !== 'en' && afterDot.length === 3) cleaned = cleaned.replace(/\./g, '');
     }
   } else if (hasComma) {
     const commaCount = (cleaned.match(/,/g) || []).length;

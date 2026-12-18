@@ -14,11 +14,11 @@ import {
 import { fmtMoney, fmtDate, formatMoneyInput, parseMoneyInput } from '../../lib/utils';
 import { DateInput } from '../DateInput';
 import { CustomerPicker } from '../ui/CustomerPicker';
-import { fetchCustomersAPI } from '../../lib/api';
-import type { Customer } from '../../types';
+import { useCustomerOptions } from '../../hooks/useCustomerOptions';
 import { exportBm12ToExcel } from '../../lib/bm12Export';
 import {
   calcStkPledge,
+  parsePledgeTerms,
   TENOR_UNIT_LABELS,
   PLEDGE_DEPOSIT_TYPE_LABELS,
   INTEREST_PAYMENT_METHOD_LABELS,
@@ -82,12 +82,8 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
   const [bm12CustomerName, setBm12CustomerName] = useState('');
   const [bm12Cif, setBm12Cif] = useState('');
   const [bm12Tkv, setBm12Tkv] = useState('');
-  const [customers, setCustomers] = useState<Customer[]>([]);
+  const { customers, customerLoad } = useCustomerOptions();
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
-
-  useEffect(() => {
-    fetchCustomersAPI().then(setCustomers).catch(() => {});
-  }, []);
 
   const handleSelectCustomer = (id: number | null) => {
     setSelectedCustomerId(id);
@@ -102,6 +98,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
   };
 
   const handleExportBm12 = () => {
+    if (!result) return;
     exportBm12ToExcel({
       customerName: bm12CustomerName,
       cif: bm12Cif,
@@ -126,28 +123,20 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
     setShowBm12Modal(false);
   };
 
-  // Update default LTV and amounts when deposit type changes
   useEffect(() => {
-    if (depositType === 'tg_foreign') {
-      setCustomLtvStr('90');
-      if (savingsAmountStr === '500.000.000') {
-        setSavingsAmountStr('20.000');
-      }
-    } else {
-      setCustomLtvStr('100');
-      if (savingsAmountStr === '20.000') {
-        setSavingsAmountStr('500.000.000');
-      }
-    }
+    const foreign = depositType === 'tg_foreign';
+    setCustomLtvStr(foreign ? '90' : '100');
+    setSavingsAmountStr(value => {
+      if (foreign && value === '500.000.000') return '20.000';
+      if (!foreign && value === '20.000') return '500.000.000';
+      return value;
+    });
   }, [depositType]);
 
   const rawSavingsAmount = parseMoneyInput(savingsAmountStr);
-  const exchangeRate = depositType === 'tg_foreign'
-    ? parseFloat(exchangeRateStr.replace(/\./g, '').replace(',', '.')) || 25450
-    : 1;
+  const { exchangeRate, customLtv, error } = parsePledgeTerms(depositType, customLtvStr, exchangeRateStr);
   const paidInterest = parseMoneyInput(paidInterestStr);
   const clawbackAmount = parseMoneyInput(clawbackAmountStr);
-  const customLtv = parseFloat(customLtvStr) || (depositType === 'tg_foreign' ? 90 : 100);
 
   const parsedLoans = useMemo(() => {
     return loans.map(l => ({
@@ -160,7 +149,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
     }));
   }, [loans]);
 
-  const result = useMemo(() => calcStkPledge({
+  const result = useMemo(() => error ? null : calcStkPledge({
     depositType,
     interestPaymentMethod,
     currency,
@@ -188,6 +177,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
     nonTermRateStr,
     paidInterest,
     clawbackAmount,
+    error,
     customLtv,
     parsedLoans,
   ]);
@@ -202,7 +192,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
         loanAmountStr: '0',
         loanRateStr: '9.0',
         disbursementDate: depositDate,
-        loanDueDate: result.savingsDueDate || depositDate,
+        loanDueDate: result?.savingsDueDate || depositDate,
         useOwnDue: false,
       },
     ]);
@@ -218,7 +208,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
   };
 
   const handleAutoMaxLoan = () => {
-    if (result.maxAllowableLoan > 0) {
+    if (result && result.maxAllowableLoan > 0) {
       if (loans.length === 1) {
         handleUpdateLoan(loans[0].id, {
           loanAmountStr: formatMoneyInput(result.maxAllowableLoan.toString()),
@@ -239,7 +229,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
 
   return (
     <div className="space-y-4">
-      <div data-workspace-panel className={`${styles.containerCardBg} rounded-2xl p-5 sm:p-6 border border-line/65 bg-panel/85 backdrop-blur-xl shadow-xs specular-card space-y-5 text-xs animate-in fade-in duration-150`}>
+      <div data-workspace-panel className={`${styles.containerCardBg} rounded-2xl p-5 sm:p-6 border border-line/65 bg-panel shadow-xs specular-card space-y-5 text-xs animate-in fade-in duration-150`}>
         
         {/* Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line/60 pb-3.5">
@@ -248,8 +238,8 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
               <Layers className="w-5 h-5" />
             </div>
             <div>
-              <div className="font-bold text-accent uppercase tracking-wider text-xs sm:text-sm flex items-center gap-2">
-                <span>TÍNH CẦM CỐ TIỀN GỬI & CHỨNG CHỈ TIỀN GỬI</span>
+              <div className="font-bold text-accent uppercase text-xs sm:text-sm flex items-center gap-2">
+                <h1>TÍNH CẦM CỐ TIỀN GỬI & CHỨNG CHỈ TIỀN GỬI</h1>
               </div>
             </div>
           </div>
@@ -257,16 +247,18 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              disabled={!result || result.maxAllowableLoan <= 0}
               onClick={handleAutoMaxLoan}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent text-accent-ink hover:opacity-90 font-bold shadow-xs text-xs transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent text-accent-ink hover:opacity-90 font-bold shadow-xs text-xs transition-opacity cursor-pointer disabled:cursor-not-allowed disabled:bg-panel-muted disabled:text-ink-muted"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Vay tối đa theo quy định</span>
             </button>
             <button
               type="button"
+              disabled={!result}
               onClick={() => setShowBm12Modal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pos text-pos-ink hover:opacity-90 font-bold shadow-xs text-xs transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pos text-accent-ink hover:opacity-90 font-bold shadow-xs text-xs transition-opacity cursor-pointer disabled:cursor-not-allowed disabled:bg-panel-muted disabled:text-ink-muted"
               title="Xuất Bảng tính thu nợ khoản vay CCSTK (.xlsx) chuẩn BM12"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -279,7 +271,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
           {/* Collateral Type */}
           <div className="pl-4 border-l-2 border-accent/40 space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
+            <div className="text-[11px] font-bold uppercase text-ink-muted flex items-center gap-1.5">
               <Coins className="w-3.5 h-3.5 text-accent" />
               <span>LOẠI TÀI SẢN BẢO ĐẢM</span>
             </div>
@@ -291,7 +283,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
                     key={type}
                     type="button"
                     onClick={() => setDepositType(type)}
-                    className={`px-2.5 py-2 rounded-xl text-[11px] font-bold text-center transition-all cursor-pointer ${
+                    className={`px-2.5 py-2 rounded-xl text-[11px] font-bold text-center transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-accent text-accent-ink shadow-2xs ring-1 ring-accent'
                         : 'bg-surface/80 border border-line/70 text-ink-muted hover:text-ink hover:bg-surface-elevated'
@@ -306,7 +298,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
 
           {/* Interest Payment Method */}
           <div className="pl-4 border-l-2 border-warn/40 space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
+            <div className="text-[11px] font-bold uppercase text-ink-muted flex items-center gap-1.5">
               <FileSpreadsheet className="w-3.5 h-3.5 text-warn" />
               <span>PHƯƠNG THỨC LÃNH LÃI TIỀN GỬI / CCTG</span>
             </div>
@@ -318,9 +310,9 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
                     key={method}
                     type="button"
                     onClick={() => setInterestPaymentMethod(method)}
-                    className={`px-2.5 py-2 rounded-xl text-[11px] font-bold text-center transition-all cursor-pointer ${
+                    className={`px-2.5 py-2 rounded-xl text-[11px] font-bold text-center transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-warn text-warn-ink shadow-2xs ring-1 ring-warn'
+                        ? 'bg-warn text-accent-ink shadow-2xs ring-1 ring-warn'
                         : 'bg-surface/80 border border-line/70 text-ink-muted hover:text-ink hover:bg-surface-elevated'
                     }`}
                   >
@@ -333,11 +325,12 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
         </div>
 
         {/* 2 Ô KPI Nổi bật: TỔNG GỐC LÃI SỔ NHẬN & TỔNG TRẢ NỢ */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {error && <p role="alert" className="text-neg">{error}</p>}
+        {result && (<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Ô 1: Tổng gốc lãi sổ nhận */}
           <div data-workspace-panel className="p-4 sm:p-5 rounded-2xl bg-warn-soft/30 border border-warn/40 specular-card shadow-xs flex items-center justify-between">
             <div className="space-y-1">
-              <span className="text-[11px] font-bold text-warn uppercase tracking-wider block">
+              <span className="text-[11px] font-bold text-warn uppercase block">
                 TỔNG GỐC LÃI SỔ NHẬN
               </span>
               <div className="text-xl sm:text-2xl font-black font-mono text-warn">
@@ -353,7 +346,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
           {/* Ô 2: Tổng trả nợ */}
           <div data-workspace-panel className="p-4 sm:p-5 rounded-2xl bg-accent-soft/30 border border-accent/40 specular-card shadow-xs flex items-center justify-between">
             <div className="space-y-1">
-              <span className="text-[11px] font-bold text-accent uppercase tracking-wider block">
+              <span className="text-[11px] font-bold text-accent uppercase block">
                 TỔNG TRẢ NỢ (GỐC + LÃI VAY)
               </span>
               <div className="text-xl sm:text-2xl font-black font-mono text-accent">
@@ -365,14 +358,14 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
               <div>Lãi vay: <strong className="text-accent">+{fmtMoney(result.loanInterest)}</strong></div>
             </div>
           </div>
-        </div>
+        </div>)}
 
         {/* Input Grid: Thông tin Tiền gửi & Danh sách Khoản vay */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           
           {/* Box 1: Thông tin Tiền gửi / CCTG */}
           <div className="pl-4 border-l-2 border-warn/40 space-y-3.5">
-            <div className="font-bold text-warn text-xs uppercase tracking-wider flex items-center justify-between border-b border-line/50 pb-2.5">
+            <div className="font-bold text-warn text-xs uppercase flex flex-wrap gap-2 items-center justify-between border-b border-line/50 pb-2.5">
               <div className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-warn" />
                 <span>THÔNG TIN TIỀN GỬI / SỔ TIẾT KIỆM / CCTG</span>
@@ -421,7 +414,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
                 <div>
                   <label className={labelCls}>Gốc quy đổi tương đương (VNĐ)</label>
                   <div className={`${inputCls} font-mono font-bold text-warn flex items-center bg-panel-muted/50`}>
-                    {fmtMoney(result.savingsPrincipalVnd)}
+                    {fmtMoney(result?.savingsPrincipalVnd)}
                   </div>
                 </div>
               )}
@@ -475,8 +468,8 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
               <div>
                 <label className={labelCls}>Ngày đáo hạn sổ</label>
                 <div className={`${inputCls} font-mono font-bold text-warn flex items-center justify-between`}>
-                  <span>{result.savingsDueDate ? fmtDate(result.savingsDueDate) : '—'}</span>
-                  {result.savingsDays > 0 && (
+                  <span>{result?.savingsDueDate ? fmtDate(result.savingsDueDate) : '—'}</span>
+                  {result && result.savingsDays > 0 && (
                     <span className="text-[10px] text-ink-muted">({result.savingsDays} ngày)</span>
                   )}
                 </div>
@@ -536,7 +529,8 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
                 <input
                   type="number"
                   step="1"
-                  min="1"
+                  aria-label="Tỷ lệ cấp tín dụng LTV (%)"
+                  min="0"
                   max="100"
                   value={customLtvStr}
                   onChange={e => setCustomLtvStr(e.target.value)}
@@ -548,19 +542,19 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
 
           {/* Box 2: Danh sách các Khoản Vay Cầm Cố */}
           <div className="pl-4 border-l-2 border-accent/40 space-y-3.5">
-            <div className="font-bold text-accent text-xs uppercase tracking-wider flex items-center justify-between border-b border-line/50 pb-2.5">
+            <div className="font-bold text-accent text-xs uppercase flex flex-wrap gap-2 items-center justify-between border-b border-line/50 pb-2.5">
               <div className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-accent" />
                 <span>KHOẢN VAY CẦM CỐ ({loans.length} KHOẢN)</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-mono text-ink-muted">
-                  Hạn mức gốc tối đa: <strong className="text-ink font-bold">{fmtMoney(result.maxPrincipalCap)}</strong>
+                  Hạn mức gốc tối đa: <strong className="text-ink font-bold">{fmtMoney(result?.maxPrincipalCap)}</strong>
                 </span>
                 <button
                   type="button"
                   onClick={handleAddLoan}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent text-accent-ink hover:opacity-90 font-bold text-[11px] transition-all cursor-pointer"
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent text-accent-ink hover:opacity-90 font-bold text-[11px] transition-colors cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Thêm khoản vay</span>
@@ -571,7 +565,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
             {/* List of Loans */}
             <div className="space-y-3 max-h-[460px] overflow-y-auto pr-1">
               {loans.map((loan, idx) => {
-                const itemResult = result.loanItems[idx];
+                const itemResult = result?.loanItems[idx];
                 return (
                   <div key={loan.id} className="pb-3 border-b border-accent/15 last:border-b-0 last:pb-0 space-y-2.5 relative">
                     <div className="flex items-center justify-between">
@@ -650,7 +644,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
                           />
                         ) : (
                           <div className={`${inputCls} font-mono text-[11px] flex items-center justify-between bg-panel-muted/40`}>
-                            <span>{result.savingsDueDate ? fmtDate(result.savingsDueDate) : '—'}</span>
+                            <span>{result?.savingsDueDate ? fmtDate(result.savingsDueDate) : '—'}</span>
                             <span className="text-[10px] text-ink-faint">(khớp sổ)</span>
                           </div>
                         )}
@@ -678,7 +672,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
         </div>
 
         {/* Chênh lệch Net Banner */}
-        <div data-workspace-panel className={`p-4 sm:p-5 rounded-2xl border specular-card shadow-xs ${
+        {result && (<div data-workspace-panel className={`p-4 sm:p-5 rounded-2xl border specular-card shadow-xs ${
           result.netGain >= 0
             ? 'bg-pos-soft/30 border-pos/30 text-pos'
             : 'bg-neg-soft/30 border-neg/30 text-neg'
@@ -689,7 +683,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
                 {result.netGain >= 0 ? <TrendingUp className="w-5 h-5" /> : <TrendingDown className="w-5 h-5" />}
               </div>
               <div>
-                <div className="text-xs font-bold tracking-wider uppercase">
+                <div className="text-xs font-bold uppercase">
                   {result.netGain >= 0 ? 'CHÊNH LỆCH — LỢI NHUẬN RÒNG' : 'CHÊNH LỆCH — CHI PHÍ THIỆT HẠI LÃI'}
                 </div>
               </div>
@@ -698,12 +692,12 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
               {fmtMoney(result.netGain)}
             </span>
           </div>
-        </div>
+        </div>)}
 
       </div>
 
       {/* Modal Xuất Excel BM12 */}
-      {showBm12Modal && (
+      {result && showBm12Modal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="bg-panel border border-line rounded-2xl p-5 sm:p-6 w-full max-w-lg shadow-xl space-y-4">
             <div className="flex items-center justify-between border-b border-line/60 pb-3">
@@ -730,6 +724,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
                 <label className={labelCls}>Chọn nhanh từ Danh sách Khách hàng (Tùy chọn)</label>
                 <CustomerPicker
                   customers={customers}
+                  customerLoad={customerLoad}
                   selectedCustomerId={selectedCustomerId}
                   onSelectCustomer={handleSelectCustomer}
                   placeholder="— Tìm theo tên, CIF để tự động điền —"
@@ -801,7 +796,7 @@ export const Tool2StkSingleCalc: React.FC<Tool2StkSingleCalcProps> = ({ styles }
               <button
                 type="button"
                 onClick={handleExportBm12}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pos text-pos-ink hover:opacity-90 font-bold text-xs transition-all shadow-xs cursor-pointer"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pos text-accent-ink hover:opacity-90 font-bold text-xs transition-colors shadow-xs cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Tải tệp Excel (.xlsx)</span>

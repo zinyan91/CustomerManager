@@ -35,7 +35,7 @@ export const Bm01SpecificForm: React.FC<{
   specific: Bm01Specific;
   patch: (p: Partial<Bm01Specific>) => void;
 }> = ({ common, specific, patch }) => {
-  const { customers, customerError, selectedCustomerId, setSelectedCustomerId, contractCustomerId } =
+  const { customers, customerLoad, selectedCustomerId, setSelectedCustomerId, contractCustomerId } =
     useDocumentCustomer(specific?.cif1 || common?.partyA?.cif);
 
   const activeCustomer = useMemo(() => {
@@ -204,11 +204,11 @@ export const Bm01SpecificForm: React.FC<{
             <label className={LABEL}>Chọn nhanh từ Danh sách Khách hàng</label>
             <CustomerPicker
               customers={customers}
+              customerLoad={customerLoad}
               selectedCustomerId={selectedCustomerId}
               onSelectCustomer={handleSelectCustomer}
               placeholder="— Tìm theo tên, CIF, SĐT để điền hồ sơ —"
             />
-            {customerError && <div role="alert" className="text-neg">{customerError}</div>}
           </div>
 
             <div className="space-y-3 pt-1">

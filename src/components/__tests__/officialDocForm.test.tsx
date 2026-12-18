@@ -24,7 +24,7 @@ vi.mock('../dispatch/FilePickerModal', () => ({
 }));
 
 import { OfficialDocForm } from '../dispatch/OfficialDocForm';
-import { DateFormatProvider } from '../../context/DateFormatContext';
+import { DateFormatProvider } from '../../context/DateFormatProvider';
 
 afterEach(cleanup);
 

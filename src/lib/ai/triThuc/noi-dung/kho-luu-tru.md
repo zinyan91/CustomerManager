@@ -12,14 +12,13 @@ nguon: [src/lib/drive/driveDuplicates.ts, src/lib/drive/driveClient.ts, src/lib/
 Tệp nằm trong Shared Drive.
 
 ## Nhận diện khách hàng
-Trong chat, nhập “Vào kho tìm hồ sơ của [họ tên]” hoặc “Vào kho tìm hồ sơ CIF [mã CIF]”. Felix tìm theo tên tệp và đường dẫn trong các kho được cấp quyền, kể cả thư mục con. Khi trùng tên, nhập lại yêu cầu kèm CIF. Felix đọc các tệp phù hợp để lập bản nháp cho người dùng duyệt.
+Nhắn “Vào kho tìm hồ sơ của [họ tên]” hoặc “Vào kho tìm hồ sơ CIF [mã CIF]”. Felix tìm theo tên và đường dẫn cả trong thư mục con được cấp quyền, đọc tệp và lập nháp để duyệt. Trùng tên thì thêm CIF.
 
 Mở PDF hoặc ảnh, bấm **AI nhận diện khách hàng**. Hồ sơ định giá đọc ô “Khách hàng vay” và dòng “Địa chỉ mới”. Tra theo CIF, CCCD/CMND hoặc tên trong phạm vi tài khoản. Khớp tên chỉ là gợi ý.
 
 ## Kho và quyền
-- Mỗi người có Kho chung và kho cá nhân của mình, chọn ở cột "Kho". Master Admin thêm kho của người khác, chọn ở ô "Kho của người dùng khác".
-- Tải lên: Master Admin mọi kho; người khác ở Kho chung và kho của mình.
-- Xóa: Master Admin mọi kho; User Admin ở Kho chung và kho của mình; người dùng thường chỉ ở kho của mình.
+- Chọn Kho chung hoặc kho cá nhân ở cột “Kho”. Master Admin chọn thêm “Kho của người dùng khác”, được tải lên và xóa ở mọi kho.
+- Người khác tải lên Kho chung và kho riêng, chỉ xóa ở kho riêng. User Admin xóa được cả ở Kho chung.
 - Cần thêm kết nối Drive có quyền ghi.
 
 ## Tải lên
@@ -33,13 +32,13 @@ So tên (không phân biệt hoa thường) với tệp đã có ở đúng thư
 Có "Áp dụng lựa chọn của tệp đầu tiên cho tất cả", "Hủy tải lên".
 
 ## Bảng truyền tệp
-Hiện ở đáy trang khi có việc. Tab: Tất cả, Đang chạy, Hoàn tất, Bỏ qua / Lỗi, kèm số lượng. Trạng thái mỗi dòng: Đang chờ, Đang chạy, Hoàn tất, Đã bỏ qua, Lỗi, Đã hủy.
-- Hủy: tệp đang chờ (đổi sang "Đã hủy" ngay) hoặc đang tải (dừng ở lần gửi kế tiếp).
-- Thử lại: tệp lỗi hoặc đã hủy, khi không có đợt khác đang chạy và còn giữ tệp gốc trong bộ nhớ (tải lại trang thì mất). Tệp ghi đè thử lại vẫn ghi đè.
-- "Xóa danh sách đã xong" dọn các dòng đã xong.
+Ở đáy trang, các tab Tất cả, Đang chạy, Hoàn tất, Bỏ qua / Lỗi có số lượng.
+- Hủy tệp đang chờ ngay, tệp đang tải dừng ở lần gửi kế tiếp.
+- Thử lại tệp lỗi hoặc đã hủy khi không có đợt khác và còn tệp gốc trong bộ nhớ. Tải lại trang sẽ mất tệp gốc. Thử lại giữ lựa chọn ghi đè.
+- Dọn bằng “Xóa danh sách đã xong”.
 
 ## Tải về, xóa
-"Tải về" một tệp là tải trực tiếp của trình duyệt, không có trong bảng truyền tệp; thư mục là "Tải về (ZIP)" và có dòng trong bảng. Còn có Đổi tên, Di chuyển. Xóa đưa vào thùng rác Shared Drive, khôi phục được trên Google Drive.
+“Tải về” một tệp qua trình duyệt, chỉ “Tải về (ZIP)” thư mục hiện trong bảng. Có thể đổi tên, di chuyển và khôi phục tệp đã xóa từ thùng rác Shared Drive.
 
 ## Cấu hình kho (/admin/storage)
 Chỉ Master Admin. "Thêm repo" tạo thư mục mới trong Shared Drive hoặc đăng ký thư mục đã có; Gỡ repo không xóa thư mục trên Drive. "Kiểm tra kết nối Google Drive" báo bước lỗi.

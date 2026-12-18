@@ -3,11 +3,10 @@ import type { DossierCommon } from '../registry/types';
 import type { Bm02Specific } from '../registry/templates/bm02ToTrinhGiaiNgan';
 import { CustomerPicker } from '../../ui/CustomerPicker';
 import { DateInput } from '../../DateInput';
-import { fetchCustomersAPI } from '../../../lib/api';
+import { useCustomerOptions } from '../../../hooks/useCustomerOptions';
 import { formatMoneyInput } from '../../../lib/utils';
 import { moneyTextToWords } from '../../../lib/numberToWords';
 import { BANK_LIST } from '../../../lib/documentOptions';
-import type { Customer } from '../../../types';
 
 const INPUT = 'w-full rounded-xl p-2.5 border border-line/70 bg-surface/80 focus:border-accent text-xs';
 const LABEL = 'block mb-1 text-[11px] font-semibold text-ink-muted';
@@ -28,12 +27,8 @@ export const Bm02SpecificForm: React.FC<{
   specific: Bm02Specific;
   patch: (p: Partial<Bm02Specific>) => void;
 }> = ({ common, specific, patch }) => {
-  const [customers, setCustomers] = useState<Customer[]>([]);
+  const { customers, customerLoad } = useCustomerOptions();
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
-
-  useEffect(() => {
-    fetchCustomersAPI().then(setCustomers).catch(() => {});
-  }, []);
 
   useEffect(() => {
     const updates: Partial<Bm02Specific> = {};
@@ -86,6 +81,7 @@ export const Bm02SpecificForm: React.FC<{
             <label className={LABEL}>Chọn nhanh từ Danh sách Khách hàng</label>
             <CustomerPicker
               customers={customers}
+              customerLoad={customerLoad}
               selectedCustomerId={selectedCustomerId}
               onSelectCustomer={handleSelectCustomer}
               placeholder="— Tìm theo tên, CIF, SĐT để điền hồ sơ —"

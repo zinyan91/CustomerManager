@@ -1,43 +1,27 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams, useParams, useNavigate } from 'react-router';
-import {
-  saveContractAPI, deleteContractAPI, saveKunnPrincipalPlanAPI,
-  bulkSaveRepaymentSchedulesAPI, deleteRepaymentSchedulesByContractAPI,
-  deleteRepaymentSchedulesByIdsAPI, fetchRepaymentSchedulesAPI
-} from '../lib/api';
 import { parseMoneyInput, todayIso } from '../lib/utils';
-import { scheduleRowsForContract, reconcileScheduleRows, hasPaymentRecord } from '../lib/scheduleSync';
-import {
-  addMonthsToDate, parseKunnTenorMonths,
-  recalculateSchedules, repriceUnpaidScheduleInterest, computeOutstandingBalance,
-  isBulletPrincipal, redateSchedules, resolveMonthlyPrincipal,
-  getAutoDebtGroupInfo, maturityDateOf, kunnPrincipal
-} from '../lib/loanMath';
-import {
-  buildContractRateTimeline,
-  getEffectiveActiveRate,
-  buildRateFields,
-} from '../lib/rateResolution';
+import { addMonthsToDate, parseKunnTenorMonths, computeOutstandingBalance, isBulletPrincipal, resolveMonthlyPrincipal, kunnPrincipal } from '../lib/loanMath';
+import { getEffectiveActiveRate, buildRateFields } from '../lib/rateResolution';
 import { totalUsableCapacity } from '../lib/collateralMath';
-import { useConfirm } from '../context/ConfirmContext';
 import { checkKunnAgainstContract, findKunnCreditContract, loanMethodOfKunn, resolveMasterHdtdNumber, isKunnSettled, isKunnOfClosedHdtd, hdtdEffectiveDatesOf, summarizeCreditContracts, totalsOfCreditContracts, computeRemainingTenorMonths } from '../lib/creditContract';
 import { checkKunnTenor, getLoanProductRule } from '../lib/loanProductRules';
 import { useSelectedCustomerId, useCustomerNavigate } from './useSelectedCustomerId';
 import { kunnSchedulePath, loanSchedulePath, parseNumericId } from '../lib/customerRoutes';
 import { checkCollateralCapacity, computeLimitGroups, findLimitGroupFor, parseCollateralIds } from '../lib/creditLimit';
-import type { LoanContract, CreditContract, RateAdjustmentHistoryItem } from '../types';
+import type { LoanContract, CreditContract } from '../types';
 import { usePaymentModal } from './usePaymentModal';
 import { useMultiSettlement } from './useMultiSettlement';
 import { useCustomerPortfolio } from './useCustomerPortfolio';
 import { useLoanWorkspaceOutlet } from './useCustomerProductDirectory';
-import {
-  blankFormFields, buildKunnPayload, checkLoanAmount, checkMonthlyPrincipal, contractToFormFields,
-  generateKunnSchedule, inheritMissingKunnTenor, kunnPrincipalPlan, kunnScheduleInputs, nextKunnNumberFor, type KunnFormFields,
-} from '../lib/kunnForm';
+import { blankFormFields, inheritMissingKunnTenor, kunnPrincipalPlan, nextKunnNumberFor } from '../lib/kunnForm';
 import type { MasterHdtdGroup } from '../components/portfolio/MasterHdtdFilterTabs';
 import { contractsForHdtd, masterHdtdFilterKey } from '../lib/portfolioFilters';
-import { isPrincipalRepaymentLocked, usesHdtdTenor } from '../lib/kunnFormRules';
-import { checkCollectedPeriodsForPrincipalStart, redateKunnScheduleAfterCollection, repriceUnpaidInterestAfterPrincipalEdit, reschedulePrincipalPlanAfterCollection } from '../lib/kunnScheduleEdit';
+import { usesHdtdTenor } from '../lib/kunnFormRules';
+import { useKunnForm } from './useKunnForm';
+import { useKunnSave } from './useKunnSave';
+import { useKunnDelete } from './useKunnDelete';
+import { useRepaymentSchedule } from './useRepaymentSchedule';
 
 export function useLoanPortfolioController() {
   const rememberKunn = useLoanWorkspaceOutlet()?.rememberKunn;
@@ -65,62 +49,21 @@ export function useLoanPortfolioController() {
   const [selectedMasterFilter, setSelectedMasterFilter] = useState<string>('ALL');
   const [showSettledKunn, setShowSettledKunn] = useState(false);
 
-  const [formDraft, setForm] = useState<Partial<LoanContract>>({});
-  const [formHdtdNumber, setFormHdtdNumber] = useState('');
-  const [formKunnNumber, setFormKunnNumber] = useState('');
-  const [formCreditLimit, setFormCreditLimit] = useState('');
-  const [formCreditLimitCode, setFormCreditLimitCode] = useState('');
-  const [formCreditLimitAmount, setFormCreditLimitAmount] = useState('');
-  const [formLoanAmount, setFormLoanAmount] = useState('');
-  const [formMonthlyPrincipal, setFormMonthlyPrincipal] = useState('');
-  const [formCurrentBalance, setFormCurrentBalance] = useState('');
-
-  const [interestRateMode, setInterestRateMode] = useState<'pref' | 'base'>('pref');
-  const [ratePreferential, setRatePreferential] = useState('');
-  const [ratePreferentialMonths, setRatePreferentialMonths] = useState('');
-  const [rateBase, setRateBase] = useState('');
-  const [rateMargin, setRateMargin] = useState('');
-  const [rateConditionSurcharge, setRateConditionSurcharge] = useState('0');
-  const [rateFloor, setRateFloor] = useState('');
-  const [rateHistory, setRateHistory] = useState<RateAdjustmentHistoryItem[]>([]);
-
-  const [newAdjDate, setNewAdjDate] = useState('');
-  const [newAdjBaseRate, setNewAdjBaseRate] = useState('');
-  const [newAdjMargin, setNewAdjMargin] = useState('');
-  const [newAdjPenalty, setNewAdjPenalty] = useState('');
-  const [newAdjReason, setNewAdjReason] = useState('');
-
-  const [formCollateralIds, setFormCollateralIds] = useState<number[]>([]);
-
-  const applyFormFields = useCallback((fields: KunnFormFields) => {
-    setFormHdtdNumber(fields.hdtdNumber);
-    setFormKunnNumber(fields.kunnNumber);
-    setForm(fields.contract);
-    setFormCreditLimit(fields.creditLimit);
-    setFormCreditLimitCode(fields.creditLimitCode);
-    setFormCreditLimitAmount(fields.creditLimitAmount);
-    setFormLoanAmount(fields.loanAmount);
-    setFormMonthlyPrincipal(fields.monthlyPrincipal);
-    setFormCurrentBalance(fields.currentBalance);
-    setRatePreferential(fields.ratePreferential);
-    setRatePreferentialMonths(fields.ratePreferentialMonths);
-    setRateBase(fields.rateBase);
-    setRateMargin(fields.rateMargin);
-    setRateFloor(fields.rateFloor);
-    setInterestRateMode(fields.rateMode);
-    setRateConditionSurcharge(fields.conditionSurcharge);
-    setRateHistory(fields.rateHistory);
-    setNewAdjDate('');
-    setNewAdjBaseRate('');
-    setNewAdjMargin('');
-    setNewAdjPenalty('');
-    setNewAdjReason('');
-    setFormCollateralIds(fields.collateralIds);
-  }, []);
-
-  const populateForm = useCallback((c: LoanContract, ccs: CreditContract[] = []) => {
-    applyFormFields(contractToFormFields(c, ccs));
-  }, [applyFormFields]);
+  const editor = useKunnForm();
+  const {
+    formDraft, setForm, formHdtdNumber, setFormHdtdNumber,
+    formKunnNumber, setFormKunnNumber, formCreditLimit, setFormCreditLimit,
+    formCreditLimitCode, setFormCreditLimitCode, formCreditLimitAmount, setFormCreditLimitAmount,
+    formLoanAmount, setFormLoanAmount, formMonthlyPrincipal, setFormMonthlyPrincipal,
+    formCurrentBalance, setFormCurrentBalance, interestRateMode, setInterestRateMode,
+    ratePreferential, setRatePreferential, ratePreferentialMonths, setRatePreferentialMonths,
+    rateBase, setRateBase, rateMargin, setRateMargin,
+    rateConditionSurcharge, setRateConditionSurcharge, rateFloor, setRateFloor,
+    rateHistory, setRateHistory, newAdjDate, setNewAdjDate,
+    newAdjBaseRate, setNewAdjBaseRate, newAdjMargin, setNewAdjMargin,
+    newAdjPenalty, setNewAdjPenalty, newAdjReason, setNewAdjReason,
+    formCollateralIds, setFormCollateralIds, applyFormFields, populateForm,
+   } = editor;
 
   const portfolio = useCustomerPortfolio({
     selectedCustomerId,
@@ -255,7 +198,7 @@ export function useLoanPortfolioController() {
         LoanPurpose: prev.LoanPurpose || 'Cho vay Phục vụ Hoạt động Kinh doanh'
       }));
     }
-  }, [form.LoanMethod, form.LoanTenorMonths, form.ContractEndDate]);
+  }, [setForm, form.LoanMethod, form.LoanTenorMonths, form.ContractEndDate]);
 
   useEffect(() => {
     if (form.ContractStartDate && form.LoanTenorMonths && !form.ContractEndDate) {
@@ -264,7 +207,7 @@ export function useLoanPortfolioController() {
         setForm(prev => ({ ...prev, ContractEndDate: calculatedEnd }));
       }
     }
-  }, [form.ContractStartDate, form.LoanTenorMonths, form.ContractEndDate]);
+  }, [setForm, form.ContractStartDate, form.LoanTenorMonths, form.ContractEndDate]);
 
   useEffect(() => {
     if (form.DisbursementDate) {
@@ -296,12 +239,12 @@ export function useLoanPortfolioController() {
       const months = parseKunnTenorMonths(form.KunnTenor) || form.LoanTenorMonths || 0;
       if (months > 0) {
         const calculatedKunnEnd = addMonthsToDate(form.DisbursementDate, months);
-        if (calculatedKunnEnd && calculatedKunnEnd !== form.KunnDueDate) {
-          setForm(prev => ({ ...prev, KunnDueDate: calculatedKunnEnd }));
+        if (calculatedKunnEnd) {
+          setForm(prev => prev.KunnDueDate === calculatedKunnEnd ? prev : { ...prev, KunnDueDate: calculatedKunnEnd });
         }
       }
     }
-  }, [form.Id, form.DisbursementDate, form.ContractEndDate, form.LoanMethod, form.KunnTenor, form.LoanTenorMonths, formDraft.KunnTenor, formDraft.LoanTenorMonths, formCreditContract?.LoanTenorMonths, selectedContract, selectedLoanMethod]);
+  }, [setForm, form.Id, form.DisbursementDate, form.ContractEndDate, form.LoanMethod, form.KunnTenor, form.LoanTenorMonths, formDraft.KunnTenor, formDraft.LoanTenorMonths, formCreditContract?.LoanTenorMonths, selectedContract, selectedLoanMethod]);
 
   const parsedPref = parseFloat(ratePreferential);
   const prefInput = ratePreferential.trim() === '' || Number.isNaN(parsedPref) ? null : parsedPref;
@@ -548,7 +491,7 @@ export function useLoanPortfolioController() {
       PrincipalRepaymentMethod: isRevolving ? 'Gốc trả cuối kỳ' : (rule.defaultPrincipalMethod || 'Trả đều hàng tháng'),
       InterestRepaymentMethod: 'Trả hàng tháng theo dư nợ thực tế',
     }));
-  }, [contracts]);
+  }, [contracts, setFormCollateralIds, setForm, setFormKunnNumber, setFormCreditLimit, setFormCreditLimitCode, setFormHdtdNumber, setFormCreditLimitAmount]);
 
   const handleNewContract = useCallback((): boolean => {
     if (creditContracts.length === 0) {
@@ -575,374 +518,19 @@ export function useLoanPortfolioController() {
     return true;
   }, [creditContracts, selectableCreditContracts, setSelectedContract, setSchedules, foundCustomer, applyFormFields, selectedMasterFilter, applyCreditContractToForm, showNotify]);
 
-  const handleSaveContract = useCallback(async (e: React.FormEvent, forceInsert: boolean = false) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      const targetCustomerId = foundCustomer?.Id || form.CustomerId;
-      if (!targetCustomerId) {
-        showNotify('error', 'Chọn khách hàng trước.');
-        setLoading(false);
-        return;
-      }
+  const { handleSaveContract } = useKunnSave({
+    portfolio, setLoading, showNotify, editor,
+    form, formCreditContract, selectedCollateralIds, prefVal,
+    baseVal, marginVal, currentActiveRateDisplay,
+  });
 
-      const matchedCc = formCreditContract;
-      const existingContract = forceInsert ? null : selectedContract;
-      const principalLocked = isPrincipalRepaymentLocked(matchedCc?.LoanMethod ?? form.LoanMethod);
-      const repaymentContract = principalLocked && existingContract
-        ? { ...form, PrincipalRepaymentMethod: existingContract.PrincipalRepaymentMethod }
-        : form;
-      const unsecured = matchedCc?.IsUnsecured === true;
-      const collateralIds = unsecured
-        ? selectedContract && !forceInsert && isKunnSettled(selectedContract) ? parseCollateralIds(selectedContract) : []
-        : selectedCollateralIds;
-      if (!unsecured && selectedCollateralIds.length === 0) {
-        showNotify('error', 'HĐTD chưa gán TSBĐ. Gán ở tab Hợp Đồng Tín Dụng.');
-        setLoading(false);
-        return;
-      }
+  const { handleDeleteContract } = useKunnDelete({
+    portfolio, setLoading, showNotify, setShowForm,
+  });
 
-      const effectiveContractNumber = formKunnNumber.trim()
-        || nextKunnNumberFor(formHdtdNumber, contracts);
-
-      const loanAmount = parseMoneyInput(formLoanAmount);
-
-      const amountCheck = checkLoanAmount(loanAmount);
-      if (!amountCheck.ok) {
-        showNotify('error', amountCheck.message || 'Số tiền vay không hợp lệ.');
-        setLoading(false);
-        return;
-      }
-
-      if (usesHdtdTenor(repaymentContract.LoanMethod) &&
-          !(parseKunnTenorMonths(repaymentContract.KunnTenor) || repaymentContract.LoanTenorMonths)) {
-        throw new Error('Chưa có kỳ hạn khoản vay. Kiểm tra kỳ hạn trên HĐTD liên kết.');
-      }
-      const principalPlan = kunnPrincipalPlan(repaymentContract);
-      if (!principalLocked && principalPlan.graceMonths === -1) {
-        throw new Error('Ngày bắt đầu trả gốc phải trùng ngày đến hạn của một kỳ trả nợ.');
-      }
-      const principalCheck = checkMonthlyPrincipal({
-        declared: parseMoneyInput(formMonthlyPrincipal) || null,
-        loanAmount,
-        ...principalPlan,
-        isBullet: principalLocked || isBulletPrincipal(form),
-      });
-
-      if (!principalCheck.ok) {
-        showNotify('error', principalCheck.message || 'Mức trả gốc không hợp lệ.');
-        setLoading(false);
-        return;
-      }
-
-      const fields: KunnFormFields = {
-        hdtdNumber: formHdtdNumber,
-        kunnNumber: effectiveContractNumber,
-        contract: { ...repaymentContract, Id: existingContract?.Id, CreditContractId: matchedCc?.Id ?? form.CreditContractId },
-        creditLimit: formCreditLimit,
-        creditLimitCode: formCreditLimitCode,
-        creditLimitAmount: formCreditLimitAmount,
-        loanAmount: formLoanAmount,
-        currentBalance: formCurrentBalance,
-        ratePreferential,
-        ratePreferentialMonths,
-        rateBase,
-        rateMargin,
-        rateFloor,
-        rateMode: interestRateMode,
-        conditionSurcharge: rateConditionSurcharge,
-        monthlyPrincipal: formMonthlyPrincipal,
-        rateHistory,
-        collateralIds,
-      };
-
-      const payload = buildKunnPayload({
-        fields,
-        customerId: targetCustomerId,
-        contractNumber: effectiveContractNumber,
-        prefPercent: prefVal,
-        basePercent: baseVal,
-        marginPercent: marginVal,
-        activeRatePercent: currentActiveRateDisplay,
-        creditContracts,
-      });
-
-      if (matchedCc) {
-        payload.CreditContractId = matchedCc.Id;
-      }
-
-      if (principalLocked && existingContract) {
-        payload.MonthlyPrincipalAmount = existingContract.MonthlyPrincipalAmount;
-      }
-
-      const existingSchedules = existingContract
-        ? await fetchRepaymentSchedulesAPI(existingContract.Id)
-        : null;
-      const draft = existingContract ? { ...existingContract, ...payload } : null;
-      const explicitPrincipalPlan = !!(draft?.PrincipalRepaymentStartDate || existingContract?.PrincipalRepaymentStartDate);
-      const principalAdjusted = existingContract && draft && existingSchedules
-        ? reschedulePrincipalPlanAfterCollection(existingSchedules, existingContract, draft)
-        : null;
-      const repricedPrincipalPlan = principalAdjusted && existingContract && draft && existingSchedules
-        ? repriceUnpaidInterestAfterPrincipalEdit(existingSchedules, principalAdjusted, existingContract, draft)
-        : null;
-      const dateRedated = !principalAdjusted && !explicitPrincipalPlan && existingContract && draft && existingSchedules
-        ? redateKunnScheduleAfterCollection(existingSchedules, existingContract, draft)
-        : null;
-      const redated = repricedPrincipalPlan ?? dateRedated;
-      if (!redated && existingContract && draft && existingSchedules &&
-          existingSchedules.some(hasPaymentRecord) &&
-          JSON.stringify(kunnScheduleInputs(existingContract)) !== JSON.stringify(kunnScheduleInputs(draft))) {
-        checkCollectedPeriodsForPrincipalStart(existingSchedules, scheduleRowsForContract(generateKunnSchedule(draft), draft.Id));
-      }
-      if (redated) {
-        payload.DebtGroup = getAutoDebtGroupInfo(redated, todayIso()).debtGroup;
-      }
-
-      const { DebtGroup: nextDebtGroup, ...otherFields } = payload;
-      delete otherFields.PrincipalRepaymentStartDate;
-      delete otherFields.MonthlyPrincipalAmount;
-      const savedContract = await saveContractAPI(principalAdjusted ? otherFields : payload);
-      if (principalAdjusted && existingContract && draft && existingSchedules) {
-        const principalPlan = { ...draft, DebtGroup: nextDebtGroup };
-        await saveKunnPrincipalPlanAPI(existingContract, principalPlan, existingSchedules, principalAdjusted);
-        savedContract.PrincipalRepaymentStartDate = principalPlan.PrincipalRepaymentStartDate ?? null;
-        savedContract.MonthlyPrincipalAmount = principalPlan.MonthlyPrincipalAmount ?? null;
-        if (nextDebtGroup != null) savedContract.DebtGroup = nextDebtGroup;
-      }
-      const lichHienCo = existingSchedules ?? await fetchRepaymentSchedulesAPI(savedContract.Id);
-      const previousPlanContract = existingContract && inheritMissingKunnTenor({
-        ...existingContract,
-        LoanMethod: loanMethodOfKunn(existingContract, creditContracts),
-      }, findKunnCreditContract(existingContract, creditContracts));
-      const samePrincipalPlan = previousPlanContract &&
-        JSON.stringify(kunnScheduleInputs(previousPlanContract)) === JSON.stringify(kunnScheduleInputs(savedContract));
-      if (redated) {
-        if (repricedPrincipalPlan && principalAdjusted) {
-          const interestChanged = repricedPrincipalPlan.filter((row, index) => row !== principalAdjusted[index]);
-          if (interestChanged.length > 0) await bulkSaveRepaymentSchedulesAPI(interestChanged);
-        } else {
-          const changed = redated.filter((row, index) => row !== lichHienCo[index]);
-          if (changed.length > 0) await bulkSaveRepaymentSchedulesAPI(changed);
-        }
-        setSchedules(redated);
-        setAllSchedulesMap(prev => ({ ...prev, [savedContract.Id]: redated }));
-      } else if (samePrincipalPlan && existingContract && lichHienCo.length > 0) {
-        const rateChanged = JSON.stringify(buildContractRateTimeline(existingContract)) !==
-          JSON.stringify(buildContractRateTimeline(savedContract)) ||
-          existingContract.InterestRate !== savedContract.InterestRate;
-        if (rateChanged) {
-          const previous = repriceUnpaidScheduleInterest(lichHienCo, existingContract);
-          const repriced = repriceUnpaidScheduleInterest(lichHienCo, savedContract).map((row, index) =>
-            row.InterestAmount === previous[index].InterestAmount ? lichHienCo[index] : row);
-          const changed = repriced.filter((row, index) => row !== lichHienCo[index]);
-          if (changed.length > 0) await bulkSaveRepaymentSchedulesAPI(changed);
-          setSchedules(repriced);
-          setAllSchedulesMap(prev => ({ ...prev, [savedContract.Id]: repriced }));
-        }
-      } else if (!(principalLocked && samePrincipalPlan)) {
-        const rawGen = generateKunnSchedule(savedContract);
-
-        const rowsMoi = scheduleRowsForContract(rawGen, savedContract.Id);
-        const doiChieu = reconcileScheduleRows(lichHienCo, rowsMoi, explicitPrincipalPlan || lichHienCo.some(hasPaymentRecord));
-
-        if (doiChieu.ambiguousPeriods.length > 0) {
-          throw new Error(
-            `Lịch trả nợ đang có kỳ trùng nhau (kỳ ${doiChieu.ambiguousPeriods.join(', ')}). `
-            + 'Dọn các kỳ trùng trước khi lưu, hệ thống không tự chọn bản nào là đúng.'
-          );
-        }
-        if (doiChieu.blockedPaidPeriods.length > 0) {
-          throw new Error(
-            `Rút ngắn kỳ hạn sẽ bỏ kỳ ${doiChieu.blockedPaidPeriods.join(', ')} vốn đã ghi nhận thu tiền. `
-            + 'Xử lý các kỳ đó trước, hệ thống không tự xoá lịch sử thu.'
-          );
-        }
-
-        await bulkSaveRepaymentSchedulesAPI(doiChieu.toUpsert);
-        await deleteRepaymentSchedulesByIdsAPI(doiChieu.toDeleteIds);
-        const genSchedules = await fetchRepaymentSchedulesAPI(savedContract.Id);
-
-        const autoDebt = getAutoDebtGroupInfo(genSchedules, todayIso());
-        if (savedContract.DebtGroup !== autoDebt.debtGroup) {
-          savedContract.DebtGroup = autoDebt.debtGroup;
-          await saveContractAPI(savedContract);
-        }
-
-        setSchedules(genSchedules);
-        setAllSchedulesMap(prev => ({ ...prev, [savedContract.Id]: genSchedules }));
-      }
-
-      setContracts(prev => {
-        const idx = prev.findIndex(c => c.Id === savedContract.Id);
-        if (idx >= 0) {
-          const next = [...prev];
-          next[idx] = savedContract;
-          return next;
-        }
-        return [savedContract, ...prev];
-      });
-
-      setSelectedContract(savedContract);
-      populateForm(savedContract, creditContracts);
-      showNotify('success', selectedContract && !forceInsert
-        ? `Đã cập nhật KUNN ${savedContract.ContractNumber}`
-        : `Đã giải ngân KUNN mới ${savedContract.ContractNumber}`
-      );
-    } catch (err: any) {
-      showNotify('error', err.message || 'Không thể lưu khế ước.');
-    } finally {
-      setLoading(false);
-    }
-  }, [foundCustomer, form, selectedCollateralIds, formCreditContract, formKunnNumber, formHdtdNumber, contracts, formCreditLimit, formLoanAmount, formMonthlyPrincipal, formCurrentBalance, interestRateMode, prefVal, prefMonths, baseVal, marginVal, surchargeVal, rateFloor, rateHistory, selectedContract, creditContracts, setSchedules, setAllSchedulesMap, setContracts, setSelectedContract, populateForm, showNotify, currentActiveRateDisplay, formCreditLimitAmount, formCreditLimitCode, ratePreferential, ratePreferentialMonths, rateBase, rateMargin, rateConditionSurcharge]);
-
-  const confirm = useConfirm();
-
-  const handleDeleteContract = useCallback(async (c: LoanContract) => {
-    const ok = await confirm({
-      title: 'Xoá Khế ước nhận nợ',
-      message: `Bạn có chắc muốn xóa KUNN "${c.ContractNumber}"?`,
-      confirmText: 'Xoá KUNN',
-      tone: 'danger',
-    });
-    if (!ok) return;
-    setLoading(true);
-    try {
-      await deleteRepaymentSchedulesByContractAPI(c.Id);
-      await deleteContractAPI(c.Id);
-      setContracts(prev => prev.filter(x => x.Id !== c.Id));
-      if (selectedContract?.Id === c.Id) {
-        setSelectedContract(null);
-        setSchedules([]);
-        setShowForm(false);
-      }
-      showNotify('success', `Đã xóa KUNN ${c.ContractNumber}`);
-    } catch (err: any) {
-      showNotify('error', err.message || 'Không thể xóa khế ước.');
-    } finally {
-      setLoading(false);
-    }
-  }, [confirm, selectedContract, setSelectedContract, setSchedules, setContracts, showNotify]);
-
-  const handleAutoGenerateSchedule = useCallback(async () => {
-    if (!selectedContract) return;
-    setLoading(true);
-    try {
-      const rawGen = generateKunnSchedule(selectedContract);
-
-      const rowsMoi = scheduleRowsForContract(rawGen, selectedContract.Id);
-
-      await deleteRepaymentSchedulesByContractAPI(selectedContract.Id);
-      await bulkSaveRepaymentSchedulesAPI(rowsMoi);
-      const freshSchedules = await fetchRepaymentSchedulesAPI(selectedContract.Id);
-      setSchedules(freshSchedules);
-      setAllSchedulesMap(prev => ({ ...prev, [selectedContract.Id]: freshSchedules }));
-
-      const autoDebt = getAutoDebtGroupInfo(freshSchedules, todayIso());
-      if (selectedContract.DebtGroup !== autoDebt.debtGroup) {
-        const updated = { ...selectedContract, DebtGroup: autoDebt.debtGroup };
-        await saveContractAPI(updated);
-        setSelectedContract(updated);
-        setContracts(prev => prev.map(c => c.Id === updated.Id ? updated : c));
-      }
-      showNotify('success', 'Đã tính lại toàn bộ Lịch Trả Nợ từ đầu.');
-    } catch (err: any) {
-      showNotify('error', err.message || 'Không thể lập lại lịch.');
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedContract, setSchedules, setAllSchedulesMap, setSelectedContract, setContracts, showNotify]);
-
-  const handleRecalculateSchedule = useCallback(async () => {
-    if (!selectedContract || schedules.length === 0) return;
-    setLoading(true);
-    try {
-      const redated = selectedContract.PrincipalRepaymentStartDate ? schedules : redateSchedules(
-        schedules, selectedContract.RepaymentStartDate, selectedContract.DisbursementDate,
-        maturityDateOf(selectedContract)
-      );
-      const recalculated = recalculateSchedules(redated, selectedContract);
-      await bulkSaveRepaymentSchedulesAPI(recalculated);
-      setSchedules(recalculated);
-      setAllSchedulesMap(prev => ({ ...prev, [selectedContract.Id]: recalculated }));
-
-      const autoDebt = getAutoDebtGroupInfo(recalculated, todayIso());
-      if (selectedContract.DebtGroup !== autoDebt.debtGroup) {
-        const updated = { ...selectedContract, DebtGroup: autoDebt.debtGroup };
-        await saveContractAPI(updated);
-        setSelectedContract(updated);
-        setContracts(prev => prev.map(c => c.Id === updated.Id ? updated : c));
-      }
-      showNotify('success', 'Đã cập nhật tính toán lại Lịch Trả Nợ.');
-    } catch (err: any) {
-      showNotify('error', err.message || 'Không thể tính lại lịch.');
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedContract, schedules, setSchedules, setAllSchedulesMap, setSelectedContract, setContracts, showNotify]);
-
-  const handleRateAdjSave = useCallback(async () => {
-    if (!selectedContract) return;
-    const base = parseFloat(newAdjBaseRate);
-    const margin = parseFloat(newAdjMargin);
-    if (isNaN(base) || isNaN(margin)) {
-      showNotify('error', 'Lãi suất cơ sở và Biên độ không hợp lệ.');
-      return;
-    }
-    const penalty = parseFloat(newAdjPenalty) || 0;
-    const effectiveDate = newAdjDate || todayIso();
-
-    const newItem: RateAdjustmentHistoryItem = {
-      id: `adj-${Date.now()}`,
-      effectiveDate,
-      ratePercent: base + margin,
-      baseRatePercent: base,
-      marginPercent: margin,
-      penaltyPercent: penalty,
-      reason: newAdjReason.trim() || 'Điều chỉnh định kỳ',
-    };
-
-    const currentHistory = Array.isArray(selectedContract.RateHistory)
-      ? selectedContract.RateHistory
-      : [];
-    const nextHistory = [...currentHistory, newItem];
-    setRateHistory(nextHistory);
-
-    setNewAdjDate('');
-    setNewAdjBaseRate('');
-    setNewAdjMargin('');
-    setNewAdjPenalty('');
-    setNewAdjReason('');
-
-    try {
-      setLoading(true);
-      const updatedContract: LoanContract = {
-        ...selectedContract,
-        RateHistory: nextHistory,
-        BaseRate: base / 100,
-        MarginRate: margin / 100,
-        PenaltySurcharge: penalty,
-      };
-
-      const saved = await saveContractAPI(updatedContract);
-      setSelectedContract(saved);
-
-      setContracts(prev => prev.map(c => c.Id === saved.Id ? saved : c));
-
-      if (schedules.length > 0) {
-        const recalculated = recalculateSchedules(schedules, saved);
-        await bulkSaveRepaymentSchedulesAPI(recalculated);
-        setSchedules(recalculated);
-        setAllSchedulesMap(prev => ({ ...prev, [saved.Id]: recalculated }));
-      }
-
-      showNotify('success', `Đã áp dụng quyết định điều chỉnh lãi suất từ ngày ${effectiveDate}`);
-    } catch (err: any) {
-      showNotify('error', err.message || 'Không thể lưu quyết định điều chỉnh lãi suất.');
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedContract, newAdjBaseRate, newAdjMargin, newAdjPenalty, newAdjDate, newAdjReason, rateHistory, setContracts, schedules, setSchedules, setAllSchedulesMap, setSelectedContract, showNotify]);
+  const { handleAutoGenerateSchedule, handleRecalculateSchedule, handleRateAdjSave } = useRepaymentSchedule({
+    portfolio, setLoading, showNotify, editor,
+  });
 
   useEffect(() => {
     if (disburseCreditContractId === null) return;

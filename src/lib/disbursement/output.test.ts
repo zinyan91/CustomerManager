@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { createDraft, patchDraft, bases } from './draft';
 import { drawPdf } from './pdf';
+import { TEMPLATE_BY_ID } from '../../components/documents/registry/templates';
 import { documents, output } from './output';
 import { downloadBytes } from '../download';
 
@@ -35,7 +36,7 @@ it('ghép năm chứng từ, giữ chữ tiếng Việt và tải năm tệp Wor
   });
   data.common.stages[1].note = 'Đợt giao hàng';
   data.dates[data.common.stages[1].id] = '2026-12-18';
-  const docs = documents(data, data.selected);
+  const docs = documents(data, data.selected, TEMPLATE_BY_ID);
   expect(docs.find((d) => d.id === 'bang_ke')?.html).toContain('17/12/2026');
   const bytes = await drawPdf(docs);
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
@@ -60,7 +61,7 @@ it('ghép năm chứng từ, giữ chữ tiếng Việt và tải năm tệp Wor
   } finally {
     await task.destroy();
   }
-  await output(data, 'word');
+  await output(data, 'word', TEMPLATE_BY_ID);
   const zip = await JSZip.loadAsync(vi.mocked(downloadBytes).mock.calls[0][0]);
   expect(zip.file(/\.docx$/)).toHaveLength(5);
   for (const f of zip.file(/\.docx$/)) {

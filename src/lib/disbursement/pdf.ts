@@ -1,6 +1,6 @@
 import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
 import { pdfEngine } from '../appraisal/bm11PdfFonts';
-import { readDocsFont } from '../../hooks/useDocsFont';
+import { readDocsFont } from '../docsFontStore';
 
 function inline(el: Element): Content[] {
   return Array.from(el.childNodes).map((n): Content => {

@@ -8,7 +8,7 @@ import {
   fetchQuizQuestionsAPI, createQuizQuestionAPI, updateQuizQuestionAPI, deleteQuizQuestionAPI,
   seedQuizBankAPI,
 } from '../lib/api';
-import { useToast } from '../components/Toast';
+import { useToast } from './useToast';
 import { useConfirm } from '../context/ConfirmContext';
 
 export type QuizMode = 'browse' | 'practice';

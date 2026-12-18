@@ -3,7 +3,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { ConfirmDialog } from '../ConfirmDialog';
-import { ConfirmProvider, useConfirm } from '../../../context/ConfirmContext';
+import { ConfirmProvider } from '../../../context/ConfirmProvider';
+import { useConfirm } from '../../../context/ConfirmContext';
 
 afterEach(cleanup);
 

@@ -1,5 +1,5 @@
 import {isReport} from './reportParts';
-import { readDocsFont } from '../../hooks/useDocsFont';
+import { readDocsFont } from '../docsFontStore';
 import { formatWordBytes } from '../docsWordFont';
 import type { FormValues, TemplateMap } from '../../types/appraisal';
 import { loanField } from './bm06Paint';

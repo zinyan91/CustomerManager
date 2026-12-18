@@ -4,6 +4,7 @@ import { allowedPurposes } from './loanProductRules';
 import { addMonthsToDate } from './loanMath';
 import { toIsoDate } from './utils';
 import { parseCollateralIds } from './creditLimit';
+import { foldSearch } from './textFold';
 
 const text = (v: unknown) => typeof v === 'string' ? v.trim() : '';
 const date = (v: unknown) => toIsoDate(text(v)) || undefined;
@@ -61,6 +62,13 @@ export function contractCandidates(doc: LoanDocument, customers: Customer[], con
   const sameNumber = contracts.filter(c => key(c.HdtdNumber) === key(doc.number));
   if (!sameNumber.length) return [...found];
   const owners = [...found].filter(c => sameNumber.some(row => row.CustomerId === c.Id));
+  if (!found.size && sameNumber.length === 1) {
+    const owner = customers.find(c => c.Id === sameNumber[0].CustomerId);
+    if (owner?.CifKh?.trim() && !owner.NationalId?.trim()) {
+      const named = doc.borrowers.filter(b => foldSearch(b.name) && foldSearch(b.name) === foldSearch(owner.FullName));
+      if (named.length === 1 && !named[0].cif && /^(\d{9}|\d{12})$/.test(named[0].nationalId)) return [owner];
+    }
+  }
   if (!owners.length) throw new Error('Số HĐTD đã có nhưng người vay không khớp với khách hàng trên hệ thống.');
   return owners;
 }

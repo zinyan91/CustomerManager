@@ -41,7 +41,7 @@ export function startPdfIndex(file: AiAttachment): PdfCache | undefined {
   return entry;
 }
 
-export async function preparePdf(file: AiAttachment, question: string): Promise<AiAttachment[]> {
+async function selectPdf(file: AiAttachment, question: string): Promise<AiAttachment[]> {
   const entry = startPdfIndex(file);
   if (!entry) return [file];
   try {
@@ -68,6 +68,19 @@ export async function preparePdf(file: AiAttachment, question: string): Promise<
   } catch {
     return [file];
   }
+}
+
+export async function preparePdf(file: AiAttachment, question: string) {
+  const parts = await selectPdf(file, question);
+  if (file.mimeType !== 'application/pdf') return parts;
+  const budget = 12 * 1024 * 1024 - parts.reduce((n, p) => n + new TextEncoder().encode(p.textData ?? '').length, 0);
+  for (const [i, part] of parts.entries()) {
+    if (!part.base64Data || part.base64Data.length <= budget) continue;
+    const { compressScan } = await import('./compressScan');
+    const base64Data = await compressScan(decode(part.base64Data), budget);
+    parts[i] = { ...part, base64Data };
+  }
+  return parts;
 }
 
 export async function prepareAttachments(files: AiAttachment[], question: string) {

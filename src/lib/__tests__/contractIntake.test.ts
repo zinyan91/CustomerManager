@@ -32,6 +32,19 @@ describe('Felix đọc hợp đồng tín dụng', () => {
   it('không ghép bằng tên hoặc CIF suy từ số hợp đồng', () => {
     expect(contractCandidates(parseLoanDocument({ ...raw, borrowers: [{ name: 'A' }] }), [customer], [])).toEqual([]);
   });
+  it('đối chiếu chủ hợp đồng thiếu CCCD theo số HĐTD duy nhất và họ tên', () => {
+    const owner = { ...customer, FullName: 'TRAN VAN AN', NationalId: null };
+    const borrower = { name: 'Trần Văn An', nationalId: '000000000003' };
+    const doc = parseLoanDocument({ ...raw, borrowers: [borrower] });
+    expect(contractCandidates(doc, [owner, { ...other, FullName: owner.FullName }], [existing])).toEqual([owner]);
+    expect(contractCandidates(doc, [owner], [])).toEqual([]);
+    expect(() => contractCandidates(doc, [owner, { ...other, NationalId: borrower.nationalId }], [existing])).toThrow();
+    expect(() => contractCandidates(doc, [{ ...owner, NationalId: other.NationalId }], [existing])).toThrow();
+    expect(() => contractCandidates(doc, [owner], [existing, existing])).toThrow();
+    for (const change of [{ cif: '002' }, { name: 'Nguyễn Văn An' }]) {
+      expect(() => contractCandidates(parseLoanDocument({ ...raw, borrowers: [{ ...borrower, ...change }] }), [owner], [existing])).toThrow();
+    }
+  });
   it('hạn mức không lấy 6 tháng từng KUNN làm thời hạn hợp đồng', () => {
     const result = contractReview(parseLoanDocument(raw), 7, [], [mortgage], assets);
     expect(result.fields).toMatchObject({ LoanMethod: 'Hạn mức tín dụng', ContractAmount: 6700000000, LoanPurpose: 'Kinh doanh' });

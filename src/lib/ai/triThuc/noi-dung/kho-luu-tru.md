@@ -12,6 +12,8 @@ nguon: [src/lib/drive/driveDuplicates.ts, src/lib/drive/driveClient.ts, src/lib/
 Tệp nằm trong Shared Drive.
 
 ## Nhận diện khách hàng
+Trong chat, nhập “Vào kho tìm hồ sơ của [họ tên]” hoặc “Vào kho tìm hồ sơ CIF [mã CIF]”. Felix tìm theo tên tệp và đường dẫn trong các kho được cấp quyền, kể cả thư mục con. Khi trùng tên, nhập lại yêu cầu kèm CIF. Felix đọc các tệp phù hợp để lập bản nháp cho người dùng duyệt.
+
 Mở PDF hoặc ảnh, bấm **AI nhận diện khách hàng**. Hồ sơ định giá đọc ô “Khách hàng vay” và dòng “Địa chỉ mới”. Tra theo CIF, CCCD/CMND hoặc tên trong phạm vi tài khoản. Khớp tên chỉ là gợi ý.
 
 ## Kho và quyền

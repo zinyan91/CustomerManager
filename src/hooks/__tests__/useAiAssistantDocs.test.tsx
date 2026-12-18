@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
-const m = vi.hoisted(() => ({ stream: vi.fn(), system: vi.fn(), prepare: vi.fn(), lookup: vi.fn(), save: vi.fn() }));
+const m = vi.hoisted(() => ({ scan: vi.fn(), stream: vi.fn(), system: vi.fn(), prepare: vi.fn(), lookup: vi.fn(), save: vi.fn() }));
 
 vi.mock('../../lib/ai/geminiClient', () => ({
   DEFAULT_AI_MODEL: 'gemini-test',
@@ -404,4 +404,17 @@ it('lỗi đọc tệp Kho thì báo lỗi và dừng', async () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+vi.mock('../../lib/ai/scanArchive', () => ({ scanArchive: m.scan }));
+
+it.each([true, false])('tìm và chuyển hồ sơ từ kho sang thẻ duyệt theo quyền %s', async allowed => {
+  const propose = vi.fn();
+  m.scan.mockReset().mockResolvedValue({ drafts: [PDF], summary: 'Đã nhận tệp' });
+  const hook = renderHook(() => useAiAssistant('user-a', { allowedModules: allowed ? ['credit', 'storage'] : ['credit'],
+    userRole: 'user', onCreditFiles: propose }));
+  await act(async () => { await hook.result.current.sendMessage('Vào kho tìm hồ sơ của Danh Thị Yến Phượng'); });
+  expect(m.scan).toHaveBeenCalledTimes(allowed ? 1 : 0);
+  expect(propose).toHaveBeenCalledTimes(allowed ? 1 : 0);
+  if (allowed) expect(propose).toHaveBeenCalledWith([PDF]);
 });

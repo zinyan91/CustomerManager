@@ -1,3 +1,5 @@
+import { archiveQuery } from '../lib/ai/archiveSearch';
+import { canOpenScreen } from '../lib/modules';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type { AiChatMessage, AiThreadSummary, AiAttachment, AiMemoryItem, AiWriteProposal } from '../types/ai';
 import type { DispatchDocument } from '../types/dispatch';
@@ -187,7 +189,10 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
     [threads, activeThreadId, userId]
   );
 
+  const archiveRun = useRef(0);
   const stopStreaming = useCallback(() => {
+    archiveRun.current++;
+    setStreamingText('');
     abortControllerRef.current = true;
     setIsStreaming(false);
   }, []);
@@ -209,7 +214,8 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
 
       const targetDoc = overrideDoc !== undefined ? overrideDoc : attachedDoc;
       const history = options.baseHistory ?? messages;
-      const priorFiles = !targetDoc && !hasAttachments && cleanText
+      const search = !targetDoc && !hasAttachments && !options.reportReply ? archiveQuery(cleanText) : undefined;
+      const priorFiles = !search && !targetDoc && !hasAttachments && cleanText
         ? [...history].reverse().find(m => m.role === 'user')?.attachments : undefined;
       const files = attachments ?? priorFiles;
       if (onCreditFiles && !targetDoc && files?.length) {
@@ -276,6 +282,31 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
           return next;
         });
       };
+
+      if (search) {
+        const run = ++archiveRun.current;
+        const stopped = () => run !== archiveRun.current || abortControllerRef.current;
+        try {
+          const modules = allowedModulesRef.current;
+          if (!userId || !modules || !canOpenScreen(modules, 'storage', disabledFeaturesRef.current) ||
+              !canOpenScreen(modules, 'customers', disabledFeaturesRef.current) || !onCreditFiles) {
+            commitAssistant('Cần quyền xem Kho lưu trữ và danh sách khách hàng để đối chiếu hồ sơ.');
+            return;
+          }
+          const { scanArchive } = await import('../lib/ai/scanArchive');
+          const result = await scanArchive(search, userRoleRef.current, userId, model,
+            stopped, text => { if (!stopped()) setStreamingText(text); });
+          if (!stopped()) {
+            if (result.drafts.length) onCreditFiles(result.drafts);
+            commitAssistant(result.summary);
+          }
+        } catch (err) {
+          if (!stopped()) commitAssistant(err instanceof Error ? err.message : String(err));
+        } finally {
+          if (!stopped()) { setStreamingText(''); setIsStreaming(false); }
+        }
+        return;
+      }
 
       if (!hasAttachments && !targetDoc && !options.reportReply && assistantOptions.canReadPayments &&
         /(?:đóng|trả|nộp|thanh toán|dong|tra|nop|thanh toan)/i.test(cleanText) && /th[aá]ng n[aà]y/i.test(cleanText)) {

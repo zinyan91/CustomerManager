@@ -21,7 +21,7 @@ export async function inspectCreditFile(message: string, file: AiAttachment, mod
   }
   if (await routeCreditFiles(message, [file])) return file;
   if (/^(tom tat|tom tat noi dung tai lieu dinh kem|dich|giai thich)[.!]?$/.test(foldSearch(message))) return;
-  if (!sheet && file.mimeType !== 'application/pdf' && !file.mimeType.startsWith('image/')) return;
+  if (!sheet && !file.textData && file.mimeType !== 'application/pdf' && !file.mimeType.startsWith('image/')) return;
   const { generateJsonFromAttachment } = await import('./geminiJson');
   const raw = await generateJsonFromAttachment({
     attachment: file, model, errorPrefix: 'Không nhận diện được tệp',

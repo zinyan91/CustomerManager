@@ -2,7 +2,7 @@ import { ranges, type TrendRange } from '../../lib/businessResult/trends';
 import { useOptionalModules } from '../../context/ModulesContext';
 import { canOpenScreen } from '../../lib/modules';
 import { useState } from 'react';
-import { Download, FileSpreadsheet, FileText, ImageDown } from 'lucide-react';
+import { ChartColumn, PanelsTopLeft, Table2, Download, FileSpreadsheet, FileText, ImageDown } from 'lucide-react';
 import { useReportCenterController } from '../../hooks/useReportCenterController';
 import { useDepositReport } from '../../hooks/useDepositReport';
 import { useSavingsPortfolioFilters } from '../../hooks/useSavingsPortfolioFilters';
@@ -62,13 +62,26 @@ function DepositExport({ ctrl, close }: { ctrl: Controller; close: () => void })
     }}>Xuất báo cáo</Button>;
 }
 
-function ExportFields({ id, registry, debt, disbursement, close, onBusy }: Props & { id: string; onBusy: (busy: boolean) => void }) {
-  const current = registry.get(id === 'cards' || id === 'trends' ? 'kqkd' : id);
-  const ctrl = useReportCenterController(id, current, id === 'debt' ? debt : id === 'disbursement' ? disbursement : undefined);
+function ExportFields({ id, initial, registry, debt, disbursement, close, onBusy }: Props & { id: string; onBusy: (busy: boolean) => void }) {
+  const current = registry.get(id);
+  const ctrl = useReportCenterController(initial, current, id === 'debt' ? debt : id === 'disbursement' ? disbursement : undefined);
+  const layouts = id === 'kqkd' ? [
+    ['kqkd', 'Bảng', Table2], ['trends', 'Biểu đồ', ChartColumn], ['cards', 'Thẻ', PanelsTopLeft],
+  ] as const : id === 'thu-chi' ? [['thu-chi', 'Bảng', Table2], ['income-chart', 'Biểu đồ', ChartColumn]] as const : [];
   return <>
+    {layouts.length > 0 && <fieldset>
+      <legend className="mb-2">Cách trình bày</legend>
+      <div className="grid grid-flow-col auto-cols-fr gap-2">
+        {layouts.map(([key,label,Icon]) => <button key={key} type="button" aria-pressed={ctrl.layout === key}
+          onClick={() => ctrl.selectLayout(key)}
+          className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line text-ink-muted hover:border-accent aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent">
+          <Icon size={17} />{label}
+        </button>)}
+      </div>
+    </fieldset>}
     <div className="grid gap-4 sm:grid-cols-2 empty:hidden">
       {id === 'rates' && <RateFields ctrl={ctrl} />}
-      {id === 'trends' && <label className="grid gap-1.5 sm:col-span-2">Biến động theo
+      {ctrl.layout === 'trends' && <label className="grid gap-1.5 sm:col-span-2">Biến động theo
         <Select value={ctrl.trend} onChange={e => ctrl.setTrend(e.target.value as TrendRange)}>
           {Object.entries(ranges).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </Select>
@@ -87,8 +100,8 @@ function ExportFields({ id, registry, debt, disbursement, close, onBusy }: Props
     </div>
     <fieldset>
       <legend className="mb-2">Định dạng</legend>
-      <div className="grid grid-cols-3 gap-2">
-        {([['xlsx','Excel',FileSpreadsheet],['pdf','PDF',FileText],['png','PNG',ImageDown]] as const).map(([key, label, Icon]) =>
+      <div className="grid grid-flow-col auto-cols-fr gap-2">
+        {([['xlsx','Excel',FileSpreadsheet],['pdf','PDF',FileText],['png','PNG',ImageDown]] as const).filter(([key]) => key !== 'xlsx' || !ctrl.visual).map(([key, label, Icon]) =>
           <label key={key} className={'flex items-center justify-center gap-2 rounded-lg border p-3 cursor-pointer focus-within:ring-2 ' +
             (key === ctrl.format ? 'border-accent bg-accent-soft text-accent' : 'border-line text-ink-muted')}>
             <input className="sr-only" type="radio" name="format" value={key} checked={ctrl.format === key} onChange={() => ctrl.setFormat(key)} />
@@ -113,15 +126,14 @@ export function ReportSummaryWorkspace(props: Props) {
   const modules = useOptionalModules();
   const allowRates = modules?.ready && canOpenScreen(modules.allowed, 'rate-quote', modules.disabledFeatures);
   const [selected, setId] = useState(props.initial);
-  const id = selected === 'rates' && !allowRates ? 'cards' : selected;
+  const initial = selected === 'rates' && !allowRates ? 'cards' : selected;
+  const id = ['cards','trends'].includes(initial) ? 'kqkd' : initial === 'income-chart' ? 'thu-chi' : initial;
   const [busy, setBusy] = useState(false);
   return <fieldset disabled={busy} className="grid min-w-0 gap-4 text-sm font-medium">
     <label className="grid gap-1.5">Báo cáo cần xuất
       <Select value={id} onChange={e => setId(e.target.value)}>
         {props.tracking && props.registry.has('staff') && <option value="staff">Danh sách nhân sự</option>}
-        <option value="cards">Kết quả kinh doanh · Thẻ KPI</option>
-        <option value="trends">Kết quả kinh doanh · Biểu đồ biến động</option>
-        <option value="kqkd">Kết quả kinh doanh · Bảng chi tiết</option>
+        <option value="kqkd">Kết quả kinh doanh</option>
         {allowRates && <option value="rates">Lãi suất</option>}
         <option value="huy-dong">Báo cáo huy động</option>
         <option value="thu-chi">Thu nhập và chi phí</option>
@@ -133,6 +145,6 @@ export function ReportSummaryWorkspace(props: Props) {
         {REPORTS.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
       </Select>
     </label>
-    <ExportFields key={id + String(modules?.disabledFeatures.includes('cof'))} {...props} id={id} onBusy={setBusy} />
+    <ExportFields key={initial + String(modules?.disabledFeatures.includes('cof'))} {...props} initial={initial} id={id} onBusy={setBusy} />
   </fieldset>;
 }

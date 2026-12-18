@@ -18,6 +18,7 @@ export interface HtmlToPngOptions {
   bodyHtml: string;
   page: PageSize;
   scale?: number;
+  trimHeight?: boolean;
   background?: string;
 }
 
@@ -87,13 +88,16 @@ function measureSheet(bodyHtml: string, styles: string, widthPx: number): PageSi
 }
 
 export async function renderHtmlToPngBlob(options: HtmlToPngOptions): Promise<Blob> {
-  const { styles, bodyHtml, page, scale = 2, background = '#ffffff' } = options;
+  const { styles, bodyHtml, page: paper, scale = 2, background = '#ffffff' } = options;
 
-  const box = contentBox(page);
+  const box = contentBox(paper);
   const initial = measureSheet(bodyHtml, styles, box.width);
   const layoutWidth = initial.width;
   const measured = layoutWidth > box.width ? measureSheet(bodyHtml, styles, layoutWidth) : initial;
   const zoom = fitSheetToPage(measured, box);
+  const page = options.trimHeight
+    ? { width: paper.width, height: Math.ceil(measured.height * zoom) + paper.height - box.height }
+    : paper;
   const svg = buildForeignObjectSvg(bodyHtml, styles, page, background, zoom, layoutWidth);
 
   const image = new Image();

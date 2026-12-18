@@ -48,7 +48,7 @@ export function exportTools(bridge: ExportBridge | undefined, scope: {
     async function convert(book: {name:string; bytes:Uint8Array}) {
       if (format === 'xlsx') return excelFile(book);
       const { workbookImages } = await import('../exports/workbookPages');
-      return pageFile(book.name,format,workbookImages(book.bytes));
+      return pageFile(book.name,format,workbookImages(book.bytes, format === 'png'),'auto');
     }
     let file: FelixFile;
     if (source === 'bang-phan-tich') {

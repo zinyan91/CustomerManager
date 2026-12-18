@@ -3,8 +3,7 @@ import { metricCard } from './metricCard';
 import type { ResultMetric } from './resultOverview';
 
 export async function exportCards(metrics: ResultMetric[], date: string, format: 'png' | 'pdf') {
-  const pdf = format === 'pdf';
-  const cols = pdf ? 2 : 3;
+  const cols = 3;
   const width = cols * 390 + 14;
   const height = 86 + Math.ceil(metrics.length / cols) * 328;
   const canvas = document.createElement('canvas');

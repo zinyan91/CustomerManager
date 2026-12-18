@@ -29,7 +29,7 @@ export async function saveBook(book: { name: string; bytes: Uint8Array }, format
   if (format === 'xlsx') return downloadBytes(book.bytes, book.name + '.xlsx', MIME_XLSX);
   const { workbookImages } = await import('../ai/exports/workbookPages');
   const { pageFile } = await import('../ai/exports/pageFile');
-  const file = await pageFile(book.name, format, workbookImages(book.bytes));
+  const file = await pageFile(book.name, format, workbookImages(book.bytes, format === 'png'), 'auto');
   downloadBlob(file.blob, file.filename);
 }
 
@@ -58,6 +58,11 @@ async function exportRates(date: string, format: ExportFormat, options: RateOpti
 export async function exportReport(id: string, format: ExportFormat, period: string, filter: DueBucketFilter,
   rate: RateOptions, current?: CurrentExport) {
   const today = todayIso();
+  if (id === 'income-chart') {
+    const reports = current?.sheet?.incomeReports?.filter(r => r.day === period);
+    if (!reports?.length || format === 'xlsx') throw new Error('Không thể xuất biểu đồ thu chi cho kỳ đã chọn.');
+    return (await import('../businessResult/exportIncome')).exportIncome(reports, format);
+  }
   if (id === 'rates') return exportRates(period, format, rate);
   if (id === 'kqkd' || id === 'cards' || id === 'trends') {
     if (!current?.sheet) throw new Error('Chưa có báo cáo kinh doanh.');

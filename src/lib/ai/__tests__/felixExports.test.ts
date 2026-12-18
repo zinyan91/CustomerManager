@@ -3,7 +3,7 @@ import { read } from 'xlsx';
 import { exportTools } from '../tools/xuatTepFelix';
 import type { FelixFile } from '../exports/pageFile';
 import { pickPeriod, tableBook, tableSheet } from '../exports/tableBook';
-import { workbookPages } from '../exports/workbookPages';
+import { workbookLayouts, workbookPages } from '../exports/workbookPages';
 import { rateWorkbook } from '../exports/rateFiles';
 
 const scope = { reports:false, kpi:false, rates:false, cof:false, progress:false, today:'2026-12-17', question:'Xuất bảng' };
@@ -27,10 +27,11 @@ it('tạo tệp Excel mở lại được, chuỗi bắt đầu bằng dấu b�
 });
 
 it('giữ nhãn cột và họ tên trên các trang ngang, giữ đủ dòng khi chia trang dọc', () => {
-  const book = tableBook('KPI',[tableSheet('Điểm',['Họ và tên',...Array.from({length:10},(_,i)=>'Cột '+i)],
-    Array.from({length:25},(_,i)=>['Tên '+i,...Array(10).fill(4)]))]);
+  const book = tableBook('KPI',[tableSheet('Điểm',['Họ và tên',...Array.from({length:12},(_,i)=>'Cột '+i)],
+    Array.from({length:25},(_,i)=>['Tên '+i,...Array(12).fill(4)]))]);
   const pages = [...workbookPages(book.bytes)];
   expect(pages).toHaveLength(4);
+  expect([...workbookLayouts(book.bytes)].every(({page}) => page.width > page.height)).toBe(true);
   expect(pages.at(-1)).toContain('Tên 24');
   expect(pages.at(-1)).toContain('Cột 9');
   expect(pages.every(page => page.includes('Họ và tên'))).toBe(true);

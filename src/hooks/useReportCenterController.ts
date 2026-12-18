@@ -31,8 +31,15 @@ async function periodsFor(id: string, source?: CurrentExport) {
 }
 
 export function useReportCenterController(id = 'portfolio', current?: CurrentExport, periods?: string[]) {
+  const [layout, setLayout] = useState(id);
+  const visual = ['trends','cards','income-chart'].includes(layout);
   const [trend, setTrend] = useState<TrendRange>(current?.trend ?? 'week');
-  const [format, setFormat] = useState<ExportFormat>(id === 'cards' || id === 'trends' ? 'png' : 'xlsx');
+  const [format, setFormat] = useState<ExportFormat>(visual ? 'png' : 'xlsx');
+  function selectLayout(next: string) {
+    setLayout(next);
+    if (next !== 'kqkd' && next !== 'thu-chi' && format === 'xlsx') setFormat('pdf');
+    setError('');
+  }
   const [filter, setFilter] = useState<DueBucketFilter>('all');
   const [rate, setRate] = useState(rates);
   const [period, setPeriod] = useState(id === 'rates' ? todayIso() : '');
@@ -41,13 +48,13 @@ export function useReportCenterController(id = 'portfolio', current?: CurrentExp
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
-  const datedReport = ['trends','cards','kqkd','thu-chi','debt','disbursement','loan-tracking'].includes(id);
+  const datedReport = ['income-chart','trends','cards','kqkd','thu-chi','debt','disbursement','loan-tracking'].includes(id);
   const [loading, setLoading] = useState(datedReport);
   const periodKey = periods?.join(',');
   useEffect(() => {
     if (!datedReport) return;
     let active = true;
-    const load = periodKey === undefined ? periodsFor(id, current)
+    const load = periodKey === undefined ? periodsFor(id === 'income-chart' ? 'thu-chi' : id, current)
       : Promise.resolve({ source: current, dates: periodKey.split(',').filter(Boolean) });
     void load.then(data => {
       if (!active) return;
@@ -66,7 +73,7 @@ export function useReportCenterController(id = 'portfolio', current?: CurrentExp
     setExporting(true);
     setError('');
     try {
-      await exportReport(id, format, period, filter, rate, id === 'trends' ? { ...source, trend } : override ?? source);
+      await exportReport(layout, format, period, filter, rate, layout === 'trends' ? { ...source, trend } : override ?? source);
       return true;
     } catch (err) {
       console.error('exportSelected error:', err);
@@ -76,7 +83,7 @@ export function useReportCenterController(id = 'portfolio', current?: CurrentExp
       setExporting(false);
     }
   };
-  return { trend, setTrend, format, setFormat, filter, setFilter, rate, setRate, period, setPeriod, choices,
+  return { layout, selectLayout, visual, trend, setTrend, format, setFormat, filter, setFilter, rate, setRate, period, setPeriod, choices,
     exporting, error: loadError || error, exportSelected, datedReport,
     disabled: loading || exporting || !!loadError || ((datedReport || id === 'rates') && !period),
     hasFilter: REPORTS.some(r => r.id === id && r.supportsDueFilter) };

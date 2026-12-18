@@ -16,6 +16,8 @@ export interface CurrentExport {
   focus?: string;
   sheet?: KqkdSheet;
   showHidden?: boolean;
+  editing?: boolean;
+  columnVisibility?: (defaults: ReadonlySet<string>) => { hiddenColumns: ReadonlySet<string> };
   build?: () => Uint8Array;
 }
 export interface RateOptions {
@@ -90,7 +92,13 @@ export async function exportReport(id: string, format: ExportFormat, period: str
         cards.map(m => [m.label,m.unit,m.actual,m.plan,m.dayDelta,m.weekDelta,m.monthDelta,m.gap,m.percent === null ? null : m.percent / 100]))]), format);
     }
     const { buildKqkdWorkbook } = await import('../businessResult/exportXlsx');
-    return saveBook({ name: 'KQKD_chi_tiet_' + period, bytes: buildKqkdWorkbook(view.sheet, { includeHidden: current.showHidden }) }, format);
+    const { olderMonthIds } = await import('../businessResult/comparison');
+    const editing = current.editing && period === view.dates.at(-1)?.date;
+    const sheet = editing ? current.sheet : view.sheet;
+    const defaults = olderMonthIds(sheet);
+    const hiddenColumns = current.columnVisibility?.(defaults).hiddenColumns ?? defaults;
+    const bytes = buildKqkdWorkbook(sheet, { includeHidden: current.showHidden, hiddenColumns, editing });
+    return saveBook({ name: 'KQKD_chi_tiet_' + period, bytes }, format);
   }
   const def = REPORTS.find(r => r.id === id);
   if (def) {

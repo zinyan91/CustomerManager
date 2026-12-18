@@ -21,8 +21,8 @@ function numberCell(v: number | null, computed: boolean, sub: boolean): XlsxCell
 }
 
 /** Xuất bảng KQKD ra một sheet Excel: số tự tính ghi thành giá trị, ô tô nền xám nhạt. Dòng ẩn chỉ có khi includeHidden. */
-export function buildKqkdWorkbook(sheet: KqkdSheet, view: KqkdViewOptions = {}): Uint8Array {
-  const columns = detailColumns(sheet);
+export function buildKqkdWorkbook(sheet: KqkdSheet, view: KqkdViewOptions & { hiddenColumns?: ReadonlySet<string>; editing?: boolean } = {}): Uint8Array {
+  const columns = detailColumns(sheet, view.editing).filter(c => !view.hiddenColumns?.has(c.id));
   const width = 3 + columns.length;
   const last = columnLetter(width - 1);
   const nums = rowNumbers(sheet, view);

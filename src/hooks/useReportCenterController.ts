@@ -1,3 +1,4 @@
+import { useBusinessResultColumnVisibility } from './useBusinessResultColumnVisibility';
 import type { TrendRange } from '../lib/businessResult/trends';
 import { useEffect, useState } from 'react';
 import { dated } from '../lib/businessResult/comparison';
@@ -31,6 +32,7 @@ async function periodsFor(id: string, source?: CurrentExport) {
 }
 
 export function useReportCenterController(id = 'portfolio', current?: CurrentExport, periods?: string[]) {
+  const columnVisibility = useBusinessResultColumnVisibility();
   const [layout, setLayout] = useState(id);
   const visual = ['trends','cards','income-chart'].includes(layout);
   const [trend, setTrend] = useState<TrendRange>(current?.trend ?? 'week');
@@ -73,7 +75,9 @@ export function useReportCenterController(id = 'portfolio', current?: CurrentExp
     setExporting(true);
     setError('');
     try {
-      await exportReport(layout, format, period, filter, rate, layout === 'trends' ? { ...source, trend } : override ?? source);
+      const context = layout === 'kqkd' ? { ...source, columnVisibility }
+        : layout === 'trends' ? { ...source, trend } : override ?? source;
+      await exportReport(layout, format, period, filter, rate, context);
       return true;
     } catch (err) {
       console.error('exportSelected error:', err);

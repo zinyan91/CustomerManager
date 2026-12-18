@@ -166,8 +166,8 @@ export function BusinessResultWorkspace({ ctrl, actionsHost, initialDate = '', i
       <Button size="sm" variant="secondary" loading={ctrl.loading} disabled={ctrl.saving} onClick={() => void handleReload()} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>
         Làm mới
       </Button>
-      <WorkspaceExport id="kqkd" source={{ sheet, period: view?.date, trend: charts ? range : undefined, focus: initialMetric, showHidden: ctrl.showHidden }}>
-<Button size="sm" variant="secondary" onClick={() => ctrl.exportExcel(displayed)} leftIcon={<FileSpreadsheet className="w-3.5 h-3.5" />}>Xuất Excel</Button>
+      <WorkspaceExport id="kqkd" source={{ sheet, editing: isEditing, period: view?.date, trend: charts ? range : undefined, focus: initialMetric, showHidden: ctrl.showHidden }}>
+<Button size="sm" variant="secondary" onClick={() => ctrl.exportExcel(displayed, columns.hiddenColumns, isEditing)} leftIcon={<FileSpreadsheet className="w-3.5 h-3.5" />}>Xuất Excel</Button>
 </WorkspaceExport>
     </div>
   );

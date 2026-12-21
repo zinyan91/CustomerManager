@@ -183,6 +183,14 @@ export const CreditContractFormModal: React.FC<CreditContractFormModalProps> = (
           </div>
 
           <div>
+            <label htmlFor="initial-approval-end" className={`block mb-1 font-semibold ${UI.labelStyle}`}>Hạn phê duyệt ban đầu</label>
+            <DateInput id="initial-approval-end" value={form.InitialApprovalEndDate}
+              disabled={Boolean(editing?.ApprovalExtensions?.length)}
+              onChange={d => setForm({ ...form, InitialApprovalEndDate: d || null })}
+              className={`w-full rounded-xl border p-2.5 ${UI.inputStyle}`} />
+          </div>
+
+          <div>
             <label className={`block mb-1 font-semibold ${UI.labelStyle}`}>Mục đích sử dụng vốn</label>
             <select
               value={form.LoanPurpose || ''}

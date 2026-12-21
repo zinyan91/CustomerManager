@@ -1,6 +1,6 @@
 import { supabase } from '../supabase';
 import { allPages } from './paging';
-import type { CreditContract } from '../../types';
+import type { ApprovalExtension, CreditContract } from '../../types';
 import { unarchiveCustomer, fetchCustomerIdsInScopeAPI } from './customerApi';
 import { fetchByCustomerScope, type OwnerScope } from '../ownerScope';
 import { getActiveOwnerScope } from '../ownerScopeStore';
@@ -38,6 +38,7 @@ export async function saveCreditContractAPI(cc: Partial<CreditContract>): Promis
 
   const clean: any = { ...cc, HdtdNumber: hdtdNumber };
   delete clean.customer;
+  delete clean.ApprovalExtensions;
   if (!isUpdate) delete clean.Id;
 
   clean.IsClosed = clean.IsClosed ?? false;
@@ -84,4 +85,13 @@ export async function countKunnOfCreditContractAPI(creditContractId: number): Pr
     .eq('CreditContractId', creditContractId);
   if (error) throw error;
   return count || 0;
+}
+
+export async function extendApprovalAPI(contract: CreditContract, initial: string, entry: ApprovalExtension) {
+  const { data, error } = await supabase.from('CreditContracts')
+    .update({ InitialApprovalEndDate: initial, ApprovalExtensions: [...(contract.ApprovalExtensions ?? []), entry] })
+    .eq('Id', contract.Id).eq('CustomerId', contract.CustomerId)
+    .select('*').single();
+  if (error) throw new Error(error.message);
+  return data as CreditContract;
 }

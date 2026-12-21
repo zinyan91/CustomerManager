@@ -1,3 +1,6 @@
+import { ApprovalExtensionDialog } from './ApprovalExtensionDialog';
+import { approvalState } from '../../lib/approvalExtension';
+import { BTN_SECONDARY } from '../../lib/uiClasses';
 import React, { type ElementType } from 'react';
 import {
   Banknote, AlertTriangle, Building2, Calendar, ChevronDown, ChevronUp, Trash2, Clock, CheckCircle2, RotateCcw
@@ -44,6 +47,7 @@ interface KunnAccordionItemProps {
   getKunnsForContract: (cc: CreditContract) => LoanContract[];
   outstandingOf: (k: LoanContract) => number;
   onDisburse: (cc: CreditContract) => void;
+  onExtended?: (cc: CreditContract) => void;
   onEdit: (cc: CreditContract) => void;
   onDelete: (cc: CreditContract) => void;
   onToggleClose?: (cc: CreditContract) => void;
@@ -60,6 +64,7 @@ export const KunnAccordionItem: React.FC<KunnAccordionItemProps> = ({
   outstandingOf,
   onDisburse,
   onEdit,
+  onExtended,
   onDelete,
   onToggleClose,
   mortgageNumbers = [],
@@ -77,7 +82,10 @@ export const KunnAccordionItem: React.FC<KunnAccordionItemProps> = ({
 
   const granted = cc.ContractAmount || 0;
 
-  const lifecycle = hdtdLifecycle(cc, today || todayIso());
+  const [extending, setExtending] = React.useState(false);
+  const now = today || todayIso();
+  const lifecycle = hdtdLifecycle(cc, now);
+  const { until, expired: approvalExpired, canExtend } = approvalState(cc, now, Boolean(renewedBy));
   const LifecycleIcon = LIFECYCLE_ICON[lifecycle];
   const leftBorder = renewedBy ? 'border-l-line' : LIFECYCLE_BORDER[lifecycle];
 
@@ -137,15 +145,36 @@ export const KunnAccordionItem: React.FC<KunnAccordionItemProps> = ({
                   )}
                 </span>
               )}
+              {until && <span className={approvalExpired ? 'font-semibold text-warn' : 'text-ink-muted'}>
+                {approvalExpired ? 'Đã hết hạn phê duyệt' : 'Phê duyệt đến'} {fmtDate(until)}
+              </span>}
               {cc.LoanPurpose && (
                 <span className="text-ink-faint">
                   Mục đích: <strong className="text-ink font-medium">{cc.LoanPurpose}</strong>
                 </span>
               )}
             </div>
+            {Boolean(cc.ApprovalExtensions?.length) && (
+              <details className="text-xs text-ink-muted">
+                <summary className="cursor-pointer">Lịch sử gia hạn</summary>
+                <p className="mt-2">Hạn ban đầu {fmtDate(cc.InitialApprovalEndDate)}</p>
+                {cc.ApprovalExtensions?.map(item => (
+                  <p key={item.until} className="mt-1">
+                    {fmtDate(item.reviewedOn)} · {item.kind === 'amendment' ? `Sửa đổi, bổ sung số ${item.documentNo}` : 'Gia hạn HĐTD hiện hữu'} · Đến {fmtDate(item.until)}
+                  </p>
+                ))}
+              </details>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {canExtend && onExtended && (
+              <button type="button" className={`${BTN_SECONDARY} px-3 py-1.5 text-xs`} onClick={() => setExtending(true)}>Gia hạn</button>
+            )}
+            {extending && canExtend && onExtended && (
+              <ApprovalExtensionDialog contract={cc} today={now} onClose={() => setExtending(false)}
+                onExtended={updated => { setExtending(false); onExtended(updated); }} />
+            )}
             <button
               type="button"
               disabled={!canDisburse}

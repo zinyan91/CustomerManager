@@ -55,6 +55,7 @@ export const CreditContractView: React.FC = () => {
     openNew,
     openEdit,
     handleSave,
+    onExtended,
     handleDelete,
     handleToggleCloseContract,
     getKunnsForContract,
@@ -159,6 +160,7 @@ export const CreditContractView: React.FC = () => {
                     getKunnsForContract={getKunnsForContract}
                     outstandingOf={outstandingOf}
                     onDisburse={handleDisburseRequest}
+                    onExtended={onExtended}
                     onEdit={openEdit}
                     onDelete={handleDelete}
                     onToggleClose={handleToggleCloseContract}

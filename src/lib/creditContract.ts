@@ -1,3 +1,4 @@
+import { approvalEnd } from './approvalExtension';
 import type { CreditContract, LoanContract } from '../types';
 import { isRevolvingCredit } from './loanProductRules';
 import { kunnPrincipal } from './loanMath';
@@ -138,7 +139,7 @@ export function computeRemainingTenorMonths(
 
 export function checkKunnAgainstContract(
   kunn: Pick<LoanContract, 'DisbursementDate' | 'KunnDueDate' | 'LoanAmount'>,
-  contract?: Pick<CreditContract, 'HdtdNumber' | 'ContractStartDate' | 'ContractEndDate' | 'IsClosed'> | null
+  contract?: Pick<CreditContract, 'HdtdNumber' | 'ContractStartDate' | 'ContractEndDate' | 'IsClosed' | 'InitialApprovalEndDate' | 'ApprovalExtensions'> | null
 ): KunnIssue[] {
   if (!contract) return [];
 
@@ -152,6 +153,15 @@ export function checkKunnAgainstContract(
       level: 'warn',
       field: 'DisbursementDate',
       message: `Giải ngân ${fmt(disb)} TRƯỚC ngày HĐTD có hiệu lực ${fmt(start)}`,
+    });
+  }
+
+  const approvedUntil = approvalEnd(contract, disb);
+  if (approvedUntil && disb > approvedUntil && (!end || disb <= end)) {
+    issues.push({
+      level: 'warn',
+      field: 'DisbursementDate',
+      message: `Đã hết hạn phê duyệt ngày ${fmt(approvedUntil)}. Cần tái đánh giá.`,
     });
   }
 

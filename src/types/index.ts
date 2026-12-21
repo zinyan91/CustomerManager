@@ -82,7 +82,16 @@ export interface MortgageContract {
   CreditContractIds: number[];
 }
 
+export interface ApprovalExtension {
+  kind: 'existing' | 'amendment';
+  reviewedOn: string;
+  until: string;
+  documentNo: string;
+}
+
 export interface CreditContract {
+  InitialApprovalEndDate?: string | null;
+  ApprovalExtensions?: ApprovalExtension[];
   Id: number;
   CustomerId: number;
   HdtdNumber: string;

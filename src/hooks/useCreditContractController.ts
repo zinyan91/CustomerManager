@@ -1,3 +1,4 @@
+import { approvalError } from '../lib/approvalExtension';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { contractCandidates, contractReview, type ContractDraft } from '../lib/contractIntake';
 import { receiveCrmContract } from '../lib/archiveAppraisalTransfer';
@@ -287,6 +288,11 @@ export function useCreditContractController() {
       showNotify('error', 'HĐTD còn liên kết hợp đồng thế chấp hoặc KUNN đang bảo đảm bằng tài sản.');
       return;
     }
+    const approvalProblem = approvalError(form);
+    if (approvalProblem) {
+      showNotify('error', approvalProblem);
+      return;
+    }
     const renewProblem = renewalError(contracts, editing?.Id, form.ContractStartDate, form.RenewsCreditContractId);
     if (renewProblem) {
       showNotify('error', renewProblem);
@@ -308,6 +314,7 @@ export function useCreditContractController() {
         Id: editing?.Id,
         CustomerId: customer.Id,
         HdtdNumber: hdtd,
+        InitialApprovalEndDate: form.InitialApprovalEndDate || null,
         ContractAmount: parseMoneyInput(formAmount) || null,
         ApprovalCode: useSharedApproval ? (form.ApprovalCode || '').trim() || null : null,
         ApprovalAmount: useSharedApproval ? (parseMoneyInput(formApprovalAmount) || null) : null,
@@ -470,6 +477,10 @@ export function useCreditContractController() {
     openNew,
     openEdit,
     handleSave,
+    onExtended: (updated: CreditContract) => {
+      setContracts(current => current.map(c => c.Id === updated.Id ? updated : c));
+      showNotify('success', 'Đã gia hạn phê duyệt.');
+    },
     handleDelete,
     handleToggleCloseContract,
     getKunnsForContract,

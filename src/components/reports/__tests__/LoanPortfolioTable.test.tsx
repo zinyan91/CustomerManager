@@ -111,5 +111,8 @@ it.each([
   const columns = [...table.columns, { ...table.columns[2], header: 'Phương thức vay' }];
   const rows = [[...table.rows[0], { value: method, tone: null }]];
   render(<LoanPortfolioTable table={{ ...table, columns, rows }} />);
+  const header = screen.getByText('Phương thức vay').closest('th')!;
+  expect(header.style.width).toBe('5.5rem');
+  expect(header.style.minWidth).toBe('5.5rem');
   expect(screen.getByText(label)).toBeTruthy();
 });

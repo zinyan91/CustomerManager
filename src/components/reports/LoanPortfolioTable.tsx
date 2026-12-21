@@ -9,6 +9,7 @@ const FROZEN_WIDTHS_REM = [3.25, 6.5, 11];
 const EXPORT_ONLY = new Set(['Thời hạn GNN', 'Thời hạn HĐTD', 'Hiệu lực định giá', 'Số ngày còn lại']);
 
 const columnWidths = new Map([
+  ['Phương thức vay', '5.5rem'],
   ['Số KUNN (GNN)', '6rem'],
   ['Loại TSBĐ', '6rem'],
 ]);

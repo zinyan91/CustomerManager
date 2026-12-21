@@ -12,6 +12,7 @@ import type { DebtReport } from '../../../types/debtReport';
 import { dinhDangBaoCaoNoChoAi } from './docBaoCaoNo';
 import { selectAlertRows, type AlertSnapshot } from '../../reports/alertData';
 import { loadAlertSnapshot } from '../../reports/alertLoader';
+import { fullLoanMethod, shortLoanMethod } from '../../reports/loanMethodLabels';
 import { buildLoanPortfolioTables, type PortfolioTable } from '../../reports/loanPortfolioTables';
 import { fmtDate, fmtMoney, todayIso } from '../../utils';
 import type { ToolTable } from '../toolLoop';
@@ -132,7 +133,13 @@ function dinhDangBangDanhMuc(table: PortfolioTable, tuKhoa: string): string {
   const kw = chuanHoa(tuKhoa);
   const matchingIndexes: number[] = [];
   table.rows.forEach((row, idx) => {
-    if (!kw || row.some(cell => chuanHoa(cell.value).includes(kw))) matchingIndexes.push(idx);
+    if (!kw || row.some((cell, i) => {
+      if (chuanHoa(cell.value).includes(kw)) return true;
+      const header = table.columns[i].header;
+      return header === 'Phương thức vay' &&
+        (chuanHoa(shortLoanMethod(String(cell.value))).includes(kw) ||
+          chuanHoa(fullLoanMethod(String(cell.value))).includes(kw));
+    })) matchingIndexes.push(idx);
   });
 
   const totals = table.columns
@@ -149,6 +156,7 @@ function dinhDangBangDanhMuc(table: PortfolioTable, tuKhoa: string): string {
 
   if (matchingIndexes.length === 0) return lines.join('\n');
   if (table.id === 'secured') {
+    lines.push('HMTD = Hạn mức tín dụng. Từng lần = Cho vay từng lần. Hiện HĐTD trên từng dòng GNN. Chỉ rút gọn số GNN khi trình bày, đối chiếu bằng số đầy đủ.');
     lines.push('KUNN và TSBĐ là hai danh sách độc lập theo khách hàng. Chỉ tra liên kết trong bảng Chi tiết KUNN – TSBĐ.');
   }
   if (!kw && table.id === 'matrix') {
@@ -166,6 +174,7 @@ function dinhDangBangDanhMuc(table: PortfolioTable, tuKhoa: string): string {
       if (typeof cell.value === 'number' && (col.kind === 'money' || col.kind === 'amount')) {
         return formatViNumber(cell.value, 0);
       }
+      if (col.header === 'Phương thức vay') return shortLoanMethod(String(cell.value)).replace(/\|/g, '/');
       return String(cell.value ?? '—').replace(/\|/g, '/');
     });
     lines.push(`| ${row.join(' | ')} |`);

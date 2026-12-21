@@ -37,6 +37,16 @@ describe('LoanPortfolioTable — rê chuột vào dòng', () => {
     expect(toned.className).not.toContain('group-hover:bg-accent-soft');
   });
 
+  it('ngày còn xa dùng nền thường và chỉ đổi màu khi rê chuột', () => {
+    const rows = table.rows.map(row => row.map(cell =>
+      cell.tone === 'warn' ? { ...cell, tone: 'pos' as const } : cell));
+    render(<LoanPortfolioTable table={{ ...table, rows }} />);
+    const date = screen.getByText('01/08/2026');
+    expect(date.className).not.toContain('bg-pos-soft');
+    expect(date.className).not.toContain('text-pos');
+    expect(date.className).toContain('group-hover:bg-accent-soft');
+  });
+
   it('dòng TỔNG CỘNG không đổi khi rê chuột', () => {
     render(<LoanPortfolioTable table={table} />);
     expect(screen.getByText('TỔNG CỘNG').closest('tr')!.className).not.toContain('group');
@@ -44,7 +54,7 @@ describe('LoanPortfolioTable — rê chuột vào dòng', () => {
 });
 
 it('chỉ ẩn các cột dành cho Excel, giữ ô gộp và tổng đúng cột', () => {
-  const hidden = ['Thời hạn GNN', 'Hiệu lực định giá', 'Số ngày còn lại'];
+  const hidden = ['Thời hạn GNN', 'Thời hạn HĐTD', 'Hiệu lực định giá', 'Số ngày còn lại'];
   const columns = [...table.columns, ...hidden.map(header => ({ ...table.columns[3], header }))];
   const rows = [2, 0].map(span => table.rows[0].map((cell, i) => i < 3 ? { ...cell, rowSpan: span } : cell));
   render(<LoanPortfolioTable table={{ ...table, columns, rows }} />);
@@ -83,4 +93,23 @@ it('giữ ô khách hàng gộp ở nền thường và hiện HĐTD riêng trê
     expect(cell.hasAttribute('rowspan')).toBe(false);
     expect(cell.className).toContain('group-hover:bg-accent-soft');
   }
+});
+
+it('thu gọn cột Loại TSBĐ và cho phép tên dài xuống dòng', () => {
+  const columns = [...table.columns, { ...table.columns[2], header: 'Loại TSBĐ', width: 20 }];
+  const rows = [[...table.rows[0], { value: 'Phương tiện vận tải', tone: null }]];
+  render(<LoanPortfolioTable table={{ ...table, columns, rows }} />);
+  expect(screen.getByText('Loại TSBĐ').closest('th')!.style.width).toBe('6rem');
+  expect(screen.getByText('Phương tiện vận tải').className).toContain('whitespace-normal');
+});
+
+it.each([
+  ['Hạn mức tín dụng', 'HMTD'],
+  ['Cho vay từng lần', 'Từng lần'],
+  ['Thấu chi', 'Thấu chi'],
+])('hiển thị phương thức vay %s thành %s', (method, label) => {
+  const columns = [...table.columns, { ...table.columns[2], header: 'Phương thức vay' }];
+  const rows = [[...table.rows[0], { value: method, tone: null }]];
+  render(<LoanPortfolioTable table={{ ...table, columns, rows }} />);
+  expect(screen.getByText(label)).toBeTruthy();
 });

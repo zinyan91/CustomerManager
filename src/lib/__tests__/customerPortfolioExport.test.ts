@@ -343,7 +343,8 @@ it('giữ ô khách hàng gộp khi đọc lại danh mục Excel và CSV, tách
     expect(lines.filter(l => l.includes('CIF001') && l.includes('2026/HĐTD/001') && l.includes('GNN-'))).toHaveLength(5);
     expect(lines.filter(l => l.includes('CIF001') && l.includes('BD-'))).toHaveLength(4);
     expect(lines.some(l => l.includes('GNN-') && l.includes('BD-'))).toBe(false);
-    for (const header of ['Thời hạn GNN', 'Hiệu lực định giá', 'Số ngày còn lại']) expect(text).toContain(header);
+    expect(text).toContain('Hạn mức tín dụng');
+    for (const header of ['Thời hạn GNN', 'Thời hạn HĐTD', 'Hiệu lực định giá', 'Số ngày còn lại']) expect(text).toContain(header);
   }
 });
 
@@ -383,4 +384,22 @@ it('ghép theo liên kết KUNN và CIF, tách tài khoản chưa liên kết, k
   expect(buildLoanPortfolioTables(params, 'group1')[0].rows).toHaveLength(1);
   const [unlinked] = buildLoanPortfolioTables({ ...params, trackingRows: [row] });
   expect(unlinked.totals[col(unlinked, 'Dư nợ hiện hữu (VNĐ)')]).toBe(150_000_000);
+});
+
+it('Felix đọc tên phương thức vay rút gọn trong Excel và CSV', async () => {
+  const { spreadsheetToText } = await import('../ai/spreadsheetText');
+  const { read, utils } = await import('xlsx');
+  const [table] = buildLoanPortfolioTables(baseParams({
+    contracts: ['HMTD', 'Từng lần'].map((LoanMethod, i) => ({
+      ...mockContracts[0], LoanMethod, Id: 101 + i, ContractNumber: 'GNN-' + i,
+    })),
+  }));
+  const bytes = buildLoanPortfolioWorkbook([table]);
+  const sheet = read(bytes, { type: 'array' }).Sheets.Vay_Co_TSBD;
+  const csv = new TextEncoder().encode(utils.sheet_to_csv(sheet));
+  for (const [name, buffer] of [['test.xlsx', bytes], ['test.csv', csv]] as const) {
+    const { text } = await spreadsheetToText(new Uint8Array(buffer).buffer, undefined, name);
+    expect(text).toContain('Hạn mức tín dụng');
+    expect(text).toContain('Cho vay từng lần');
+  }
 });

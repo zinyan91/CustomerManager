@@ -1,15 +1,20 @@
 import type { CSSProperties } from 'react';
 import type { PortfolioCell, PortfolioColKind, PortfolioTable } from '../../lib/reports/loanPortfolioTables';
-import { compactKunnNumber, PORTFOLIO_FROZEN_COLUMNS } from '../../lib/reports/loanPortfolioTables';
+import { portfolioDisplayValue, PORTFOLIO_FROZEN_COLUMNS } from '../../lib/reports/loanPortfolioTables';
 import type { PortfolioTone } from '../../lib/reports/portfolioTone';
 import { fmtDecimals, fmtNumber } from '../../lib/utils';
 import { ReportTableViewport } from './ReportTableViewport';
 
 const FROZEN_WIDTHS_REM = [3.25, 6.5, 11];
-const EXPORT_ONLY = new Set(['Thời hạn GNN', 'Hiệu lực định giá', 'Số ngày còn lại']);
+const EXPORT_ONLY = new Set(['Thời hạn GNN', 'Thời hạn HĐTD', 'Hiệu lực định giá', 'Số ngày còn lại']);
+
+const columnWidths = new Map([
+  ['Số KUNN (GNN)', '6rem'],
+  ['Loại TSBĐ', '6rem'],
+]);
 
 const TONE_CLASS: Record<PortfolioTone, string> = {
-  pos: 'bg-pos-soft text-pos font-semibold',
+  pos: '',
   warn: 'bg-warn-soft text-warn font-semibold',
   neg: 'bg-neg-soft text-neg font-semibold',
 };
@@ -57,10 +62,11 @@ export function LoanPortfolioTable({ table }: Props) {
     if (rowSpan === 0) return null;
     const merged = (rowSpan ?? 1) > 1;
     const { kind, header } = table.columns[index];
-    const value = header === 'Số KUNN (GNN)' ? compactKunnNumber(String(cell.value)) : cell.value;
+    const value = portfolioDisplayValue(header, cell.value);
     const frozen = isFrozen(index) ? `z-[1] ${frozenEdge(index)}` : '';
-    const background = cell.tone ? TONE_CLASS[cell.tone] : isFrozen(index) ? 'bg-panel' : '';
-    const hover = merged ? '' : `${cell.tone ? '' : ROW_HOVER_BG} ${ROW_HOVER_EDGE}`;
+    const warning = cell.tone ? TONE_CLASS[cell.tone] : '';
+    const background = warning || (isFrozen(index) ? 'bg-panel' : '');
+    const hover = merged ? '' : `${warning ? '' : ROW_HOVER_BG} ${ROW_HOVER_EDGE}`;
     const wrap = kind === 'text' || kind === 'center' ? 'whitespace-normal [overflow-wrap:anywhere]' : 'whitespace-nowrap';
     return (
       <td rowSpan={rowSpan} key={index} style={frozenStyle(index)} className={`${ALIGN[kind]} ${wrap} ${frozen} ${background} ${hover}`}>
@@ -78,7 +84,7 @@ export function LoanPortfolioTable({ table }: Props) {
               <th
                 key={i}
                 scope="col"
-                style={frozenStyle(i) ?? { minWidth: `${col.header === 'Số KUNN (GNN)' ? 6 : Math.max(5, col.width * 0.46)}rem` }}
+                style={frozenStyle(i) ?? { minWidth: columnWidths.get(col.header) ?? `${Math.max(5, col.width * 0.46)}rem`, width: columnWidths.get(col.header) }}
                 className={`${ALIGN[col.kind]} bg-panel-muted ${isFrozen(i) ? `z-30 ${frozenEdge(i)}` : ''}`}
               >
                 <span className="inline-block whitespace-normal">{col.header}</span>

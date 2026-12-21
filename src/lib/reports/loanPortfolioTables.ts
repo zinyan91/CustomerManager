@@ -1,3 +1,4 @@
+import { shortLoanMethod } from './loanMethodLabels';
 import type { LoanTrackingRow } from '../../types/loanTracking';
 import { reconcilePortfolio, type PortfolioLoan, type ExtraAccounts } from './portfolioTracking';
 import type { Collateral, Customer } from '../../types';
@@ -145,6 +146,12 @@ function assetCols(today: string): ColDef<AssetRow>[] {
 
 export function compactKunnNumber(number: string) {
   return number.trim().match(/\/\s*(GNN-\d+)$/i)?.[1] ?? number;
+}
+
+export function portfolioDisplayValue(header: string, value: PortfolioCell['value']) {
+  if (header === 'Số KUNN (GNN)') return compactKunnNumber(String(value));
+  if (header === 'Phương thức vay' && typeof value === 'string') return shortLoanMethod(value);
+  return value;
 }
 
 function groupContracts(loans: PortfolioKunnRowData[]) {

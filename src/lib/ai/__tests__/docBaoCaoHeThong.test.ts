@@ -117,6 +117,23 @@ describe('docTrungTamBaoCao', () => {
     expect(loadAlerts).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['Hạn mức tín dụng', 'HMTD'],
+    ['Cho vay từng lần', 'Từng lần'],
+  ])('tra danh mục theo tên đầy đủ và tên gọn của %s', async (method, label) => {
+    const snapshot = emptySnapshot();
+    snapshot.contracts[0].LoanMethod = method;
+    const tool = taoCongCuDocBaoCao({
+      canReadReports: true,
+      loadAlerts: async () => snapshot,
+    })[TEN_CONG_CU_BAO_CAO];
+    for (const tuKhoa of [label, method]) {
+      const res = await tool({ phanMuc: 'danh-muc', tuKhoa }) as { noiDung: string };
+      expect(res.noiDung).toContain(`| ${label} |`);
+      expect(res.noiDung).toContain('KUNN-01');
+    }
+  });
+
   it('phanMuc tat-ca gộp đủ theo dõi đến hạn, danh mục đang vay và KQKD với 1 lần nạp snapshot', async () => {
     const fetchKqkd = vi.fn(async () => kqkdRecord());
     const loadAlerts = vi.fn(async () => emptySnapshot());

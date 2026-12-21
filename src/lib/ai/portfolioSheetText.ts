@@ -1,3 +1,4 @@
+import { fullLoanMethod } from '../reports/loanMethodLabels';
 import type { WorkSheet, utils } from 'xlsx';
 
 export function portfolioSheetText(sheet: WorkSheet, xlsx: typeof utils): string | undefined {
@@ -10,6 +11,7 @@ export function portfolioSheetText(sheet: WorkSheet, xlsx: typeof utils): string
 
   const loans = [headers.slice(0, split)];
   const assets = [[...headers.slice(0, 3), ...headers.slice(split)]];
+  const method = headers.indexOf('Phương thức vay');
   const hdtd = headers.indexOf('Số HĐTD gốc');
   const kunn = headers.indexOf('Số KUNN (GNN)');
   let contract = '';
@@ -21,6 +23,7 @@ export function portfolioSheetText(sheet: WorkSheet, xlsx: typeof utils): string
       customer = identity;
       contract = '';
     }
+    if (method >= 0 && row[method]) row[method] = fullLoanMethod(row[method]);
     if (hdtd >= 0 && row[kunn]) {
       if (row[hdtd]) contract = row[hdtd];
       else row[hdtd] = contract;

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { PortfolioCell, PortfolioColKind, PortfolioTable } from '../../lib/reports/loanPortfolioTables';
-import { PORTFOLIO_FROZEN_COLUMNS } from '../../lib/reports/loanPortfolioTables';
+import { compactKunnNumber, PORTFOLIO_FROZEN_COLUMNS } from '../../lib/reports/loanPortfolioTables';
 import type { PortfolioTone } from '../../lib/reports/portfolioTone';
 import { fmtDecimals, fmtNumber } from '../../lib/utils';
 import { ReportTableViewport } from './ReportTableViewport';
@@ -54,13 +54,14 @@ export function LoanPortfolioTable({ table }: Props) {
 
   const bodyCell = (cell: PortfolioCell, index: number) => {
     if (cell.rowSpan === 0) return null;
-    const kind = table.columns[index].kind;
+    const { kind, header } = table.columns[index];
+    const value = header === 'Số KUNN (GNN)' ? compactKunnNumber(String(cell.value)) : cell.value;
     const frozen = isFrozen(index) ? `z-[1] ${frozenEdge(index)}` : '';
     const background = cell.tone ? TONE_CLASS[cell.tone] : `${isFrozen(index) ? 'bg-panel' : ''} ${ROW_HOVER_BG}`;
     const wrap = kind === 'text' || kind === 'center' ? 'whitespace-normal [overflow-wrap:anywhere]' : 'whitespace-nowrap';
     return (
       <td rowSpan={cell.rowSpan} key={index} style={frozenStyle(index)} className={`${ALIGN[kind]} ${wrap} ${frozen} ${background} ${ROW_HOVER_EDGE}`}>
-        {cellText(kind, cell.value)}
+        {cellText(kind, value)}
       </td>
     );
   };
@@ -74,7 +75,7 @@ export function LoanPortfolioTable({ table }: Props) {
               <th
                 key={i}
                 scope="col"
-                style={frozenStyle(i) ?? { minWidth: `${Math.max(5, col.width * 0.46)}rem` }}
+                style={frozenStyle(i) ?? { minWidth: `${col.header === 'Số KUNN (GNN)' ? 6 : Math.max(5, col.width * 0.46)}rem` }}
                 className={`${ALIGN[col.kind]} bg-panel-muted ${isFrozen(i) ? `z-30 ${frozenEdge(i)}` : ''}`}
               >
                 <span className="inline-block whitespace-normal">{col.header}</span>

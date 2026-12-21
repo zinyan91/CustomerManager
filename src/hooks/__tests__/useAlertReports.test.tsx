@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { notifyReportSaved } from '../../lib/reports/reportRefresh';
 import { useAlertReports } from '../useAlertReports';
 import { loadAlertSnapshot } from '../../lib/reports/alertLoader';
 import { downloadBytes } from '../../lib/xlsExport';
@@ -73,4 +74,13 @@ describe('useAlertReports',()=>{
     expect(result.current.snapshot).toBeNull();
     expect(result.current.output).toBeNull();
   });
+});
+
+it('nạp lại danh mục khi Felix lưu kỳ Excel và giữ phạm vi CRM', async () => {
+  const { result } = renderHook(() => useAlertReports('due', false, true));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  act(() => notifyReportSaved({ kind: 'loan-tracking', period: fixture.today }));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(loadAlertSnapshot).toHaveBeenCalledTimes(2);
+  expect(loadAlertSnapshot).toHaveBeenLastCalledWith(expect.any(String), undefined, true);
 });

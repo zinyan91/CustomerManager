@@ -76,7 +76,7 @@ export async function reportBook(source: string, period: string, today: string) 
     return { name:'Khoan_vay_' + selected.period, bytes:buildLoanTrackingWorkbook(rows,today) };
   }
   if (period && period !== today && period !== today.slice(0,7)) throw new Error('Danh mục và đến hạn chỉ có số liệu hiện tại.');
-  const snapshot = await loadAlertSnapshot(today);
+  const snapshot = await loadAlertSnapshot(today, undefined, source === 'danh-muc');
   if (source === 'danh-muc') return { name:'Danh_muc_' + today,
     bytes:buildLoanPortfolioWorkbook(buildLoanPortfolioTables({ ...snapshot, todayStr: today },'all')) };
   const rows = selectAlertRows(snapshot, { onlyGroup1:false, due:'all', search:'' });

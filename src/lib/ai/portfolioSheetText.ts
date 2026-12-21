@@ -10,11 +10,21 @@ export function portfolioSheetText(sheet: WorkSheet, xlsx: typeof utils): string
 
   const loans = [headers.slice(0, split)];
   const assets = [[...headers.slice(0, 3), ...headers.slice(split)]];
+  const hdtd = headers.indexOf('Số HĐTD gốc');
+  const kunn = headers.indexOf('Số KUNN (GNN)');
+  let contract = '';
   let customer: string[] = [];
   for (const row of rows) {
     if (row[0]?.trim() === 'TỔNG CỘNG') break;
     const identity = row.slice(0, 3);
-    if (identity.some(Boolean)) customer = identity;
+    if (identity.some(Boolean)) {
+      customer = identity;
+      contract = '';
+    }
+    if (hdtd >= 0 && row[kunn]) {
+      if (row[hdtd]) contract = row[hdtd];
+      else row[hdtd] = contract;
+    }
     if (!customer.length) return;
     if (row.slice(3, split).some(Boolean)) loans.push([...customer, ...row.slice(3, split)]);
     if (row.slice(split).some(Boolean)) assets.push([...customer, ...row.slice(split)]);

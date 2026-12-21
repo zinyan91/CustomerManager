@@ -23,10 +23,16 @@ async function loadDepartmentAppraisal(customers: Customer[], scope: OwnerScope)
   return { mortgages, depositOnlyIds };
 }
 
-export async function loadAlertSnapshot(today: string, scope?: OwnerScope): Promise<AlertSnapshot> {
-  const [customers, contracts, collaterals, creditContracts, pledge] = await Promise.all([
+async function latestTrackingRows() {
+  const { fetchLoanTrackingPeriods, fetchLoanTrackingRowsWithKunn } = await import('../api/loanTrackingApi');
+  const [latest] = await fetchLoanTrackingPeriods();
+  return latest ? fetchLoanTrackingRowsWithKunn(latest.period) : [];
+}
+
+export async function loadAlertSnapshot(today: string, scope?: OwnerScope, includeTracking = false): Promise<AlertSnapshot> {
+  const [customers, contracts, collaterals, creditContracts, pledge, trackingRows] = await Promise.all([
     fetchCustomersStrictAPI(undefined, scope), fetchContractsStrictAPI(scope), fetchCollateralsStrictAPI(scope),
-    fetchAllCreditContractsAPI(scope), fetchAllPledgeLoanBundlesAPI(scope),
+    fetchAllCreditContractsAPI(scope), fetchAllPledgeLoanBundlesAPI(scope), includeTracking ? latestTrackingRows() : undefined,
   ]);
   const activeIds = contracts.filter(c => !c.IsSettled).map(c => c.Id);
   const [periods, paidPrincipalMap, departmentAppraisal] = await Promise.all([
@@ -34,5 +40,5 @@ export async function loadAlertSnapshot(today: string, scope?: OwnerScope): Prom
     fetchPaidPrincipalForContractsAPI(activeIds),
     scope?.kind === 'all' ? loadDepartmentAppraisal(customers, scope) : undefined,
   ]);
-  return { customers, contracts, collaterals, creditContracts, paidPrincipalMap, periods, today, pledge, departmentAppraisal };
+  return { customers, contracts, collaterals, creditContracts, paidPrincipalMap, periods, today, pledge, departmentAppraisal, trackingRows };
 }

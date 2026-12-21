@@ -1,3 +1,4 @@
+import type { LoanTrackingRow } from '../../types/loanTracking';
 import type { Collateral, CreditContract, Customer, LoanContract, PledgeBundle } from '../../types';
 import { contractDueState, type DuePeriodRow } from '../duePeriod';
 import { filterByDue, type DueFilter } from '../dueList';
@@ -22,6 +23,7 @@ export const ALERT_REPORTS = [
 export type AlertReportId = typeof ALERT_REPORTS[number]['id'];
 
 export interface AlertSnapshot {
+  trackingRows?: LoanTrackingRow[];
   customers: Customer[];
   contracts: LoanContract[];
   creditContracts: CreditContract[];

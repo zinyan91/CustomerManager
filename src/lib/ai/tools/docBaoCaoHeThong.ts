@@ -198,7 +198,7 @@ export interface BaoCaoToolDeps {
 export function taoCongCuDocBaoCao(deps: BaoCaoToolDeps): ToolTable {
   const getToday = deps.today ?? todayIso;
   const getKqkd = deps.fetchKqkd ?? fetchKqkdSheetAPI;
-  const getAlerts = deps.loadAlerts ?? loadAlertSnapshot;
+
   const getDebt = deps.fetchDebtReports ?? fetchDebtReportsAPI;
   const getDisbursement = deps.fetchDisbursementReports ?? fetchDisbursementReportsAPI;
   const getOfficers = deps.fetchLoanOfficers ?? fetchLoanOfficersAPI;
@@ -216,6 +216,7 @@ export function taoCongCuDocBaoCao(deps: BaoCaoToolDeps): ToolTable {
       const canKqkd = phanMuc === 'tat-ca' || phanMuc === 'kqkd' || phanMuc === 'thu-chi';
       const canAlerts = phanMuc === 'tat-ca' || phanMuc === 'den-han';
       const canPortfolio = phanMuc === 'tat-ca' || phanMuc === 'danh-muc';
+      const getAlerts = deps.loadAlerts ?? ((today: string) => loadAlertSnapshot(today, undefined, canPortfolio));
       const canDebt = phanMuc === 'tat-ca' || phanMuc === 'bao-cao-no';
       const canDisbursement = phanMuc === 'tat-ca' || phanMuc === 'thu-no-giai-ngan';
 

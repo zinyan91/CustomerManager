@@ -52,3 +52,11 @@ it('chỉ ẩn các cột dành cho Excel, giữ ô gộp và tổng đúng cộ
   expect(screen.getByText('CIF001').getAttribute('rowspan')).toBe('2');
   expect(screen.getByText('TỔNG CỘNG').getAttribute('colspan')).toBe('4');
 });
+
+it('chỉ hiện phần GNN sau dấu gạch chéo và giữ nguyên mã không theo mẫu', () => {
+  const columns = [...table.columns, { ...table.columns[3], header: 'Số KUNN (GNN)' }];
+  const rows = ['2026/HD/GNN-01', 'HD/Khác'].map(value => [...table.rows[0], { value, tone: null }]);
+  render(<LoanPortfolioTable table={{ ...table, columns, rows, totals: [...table.totals, null] }} />);
+  expect(screen.getByText('GNN-01')).toBeTruthy();
+  expect(screen.getByText('HD/Khác')).toBeTruthy();
+});

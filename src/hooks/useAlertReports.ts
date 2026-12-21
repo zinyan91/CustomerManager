@@ -1,3 +1,4 @@
+import { onReportSaved } from '../lib/reports/reportRefresh';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { selectAlertRows, type AlertReportId, type AlertSnapshot } from '../lib/reports/alertData';
 import { buildAlertExport } from '../lib/reports/alertExport';
@@ -9,7 +10,7 @@ import { todayIso } from '../lib/utils';
 import { runWithTimeout } from '../lib/asyncTimeout';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
 
-export function useAlertReports(initialReport: AlertReportId = 'due', departmentWide = false) {
+export function useAlertReports(initialReport: AlertReportId = 'due', departmentWide = false, includeTracking = false) {
   const [snapshot,setSnapshot] = useState<AlertSnapshot | null>(null);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState<string | null>(null);
@@ -25,7 +26,8 @@ export function useAlertReports(initialReport: AlertReportId = 'due', department
     setLoading(true);setError(null);setActionError(null);
     try {
       const data=await runWithTimeout(
-        () => loadAlertSnapshot(todayIso(), departmentWide ? { kind: 'all' } : undefined),
+        () => includeTracking ? loadAlertSnapshot(todayIso(), undefined, true)
+          : loadAlertSnapshot(todayIso(), departmentWide ? { kind: 'all' } : undefined),
         60_000,
         'Nạp dữ liệu báo cáo quá thời gian chờ. Thử tải lại.',
       );
@@ -33,7 +35,7 @@ export function useAlertReports(initialReport: AlertReportId = 'due', department
     } catch(err) {
       if(current===seq.current) {setSnapshot(null);setError(reportErrorMessage(err));}
     } finally {if(current===seq.current) setLoading(false);}
-  },[departmentWide]);
+  },[departmentWide, includeTracking]);
   const cancel = useCallback(() => {seq.current++;},[]);
   useEffect(() => { setReport(initialReport); }, [initialReport]);
   useEffect(() => {void reload();return cancel;},[reload,cancel]);
@@ -42,6 +44,11 @@ export function useAlertReports(initialReport: AlertReportId = 'due', department
     document.addEventListener('visibilitychange',onVisible);
     return () => document.removeEventListener('visibilitychange',onVisible);
   },[reload]);
+  useEffect(() => {
+    if (includeTracking) return onReportSaved(change => {
+      if (change.kind === 'loan-tracking') void reload();
+    });
+  }, [includeTracking, reload]);
   const rows = useMemo(() => snapshot ? selectAlertRows(snapshot,{onlyGroup1,due:filter,search}) : null,
     [snapshot,onlyGroup1,filter,search]);
   const output = useMemo(() => rows && snapshot ? buildAlertExport(report,rows,snapshot.today) : null,[rows,snapshot,report]);

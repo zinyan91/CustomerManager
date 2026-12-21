@@ -1,10 +1,10 @@
 import type { Customer, LoanContract, CreditContract, Collateral, PledgeBundle } from '../types';
 import { pledgePortfolioRows } from './pledgePortfolio';
-import { fmtDate, todayIso } from './utils';
+import { fmtDate, getMasterHdtdNumber, todayIso } from './utils';
 import { kunnPrincipal, outstandingOf } from './loanMath';
 import { getEffectiveActiveRate } from './rateResolution';
 import { appraisalExpiryDate } from './collateralMath';
-import { isKunnOfClosedHdtd, resolveMasterHdtdNumber } from './creditContract';
+import { isKunnOfClosedHdtd } from './creditContract';
 import { archivedCustomerIdSet, filterActiveCustomers, isCustomerArchived } from './customerStatus';
 import { diffDays } from './calcMath';
 import type { DuePeriodRow } from './duePeriod';
@@ -61,13 +61,13 @@ export function findMatchedCreditContract(
   creditContracts: CreditContract[]
 ): CreditContract | null {
   if (kunn.CreditContractId) {
-    const byId = creditContracts.find(cc => cc.Id === kunn.CreditContractId);
+    const byId = creditContracts.find(cc => cc.Id === kunn.CreditContractId && cc.CustomerId === kunn.CustomerId);
     if (byId) return byId;
   }
-  const masterNo = resolveMasterHdtdNumber(kunn, creditContracts);
+  const masterNo = getMasterHdtdNumber(kunn);
   if (masterNo) {
     const byNo = creditContracts.find(
-      cc => cc.HdtdNumber.trim() === masterNo.trim() && cc.CustomerId === kunn.CustomerId
+      cc => cc.HdtdNumber.trim().toLowerCase() === masterNo.trim().toLowerCase() && cc.CustomerId === kunn.CustomerId
     );
     if (byNo) return byNo;
   }
@@ -147,7 +147,7 @@ export function buildActivePortfolioData({
     const cc = findMatchedCreditContract(k, creditContracts);
     const matchedCols = findMatchedCollaterals(k, cc, collaterals);
 
-    const masterHdtdNumber = cc?.HdtdNumber || resolveMasterHdtdNumber(k, creditContracts) || '—';
+    const masterHdtdNumber = cc?.HdtdNumber || getMasterHdtdNumber(k) || '—';
     const grantedLimit = cc?.ContractAmount ?? k.CreditLimitAmount ?? k.ContractAmount ?? kunnPrincipal(k);
     const principalAmount = kunnPrincipal(k);
     const paid = paidPrincipalMap?.[k.Id];

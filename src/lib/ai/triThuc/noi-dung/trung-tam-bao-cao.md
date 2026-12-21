@@ -20,7 +20,8 @@ Chỉ Admin và SRBO xem số liệu đơn vị tại reports.felixhome.tech. BC
 2. **Thu nhập và chi phí** (`?tab=thu-chi`). Gọi `docTrungTamBaoCao` với `phanMuc="thu-chi"` để đọc 12 tháng và lũy kế năm theo đơn vị. Tra kỳ cũ theo `tuKhoa` YYYY-MM-DD. Tài khoản lưu các dòng và cột đã ẩn.
 3. **Báo cáo nợ** (`DebtGroupReports`, `phanMuc="bao-cao-no"`). Nạp tệp nợ nhóm tháng, tên tùy ý. Xem danh sách nợ, nhóm 2–5 (hiện hữu, mới vào nhóm, theo CIC) và chuyển nhóm giữa hai kỳ.
 4. **Danh mục đang vay** lọc toàn bộ, nhóm 1 hoặc nhóm 2–5 và xuất Excel nhiều sheet.
-   - **Vay có TSBĐ** (`secured`) gom các KUNN còn dư nợ theo khách hàng. Mỗi tài sản hiện một lần. Vị trí cùng dòng không xác định tài sản bảo đảm cho KUNN nào.
+   - **Vay có TSBĐ** (`secured`) gom các KUNN còn dư nợ theo khách hàng và HĐTD. Mỗi lần tái tục có HĐTD riêng. Mỗi tài sản hiện một lần. Vị trí cùng dòng không xác định tài sản bảo đảm cho KUNN nào.
+   - Với quyền xem báo cáo khoản vay, dùng kỳ Excel mới nhất cho dư nợ quy đổi, lãi suất và ngày đáo hạn khi đã đối chiếu tài khoản với KUNN và CIF. CRM cung cấp HĐTD, KUNN, tài sản và các trường còn thiếu. Tài khoản chưa liên kết chỉ hiện trong Toàn bộ khi CIF khớp duy nhất và không còn KUNN đang vay chưa đối chiếu. Không suy ra HĐTD từ CIF.
    - **Chi tiết KUNN – TSBĐ** (`matrix`) chỉ ghép tài sản có liên kết trên HĐTD hoặc KUNN. Tổng định giá chỉ tính mỗi tài sản một lần.
    - **Vay cầm cố** (`pledge`) gồm vay cầm cố sổ tiết kiệm hoặc chứng từ có giá.
    - **Huy động** (`deposit`) gồm sổ tiết kiệm, chứng chỉ tiền gửi, quy đổi VND và hợp đồng đang cầm cố.

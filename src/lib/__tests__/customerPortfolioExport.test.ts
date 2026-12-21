@@ -340,9 +340,47 @@ it('giữ ô khách hàng gộp khi đọc lại danh mục Excel và CSV, tách
   for (const [name, buffer] of [['test.xlsx', bytes], ['test.csv', csv]] as const) {
     const { text } = await spreadsheetToText(new Uint8Array(buffer).buffer, undefined, name);
     const lines = text.split('\n');
-    expect(lines.filter(l => l.includes('CIF001') && l.includes('GNN-'))).toHaveLength(5);
+    expect(lines.filter(l => l.includes('CIF001') && l.includes('2026/HĐTD/001') && l.includes('GNN-'))).toHaveLength(5);
     expect(lines.filter(l => l.includes('CIF001') && l.includes('BD-'))).toHaveLength(4);
     expect(lines.some(l => l.includes('GNN-') && l.includes('BD-'))).toBe(false);
     for (const header of ['Thời hạn GNN', 'Hiệu lực định giá', 'Số ngày còn lại']) expect(text).toContain(header);
   }
+});
+
+it('gộp đúng HĐTD khi các KUNN xen kẽ, tách lần tái tục và giữ nguyên số đầy đủ trong tệp', () => {
+  const params = baseParams({
+    contracts: [10, 11, 10].map((CreditContractId, i) => ({
+      ...mockContracts[0], Id: 500 + i, CreditContractId, ContractNumber: 'HD/GNN-0' + (i + 1),
+    })),
+    creditContracts: [mockCreditContracts[0], { ...mockCreditContracts[0], Id: 11, HdtdNumber: 'HD-moi', RenewsCreditContractId: 10 }],
+  });
+  const [table] = buildLoanPortfolioTables(params);
+  const hd = col(table, 'Số HĐTD gốc');
+  expect(hd).toBe(5);
+  expect(col(table, 'Số KUNN (GNN)')).toBe(hd + 1);
+  expect(table.rows.map(r => r[hd].rowSpan)).toEqual([2, 0, 1]);
+  expect(table.rows.map(r => r[hd+1].value)).toEqual(['HD/GNN-01', 'HD/GNN-03', 'HD/GNN-02']);
+  expect(table.totals[col(table, 'Tổng mức cấp (VNĐ)')]).toBe(1_000_000_000);
+  expect(new TextDecoder().decode(generateCustomerPortfolioWorkbook(params))).toContain('F2:F3');
+});
+
+it('ghép theo liên kết KUNN và CIF, tách tài khoản chưa liên kết, không lấy hạn mức từ tiền nhận nợ', () => {
+  const row = { unitCode: '01', account: '12', customerCode: 'CIF001', customerName: 'An',
+    rate: 0, balance: null, convertedBalance: 123, maturity: '2027-09-10', nextRateDate: null, nextDueDate: null };
+  const kunn = { id: 101, customerId: 1, number: 'KUNN-01' };
+  const params = { ...baseParams(), creditContracts: [{ ...mockCreditContracts[0], ContractAmount: null }],
+    trackingRows: [{ ...row, kunn }, { ...row, account: '13', convertedBalance: 10 },
+      { ...row, account: '14', customerCode: 'CIF999', kunn }] };
+  const [table] = buildLoanPortfolioTables(params);
+  const values = (header: string) => table.rows.map(r => r[col(table, header)].value);
+  expect(values('Số tài khoản')).toEqual(['12', '13']);
+  expect(values('Số HĐTD gốc')).toEqual(['2026/HĐTD/001', '']);
+  expect(values('Số KUNN (GNN)')).toEqual(['KUNN-01', '']);
+  expect(values('Tổng mức cấp (VNĐ)')).toEqual(['', '']);
+  expect(values('Lãi suất (%/năm)')).toEqual(['0.00%', '0.00%']);
+  expect(values('Ngày kết thúc GNN')).toEqual(['10/09/2027', '10/09/2027']);
+  expect(table.totals[col(table, 'Dư nợ hiện hữu (VNĐ)')]).toBe(133);
+  expect(buildLoanPortfolioTables(params, 'group1')[0].rows).toHaveLength(1);
+  const [unlinked] = buildLoanPortfolioTables({ ...params, trackingRows: [row] });
+  expect(unlinked.totals[col(unlinked, 'Dư nợ hiện hữu (VNĐ)')]).toBe(150_000_000);
 });

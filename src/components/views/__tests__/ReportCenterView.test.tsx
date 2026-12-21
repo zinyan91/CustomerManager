@@ -59,7 +59,7 @@ describe('ReportCenterView', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Báo cáo nợ' }));
     expect(screen.queryByRole('button', { name: 'Xuất báo cáo' })).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Danh mục đang vay' }));
-    await waitFor(() => expect(loadAlertSnapshot).toHaveBeenLastCalledWith(expect.any(String), undefined));
+    await waitFor(() => expect(loadAlertSnapshot).toHaveBeenLastCalledWith(expect.any(String), undefined, true));
   });
 
   it('mở trang với tám tab chính và đổi tab trên cùng trang', () => {

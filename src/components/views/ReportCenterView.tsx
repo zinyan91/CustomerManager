@@ -52,6 +52,7 @@ export function ReportCenterView({ sidebar = false }: { sidebar?: boolean }) {
   const alerts = useAlertReports(
     requestedAlert === 'credit' || requestedAlert === 'kunn' || requestedAlert === 'collateral' ? requestedAlert : 'due',
     (tab === 'alerts' || tab === 'debt') && can(role, 'department.dashboard'),
+    tab === 'portfolio' && tracking,
   );
   const shared = useContext(ExportContext);
   const [registry] = useState(() => new Map<string, CurrentExport>());

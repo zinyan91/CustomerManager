@@ -1,4 +1,3 @@
-const rpc = 'https://xkzntlaybrjlkcymqius.supabase.co/rest/v1/rpc/';
 const fail = (message, status) => Response.json({ message }, { status });
 
 export default {
@@ -12,6 +11,8 @@ export default {
     const authorization = request.headers.get('authorization');
     const apikey = request.headers.get('apikey');
     if (!authorization?.startsWith('Bearer ') || !apikey) return fail('Bạn cần đăng nhập.', 401);
+    if (!env.SUPABASE_URL?.trim()) return fail('Chưa cấu hình biến môi trường SUPABASE_URL', 503);
+    const rpc = env.SUPABASE_URL.trim().replace(/\/+$/, '') + '/rest/v1/rpc/';
     const allowed = async (name, args) => {
       const response = await fetch(rpc + name, {
         method: 'POST', headers: { authorization, apikey, 'Content-Type': 'application/json' },

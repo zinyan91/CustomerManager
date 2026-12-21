@@ -1,13 +1,15 @@
-const database = 'https://xkzntlaybrjlkcymqius.supabase.co/rest/v1/';
 const maxBytes = 25 * 1024 * 1024;
 const failure = (message, status) => Response.json({ message }, { status });
 
-async function handle(request, bucket) {
+async function handle(request, env) {
   const path = new URL(request.url).pathname.match(/^\/api\/chat-files(?:\/(\d+))?$/);
   if (!path) return failure('Không tìm thấy đường dẫn.', 404);
   const authorization = request.headers.get('authorization');
   const apikey = request.headers.get('apikey');
   if (!authorization?.startsWith('Bearer ') || !apikey) return failure('Bạn cần đăng nhập.', 401);
+  const bucket = env.CHAT_FILES;
+  if (!env.SUPABASE_URL?.trim()) return failure('Chưa cấu hình biến môi trường SUPABASE_URL', 503);
+  const database = env.SUPABASE_URL.trim().replace(/\/+$/, '') + '/rest/v1/';
   const query = async (route, data) => {
     const result = await fetch(database + route, {
       method: data ? 'POST' : 'GET',
@@ -65,7 +67,7 @@ async function handle(request, bucket) {
 export default {
   async fetch(request, env) {
     try {
-      return await handle(request, env.CHAT_FILES);
+      return await handle(request, env);
     } catch (error) {
       return error instanceof Response ? error : failure('Không thể kết nối kho tệp nội bộ.', 502);
     }

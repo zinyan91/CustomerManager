@@ -60,3 +60,27 @@ it('chỉ hiện phần GNN sau dấu gạch chéo và giữ nguyên mã không 
   expect(screen.getByText('GNN-01')).toBeTruthy();
   expect(screen.getByText('HD/Khác')).toBeTruthy();
 });
+
+it('giữ ô khách hàng gộp ở nền thường và hiện HĐTD riêng trên từng dòng GNN', () => {
+  const columns = [...table.columns.slice(0, 3), ...['Số HĐTD gốc', 'Số KUNN (GNN)'].map(header => ({
+    ...table.columns[3], header,
+  }))];
+  const rows = ['HD-01', 'HD-01', 'HD-02'].map((value, i) => [
+    ...table.rows[0].slice(0, 3).map(cell => ({ ...cell, rowSpan: i ? 0 : 3 })),
+    { value, tone: null, rowSpan: [2, 0, 1][i] },
+    { value: value + '/GNN-0' + (i + 1), tone: null },
+  ]);
+  render(<LoanPortfolioTable table={{ ...table, columns, rows, totals: columns.map(() => null) }} />);
+  for (const cell of screen.getByText('Nguyễn Văn A').closest('tr')!.querySelectorAll('td[rowspan="3"]')) {
+    expect(cell.className).toContain('bg-panel');
+    expect(cell.className).not.toContain('group-hover:');
+  }
+  expect(screen.getByText('Nguyễn Văn A').getAttribute('rowspan')).toBe('3');
+  expect(screen.getAllByText('HD-01')).toHaveLength(2);
+  for (const [index, number] of ['HD-01', 'HD-01', 'HD-02'].entries()) {
+    const cell = screen.getByText('GNN-0' + (index + 1)).previousElementSibling!;
+    expect(cell.textContent).toBe(number);
+    expect(cell.hasAttribute('rowspan')).toBe(false);
+    expect(cell.className).toContain('group-hover:bg-accent-soft');
+  }
+});

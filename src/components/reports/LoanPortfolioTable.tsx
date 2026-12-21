@@ -53,14 +53,17 @@ export function LoanPortfolioTable({ table }: Props) {
   const labelSpan = firstSum > 0 ? firstSum : 1;
 
   const bodyCell = (cell: PortfolioCell, index: number) => {
-    if (cell.rowSpan === 0) return null;
+    const rowSpan = isFrozen(index) ? cell.rowSpan : undefined;
+    if (rowSpan === 0) return null;
+    const merged = (rowSpan ?? 1) > 1;
     const { kind, header } = table.columns[index];
     const value = header === 'Số KUNN (GNN)' ? compactKunnNumber(String(cell.value)) : cell.value;
     const frozen = isFrozen(index) ? `z-[1] ${frozenEdge(index)}` : '';
-    const background = cell.tone ? TONE_CLASS[cell.tone] : `${isFrozen(index) ? 'bg-panel' : ''} ${ROW_HOVER_BG}`;
+    const background = cell.tone ? TONE_CLASS[cell.tone] : isFrozen(index) ? 'bg-panel' : '';
+    const hover = merged ? '' : `${cell.tone ? '' : ROW_HOVER_BG} ${ROW_HOVER_EDGE}`;
     const wrap = kind === 'text' || kind === 'center' ? 'whitespace-normal [overflow-wrap:anywhere]' : 'whitespace-nowrap';
     return (
-      <td rowSpan={cell.rowSpan} key={index} style={frozenStyle(index)} className={`${ALIGN[kind]} ${wrap} ${frozen} ${background} ${ROW_HOVER_EDGE}`}>
+      <td rowSpan={rowSpan} key={index} style={frozenStyle(index)} className={`${ALIGN[kind]} ${wrap} ${frozen} ${background} ${hover}`}>
         {cellText(kind, value)}
       </td>
     );

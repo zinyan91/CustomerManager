@@ -5,7 +5,8 @@ import type { PortfolioTone } from '../../lib/reports/portfolioTone';
 import { fmtDecimals, fmtNumber } from '../../lib/utils';
 import { ReportTableViewport } from './ReportTableViewport';
 
-const FROZEN_WIDTHS_REM = [3, 7, 14];
+const FROZEN_WIDTHS_REM = [3.25, 6.5, 11];
+const EXPORT_ONLY = new Set(['Thời hạn GNN', 'Hiệu lực định giá', 'Số ngày còn lại']);
 
 const TONE_CLASS: Record<PortfolioTone, string> = {
   pos: 'bg-pos-soft text-pos font-semibold',
@@ -47,16 +48,18 @@ interface Props {
 }
 
 export function LoanPortfolioTable({ table }: Props) {
-  const firstSum = table.columns.findIndex(c => c.sum);
+  const visible = table.columns.map((col, i) => ({ col, i })).filter(({ col }) => !EXPORT_ONLY.has(col.header));
+  const firstSum = visible.findIndex(({ col }) => col.sum);
   const labelSpan = firstSum > 0 ? firstSum : 1;
 
   const bodyCell = (cell: PortfolioCell, index: number) => {
+    if (cell.rowSpan === 0) return null;
     const kind = table.columns[index].kind;
     const frozen = isFrozen(index) ? `z-[1] ${frozenEdge(index)}` : '';
     const background = cell.tone ? TONE_CLASS[cell.tone] : `${isFrozen(index) ? 'bg-panel' : ''} ${ROW_HOVER_BG}`;
-    const wrap = kind === 'text' ? 'min-w-[10rem]' : 'whitespace-nowrap';
+    const wrap = kind === 'text' || kind === 'center' ? 'whitespace-normal [overflow-wrap:anywhere]' : 'whitespace-nowrap';
     return (
-      <td key={index} style={frozenStyle(index)} className={`${ALIGN[kind]} ${wrap} ${frozen} ${background} ${ROW_HOVER_EDGE}`}>
+      <td rowSpan={cell.rowSpan} key={index} style={frozenStyle(index)} className={`${ALIGN[kind]} ${wrap} ${frozen} ${background} ${ROW_HOVER_EDGE}`}>
         {cellText(kind, cell.value)}
       </td>
     );
@@ -64,17 +67,17 @@ export function LoanPortfolioTable({ table }: Props) {
 
   return (
     <ReportTableViewport label="Bảng danh mục đang vay">
-      <table className="table-fintech w-full text-xs">
+      <table className="table-fintech w-full text-xs max-sm:[&_tr>*]:!static [&_tbody_td]:!text-[13px] [&_tr>*]:!px-2">
         <thead>
           <tr>
-            {table.columns.map((col, i) => (
+            {visible.map(({ col, i }) => (
               <th
                 key={i}
                 scope="col"
-                style={frozenStyle(i)}
+                style={frozenStyle(i) ?? { minWidth: `${Math.max(5, col.width * 0.46)}rem` }}
                 className={`${ALIGN[col.kind]} bg-panel-muted ${isFrozen(i) ? `z-30 ${frozenEdge(i)}` : ''}`}
               >
-                <span className="inline-block max-w-32 whitespace-normal">{col.header}</span>
+                <span className="inline-block whitespace-normal">{col.header}</span>
               </th>
             ))}
           </tr>
@@ -82,21 +85,21 @@ export function LoanPortfolioTable({ table }: Props) {
         <tbody>
           {table.rows.length === 0 ? (
             <tr>
-              <td colSpan={table.columns.length} className="text-center text-ink-muted py-6">
+              <td colSpan={visible.length} className="text-center text-ink-muted py-6">
                 Không có khoản nào phù hợp bộ lọc.
               </td>
             </tr>
           ) : (
-            table.rows.map((row, r) => <tr key={r} className="group">{row.map(bodyCell)}</tr>)
+            table.rows.map((row, r) => <tr key={r} className="group">{visible.map(({ i }) => bodyCell(row[i], i))}</tr>)
           )}
           <tr className="font-bold">
             <td colSpan={labelSpan} style={{ position: 'sticky', left: 0 }} className="z-[1] bg-panel-muted text-center">
               TỔNG CỘNG
             </td>
-            {table.columns.slice(labelSpan).map((col, offset) => {
-              const total = table.totals[labelSpan + offset];
+            {visible.slice(labelSpan).map(({ col, i }) => {
+              const total = table.totals[i];
               return (
-                <td key={offset} className={`bg-panel-muted ${ALIGN[col.kind]} whitespace-nowrap`}>
+                <td key={i} className={`bg-panel-muted ${ALIGN[col.kind]} whitespace-nowrap`}>
                   {total === null ? '' : cellText(col.kind, total)}
                 </td>
               );

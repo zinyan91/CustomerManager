@@ -1,3 +1,4 @@
+import { portfolioSheetText } from './portfolioSheetText';
 import type { AiAttachment } from '../../types/ai';
 
 /** Tổng số ký tự bảng tính đưa cho AI mỗi tệp: đủ cho một bộ báo cáo tài chính, không làm tràn giới hạn của mô hình. */
@@ -30,7 +31,9 @@ export async function spreadsheetToText(buffer: ArrayBuffer, maxChars = MAX_SHEE
   const { utils } = await import('xlsx');
   const workbook = readReportWorkbook(new Uint8Array(buffer), filename);
   const sheets = workbook.SheetNames.flatMap(name => {
-    const csv = utils.sheet_to_csv(workbook.Sheets[name], { blankrows: false }).trim();
+    const sheet = workbook.Sheets[name];
+    const grouped = name === 'Chi_Tiet_KUNN_TSBD' ? undefined : portfolioSheetText(sheet, utils);
+    const csv = grouped ?? utils.sheet_to_csv(sheet, { blankrows: false }).trim();
     return csv ? [{ header: `### Sheet "${name}"\n`, csv, limit: 0 }] : [];
   });
   if (!sheets.length) throw new Error('Tệp bảng tính không có dữ liệu.');

@@ -80,7 +80,8 @@ export function findMatchedCreditContract(
 export function findMatchedCollaterals(
   kunn: LoanContract,
   creditContract: CreditContract | null,
-  allCollaterals: Collateral[]
+  allCollaterals: Collateral[],
+  includeCustomerAssets = true,
 ): Collateral[] {
   const customerCollaterals = allCollaterals.filter(c => c.CustomerId === kunn.CustomerId);
   if (customerCollaterals.length === 0) return [];
@@ -107,8 +108,7 @@ export function findMatchedCollaterals(
     if (matched.length > 0) return matched;
   }
 
-  // 3. Mặc định lấy toàn bộ TSBĐ của khách hàng đó
-  return customerCollaterals;
+  return includeCustomerAssets ? customerCollaterals : [];
 }
 
 /**

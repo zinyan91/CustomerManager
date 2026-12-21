@@ -42,3 +42,13 @@ describe('LoanPortfolioTable — rê chuột vào dòng', () => {
     expect(screen.getByText('TỔNG CỘNG').closest('tr')!.className).not.toContain('group');
   });
 });
+
+it('chỉ ẩn các cột dành cho Excel, giữ ô gộp và tổng đúng cột', () => {
+  const hidden = ['Thời hạn GNN', 'Hiệu lực định giá', 'Số ngày còn lại'];
+  const columns = [...table.columns, ...hidden.map(header => ({ ...table.columns[3], header }))];
+  const rows = [2, 0].map(span => table.rows[0].map((cell, i) => i < 3 ? { ...cell, rowSpan: span } : cell));
+  render(<LoanPortfolioTable table={{ ...table, columns, rows }} />);
+  for (const label of hidden) expect(screen.queryByText(label)).toBeNull();
+  expect(screen.getByText('CIF001').getAttribute('rowspan')).toBe('2');
+  expect(screen.getByText('TỔNG CỘNG').getAttribute('colspan')).toBe('4');
+});

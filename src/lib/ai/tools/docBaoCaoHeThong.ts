@@ -148,6 +148,9 @@ function dinhDangBangDanhMuc(table: PortfolioTable, tuKhoa: string): string {
   if (totals.length > 0) lines.push(`- Tổng cộng toàn bảng: ${totals.join(' | ')}`);
 
   if (matchingIndexes.length === 0) return lines.join('\n');
+  if (table.id === 'secured') {
+    lines.push('KUNN và TSBĐ là hai danh sách độc lập theo khách hàng. Chỉ tra liên kết trong bảng Chi tiết KUNN – TSBĐ.');
+  }
   if (!kw && table.id === 'matrix') {
     lines.push('*(Bảng tách chi tiết từng TSBĐ theo KUNN; truyền `tuKhoa` nếu cần xem chi tiết một khách hàng/tài sản cụ thể.)*');
     return lines.join('\n');

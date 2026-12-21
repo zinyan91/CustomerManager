@@ -14,8 +14,8 @@ export async function inspectCreditFile(message: string, file: AiAttachment, mod
   const sheet = file.id.startsWith('sheet_') || /\.(xlsx?|csv)$/i.test(file.name);
   if (sheet && !message.trim()) return;
   if (sheet && file.textData?.includes('Đã cắt bớt dữ liệu')) {
-    if (/(nhap|luu|cap nhat).*(khach hang|\bkh\b|cif)/.test(foldSearch(message))) {
-      throw new Error(`Bảng ${file.name} đã bị cắt bớt. Hãy chia nhỏ tệp để nhập đủ khách hàng.`);
+    if (/(nhap|luu|cap nhat).*(khach hang|\bkh\b|cif|kunn|tsbd|tsdb|tai san|danh muc dang vay)/.test(foldSearch(message))) {
+      throw new Error(`Bảng ${file.name} đã bị cắt bớt. Hãy chia nhỏ tệp để nhập đủ dữ liệu.`);
     }
     return;
   }

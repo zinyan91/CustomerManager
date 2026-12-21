@@ -127,6 +127,21 @@ describe('extractCreditProfiles', () => {
     vi.unstubAllGlobals();
   });
 
+  it.each(['xlsx', 'csv'])('gom định giá trong %s theo CIF và chặn mã có dữ liệu mâu thuẫn', async ext => {
+    const row = (cif: string, assetCode: string, appraisedValue: number) => ({
+      documentType: 'valuation', customer: { cif, fullName: 'An' }, collaterals: [{ assetCode, appraisedValue }],
+    });
+    const text = JSON.stringify({ profiles: [
+      row('001', 'A', 100), row('01', 'C', 100), row('001', 'B', 100), row('001', 'A', 100), row('01', 'C', 200),
+    ] });
+    const fetchFn = async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }));
+    const result = await extractCreditProfiles({ ...att, name: 'bang.' + ext, textData: 'CIF' }, 'gemini-test', fetchFn);
+    expect(result).toMatchObject([
+      { customer: { cif: '001' }, collaterals: [{ assetCode: 'A' }, { assetCode: 'B' }] },
+      expect.any(Error),
+    ]);
+  });
+
   it('giữ riêng tài sản của hai CIF trùng tên và báo lỗi từng hồ sơ', async () => {
     const row = (cif: string) => ({ documentType: 'valuation', customer: { fullName: 'Nguyễn Thành Đạt', cif }, collaterals: [{ assetCode: 'TS' + cif }] });
     const text = JSON.stringify({ profiles: [row('001'), {}, row('01')] });

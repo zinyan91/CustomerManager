@@ -1,3 +1,5 @@
+import { groupSheetValuations } from './groupSheetValuations';
+import { isSpreadsheetFile } from './spreadsheetText';
 import { normalizeIssuePlace } from '../documentOptions';
 import { parseLoanDocument, type LoanDocument } from '../contractIntake';
 import { creditDocumentType, type CreditDocumentType } from './creditDocument';
@@ -228,6 +230,7 @@ export async function extractCreditProfiles(attachment: CreditInput, model: stri
     attachment,
     prompt: buildCreditExtractionPrompt() + `
 Các mẫu trên mô tả từng hồ sơ. Trả một đối tượng {"profiles":[...]} chứa tất cả hồ sơ độc lập trên mọi trang, dòng và sheet. Loại gợi ý ${kind ?? 'chưa rõ'} chỉ để tham khảo. Ghi documentType cho từng phần tử.
+Với danh mục đang vay Excel hoặc CSV, gom các KUNN theo CIF. Mỗi mã tài sản của cùng CIF chỉ lập một mục định giá dù xuất hiện ở nhiều KUNN hoặc nhiều sheet. Giữ riêng từng mã cùng địa chỉ, giá trị và ngày định giá tương ứng. Không suy ra quan hệ bảo đảm từ vị trí dòng ở hai danh sách.
 Tách từng khách hàng theo CIF, CCCD. Giữ nguyên số 0 đầu. Cùng tên khác CIF phải tách riêng. Ghép các trang của cùng người theo định danh. Nếu cả hai vợ chồng có hồ sơ khách hàng độc lập, lập riêng từng người kèm thông tin hôn phối. Mỗi HĐTD chỉ xuất một lần, giữ các bên cùng vay trong borrowers. Chỉ gắn tài sản theo quan hệ được nêu trong nguồn. Không dùng dữ liệu dòng khác để điền chỗ trống. Không đưa người ký thay hoặc cán bộ vào danh sách khách hàng.` + (attachment.request
       ? `\nYêu cầu của người dùng: ${JSON.stringify(attachment.request)}. Giữ đúng cấu trúc JSON, chỉ lấy dữ liệu có căn cứ trong hồ sơ.` : ''),
     model,
@@ -243,7 +246,7 @@ Tách từng khách hàng theo CIF, CCCD. Giữ nguyên số 0 đầu. Cùng tê
   }
   const rows: unknown[] = Array.isArray(decoded) ? decoded : decoded?.profiles ?? [decoded];
   if (!Array.isArray(rows) || !rows.length) throw new Error('Không tìm thấy hồ sơ khách hàng trong tệp.');
-  return rows.map((row, index) => {
+  const profiles = rows.map((row, index) => {
     try {
       const typed = row && typeof row === 'object' && 'documentType' in row;
       const result = parseCreditExtraction(JSON.stringify(row), typed ? undefined : kind, rows.length === 1 ? heading : '');
@@ -253,4 +256,5 @@ Tách từng khách hàng theo CIF, CCCD. Giữ nguyên số 0 đầu. Cùng tê
       return new Error(`Hồ sơ ${index + 1} trong ${attachment.name} — ${error instanceof Error ? error.message : String(error)}`);
     }
   });
+  return isSpreadsheetFile(attachment) ? groupSheetValuations(profiles) : profiles;
 }

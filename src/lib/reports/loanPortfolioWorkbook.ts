@@ -30,20 +30,34 @@ function headerStyle(kind: PortfolioColKind): XlsxStyle {
 function bodyStyle(kind: PortfolioColKind): XlsxStyle {
   if (kind === 'money') return { align: 'right', vAlign: 'center', numFmt: NUM_FMT_ACCOUNTING, border: true };
   if (kind === 'amount') return { align: 'right', vAlign: 'center', numFmt: NUM_FMT_AMOUNT, border: true };
-  if (kind === 'text') return { align: 'left', vAlign: 'center', border: true };
+  if (kind === 'text') return { wrap: true, align: 'left', vAlign: 'center', border: true };
   return { align: 'center', vAlign: 'center', border: true };
 }
 
 function bodyCell(kind: PortfolioColKind, cell: PortfolioCell): XlsxCell {
   const base = bodyStyle(kind);
   const style = cell.tone ? { ...base, fill: TONE_XLSX_FILL[cell.tone] } : base;
-  const numeric = kind === 'money' || kind === 'amount';
+  const numeric = typeof cell.value === 'number' && (kind === 'money' || kind === 'amount');
   return numeric ? { value: cell.value, numeric: true, style } : { value: cell.value, style };
 }
 
 export function portfolioTableSheet(table: PortfolioTable): XlsxSheet {
   const rows: XlsxCell[][] = [table.columns.map(c => ({ value: c.header, style: headerStyle(c.kind) }))];
-  for (const row of table.rows) rows.push(row.map((cell, i) => bodyCell(table.columns[i].kind, cell)));
+  const merges: string[] = [];
+  const rowHeights = reportRowHeights(table.rows.length + 2);
+  for (const row of table.rows) {
+    const r = rows.length + 1;
+    rows.push(row.map((cell, i) => {
+      const span = cell.rowSpan ?? 1;
+      const col = columnLetter(i);
+      if (span > 1) merges.push(`${col}${r}:${col}${r + span - 1}`);
+      if (table.columns[i].kind === 'text') {
+        const lines = Math.ceil(String(cell.value).length / (table.columns[i].width * 0.8));
+        rowHeights[r] = Math.max(rowHeights[r], lines * 17);
+      }
+      return bodyCell(table.columns[i].kind, span ? cell : { value: '', tone: null });
+    }));
+  }
 
   const totalLabel: XlsxStyle = { bold: true, align: 'center', vAlign: 'center', fill: TOTAL_FILL, border: true };
   rows.push(table.columns.map((c, i) => {
@@ -56,12 +70,13 @@ export function portfolioTableSheet(table: PortfolioTable): XlsxSheet {
 
   const firstSum = table.columns.findIndex(c => c.sum);
   const mergeTo = firstSum > 1 ? firstSum : 1;
+  if (mergeTo > 1) merges.push(`A${rows.length}:${columnLetter(mergeTo - 1)}${rows.length}`);
   return {
     name: table.sheetName,
     rows,
     colWidths: table.columns.map(c => c.width),
-    merges: mergeTo > 1 ? [`A${rows.length}:${columnLetter(mergeTo - 1)}${rows.length}`] : [],
-    rowHeights: reportRowHeights(rows.length),
+    merges,
+    rowHeights,
     freeze: { rows: 1, cols: PORTFOLIO_FROZEN_COLUMNS },
   };
 }

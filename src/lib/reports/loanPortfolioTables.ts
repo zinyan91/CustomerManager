@@ -1,6 +1,7 @@
 import type { Collateral } from '../../types';
 import {
   buildActivePortfolioData,
+  findMatchedCollaterals,
   formatAppraisalDaysRemaining,
   type CustomerPortfolioExportParams,
   type PortfolioKunnRowData,
@@ -23,6 +24,7 @@ export interface PortfolioColumn {
 }
 
 export interface PortfolioCell {
+  rowSpan?: number;
   value: string | number;
   tone: PortfolioTone | null;
 }
@@ -46,6 +48,7 @@ interface ColDef<T> {
   kind: PortfolioColKind;
   get: (row: T) => string | number;
   sum?: boolean;
+  oncePerContract?: boolean;
   tone?: (row: T) => PortfolioTone | null;
 }
 
@@ -86,10 +89,10 @@ const debtGroupCol = <T extends PortfolioKunnRowData>(): ColDef<T> =>
 
 function loanCols<T extends PortfolioKunnRowData>(today: string, sum: boolean): ColDef<T>[] {
   return [
-    { header: 'Phương thức vay', width: 22, kind: 'text', get: loanMethodOf },
-    { header: 'Số KUNN (GNN)', width: 22, kind: 'center', get: r => r.kunn.ContractNumber },
+    { header: 'Phương thức vay', width: 18, kind: 'text', get: loanMethodOf },
+    { header: 'Số KUNN (GNN)', width: 26, kind: 'center', get: r => r.kunn.ContractNumber },
     { header: 'Số HĐTD gốc', width: 22, kind: 'center', get: r => r.masterHdtdNumber },
-    { header: 'Tổng mức cấp (VNĐ)', width: 20, kind: 'money', get: r => r.grantedLimit, sum },
+    { header: 'Tổng mức cấp (VNĐ)', width: 20, kind: 'money', get: r => r.grantedLimit, sum, oncePerContract: true },
     { header: 'Số tiền nhận nợ (VNĐ)', width: 20, kind: 'money', get: r => r.principalAmount, sum },
     { header: 'Dư nợ hiện hữu (VNĐ)', width: 20, kind: 'money', get: r => r.currentBalance, sum },
     { header: 'Lãi suất (%/năm)', width: 15, kind: 'rate', get: rateText },
@@ -119,41 +122,74 @@ function appraisalCols<T>(today: string, pick: (row: T) => Collateral | null): C
   ];
 }
 
+type AssetRow = { col: Collateral | null };
+
+function assetCols(today: string): ColDef<AssetRow>[] {
+  return [
+    { header: 'Mã TSBĐ', width: 18, kind: 'center', get: r => r.col?.AssetCode || '—' },
+    { header: 'Địa chỉ TSBĐ', width: 46, kind: 'text', get: r => r.col?.Address || '—' },
+    { header: 'Giá trị định giá (VNĐ)', width: 22, kind: 'money', sum: true, get: r => (r.col ? collateralValue(r.col) : 0) },
+    { header: 'Loại TSBĐ', width: 20, kind: 'text', get: r => (r.col ? assetClassLabel(r.col.AssetType) : '—') },
+    { header: 'Ngày định giá', width: 16, kind: 'center', get: r => (r.col ? fmtDate(r.col.AppraisalDate) : '—') },
+    { header: 'Hiệu lực định giá', width: 15, kind: 'center', get: r => (r.col ? `${r.col.AppraisalTenorMonths || 12} tháng` : '—') },
+    ...appraisalCols<AssetRow>(today, r => r.col),
+  ];
+}
+
 function securedTable(data: PortfolioKunnRowData[], today: string): PortfolioTable {
-  type Row = Numbered<PortfolioKunnRowData>;
-  return toTable<PortfolioKunnRowData>('secured', 'Vay có TSBĐ', 'Vay_Co_TSBD', [
-    ...customerCols<PortfolioKunnRowData>(),
-    debtGroupCol<Row>(),
-    ...loanCols<Row>(today, true),
-    { header: 'Mã TSBĐ', width: 18, kind: 'text', get: r => joinOr(r.matchedCollaterals.map(c => c.AssetCode || 'TSBĐ')) },
-    { header: 'Địa chỉ TSBĐ', width: 34, kind: 'text', get: r => joinOr(r.matchedCollaterals.map(c => c.Address || '')) },
-    { header: 'Giá trị định giá (VNĐ)', width: 20, kind: 'money', sum: true, get: booksValue },
-    { header: 'Loại TSBĐ', width: 20, kind: 'text', get: r => joinOr(r.matchedCollaterals.map(c => assetClassLabel(c.AssetType) || '')) },
-    { header: 'Ngày định giá', width: 16, kind: 'center',
-      get: r => joinOr(r.matchedCollaterals.map(c => fmtDate(c.AppraisalDate)).filter(x => x !== '—')) },
-    { header: 'Hiệu lực định giá', width: 16, kind: 'center',
-      get: r => joinOr(r.matchedCollaterals.map(c => `${c.AppraisalTenorMonths || 12} tháng`)) },
-    ...appraisalCols<Row>(today, r => r.matchedCollaterals[0] ?? null),
-  ], data);
+  const customers = new Map<number, PortfolioKunnRowData[]>();
+  for (const loan of data) {
+    const group = customers.get(loan.customer.Id) ?? [];
+    group.push(loan);
+    customers.set(loan.customer.Id, group);
+  }
+  const loanColumns = [debtGroupCol<PortfolioKunnRowData>(), ...loanCols<PortfolioKunnRowData>(today, true)];
+  const assets = assetCols(today);
+  const table = toTable<PortfolioKunnRowData>('secured', 'Vay có TSBĐ', 'Vay_Co_TSBD', [
+    ...customerCols<PortfolioKunnRowData>(), ...loanColumns,
+  ], []);
+  table.columns.push(...assets.map(({ header, width, kind, sum }) => ({ header, width, kind, sum: !!sum })));
+  const seenLimits = new Set<number>();
+  for (const [index, loans] of Array.from(customers.values()).entries()) {
+    const unique = new Map(loans.flatMap(l => l.matchedCollaterals.map(c => [c.Id, c] as const)));
+    const items = Array.from(unique.values());
+    const count = Math.max(items.length, loans.length);
+    const customer = { ...loans[0], stt: index + 1 };
+    for (let i = 0; i < count; i++) {
+      const loan = loans[i];
+      const contractId = loan?.creditContract?.Id;
+      const repeated = contractId != null && seenLimits.has(contractId);
+      if (contractId != null) seenLimits.add(contractId);
+      const col = items[i];
+      table.rows.push([
+        ...customerCols<PortfolioKunnRowData>().map(c => ({ value: c.get(customer), tone: null, rowSpan: i ? 0 : count })),
+        ...loanColumns.map(c => loan && !(repeated && c.oncePerContract)
+          ? { value: c.get(loan), tone: c.tone?.(loan) ?? null } : { value: '', tone: null }),
+        ...assets.map(c => col ? { value: c.get({ col }), tone: c.tone?.({ col }) ?? null } : { value: '', tone: null }),
+      ]);
+    }
+  }
+  table.totals = table.columns.map((c, i) => c.sum ? table.rows.reduce((n, row) => n + Number(row[i].value), 0) : null);
+  return table;
 }
 
 function matrixTable(data: PortfolioKunnRowData[], today: string): PortfolioTable {
   type Item = PortfolioKunnRowData & { col: Collateral | null };
   type Row = Numbered<Item>;
-  const expanded: Item[] = data.flatMap(r =>
-    (r.matchedCollaterals.length > 0 ? r.matchedCollaterals : [null]).map(col => ({ ...r, col })));
-  return toTable<Item>('matrix', 'Chi tiết KUNN – TSBĐ', 'Chi_Tiet_KUNN_TSBD', [
+  const expanded: Item[] = data.flatMap(r => {
+    const linked = findMatchedCollaterals(r.kunn, r.creditContract, r.matchedCollaterals, false);
+    return (linked.length ? linked : [null]).map(col => ({ ...r, col }));
+  });
+  const matrix = toTable<Item>('matrix', 'Chi tiết KUNN – TSBĐ', 'Chi_Tiet_KUNN_TSBD', [
     ...customerCols<Item>(),
     debtGroupCol<Row>(),
     ...loanCols<Row>(today, false),
-    { header: 'Mã TSBĐ', width: 18, kind: 'center', get: r => r.col?.AssetCode || '—' },
-    { header: 'Địa chỉ TSBĐ', width: 34, kind: 'text', get: r => r.col?.Address || '—' },
-    { header: 'Giá trị định giá (VNĐ)', width: 22, kind: 'money', sum: true, get: r => (r.col ? collateralValue(r.col) : 0) },
-    { header: 'Loại TSBĐ', width: 20, kind: 'text', get: r => (r.col ? assetClassLabel(r.col.AssetType) : '—') },
-    { header: 'Ngày định giá', width: 16, kind: 'center', get: r => (r.col ? fmtDate(r.col.AppraisalDate) : '—') },
-    { header: 'Hiệu lực ĐG', width: 15, kind: 'center', get: r => (r.col ? `${r.col.AppraisalTenorMonths || 12} tháng` : '—') },
-    ...appraisalCols<Row>(today, r => r.col),
+    ...assetCols(today),
   ], expanded);
+  const unique = new Map(expanded.flatMap(({ col }) => col ? [[col.Id, col] as const] : []));
+  const valueIndex = matrix.columns.findIndex(c => c.sum);
+  matrix.totals[valueIndex] = Array.from(unique.values()).reduce((sum, c) => sum + collateralValue(c), 0);
+  return matrix;
 }
 
 function pledgeTable(data: PortfolioKunnRowData[], today: string): PortfolioTable {
@@ -161,7 +197,7 @@ function pledgeTable(data: PortfolioKunnRowData[], today: string): PortfolioTabl
   return toTable<PortfolioKunnRowData>('pledge', 'Vay cầm cố', 'Vay_Cam_Co', [
     ...customerCols<PortfolioKunnRowData>(),
     debtGroupCol<Row>(),
-    { header: 'Số HĐ cầm cố', width: 22, kind: 'center', get: r => r.kunn.ContractNumber },
+    { header: 'Số HĐ cầm cố', width: 26, kind: 'center', get: r => r.kunn.ContractNumber },
     { header: 'Số tiền vay (VNĐ)', width: 20, kind: 'money', get: r => r.principalAmount, sum: true },
     { header: 'Dư nợ hiện hữu (VNĐ)', width: 20, kind: 'money', get: r => r.currentBalance, sum: true },
     { header: 'Lãi suất (%/năm)', width: 15, kind: 'rate', get: rateText },

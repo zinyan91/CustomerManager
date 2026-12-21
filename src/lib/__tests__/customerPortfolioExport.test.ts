@@ -300,3 +300,49 @@ describe('danh mục đang vay — nhóm nợ, lọc, tô màu, cố định c�
     expect(loanPortfolioFileName('2026-07-28', 'group2to5')).toBe('Danh_Muc_Dang_Vay_Nhom_2-5_2026-07-28.xlsx');
   });
 });
+
+it('gom theo khách hàng, mỗi KUNN và tài sản dùng chung chỉ tính một lần', () => {
+  const params = baseParams({
+    contracts: [mockContracts[0], { ...mockContracts[0], Id: 103, ContractNumber: 'KUNN-03' }],
+    creditContracts: [{ ...mockCreditContracts[0], CollateralIds: '101,102,103' }],
+    collaterals: [mockCollaterals[0], ...[102, 103].map(Id => ({
+      ...mockCollaterals[0], Id, AssetCode: 'TS-' + Id, AppraisalDate: '2026-02-10',
+    }))],
+  });
+  const [secured, matrix] = buildLoanPortfolioTables(params);
+  expect(secured.rows).toHaveLength(3);
+  expect(secured.rows[0][0].rowSpan).toBe(3);
+  expect(secured.rows.map(row => row[col(secured, 'Mã TSBĐ')].value)).toEqual(['TS-BDS-01', 'TS-102', 'TS-103']);
+  expect(secured.rows[1][col(secured, 'Ngày định giá')].value).toBe('10/02/2026');
+  expect(secured.totals[col(secured, 'Tổng mức cấp (VNĐ)')]).toBe(500_000_000);
+  expect(secured.totals[col(secured, 'Dư nợ hiện hữu (VNĐ)')]).toBe(300_000_000);
+  expect(matrix.rows).toHaveLength(6);
+  for (const table of [secured, matrix]) expect(table.totals[col(table, 'Giá trị định giá (VNĐ)')]).toBe(2_400_000_000);
+  expect(new TextDecoder().decode(generateCustomerPortfolioWorkbook(params))).toContain('A2:A4');
+});
+
+it('giữ ô khách hàng gộp khi đọc lại danh mục Excel và CSV, tách tài sản khỏi khoản vay', async () => {
+  const { spreadsheetToText } = await import('../ai/spreadsheetText');
+  const { read, utils } = await import('xlsx');
+  const params = baseParams({
+    contracts: Array.from({ length: 5 }, (_, i) => ({ ...mockContracts[0], Id: 101 + i, ContractNumber: 'GNN-' + i })),
+    creditContracts: [{ ...mockCreditContracts[0], CollateralIds: null }],
+    collaterals: Array.from({ length: 4 }, (_, i) => ({ ...mockCollaterals[0], Id: 101 + i, AssetCode: 'BD-' + i })),
+  });
+  const [table, detail] = buildLoanPortfolioTables(params);
+  expect(detail.rows).toHaveLength(5);
+  expect(detail.rows.every(row => row[col(detail, 'Mã TSBĐ')].value === '—')).toBe(true);
+  expect(table.rows).toHaveLength(5);
+  expect(table.rows[0][0].rowSpan).toBe(5);
+  const bytes = buildLoanPortfolioWorkbook([table]);
+  const sheet = read(bytes, { type: 'array' }).Sheets.Vay_Co_TSBD;
+  const csv = new TextEncoder().encode(utils.sheet_to_csv(sheet));
+  for (const [name, buffer] of [['test.xlsx', bytes], ['test.csv', csv]] as const) {
+    const { text } = await spreadsheetToText(new Uint8Array(buffer).buffer, undefined, name);
+    const lines = text.split('\n');
+    expect(lines.filter(l => l.includes('CIF001') && l.includes('GNN-'))).toHaveLength(5);
+    expect(lines.filter(l => l.includes('CIF001') && l.includes('BD-'))).toHaveLength(4);
+    expect(lines.some(l => l.includes('GNN-') && l.includes('BD-'))).toBe(false);
+    for (const header of ['Thời hạn GNN', 'Hiệu lực định giá', 'Số ngày còn lại']) expect(text).toContain(header);
+  }
+});

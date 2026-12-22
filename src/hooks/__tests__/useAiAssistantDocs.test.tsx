@@ -60,6 +60,22 @@ const ask = async (hook: Hook, text: string, atts?: Parameters<ReturnType<typeof
 };
 const setup = (userId: string | null = 'user-a') => renderHook(() => useAiAssistant(userId));
 
+it('phân tích một lần từ bảng đã tính, giữ bảng khi mô hình lỗi', async () => {
+  const question = 'Phân tích chuyên sâu KQKD của phòng ngày 17/12/2026 về dư nợ và huy động. So sánh với kế hoạch và tháng trước, đánh giá rủi ro, đề xuất 2 hành động ưu tiên. Chỉ dùng số liệu tổng hợp, không nêu khách hàng.';
+  const hook = renderHook(() => useAiAssistant('studio', { studioFormat: 'detail', allowedModules: ['tools'], userRole: 'master_admin' }));
+  kqkd.mockReset().mockResolvedValue({ version: 1, sheet: previewResults('2026-12-17').sheet });
+  await ask(hook, question);
+  expect(kqkd).toHaveBeenCalledTimes(1);
+  expect(m.stream).toHaveBeenCalledTimes(1);
+  expect(m.stream.mock.calls[0][4]).toMatchObject({ tools: false, kqkdAnalysis: true });
+  expect(m.stream.mock.calls[0][0][0].content).toContain('8.416,900');
+  expect(hook.result.current.messages.at(-1)?.content).toContain('Trả lời');
+  m.stream.mockImplementationOnce(() => { throw new Error('Mất kết nối'); });
+  await ask(hook, question);
+  expect(hook.result.current.error).toBe('Mất kết nối');
+  expect(hook.result.current.messages.at(-1)?.content).toContain('8.416,900');
+});
+
 it.each(['master_admin', 'user_admin', 'user'] as const)('kiểm tra quyền trước khi đọc KQKD trong Studio cho %s', async userRole => {
   kqkd.mockReset().mockResolvedValue({ version: 1, sheet: previewResults('2026-12-17').sheet });
   const hook = renderHook(() => useAiAssistant('studio-' + userRole, { studioFormat: 'detail', allowedModules: ['credit'], userRole }));

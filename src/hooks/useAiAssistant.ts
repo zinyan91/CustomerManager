@@ -339,6 +339,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
         ? kqkdRequest(cleanText) : null;
       if (format && request) {
         const run = ++archiveRun.current;
+        let report = '';
         const allowed = () => allowedModulesRef.current !== undefined &&
           can(userRoleRef.current, 'department.dashboard') &&
           canOpenScreen(allowedModulesRef.current, 'reports', disabledFeaturesRef.current);
@@ -348,11 +349,32 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
           const record = await fetchKqkdSheetAPI();
           if (run !== archiveRun.current || abortControllerRef.current) return;
           if (!allowed()) throw new Error('Tài khoản chưa có quyền xem báo cáo của phòng.');
-          commitAssistant(record.version === null ? 'Chưa có báo cáo KQKD đã lưu.' : renderKqkd(record.sheet, request, format));
+          const result = record.version === null ? { ready: false, text: 'Chưa có báo cáo KQKD đã lưu.' }
+            : renderKqkd(record.sheet, request, request.analysis ? 'detail' : format);
+          report = result.text;
+          if (request.analysis && result.ready) {
+            setStreamingText(report);
+            const input = { ...userMsg, content: cleanText + '\n\n' + report };
+            const stream = streamGeminiContent([input], undefined, model, undefined, {
+              tools: false, kqkdAnalysis: true, depth: 'deep',
+            });
+            let analysis = '';
+            for await (const chunk of stream) {
+              if (run !== archiveRun.current || abortControllerRef.current || !allowed()) return;
+              analysis += chunk;
+              setStreamingText(report + '\n\n' + analysis);
+            }
+            if (!analysis.trim()) throw new Error('Felix chưa trả về phần phân tích.');
+            report += '\n\n' + analysis;
+          }
         } catch (cause) {
           if (run === archiveRun.current) setError(cause instanceof Error ? cause.message : String(cause));
         } finally {
-          if (run === archiveRun.current) setIsStreaming(false);
+          if (run === archiveRun.current) {
+            if (report && allowed()) commitAssistant(report);
+            setStreamingText('');
+            setIsStreaming(false);
+          }
         }
         return;
       }

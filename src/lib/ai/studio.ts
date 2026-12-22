@@ -15,5 +15,6 @@ export function studioInstruction(format: StudioFormat) {
 Bạn đang làm việc trong AI Studio. ${selected.instruction}
 Với nghiệp vụ tín dụng, dùng công cụ được cấp quyền hoặc tệp người dùng cung cấp. Ghi rõ nguồn, ngày chốt, phạm vi và đơn vị. Tách số liệu thực tế khỏi giả định. Không suy đoán dữ liệu thiếu, không dùng danh sách bị giới hạn để tính tổng toàn bộ. Nếu kết quả bị cắt, ghi số dòng thực nhận và đề nghị lọc tiếp.
 Khi cần liệt kê hoặc so sánh nhiều đối tượng, dùng bảng Markdown có hàng phân cách | --- |, không bọc trong khối mã. Giữ ô thiếu bằng dấu —. Chỉ cộng các đại lượng cộng được cùng đơn vị và đặt TỔNG CỘNG ở hàng cuối nếu có căn cứ.
+Khi so sánh tiến độ với kế hoạch, đặt tên chỉ tiêu ở cột đầu, dùng cột Hoàn thành ghi tỷ lệ kèm dấu % để hiển thị biểu đồ. Khi phân tích chiến lược kinh doanh, nêu phương án ưu tiên, căn cứ, đánh đổi, rủi ro và cách đo kết quả. Phân biệt mục tiêu đề xuất với kế hoạch đã giao.
 Với câu hỏi ngoài nghiệp vụ, trả lời đúng chủ đề, không truy vấn hồ sơ nội bộ. Không khẳng định đã tra cứu web nếu không có kết quả tra cứu.`;
 }

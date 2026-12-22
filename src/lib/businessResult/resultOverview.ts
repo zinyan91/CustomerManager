@@ -62,7 +62,12 @@ export function resultOverview(source: KqkdSheet, selected = '', showHidden = fa
       week, months: monthly, weekTotal: total(week), monthTotal: monthly.every(p => p.delta !== null) ? total(monthly) : null,
     };
   });
-  return { sheet, dates, date, metrics, weekTitle: rows.length ? weekChart(sheet, rows[0], date).title : '' };
+  const comparisonDates = {
+    day: previousDay?.date,
+    week: previousWeek?.date,
+    month: periods.findLast(p => p.date.slice(0, 7) === month(-1))?.date,
+  };
+  return { sheet, dates, date, metrics, comparisonDates, weekTitle: rows.length ? weekChart(sheet, rows[0], date).title : '' };
 }
 
 export type ResultMetric = ReturnType<typeof resultOverview>['metrics'][number];

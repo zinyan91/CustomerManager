@@ -124,6 +124,19 @@ describe('streamGeminiContent khi Gemini không dùng được', () => {
     await expect(drain()).rejects.toThrow('Tài khoản chưa được cấp quyền dùng Antigravity.');
   });
 
+  it('chỉ gửi bảng và chỉ dẫn phân tích khi Studio đã có số liệu', async () => {
+    const send = vi.fn(async (_url: string, _init: RequestInit) => sse('Đã đọc'));
+    vi.stubGlobal('fetch', send);
+    let reply = '';
+    for await (const part of streamGeminiContent([msg('1', 'user', 'KQKD')], undefined, 'gemini-3.8-flash', undefined,
+      { kqkdAnalysis: true, tools: false, depth: 'deep' })) reply += part;
+    expect(reply).toBe('Đã đọc');
+    const body = JSON.parse(String(send.mock.calls[0][1].body));
+    expect(body.tools).toBeUndefined();
+    expect(body.system_instruction.parts[0].text).toContain('Chỉ dùng dữ liệu trong bảng');
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it('gửi định dạng AI Studio với yêu cầu, không áp dụng sang màn khác', async () => {
     const send = vi.fn(async (_url: string, _init: RequestInit) => sse('Đã đọc'));
     vi.stubGlobal('fetch', send);

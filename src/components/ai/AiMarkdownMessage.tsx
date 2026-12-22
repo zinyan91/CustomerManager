@@ -1,5 +1,7 @@
 import { isTableHeader, markdownCells } from '../../lib/ai/markdownCells';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import { changeTone, completionBars } from '../../lib/ai/reportChart';
+import { CompletionChart } from './CompletionChart';
 import { Check, Copy } from 'lucide-react';
 import { joinMultilineMath, splitMathSegments } from '../../lib/ai/plainMath';
 import { MathFormula } from './MathFormula';
@@ -23,7 +25,9 @@ export function AiMarkdownMessage({ content }: { content: string }) {
     const dataRows = tableLines.slice(2).map(markdownCells);
 
     return (
-      <div key={key} className="my-2.5 max-w-full overflow-x-auto rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xs">
+      <Fragment key={key}>
+      <CompletionChart bars={completionBars(headerRow, dataRows)} />
+      <div className="my-2.5 max-w-full overflow-x-auto rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xs">
         <table className="w-full text-left text-sm tabular-nums border-collapse">
           <thead>
             <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 font-semibold text-slate-800 dark:text-slate-200">
@@ -39,7 +43,7 @@ export function AiMarkdownMessage({ content }: { content: string }) {
               <tr key={ri} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                 {r.map((c, ci) => (
                   <td key={ci} className="px-3 py-1.5 border-r last:border-r-0 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
-                    {renderFormattedInline(c)}
+                    <span data-change={changeTone(headerRow[ci] ?? '', c)} className="data-[change=increase]:text-emerald-700 dark:data-[change=increase]:text-emerald-400 data-[change=decrease]:text-rose-700 dark:data-[change=decrease]:text-rose-400">{renderFormattedInline(c)}</span>
                   </td>
                 ))}
               </tr>
@@ -47,6 +51,7 @@ export function AiMarkdownMessage({ content }: { content: string }) {
           </tbody>
         </table>
       </div>
+      </Fragment>
     );
   };
 

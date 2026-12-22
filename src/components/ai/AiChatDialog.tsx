@@ -1,3 +1,4 @@
+import { PersonalFelix } from './PersonalFelix';
 import { useContractDirectory } from '../../hooks/useContractProposal';
 import { AiContractCard } from './AiContractCard';
 import { useAiInventoryImport } from '../../hooks/useAiInventoryImport';
@@ -46,6 +47,7 @@ interface AiChatDialogProps {
   onClose: () => void;
   availableDispatches?: DispatchDocument[];
   initialAttachedDoc?: DispatchDocument | null;
+  reportPrompts?: boolean;
   mode?: 'sidebar' | 'drawer';
   /** AI đọc tệp gửi kèm và đề xuất ghi nhận vào Văn thư. Mặc định theo quyền dispatch.upload của tài khoản. */
   canRecordDocs?: boolean;
@@ -67,6 +69,7 @@ export function AiChatDialog({
   onClose,
   availableDispatches = [],
   initialAttachedDoc,
+  reportPrompts = false,
   mode = 'sidebar',
   canRecordDocs,
   onDocRecorded,
@@ -333,6 +336,7 @@ export function AiChatDialog({
               </span>
             </div>
           )}
+          <PersonalFelix />
           <AiConversation
             messages={assistant.messages}
             isStreaming={assistant.isStreaming}
@@ -340,7 +344,7 @@ export function AiChatDialog({
             statusText={assistant.statusText}
             scrollKey={(inventory.preview?.filename ?? '') + [...actions.proposals, ...docs.proposals, ...credit.proposals, ...rate.proposals].map((p) => `${p.id}:${p.status}`).join('|') + (kqkd.proposal?.periods.map((period) => period.day).join('|') ?? '') + disbursements.reports.map((report) => report.fileName).join('|')}
             onRefreshAnswer={(id) => void assistant.refreshAnswer(id)}
-            onSelectPrompt={(p) => assistant.sendMessage(p)}
+            onSelectPrompt={reportPrompts ? (p) => assistant.sendMessage(p) : undefined}
             onClearHistory={() => { exportsState.reset(); assistant.clearMessages(); }}
             footer={[
               ...(exportsState.files.length || exportsState.commands.length ? [<AiExportFiles key="exports" state={exportsState} />] : []),

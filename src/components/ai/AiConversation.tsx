@@ -27,6 +27,7 @@ export function AiConversation({
   streamingText,
   statusText,
   scrollKey,
+  onSelectPrompt,
   onRefreshAnswer,
   footer,
 }: AiConversationProps) {
@@ -47,7 +48,7 @@ export function AiConversation({
   return (
     <div className="flex-1 overflow-y-auto p-4 space-y-4">
       {messages.length === 0 ? (
-        <EmptyWelcomeState />
+        <EmptyWelcomeState onSelectPrompt={isStreaming ? undefined : onSelectPrompt} />
       ) : (
         <>
           {messages.map((msg) => (
@@ -210,7 +211,7 @@ export function AiConversation({
   );
 }
 
-function EmptyWelcomeState() {
+function EmptyWelcomeState({ onSelectPrompt }: Pick<AiConversationProps, 'onSelectPrompt'>) {
   return (
     <div className="max-w-2xl mx-auto py-10 text-center">
       <div className="space-y-3">
@@ -218,6 +219,16 @@ function EmptyWelcomeState() {
         <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
           Trợ lý Felix
         </h3>
+        {onSelectPrompt && (
+          <div className="grid gap-2 text-left">
+            {['Khoản vay nào đến hạn hôm nay?', 'Tuần này tôi cần theo dõi những khoản nợ nào?'].map(question => (
+              <button key={question} type="button" onClick={() => onSelectPrompt(question)}
+                className="rounded-xl border border-line px-4 py-3 text-left text-sm text-ink hover:bg-accent-soft focus-visible:outline-accent">
+                {question}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

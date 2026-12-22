@@ -1,3 +1,4 @@
+import { PersonalFelix } from '../ai/PersonalFelix';
 import React, { useState, useMemo } from 'react';
 import { UI } from '../../lib/uiClasses';
 import { selectAlertRows } from '../../lib/reports/alertData';
@@ -380,6 +381,7 @@ export const DashboardView: React.FC = () => {
       </div>
 
       {/* 1. Tầng Vĩ Mô: Top 5 Thẻ KPI Bento */}
+      <PersonalFelix dashboard />
       <DashboardSummaryKpis
         cardBg={cardBg}
         totalDebt={totalDebt}

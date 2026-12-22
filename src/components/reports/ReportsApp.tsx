@@ -1,3 +1,5 @@
+import { useFelixGreeting } from '../../hooks/useFelixGreeting';
+import { FelixGreeting } from './FelixGreeting';
 import { ExportContext } from '../../context/ReportExportContext';
 import type { CurrentExport } from '../../lib/reports/exportReport';
 import { ReportExportDialog } from './ReportExportDialog';
@@ -29,6 +31,7 @@ export function ReportsApp() {
   const [drawer, setDrawer] = useState(false);
   const [assistant, setAssistant] = useState<{ path: string; user: string } | null>(null);
   const felixOpen = !!assistant && assistant.path === pathname && assistant.user === session?.user.id;
+  const { greeting, date, time } = useFelixGreeting();
   const mobile = useIsMobile();
   const pages = reportPages(role);
   const inChat = pathname.replace(/\/+$/, '') === '/chat';
@@ -53,6 +56,11 @@ export function ReportsApp() {
     <ExportContext.Provider value={registry}>
     <div className="operations-shell reports-shell [--sidebar-width:252px] min-h-screen bg-panel text-ink font-app pt-[56px]">
       <Header appName="Trung tâm điều hành" showUserScope={pathname !== '/admin' && !pathname.startsWith('/admin/') && !inChat}
+        clock={<time className="flex shrink-0 flex-col items-center text-xs tabular-nums text-ink-muted lg:flex-row lg:gap-2">
+          <span className="font-semibold text-sm text-ink">{time}</span>
+          <span className="hidden lg:inline">{date}</span>
+          <span className="lg:hidden">{date.split(', ').at(-1)}</span>
+        </time>}
         notifications={<>
           {ready && !error && <ReportExportDialog key={scopeKey + pathname} common tracking={pages.some(p => p.id === 'business')} />}
           <button type="button" aria-label="Trợ lý Felix" aria-expanded={felixOpen} onClick={toggleFelix}
@@ -85,12 +93,17 @@ export function ReportsApp() {
       <main key={scopeKey} className={collapsed ? 'md:ml-12 min-w-0' : 'md:ml-[var(--sidebar-width)] min-w-0'}>
         <ModulesReady>
           {error ? <ErrorState message={error} onRetry={refreshUsers} /> :
-            ready ? <ReportsRoutes pages={pages} /> : <LoadingState />}
+            ready ? <>
+              {pages.some(page => page.id === 'department' &&
+                page.path === (pathname.replace(/\/+$/, '') || '/dashboard')) &&
+                <FelixGreeting greeting={greeting} open={felixOpen} onToggle={toggleFelix} />}
+              <ReportsRoutes pages={pages} />
+            </> : <LoadingState />}
         </ModulesReady>
       </main>
       {felixOpen && <aside aria-label="Trợ lý Felix" className="operations-felix" onPaste={event => event.stopPropagation()}>
         <Suspense fallback={<LoadingState />}>
-          <Felix isOpen mode="drawer" onClose={() => setAssistant(null)} />
+          <Felix reportPrompts isOpen mode="drawer" onClose={() => setAssistant(null)} />
         </Suspense>
       </aside>}
     </div>

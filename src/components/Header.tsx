@@ -12,6 +12,7 @@ import { HeaderAccountMenu } from './header/HeaderAccountMenu';
 
 interface HeaderProps {
   appName?: string;
+  clock?: React.ReactNode;
   notifications?: React.ReactNode;
   onToggleMobileMenu?: () => void;
   onOpenCommandPalette?: () => void;
@@ -19,7 +20,7 @@ interface HeaderProps {
   showUserScope?: boolean;
 }
 
-export const Header = memo<HeaderProps>(({ appName, notifications, onToggleMobileMenu, onOpenCommandPalette, isMobileMenuOpen = false, showUserScope = true }) => {
+export const Header = memo<HeaderProps>(({ appName, clock, notifications, onToggleMobileMenu, onOpenCommandPalette, isMobileMenuOpen = false, showUserScope = true }) => {
   const { theme, toggleTheme } = useTheme();
   const { signOut } = useAuth();
   const { t } = useLang();
@@ -68,12 +69,13 @@ export const Header = memo<HeaderProps>(({ appName, notifications, onToggleMobil
           className="flex min-w-0 items-center gap-2.5 cursor-pointer text-left focus-visible:outline-none"
           title={appName ? undefined : 'Trang chủ / Tổng quan CRM'}
         >
-          <div className="relative inline-flex shrink-0">
+          <div className={clock ? "relative hidden sm:inline-flex shrink-0" : "relative inline-flex shrink-0"}>
             <Logo title={appName && title} className="w-8 h-8" />
           </div>
-          <h1 className="text-xs sm:text-sm font-bold uppercase tracking-[0.14em] text-ink truncate hover:text-accent transition-colors">
+          <h1 className={(clock ? 'sr-only md:not-sr-only ' : '') + "text-xs sm:text-sm font-bold uppercase tracking-[0.14em] text-ink truncate hover:text-accent transition-colors"}>
             {title}
           </h1>
+          {clock}
         </button>
       </div>
 

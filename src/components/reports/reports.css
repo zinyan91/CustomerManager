@@ -308,3 +308,12 @@
     box-shadow: inset 0 0 0 1px var(--card-color), 0 3px 9px color-mix(in srgb, var(--card-color) 22%, transparent);
   }
 }
+
+@media screen and (max-width: 639px) {
+  .reports-shell > header:has(time) {
+    padding-inline: 6px;
+    gap: 2px;
+  }
+  .reports-shell > header:has(time) > div { gap: 0; }
+  .reports-shell > header button:has(time) { gap: 0; }
+}

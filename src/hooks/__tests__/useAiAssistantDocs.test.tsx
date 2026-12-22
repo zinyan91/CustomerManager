@@ -27,6 +27,10 @@ vi.mock('../../lib/ai/answerCache', async (importOriginal) => ({
 }));
 
 import { useAiAssistant } from '../useAiAssistant';
+import { previewResults } from '../../lib/businessResult/previewResults';
+
+const kqkd = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/api/businessResultApi', () => ({ fetchKqkdSheetAPI: kqkd }));
 
 const PDF = { id: 'docread_1', name: '8.pdf', mimeType: 'application/pdf', size: 1, base64Data: 'QQ==' };
 const PREPARED = {
@@ -55,6 +59,16 @@ const ask = async (hook: Hook, text: string, atts?: Parameters<ReturnType<typeof
   });
 };
 const setup = (userId: string | null = 'user-a') => renderHook(() => useAiAssistant(userId));
+
+it.each(['master_admin', 'user_admin', 'user'] as const)('kiểm tra quyền trước khi đọc KQKD trong Studio cho %s', async userRole => {
+  kqkd.mockReset().mockResolvedValue({ version: 1, sheet: previewResults('2026-12-17').sheet });
+  const hook = renderHook(() => useAiAssistant('studio-' + userRole, { studioFormat: 'detail', allowedModules: ['credit'], userRole }));
+  await ask(hook, 'Báo cáo KQKD dư nợ ngày 17/12/2026');
+  expect(m.stream).not.toHaveBeenCalled();
+  expect(kqkd).toHaveBeenCalledTimes(userRole === 'user' ? 0 : 1);
+  if (userRole === 'user') expect(hook.result.current.error).toContain('quyền');
+  else expect(hook.result.current.messages.at(-1)?.content).toContain('8.416,900');
+});
 
 describe('useAiAssistant - đọc văn bản Văn thư', () => {
   it('đưa nội dung văn bản liên quan và mô tả vào yêu cầu gửi AI', async () => {

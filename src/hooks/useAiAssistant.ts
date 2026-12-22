@@ -1,6 +1,8 @@
 import { studioPath, type StudioFormat } from '../lib/ai/studio';
 import { archiveQuery } from '../lib/ai/archiveSearch';
 import { canOpenScreen } from '../lib/modules';
+import { can } from '../lib/permissions';
+import { kqkdRequest, renderKqkd } from '../lib/ai/studioKqkd';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type { AiChatMessage, AiThreadSummary, AiAttachment, AiMemoryItem, AiWriteProposal } from '../types/ai';
 import type { DispatchDocument } from '../types/dispatch';
@@ -329,6 +331,29 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
       if (options.reportReply) {
         commitAssistant(options.reportReply);
         setIsStreaming(false);
+        return;
+      }
+
+      const format = assistantOptions.studioFormat;
+      const request = format && !targetDoc && !hasAttachments && !focusDocIdsRef.current.length
+        ? kqkdRequest(cleanText) : null;
+      if (format && request) {
+        const run = ++archiveRun.current;
+        const allowed = () => allowedModulesRef.current !== undefined &&
+          can(userRoleRef.current, 'department.dashboard') &&
+          canOpenScreen(allowedModulesRef.current, 'reports', disabledFeaturesRef.current);
+        try {
+          if (!allowed()) throw new Error('Tài khoản chưa có quyền xem báo cáo của phòng.');
+          const { fetchKqkdSheetAPI } = await import('../lib/api/businessResultApi');
+          const record = await fetchKqkdSheetAPI();
+          if (run !== archiveRun.current || abortControllerRef.current) return;
+          if (!allowed()) throw new Error('Tài khoản chưa có quyền xem báo cáo của phòng.');
+          commitAssistant(record.version === null ? 'Chưa có báo cáo KQKD đã lưu.' : renderKqkd(record.sheet, request, format));
+        } catch (cause) {
+          if (run === archiveRun.current) setError(cause instanceof Error ? cause.message : String(cause));
+        } finally {
+          if (run === archiveRun.current) setIsStreaming(false);
+        }
         return;
       }
 

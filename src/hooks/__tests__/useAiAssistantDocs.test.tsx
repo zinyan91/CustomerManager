@@ -30,6 +30,8 @@ import { useAiAssistant } from '../useAiAssistant';
 import { previewResults } from '../../lib/businessResult/previewResults';
 
 const kqkd = vi.hoisted(() => vi.fn());
+const deposits = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/api/marketSearchApi', () => ({ fetchDeposits: deposits }));
 vi.mock('../../lib/api/businessResultApi', () => ({ fetchKqkdSheetAPI: kqkd }));
 
 const PDF = { id: 'docread_1', name: '8.pdf', mimeType: 'application/pdf', size: 1, base64Data: 'QQ==' };
@@ -59,6 +61,16 @@ const ask = async (hook: Hook, text: string, atts?: Parameters<ReturnType<typeof
   });
 };
 const setup = (userId: string | null = 'user-a') => renderHook(() => useAiAssistant(userId));
+
+it('xếp lãi suất tiền gửi theo nguồn công khai, không đọc văn bản nội bộ', async () => {
+  deposits.mockResolvedValue({ primary: { stamp: '19:00:04 22/12/2026', terms: [6,12], rows: [{ bank: 'A', rates: {6: 4,12: 5} }] }, secondary: null });
+  const hook = renderHook(() => useAiAssistant('admin', { studioFormat: 'auto', userRole: 'master_admin', allowedModules: ['tools'] }));
+  await ask(hook, 'lập danh sách lãi suất tiền gửi tại có ngân hàng sắp theo thứ tự cao đến thấp');
+  expect(deposits).toHaveBeenCalledWith('online');
+  expect(hook.result.current.messages.at(-1)?.content).toContain('| 1 | A | 4,00 | 5,00 |');
+  expect(m.prepare).not.toHaveBeenCalled();
+  expect(m.stream.mock.calls[0][4]).toMatchObject({ tools: false, marketAnalysis: true });
+});
 
 it('phân tích một lần từ bảng đã tính, giữ bảng khi mô hình lỗi', async () => {
   const question = 'Phân tích chuyên sâu KQKD của phòng ngày 17/12/2026 về dư nợ và huy động. So sánh với kế hoạch và tháng trước, đánh giá rủi ro, đề xuất 2 hành động ưu tiên. Chỉ dùng số liệu tổng hợp, không nêu khách hàng.';

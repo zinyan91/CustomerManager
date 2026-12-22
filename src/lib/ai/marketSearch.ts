@@ -1,3 +1,5 @@
+import { comparisonUrl, depositSource } from './depositRates';
+
 export const marketTopics = {
   rates: ['lãi suất ngân hàng', /lãi suất|lãi huy động|lãi tiết kiệm/],
   gold: ['giá vàng', /giá vàng|vàng nhẫn|vàng sjc|thị trường vàng/],
@@ -21,6 +23,7 @@ export function marketTopic(question: string) {
 }
 
 export function sourceUrl(url: string) {
+  if ([depositSource, comparisonUrl('online'), comparisonUrl('counter')].includes(url)) return true;
   try {
     const u = new URL(url);
     if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;

@@ -165,6 +165,16 @@ describe('streamGeminiContent khi Gemini không dùng được', () => {
     expect(request.contents[0].parts.some((p: { text?: string }) => p.text?.includes(textData))).toBe(true);
   });
 
+  it('cấp công cụ thị trường cho Studio theo quyền và yêu cầu của người dùng', async () => {
+    const send = vi.fn(async (_url: string, _init: RequestInit) => sse('Đã đọc'));
+    vi.stubGlobal('fetch', send);
+    for (const [userRole, question] of [['master_admin','Nếu gửi nửa năm thì sao?'], ['user','Tin mới?'], ['master_admin','Đừng tra Internet']] as const) {
+      for await (const part of streamGeminiContent([msg('1','user',question)], undefined, 'gemini-3.8-flash', undefined,
+        { currentPath: '/ai-studio', userRole, allowedModules: ['tools'] })) expect(part).toBe('Đã đọc');
+    }
+    expect(send.mock.calls.map(([, r]) => JSON.stringify(JSON.parse(String(r.body)).tools ?? []).includes('traCuuThiTruong'))).toEqual([true,false,false]);
+  });
+
   it('Studio phân biệt câu hỏi chiến lược và hướng dẫn phần mềm', async () => {
     const bodies: any[] = [];
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {

@@ -8,6 +8,16 @@ const env = { SUPABASE_URL: 'https://db.example' };
 const headers = () => ({ authorization: 'Bearer ' + crypto.randomUUID(), apikey: crypto.randomUUID() });
 afterEach(() => vi.unstubAllGlobals());
 
+it('chỉ lấy bảng lãi suất từ địa chỉ cố định và báo lỗi nếu thiếu bảng', async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json('user')).mockResolvedValueOnce(new Response('<html></html>'));
+  vi.stubGlobal('fetch', fetcher);
+  const url = route.replace('rates', 'deposits&channel=online&q=private');
+  const res = await worker.fetch(new Request(url, { headers: headers() }), env);
+  expect(res.status).toBe(502);
+  expect(fetcher.mock.calls[1][0]).toBe('https://24hmoney.vn/lai-suat-gui-ngan-hang');
+  expect(fetcher.mock.calls[1][1].headers).toBeUndefined();
+});
+
 it('kiểm tra quyền trước khi tìm và không chuyển thông tin đăng nhập, câu hỏi ra ngoài', async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json(null)).mockResolvedValueOnce(Response.json('user'))
     .mockImplementation(async () => new Response(xml));

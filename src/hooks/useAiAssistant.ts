@@ -4,6 +4,8 @@ import { canOpenScreen } from '../lib/modules';
 import { can } from '../lib/permissions';
 import { kqkdRequest, renderKqkd } from '../lib/ai/studioKqkd';
 import { marketReport, marketTopic } from '../lib/ai/marketSearch';
+import { depositRequest } from '../lib/ai/depositRates';
+import { compareDeposits } from '../lib/ai/depositComparison';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type { AiChatMessage, AiThreadSummary, AiAttachment, AiMemoryItem, AiWriteProposal } from '../types/ai';
 import type { DispatchDocument } from '../types/dispatch';
@@ -338,8 +340,9 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
       const format = assistantOptions.studioFormat;
       const standalone = format && !targetDoc && !hasAttachments && !focusDocIdsRef.current.length;
       const request = standalone ? kqkdRequest(cleanText) : null;
-      const topic = standalone && !request ? marketTopic(cleanText) : undefined;
-      if (format && (request || topic)) {
+      const deposits = format && !targetDoc && !hasAttachments ? depositRequest(cleanText) : null;
+      const topic = standalone && !request && !deposits ? marketTopic(cleanText) : undefined;
+      if (format && (request || topic || deposits)) {
         const run = ++archiveRun.current;
         let report = '';
         const allowed = () => allowedModulesRef.current !== undefined &&
@@ -348,7 +351,15 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
         try {
           if (!allowed()) throw new Error('Tài khoản chưa có quyền xem báo cáo của phòng.');
           let evidence = '';
-          if (topic) {
+          if (deposits) {
+            setStatusText('Đang tra cứu lãi suất tiền gửi…');
+            const { fetchDeposits } = await import('../lib/api/marketSearchApi');
+            const sheets = await fetchDeposits(deposits.channel);
+            report = compareDeposits(sheets, deposits);
+            if (sheets.primary?.terms.includes(deposits.sort) || sheets.secondary?.terms.includes(deposits.sort)) {
+              evidence = report + '\nBảng đã hiển thị. Viết nhận định ngắn về vị thế cạnh tranh, mức chênh và điều có thể làm thay đổi kết luận. Không lặp bảng, không suy đoán lý do hai nguồn khác nhau.';
+            }
+          } else if (topic) {
             setStatusText('Đang tra cứu tin thị trường…');
             const { fetchMarket } = await import('../lib/api/marketSearchApi');
             const result = marketReport(await fetchMarket(topic, cleanText), cleanText);
@@ -368,7 +379,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
             setStreamingText(report);
             const input = { ...userMsg, content: cleanText + '\n\n' + evidence };
             const stream = streamGeminiContent([input], undefined, model, undefined, {
-              tools: false, kqkdAnalysis: !!request, marketAnalysis: !!topic, depth: topic ? 'quick' : 'deep',
+              tools: false, kqkdAnalysis: !!request, marketAnalysis: !request, depth: request ? 'deep' : 'quick',
             });
             let analysis = '';
             for await (const chunk of stream) {

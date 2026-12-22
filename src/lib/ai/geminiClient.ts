@@ -1,6 +1,7 @@
 import { studioInstruction, studioPath, type StudioFormat } from './studio';
 import { kqkdAnalysisPrompt } from './studioKqkd';
 import { marketPrompt } from './marketSearch';
+import { publicMarketDeclaration, searchPublicMarket } from './tools/publicMarket';
 import { prepareAttachments } from './pdfAttachments';
 import type { AiAttachment, AiChatMessage, AiMemoryItem, AiWriteProposal } from '../../types/ai';
 import type { DispatchDocumentType } from '../../types/dispatch';
@@ -404,6 +405,7 @@ export async function* streamGeminiContent(
   const disabled = extras.disabledFeatures;
   const canUseReports = allowAppTools && hasModuleScope && can(extras.userRole, 'department.dashboard');
   const canReadReports = canUseReports && canOpenScreen(allowedModules, 'reports', disabled);
+  const publicMarket = canReadReports && cleanPath === studioPath && !/(?:không|đừng) (?:cần )?(?:tra|tìm|truy cập|dùng internet|lên mạng)/i.test(lastQuestion);
   const canReadCustomers = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'customers', disabled);
   const canReadKpi = canUseReports && canOpenPath(allowedModules, '/team-kpi', disabled) && Boolean(extras.userId && extras.userRole);
   const canReadDispatches = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'dispatches', disabled);
@@ -502,6 +504,7 @@ ${docContext}`;
   const depth = extras.depth ?? (currentFiles.length ? 'deep' : reasoningDepthFor(lastQuestion));
 
   const functionDeclarations = [
+    ...(publicMarket ? [publicMarketDeclaration] : []),
     ...outputs.declarations,
     ...(crmCatalog ? [crmCatalog.declaration] : []),
     ...(storageUserId ? [KHAI_BAO_CONG_CU_KHO_CRM] : []),
@@ -517,6 +520,7 @@ ${docContext}`;
   ];
   const hasTools = functionDeclarations.length > 0;
   const toolHandlers: ToolTable = {
+    ...(publicMarket ? { [publicMarketDeclaration.name]: (args: Record<string, unknown>) => searchPublicMarket(args, lastQuestion) } : {}),
     ...outputs.actions,
     ...crmCatalog?.handlers,
     ...(storageUserId ? taoCongCuDocKhoCrm(extras.userRole, storageUserId) : {}),

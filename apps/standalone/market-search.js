@@ -1,4 +1,6 @@
 import { marketTopics, sourceUrl } from '../../src/lib/ai/marketSearch.ts';
+import { comparisonUrl, depositSource, parseDeposits } from '../../src/lib/ai/depositRates.ts';
+import { parseComparison } from '../../src/lib/ai/depositComparison.ts';
 
 const feeds = [
   ['VnExpress', 'https://vnexpress.net/rss/kinh-doanh.rss'],
@@ -63,6 +65,20 @@ async function load(url) {
 export async function searchMarket(request) {
   const { searchParams } = new URL(request.url);
   const topic = searchParams.get('topic');
+  if (topic === 'deposits') {
+    const channel = searchParams.get('channel');
+    if (channel !== 'online' && channel !== 'counter') return Response.json({ message: 'Kênh gửi không hợp lệ.' }, { status: 400 });
+    const read = async (url, parse) => {
+      const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(7500) });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return parse(await response.text(), channel);
+    };
+    const [a,b] = await Promise.allSettled([read(depositSource, parseDeposits), read(comparisonUrl(channel), parseComparison)]);
+    if (a.status === 'rejected' && b.status === 'rejected') return Response.json({ message:
+      '24HMoney: ' + a.reason.message + '. TyGia.TV: ' + b.reason.message }, { status: 502 });
+    return Response.json({ primary: a.status === 'fulfilled' ? a.value : null, secondary: b.status === 'fulfilled' ? b.value : null },
+      { headers: { 'Cache-Control': 'private, no-store' } });
+  }
   if (!Object.hasOwn(marketTopics, topic)) return Response.json({ message: 'Chủ đề không hợp lệ.' }, { status: 400 });
   const [query, match] = marketTopics[topic];
   const sources = [...feeds, ['Google News', 'https://news.google.com/rss/search?q=' + encodeURIComponent(query + ' when:7d') + '&hl=vi&gl=VN&ceid=VN:vi']];

@@ -1,0 +1,19 @@
+export const studioPath = '/ai-studio';
+
+export const studioFormats = [
+  { id: 'auto', label: 'Tự động', instruction: 'Chọn cách trình bày theo câu hỏi. Trả lời trực tiếp câu hỏi thông thường.' },
+  { id: 'detail', label: 'Báo cáo chi tiết', instruction: 'Viết báo cáo chi tiết có phạm vi, kỳ báo cáo, kết quả chính, phân tích theo từng nhóm, bảng số liệu, biến động và những điểm cần kiểm tra. Chỉ nêu nguyên nhân khi có căn cứ.' },
+  { id: 'summary', label: 'Tóm tắt', instruction: 'Tóm tắt tối đa 5 ý, đưa kết quả quan trọng và số liệu chính lên đầu. Giữ lại mốc thời gian và giới hạn dữ liệu.' },
+  { id: 'table', label: 'Bảng danh sách', instruction: 'Trình bày kết quả chính bằng bảng Markdown, mỗi đối tượng một hàng, có STT và tiêu đề cột kèm đơn vị. Không thêm diễn giải dài.' },
+] as const;
+
+export type StudioFormat = typeof studioFormats[number]['id'];
+
+export function studioInstruction(format: StudioFormat) {
+  const selected = studioFormats.find(item => item.id === format) ?? studioFormats[0];
+  return `
+Bạn đang làm việc trong AI Studio. ${selected.instruction}
+Với nghiệp vụ tín dụng, dùng công cụ được cấp quyền hoặc tệp người dùng cung cấp. Ghi rõ nguồn, ngày chốt, phạm vi và đơn vị. Tách số liệu thực tế khỏi giả định. Không suy đoán dữ liệu thiếu, không dùng danh sách bị giới hạn để tính tổng toàn bộ. Nếu kết quả bị cắt, ghi số dòng thực nhận và đề nghị lọc tiếp.
+Khi cần liệt kê hoặc so sánh nhiều đối tượng, dùng bảng Markdown có hàng phân cách | --- |, không bọc trong khối mã. Giữ ô thiếu bằng dấu —. Chỉ cộng các đại lượng cộng được cùng đơn vị và đặt TỔNG CỘNG ở hàng cuối nếu có căn cứ.
+Với câu hỏi ngoài nghiệp vụ, trả lời đúng chủ đề, không truy vấn hồ sơ nội bộ. Không khẳng định đã tra cứu web nếu không có kết quả tra cứu.`;
+}

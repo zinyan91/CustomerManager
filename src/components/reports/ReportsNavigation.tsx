@@ -3,12 +3,12 @@ import { ReportCenterMenu } from './ReportCenterMenu';
 import { ReportMenu } from './ReportMenu';
 import { searchReportPages } from '../../lib/searchReportPages';
 import { Link, NavLink, useLocation } from 'react-router';
-import { ArrowUpRight, Search, ClipboardList, ContactRound, LayoutDashboard, MessagesSquare, ShieldCheck, TableProperties, UsersRound } from 'lucide-react';
+import { Sparkles, ArrowUpRight, Search, ClipboardList, ContactRound, LayoutDashboard, MessagesSquare, ShieldCheck, TableProperties, UsersRound } from 'lucide-react';
 import { ADMIN_NAV } from '../../lib/adminNav';
 import type { ReportPage } from '../../lib/reportPages';
 
 const icons = {
-  department: LayoutDashboard, team: UsersRound, progress: ClipboardList,
+  studio: Sparkles, department: LayoutDashboard, team: UsersRound, progress: ClipboardList,
   chat: MessagesSquare,
 };
 

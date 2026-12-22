@@ -1,3 +1,4 @@
+import { studioPath, type StudioFormat } from '../lib/ai/studio';
 import { archiveQuery } from '../lib/ai/archiveSearch';
 import { canOpenScreen } from '../lib/modules';
 import { useState, useCallback, useRef, useEffect } from 'react';
@@ -33,6 +34,7 @@ export interface UseAiAssistantOptions {
   liveFinancialProfile?: CorporateFinancialProfile | null;
   /** Đường dẫn màn hình hiện tại (VD: /tools/reports) */
   currentPath?: string;
+  studioFormat?: StudioFormat;
   /** Quyền module của tài khoản hiện tại */
   allowedModules?: readonly ModuleId[];
   disabledFeatures?: readonly string[];
@@ -51,7 +53,7 @@ export interface UseAiAssistantOptions {
 
 const isReportsPath = (path?: string) => {
   const clean = path && path.length > 1 ? path.replace(/\/+$/, '') : path;
-  return clean === '/tools/reports' || clean === '/hub/reports';
+  return clean === '/tools/reports' || clean === '/hub/reports' || clean === studioPath;
 };
 
 /**
@@ -398,14 +400,16 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
         const [sys, prepared] = await Promise.all([
           fetchSystemContextData({
             includeDocs: !selectedFile && !hasAttachments && (focusDocIdsRef.current.length > 0 || mentionsDispatch(cleanText)),
-            includeCustomers: mentionsCustomers(cleanText),
+            includeCustomers: !assistantOptions.studioFormat && mentionsCustomers(cleanText),
             includeFinancials: hasLiveFinancials || (mentionsFinancials(cleanText) && (!isReportsContext || explicitEnterpriseFinancials)),
             ...(currentLiveProfile ? { liveFinancialProfile: currentLiveProfile } : {}),
           }).catch((err) => {
             console.warn('Lỗi thu thập dữ liệu hệ thống cho AI:', err);
             return undefined;
           }),
-          selectedFile || hasAttachments ? EMPTY_DOC_CONTEXT : prepareDocContext(cleanText, focusDocIdsRef.current, { onStatus: setStatusText, index: lookup?.index ?? undefined }),
+          selectedFile || hasAttachments || (assistantOptions.studioFormat && !shouldMentionDocs)
+            ? EMPTY_DOC_CONTEXT
+            : prepareDocContext(cleanText, focusDocIdsRef.current, { onStatus: setStatusText, index: lookup?.index ?? undefined }),
         ]);
         systemData = sys;
         docs = prepared;
@@ -431,6 +435,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
           attachments: selectedFile ? [selectedFile] : docs.attachments,
           freshAnswers: assistantOptions.freshAnswers,
           currentPath: activePath,
+          studioFormat: assistantOptions.studioFormat,
           allowedModules: allowedModulesRef.current,
           disabledFeatures: disabledFeaturesRef.current,
           userId,
@@ -482,7 +487,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
         );
       }
     },
-    [isStreaming, attachedDoc, activeThreadId, messages, createNewThread, model, userId, assistantOptions.freshAnswers, assistantOptions.canReadPayments, onCreditFiles]
+    [isStreaming, attachedDoc, activeThreadId, messages, createNewThread, model, userId, assistantOptions.freshAnswers, assistantOptions.studioFormat, assistantOptions.canReadPayments, onCreditFiles]
   );
 
   /** Hỏi lại AI một câu đã nhận câu trả lời dùng chung: bỏ bộ nhớ, đọc lại văn bản và làm mới câu trả lời. */

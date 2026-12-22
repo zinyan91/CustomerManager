@@ -30,6 +30,7 @@ vi.mock('../../../hooks/useAiAssistant', () => ({
   }),
 }));
 
+import { ReportsAiStudio } from '../../reports/ReportsAiStudio';
 import { AiChatDialog } from '../AiChatDialog';
 import { AiMarkdownMessage } from '../AiMarkdownMessage';
 
@@ -202,4 +203,21 @@ describe('Bảng markdown trong chat', () => {
     expect(container.textContent).not.toContain('**');
     expect(container.querySelector('td strong')?.textContent).toBe('Quy mô KH < 200 triệu');
   });
+});
+
+it('mở AI Studio toàn trang và chuyển dạng trả lời', () => {
+  render(<ReportsAiStudio />);
+  expect(screen.getByRole('heading', { name: 'AI Studio' })).toBeTruthy();
+  expect(screen.queryByTitle('Đóng cửa sổ')).toBeNull();
+  expect(screen.getByText(/XLOOKUP/)).toBeTruthy();
+  for (const name of ['Báo cáo chi tiết', 'Tóm tắt', 'Bảng danh sách', 'Tự động']) {
+    const button = screen.getByRole('button', { name });
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+  }
+});
+
+it('giữ đúng vị trí cột trong bảng danh sách khi thiếu dữ liệu', () => {
+  render(<AiMarkdownMessage content={'| Tên | Mã | Dư nợ |\n| --- | --- | ---: |\n| A | | 120 |'} />);
+  expect(screen.getAllByRole('cell').map(c => c.textContent)).toEqual(['A', '', '120']);
 });

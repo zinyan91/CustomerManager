@@ -1,3 +1,4 @@
+import { isTableHeader, markdownCells } from '../../lib/ai/markdownCells';
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { joinMultilineMath, splitMathSegments } from '../../lib/ai/plainMath';
@@ -18,18 +19,16 @@ export function AiMarkdownMessage({ content }: { content: string }) {
   // Render bảng nếu gặp khối markdown table
   const renderTable = (tableLines: string[], key: number) => {
     if (tableLines.length < 2) return null;
-    const headerRow = tableLines[0].split('|').filter((c) => c.trim().length > 0).map((c) => c.trim());
-    const dataRows = tableLines.slice(2).map((row) =>
-      row.split('|').filter((c) => c.trim().length > 0).map((c) => c.trim())
-    );
+    const headerRow = markdownCells(tableLines[0]);
+    const dataRows = tableLines.slice(2).map(markdownCells);
 
     return (
-      <div key={key} className="my-2.5 overflow-x-auto rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xs">
-        <table className="w-full text-left text-xs border-collapse">
+      <div key={key} className="my-2.5 max-w-full overflow-x-auto rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xs">
+        <table className="w-full text-left text-sm tabular-nums border-collapse">
           <thead>
             <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 font-semibold text-slate-800 dark:text-slate-200">
               {headerRow.map((h, i) => (
-                <th key={i} className="px-3 py-2 border-r last:border-r-0 border-slate-300 dark:border-slate-700 font-medium">
+                <th scope="col" key={i} className="px-3 py-2 border-r last:border-r-0 border-slate-300 dark:border-slate-700 font-medium">
                   {renderFormattedInline(h)}
                 </th>
               ))}
@@ -100,7 +99,7 @@ export function AiMarkdownMessage({ content }: { content: string }) {
     }
 
     // Khối bảng markdown
-    if (line.includes('|') && i + 1 < lines.length && lines[i + 1].includes('|') && lines[i + 1].includes('---')) {
+    if (isTableHeader(line, lines[i + 1])) {
       const tableLines: string[] = [];
       while (i < lines.length && lines[i].includes('|')) {
         tableLines.push(lines[i]);

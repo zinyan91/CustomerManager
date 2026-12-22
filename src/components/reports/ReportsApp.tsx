@@ -1,3 +1,4 @@
+import { studioPath } from '../../lib/ai/studio';
 import { useFelixGreeting } from '../../hooks/useFelixGreeting';
 import { FelixGreeting } from './FelixGreeting';
 import { ExportContext } from '../../context/ReportExportContext';
@@ -34,6 +35,7 @@ export function ReportsApp() {
   const { greeting, date, time } = useFelixGreeting();
   const mobile = useIsMobile();
   const pages = reportPages(role);
+  const inStudio = pathname.toLowerCase().replace(/\/+$/, '') === studioPath;
   const inChat = pathname.replace(/\/+$/, '') === '/chat';
   const unread = useNewRoomMessages(!roleLoading && pages.length && !inChat ? session?.user.id : undefined);
   if (loading || roleLoading) return <LoadingState />;
@@ -63,11 +65,11 @@ export function ReportsApp() {
         </time>}
         notifications={<>
           {ready && !error && <ReportExportDialog key={scopeKey + pathname} common tracking={pages.some(p => p.id === 'business')} />}
-          <button type="button" aria-label="Trợ lý Felix" aria-expanded={felixOpen} onClick={toggleFelix}
+          {!inStudio && <button type="button" aria-label="Trợ lý Felix" aria-expanded={felixOpen} onClick={toggleFelix}
             className="inline-flex h-9 min-w-9 items-center justify-center gap-2 rounded-xl text-ink-muted cursor-pointer hover:bg-surface hover:text-accent aria-expanded:bg-accent-soft aria-expanded:text-accent focus-visible:outline-accent">
             <Sparkles size={18} aria-hidden="true" />
             <span className="hidden lg:inline text-menu font-semibold">Trợ lý Felix</span>
-          </button>
+          </button>}
           <ChatBell unread={unread} onOpen={() => setAssistant(null)} />
         </>}
         isMobileMenuOpen={drawer} onToggleMobileMenu={() => setDrawer(open => !open)} />
@@ -101,7 +103,7 @@ export function ReportsApp() {
             </> : <LoadingState />}
         </ModulesReady>
       </main>
-      {felixOpen && <aside aria-label="Trợ lý Felix" className="operations-felix" onPaste={event => event.stopPropagation()}>
+      {!inStudio && felixOpen && <aside aria-label="Trợ lý Felix" className="operations-felix" onPaste={event => event.stopPropagation()}>
         <Suspense fallback={<LoadingState />}>
           <Felix reportPrompts isOpen mode="drawer" onClose={() => setAssistant(null)} />
         </Suspense>

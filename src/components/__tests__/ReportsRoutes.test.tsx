@@ -10,6 +10,7 @@ vi.mock('../views/AdminLoanOfficersView', () => ({
   AdminLoanOfficersView: ({ group }: { group: string }) => <div>{group}</div>,
 }));
 vi.mock('../views/AdminKpiDataView', () => ({ AdminKpiDataView: () => <div>Quản lý chỉ tiêu</div> }));
+vi.mock('../reports/ReportsAiStudio', () => ({ ReportsAiStudio: () => <h1>AI Studio</h1> }));
 afterEach(cleanup);
 
 function open(path: string, role: 'master_admin' | 'user_admin') {
@@ -34,6 +35,11 @@ describe('Thanh bên và quyền truy cập báo cáo', () => {
     expect(screen.getByRole('alert').textContent).toContain('Không tìm thấy');
   });
   describe.each(['master_admin', 'user_admin'] as const)('%s', role => {
+    it('mở trực tiếp AI Studio', async () => {
+      open('/ai-studio', role);
+      expect(await screen.findByRole('heading', { name: 'AI Studio' })).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'AI Studio' }).getAttribute('aria-current')).toBe('page');
+    });
     it.each([
       ['/admin/kpi', 'KPI team', 'Quản lý chỉ tiêu'],
       ['/admin/kpi/rbo', 'Tra cứu KPI RBO', 'Tra cứu chỉ tiêu KPI theo cấp bậc RBO'],
@@ -43,7 +49,8 @@ describe('Thanh bên và quyền truy cập báo cáo', () => {
       open(path, role);
       expect(Boolean(screen.queryByText('Quản trị'))).toBe(role === 'master_admin');
       expect(screen.getByRole('button', { name: 'Nhân sự' }).getAttribute('aria-expanded')).toBe(path.startsWith('/admin/kpi') ? 'false' : 'true');
-      expect(screen.getAllByRole('link')).toHaveLength(6);
+      expect(screen.getByRole('link', { name: 'AI Studio' }).getAttribute('href')).toBe('/ai-studio');
+      expect(screen.getAllByRole('link')).toHaveLength(7);
       expect(screen.getByRole('link', { name: label }).getAttribute('aria-current')).toBe('page');
       expect(await screen.findByText(content)).toBeTruthy();
     });

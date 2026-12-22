@@ -1,3 +1,4 @@
+import type { StudioFormat } from '../../lib/ai/studio';
 import { PersonalFelix } from './PersonalFelix';
 import { useContractDirectory } from '../../hooks/useContractProposal';
 import { AiContractCard } from './AiContractCard';
@@ -42,19 +43,22 @@ import { useOptionalModules } from '../../context/ModulesContext';
 import type { DispatchDocument } from '../../types/dispatch';
 import type { CorporateFinancialProfile } from '../../types/corporateFinancial';
 
-interface AiChatDialogProps {
+interface ChatOptions {
   isOpen: boolean;
-  onClose: () => void;
   availableDispatches?: DispatchDocument[];
   initialAttachedDoc?: DispatchDocument | null;
   reportPrompts?: boolean;
-  mode?: 'sidebar' | 'drawer';
   /** AI đọc tệp gửi kèm và đề xuất ghi nhận vào Văn thư. Mặc định theo quyền dispatch.upload của tài khoản. */
   canRecordDocs?: boolean;
   onDocRecorded?: () => void;
   /** Báo cáo tài chính doanh nghiệp đang nhập trực tiếp trên màn hình */
   liveFinancialProfile?: CorporateFinancialProfile | null;
 }
+
+type AiChatDialogProps = ChatOptions & (
+  | { mode: 'studio'; studioFormat: StudioFormat; onClose?: never }
+  | { mode?: 'sidebar' | 'drawer'; studioFormat?: never; onClose: () => void }
+);
 
 function useSafePathname(): string | undefined {
   try {
@@ -69,6 +73,7 @@ export function AiChatDialog({
   onClose,
   availableDispatches = [],
   initialAttachedDoc,
+  studioFormat,
   reportPrompts = false,
   mode = 'sidebar',
   canRecordDocs,
@@ -140,6 +145,7 @@ export function AiChatDialog({
     liveFinancialProfile,
     freshAnswers: true,
     currentPath,
+    studioFormat,
     allowedModules,
     disabledFeatures: modulesCtx?.disabledFeatures,
     userRole: role,
@@ -157,7 +163,7 @@ export function AiChatDialog({
   const contractDirectory = useContractDirectory(isOpen && canReviewContract && credit.proposals.some(p => !!p.data?.contract), credit.revision);
   const rate = useAiRateProposals({ model: assistant.model, enabled: isAdmin });
   const { isDragging, dropHandlers } = useFileDrop((items) => composerRef.current?.addItems(items));
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => mode === 'studio' && window.innerWidth >= 1100);
   const [isMemoryOpen, setIsMemoryOpen] = useState(false);
   const resize = useResizableWidth({ storageKey: 'cm_ai_chat_width', defaultWidth: 480, minWidth: 380, wideWidth: 800 });
   const isMaximized = resize.isWide;
@@ -180,6 +186,7 @@ export function AiChatDialog({
 
   function startNewChat() {
     resetChatDraft();
+    if (mode === 'studio' && window.innerWidth < 1024) setIsSidebarOpen(false);
     assistant.createNewThread();
   }
 
@@ -192,6 +199,7 @@ export function AiChatDialog({
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             type="button"
+            aria-expanded={isSidebarOpen}
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
             className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
             title="Danh sách phiên hội thoại"
@@ -247,6 +255,7 @@ export function AiChatDialog({
             <span className="hidden md:inline text-[11px] font-medium">Đoạn chat mới</span>
           </button>
 
+          {mode !== 'studio' && <>
           <button
             type="button"
             onClick={resize.toggleWide}
@@ -264,6 +273,7 @@ export function AiChatDialog({
           >
             <X className="w-4 h-4" />
           </button>
+          </>}
         </div>
       </div>
 
@@ -271,14 +281,14 @@ export function AiChatDialog({
       <div className="flex-1 flex min-h-0 relative">
         {/* Sidebar danh sách threads */}
         {isSidebarOpen && (
-          <div className="w-64 border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex flex-col p-2 space-y-1">
-            <div className="px-2 py-1 text-[11px] font-semibold text-slate-500 uppercase tracking-wider flex items-center justify-between">
+          <div className={(mode === 'studio' ? 'max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-30 shrink-0 ' : '') + "w-64 border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex flex-col p-2 space-y-1"}>
+            <div className="px-2 py-1 text-sm font-semibold text-ink flex items-center justify-between">
               <span>Lịch sử trò chuyện</span>
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-1 pr-1">
               {assistant.threads.length === 0 ? (
-                <div className="p-4 text-center text-xs text-slate-400">Chưa có phiên chat nào</div>
+                <div className="px-2 py-4 text-sm text-ink-muted">Chưa có cuộc trò chuyện</div>
               ) : (
                 assistant.threads.map((t) => (
                   <div
@@ -289,6 +299,7 @@ export function AiChatDialog({
                         : 'hover:bg-slate-200/50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
                     }`}
                     onClick={() => {
+                      if (mode === 'studio' && window.innerWidth < 1024) setIsSidebarOpen(false);
                       if (t.id === assistant.activeThreadId) return;
                       resetChatDraft();
                       assistant.selectThread(t.id);
@@ -338,6 +349,7 @@ export function AiChatDialog({
           )}
           <PersonalFelix />
           <AiConversation
+            studio={mode === 'studio'}
             messages={assistant.messages}
             isStreaming={assistant.isStreaming}
             streamingText={assistant.streamingText}
@@ -460,6 +472,8 @@ export function AiChatDialog({
       }`}
     />
   );
+
+  if (mode === 'studio') return <div className="flex min-h-0 min-w-0 flex-1 flex-col">{chatContent}</div>;
 
   if (mode === 'sidebar') {
     return (

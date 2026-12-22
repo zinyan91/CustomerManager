@@ -6,6 +6,7 @@ import { AiMarkdownMessage } from './AiMarkdownMessage';
 import { formatFileSize } from '../../lib/ai/fileToAttachment';
 
 interface AiConversationProps {
+  studio?: boolean;
   messages: AiChatMessage[];
   isStreaming: boolean;
   streamingText: string;
@@ -22,6 +23,7 @@ interface AiConversationProps {
 }
 
 export function AiConversation({
+  studio = false,
   messages,
   isStreaming,
   streamingText,
@@ -46,15 +48,15 @@ export function AiConversation({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 space-y-4">
+    <div className="min-w-0 flex-1 overflow-y-auto p-4 space-y-4">
       {messages.length === 0 ? (
-        <EmptyWelcomeState onSelectPrompt={isStreaming ? undefined : onSelectPrompt} />
+        <EmptyWelcomeState studio={studio} onSelectPrompt={isStreaming ? undefined : onSelectPrompt} />
       ) : (
         <>
           {messages.map((msg) => (
             <div
               key={msg.id}
-              className={`flex items-start gap-3 max-w-3xl ${
+              className={`flex items-start gap-3 ${studio ? "max-w-full" : "max-w-3xl"} ${
                 msg.role === 'user' ? 'ml-auto flex-row-reverse' : 'mr-auto'
               }`}
             >
@@ -67,7 +69,7 @@ export function AiConversation({
               )}
 
               <div
-                className={`rounded-2xl p-3.5 text-xs shadow-2xs ${
+                className={`min-w-0 rounded-2xl p-3.5 text-xs shadow-2xs ${
                   msg.role === 'user'
                     ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-tr-xs'
                     : 'bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-200 rounded-tl-xs'
@@ -180,9 +182,9 @@ export function AiConversation({
 
           {/* Luồng phản hồi đang streaming */}
           {isStreaming && (
-            <div className="flex items-start gap-3 max-w-3xl mr-auto">
+            <div className={studio ? "flex min-w-0 items-start gap-3" : "flex items-start gap-3 max-w-3xl mr-auto"}>
               <FelixAiAvatar size="sm" status="thinking" />
-              <div className="rounded-2xl rounded-tl-xs p-3.5 text-xs bg-white dark:bg-slate-800 border border-teal-500/30 text-slate-800 dark:text-slate-200 shadow-sm min-w-[200px]">
+              <div className="rounded-2xl rounded-tl-xs p-3.5 text-xs bg-white dark:bg-slate-800 border border-teal-500/30 text-slate-800 dark:text-slate-200 shadow-sm min-w-0">
                 <div className="flex items-center gap-2 pb-1.5 mb-2 border-b border-slate-100 dark:border-slate-700 text-[10px] text-teal-600 dark:text-teal-400 font-medium">
                   <Loader2 className="w-3 h-3 animate-spin text-teal-600" />
                   <span>Trợ lý AI đang phân tích & phản hồi...</span>
@@ -211,17 +213,25 @@ export function AiConversation({
   );
 }
 
-function EmptyWelcomeState({ onSelectPrompt }: Pick<AiConversationProps, 'onSelectPrompt'>) {
+function EmptyWelcomeState({ studio, onSelectPrompt }: Pick<AiConversationProps, 'onSelectPrompt' | 'studio'>) {
+  const prompts = studio ? [
+    'Lập báo cáo tín dụng chi tiết theo nhóm nợ ở kỳ gần nhất.',
+    'Tóm tắt biến động dư nợ giữa hai kỳ gần nhất.',
+    'Lập bảng các khế ước đến hạn trong 7 ngày tới, gồm khách hàng, số khế ước, ngày đến hạn và dư nợ.',
+    'Giải thích cách dùng hàm XLOOKUP trong Excel và cho ví dụ.',
+  ] : ['Khoản vay nào đến hạn hôm nay?', 'Tuần này tôi cần theo dõi những khoản nợ nào?'];
   return (
-    <div className="max-w-2xl mx-auto py-10 text-center">
+    <div className={studio ? "mx-auto flex min-h-full max-w-2xl flex-col justify-center py-3 text-center" : "max-w-2xl mx-auto py-10 text-center"}>
       <div className="space-y-3">
+        {!studio && <>
         <FelixAiAvatar size="xl" status="idle" className="mx-auto" />
         <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
           Trợ lý Felix
         </h3>
+        </>}
         {onSelectPrompt && (
-          <div className="grid gap-2 text-left">
-            {['Khoản vay nào đến hạn hôm nay?', 'Tuần này tôi cần theo dõi những khoản nợ nào?'].map(question => (
+          <div className={studio ? "grid gap-2 text-left lg:grid-cols-2" : "grid gap-2 text-left"}>
+            {prompts.map(question => (
               <button key={question} type="button" onClick={() => onSelectPrompt(question)}
                 className="rounded-xl border border-line px-4 py-3 text-left text-sm text-ink hover:bg-accent-soft focus-visible:outline-accent">
                 {question}

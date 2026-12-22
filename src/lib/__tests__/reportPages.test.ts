@@ -4,7 +4,7 @@ import { reportPages } from '../reportPages';
 describe('Quyền trên trang báo cáo riêng', () => {
   it('tách KPI team, tra cứu RBO và phòng chat', () => {
     expect(reportPages('master_admin').map(p => p.path)).toEqual([
-      '/dashboard', '/team-kpi', '/loan-progress', '/hub/reports', '/admin/kpi', '/admin/kpi/rbo', '/admin/business', '/admin/transactions', '/admin', '/chat',
+      '/dashboard', '/ai-studio', '/team-kpi', '/loan-progress', '/hub/reports', '/admin/kpi', '/admin/kpi/rbo', '/admin/business', '/admin/transactions', '/admin', '/chat',
     ]);
   });
   it('SRBO có đủ ba mục quản trị báo cáo như Admin', () => {

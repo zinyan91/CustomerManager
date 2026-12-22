@@ -15,7 +15,10 @@ const Staff = lazy(() => import('../views/AdminLoanOfficersView').then(m => ({ d
 const Admin = lazy(() => import('../admin/AdminRoutes').then(m => ({ default: m.AdminRoutes })));
 const Settings = lazy(() => import('../views/SettingsView').then(m => ({ default: m.SettingsView })));
 
+const Studio = lazy(() => import('./ReportsAiStudio').then(m => ({ default: m.ReportsAiStudio })));
+
 const screens = {
+  studio: <Studio />,
   department: <Department />,
   team: <Team />,
   progress: <Progress />,

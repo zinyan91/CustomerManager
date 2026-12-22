@@ -1,7 +1,9 @@
+import { studioPath } from './ai/studio';
 import { can, type AppRole, type Capability } from './permissions';
 
 const pages = [
   { id: 'department', label: 'Tổng quan phòng', path: '/dashboard', capability: 'department.dashboard' },
+  { id: 'studio', label: 'AI Studio', path: studioPath, capability: 'department.dashboard' },
   { id: 'team', label: 'Team & KPI', path: '/team-kpi', capability: 'department.dashboard' },
   { id: 'progress', label: 'Báo cáo tiến độ', path: '/loan-progress', capability: 'department.dashboard' },
   { id: 'center', label: 'Trung tâm báo cáo', path: '/hub/reports', capability: 'department.dashboard' },

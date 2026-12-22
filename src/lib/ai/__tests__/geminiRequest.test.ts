@@ -124,6 +124,20 @@ describe('streamGeminiContent khi Gemini không dùng được', () => {
     await expect(drain()).rejects.toThrow('Tài khoản chưa được cấp quyền dùng Antigravity.');
   });
 
+  it('gửi định dạng AI Studio với yêu cầu, không áp dụng sang màn khác', async () => {
+    const send = vi.fn(async (_url: string, _init: RequestInit) => sse('Đã đọc'));
+    vi.stubGlobal('fetch', send);
+    for (const path of ['/ai-studio', '/dashboard']) {
+      let reply = '';
+      for await (const part of streamGeminiContent([msg('1', 'user', 'So sánh')], undefined, 'gemini-3.8-flash', undefined,
+        { currentPath: path, studioFormat: 'table', tools: false })) reply += part;
+      expect(reply).toBe('Đã đọc');
+    }
+    const prompts = send.mock.calls.map(([, req]) => JSON.parse(String(req.body)).system_instruction.parts[0].text);
+    expect(prompts[0]).toContain('mỗi đối tượng một hàng');
+    expect(prompts[1]).not.toContain('mỗi đối tượng một hàng');
+  });
+
   it('báo cáo lạ vẫn gửi dữ liệu và bật suy luận dù câu hỏi không có từ khóa', async () => {
     const send = vi.fn(async (_url: string, _init: RequestInit) => sse('Đã đọc'));
     vi.stubGlobal('fetch', send);

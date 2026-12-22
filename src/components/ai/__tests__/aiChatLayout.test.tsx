@@ -34,6 +34,12 @@ import { ReportsAiStudio } from '../../reports/ReportsAiStudio';
 import { AiChatDialog } from '../AiChatDialog';
 import { AiMarkdownMessage } from '../AiMarkdownMessage';
 
+it('chỉ mở nguồn công khai đã xác định trong tab riêng', () => {
+  const { container } = render(<AiMarkdownMessage content={'[1] [VnExpress · Tin](https://vnexpress.net/abc)\n[2] [Giả](https://vnexpress.net.example/abc)'} />);
+  expect(container.querySelectorAll('a')).toHaveLength(1);
+  expect(container.querySelector('a')?.rel).toContain('noreferrer');
+});
+
 it('vẽ tỷ lệ hoàn thành và phân biệt biến động âm dương', () => {
   const md = '| Chỉ tiêu | Hoàn thành |\n| --- | --- |\n| Dư nợ | 55,26% |\n\n| Chỉ tiêu | Tháng trước (30/11/2026) |\n| --- | --- |\n| A | -2,000 |\n| B | 3,000 |';
   const { container } = render(<AiMarkdownMessage content={md} />);

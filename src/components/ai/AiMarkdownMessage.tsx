@@ -2,6 +2,7 @@ import { isTableHeader, markdownCells } from '../../lib/ai/markdownCells';
 import { Fragment, useState } from 'react';
 import { changeTone, completionBars } from '../../lib/ai/reportChart';
 import { CompletionChart } from './CompletionChart';
+import { sourceUrl } from '../../lib/ai/marketSearch';
 import { Check, Copy } from 'lucide-react';
 import { joinMultilineMath, splitMathSegments } from '../../lib/ai/plainMath';
 import { MathFormula } from './MathFormula';
@@ -202,6 +203,10 @@ export function AiMarkdownMessage({ content }: { content: string }) {
 
 /** Định dạng trong dòng: công thức trước (để dấu * trong công thức không bị hiểu là in nghiêng), rồi đậm, nghiêng, code. */
 function renderFormattedInline(text: string): React.ReactNode {
+  const source = text.match(/^\[(\d+)\] \[([^\]]+)\]\((https:\/\/\S+)\)$/);
+  if (source && sourceUrl(source[3])) {
+    return <a href={source[3]} target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-2 break-words">[{source[1]}] {source[2]}</a>;
+  }
   return splitMathSegments(text).map((seg, idx) =>
     seg.kind === 'math'
       ? <MathFormula key={`m${idx}`} tex={seg.tex} display={false} />

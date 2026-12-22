@@ -1,9 +1,13 @@
+import { searchMarket } from './market-search.js';
+
 const maxBytes = 25 * 1024 * 1024;
 const failure = (message, status) => Response.json({ message }, { status });
 
 async function handle(request, env) {
   const path = new URL(request.url).pathname.match(/^\/api\/chat-files(?:\/(\d+))?$/);
-  if (!path) return failure('Không tìm thấy đường dẫn.', 404);
+  const market = new URL(request.url).pathname === '/api/market-search';
+  if (!path && !market) return failure('Không tìm thấy đường dẫn.', 404);
+  if (market && request.method !== 'GET') return failure('Thao tác không hợp lệ.', 405);
   const authorization = request.headers.get('authorization');
   const apikey = request.headers.get('apikey');
   if (!authorization?.startsWith('Bearer ') || !apikey) return failure('Bạn cần đăng nhập.', 401);
@@ -21,7 +25,8 @@ async function handle(request, env) {
     return value;
   };
   const user = await query('rpc/report_chat_user', {});
-  if (!user) return failure('Bạn không có quyền truy cập phòng chat.', 403);
+  if (!user) return failure(market ? 'Bạn không có quyền xem báo cáo.' : 'Bạn không có quyền truy cập phòng chat.', 403);
+  if (market) return searchMarket(request);
 
   const id = path[1];
   if (id && request.method === 'GET') {
@@ -69,7 +74,9 @@ export default {
     try {
       return await handle(request, env);
     } catch (error) {
-      return error instanceof Response ? error : failure('Không thể kết nối kho tệp nội bộ.', 502);
+      if (error instanceof Response) return error;
+      return failure(new URL(request.url).pathname === '/api/market-search'
+        ? 'Không thể kết nối dịch vụ tra cứu thị trường.' : 'Không thể kết nối kho tệp nội bộ.', 502);
     }
   },
 };

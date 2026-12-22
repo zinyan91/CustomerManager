@@ -1,5 +1,6 @@
 import { studioInstruction, studioPath, type StudioFormat } from './studio';
 import { kqkdAnalysisPrompt } from './studioKqkd';
+import { marketPrompt } from './marketSearch';
 import { prepareAttachments } from './pdfAttachments';
 import type { AiAttachment, AiChatMessage, AiMemoryItem, AiWriteProposal } from '../../types/ai';
 import type { DispatchDocumentType } from '../../types/dispatch';
@@ -222,6 +223,7 @@ export interface StreamExtras {
   /** Đặt false để tắt công cụ tri thức (lời gọi cần đầu ra thuần như tóm tắt, trích JSON). */
   tools?: boolean;
   kqkdAnalysis?: boolean;
+  marketAnalysis?: boolean;
   /** Ép mức suy nghĩ; bỏ trống thì tự chọn theo câu hỏi và tệp đính kèm. */
   depth?: ReasoningDepth;
   /** Báo từng lần thử model (thời gian, kết quả) để đo chậm ở đâu. */
@@ -548,8 +550,8 @@ ${docContext}`;
 
   const payloadFor = (noiDung: unknown[], coCongCu: boolean) => ({
     system_instruction: {
-      parts: [{ text: extras.kqkdAnalysis && extras.tools === false
-        ? kqkdAnalysisPrompt : systemPrompt }],
+      parts: [{ text: extras.marketAnalysis && extras.tools === false ? marketPrompt
+        : extras.kqkdAnalysis && extras.tools === false ? kqkdAnalysisPrompt : systemPrompt }],
     },
     contents: noiDung,
     ...(hasTools && coCongCu ? { tools: [{ functionDeclarations }] } : {}),

@@ -3,6 +3,7 @@ import { archiveQuery } from '../lib/ai/archiveSearch';
 import { canOpenScreen } from '../lib/modules';
 import { can } from '../lib/permissions';
 import { kqkdRequest, renderKqkd } from '../lib/ai/studioKqkd';
+import { marketReport, marketTopic } from '../lib/ai/marketSearch';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type { AiChatMessage, AiThreadSummary, AiAttachment, AiMemoryItem, AiWriteProposal } from '../types/ai';
 import type { DispatchDocument } from '../types/dispatch';
@@ -335,9 +336,10 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
       }
 
       const format = assistantOptions.studioFormat;
-      const request = format && !targetDoc && !hasAttachments && !focusDocIdsRef.current.length
-        ? kqkdRequest(cleanText) : null;
-      if (format && request) {
+      const standalone = format && !targetDoc && !hasAttachments && !focusDocIdsRef.current.length;
+      const request = standalone ? kqkdRequest(cleanText) : null;
+      const topic = standalone && !request ? marketTopic(cleanText) : undefined;
+      if (format && (request || topic)) {
         const run = ++archiveRun.current;
         let report = '';
         const allowed = () => allowedModulesRef.current !== undefined &&
@@ -345,18 +347,28 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
           canOpenScreen(allowedModulesRef.current, 'reports', disabledFeaturesRef.current);
         try {
           if (!allowed()) throw new Error('Tài khoản chưa có quyền xem báo cáo của phòng.');
-          const { fetchKqkdSheetAPI } = await import('../lib/api/businessResultApi');
-          const record = await fetchKqkdSheetAPI();
+          let evidence = '';
+          if (topic) {
+            setStatusText('Đang tra cứu tin thị trường…');
+            const { fetchMarket } = await import('../lib/api/marketSearchApi');
+            const result = marketReport(await fetchMarket(topic, cleanText), cleanText);
+            report = result.text;
+            evidence = result.evidence;
+          } else if (request) {
+            const { fetchKqkdSheetAPI } = await import('../lib/api/businessResultApi');
+            const record = await fetchKqkdSheetAPI();
+            const result = record.version === null ? { ready: false, text: 'Chưa có báo cáo KQKD đã lưu.' }
+              : renderKqkd(record.sheet, request, request.analysis ? 'detail' : format);
+            report = result.text;
+            if (request.analysis && result.ready) evidence = report;
+          }
           if (run !== archiveRun.current || abortControllerRef.current) return;
           if (!allowed()) throw new Error('Tài khoản chưa có quyền xem báo cáo của phòng.');
-          const result = record.version === null ? { ready: false, text: 'Chưa có báo cáo KQKD đã lưu.' }
-            : renderKqkd(record.sheet, request, request.analysis ? 'detail' : format);
-          report = result.text;
-          if (request.analysis && result.ready) {
+          if (evidence) {
             setStreamingText(report);
-            const input = { ...userMsg, content: cleanText + '\n\n' + report };
+            const input = { ...userMsg, content: cleanText + '\n\n' + evidence };
             const stream = streamGeminiContent([input], undefined, model, undefined, {
-              tools: false, kqkdAnalysis: true, depth: 'deep',
+              tools: false, kqkdAnalysis: !!request, marketAnalysis: !!topic, depth: topic ? 'quick' : 'deep',
             });
             let analysis = '';
             for await (const chunk of stream) {
@@ -372,6 +384,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
         } finally {
           if (run === archiveRun.current) {
             if (report && allowed()) commitAssistant(report);
+            setStatusText('');
             setStreamingText('');
             setIsStreaming(false);
           }

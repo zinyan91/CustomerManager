@@ -425,7 +425,11 @@ export async function* streamGeminiContent(
     : null;
 
   let kho: ChuDe[] = [];
-  if (extras.tools !== false && (extras.freshAnswers || hoiVeCachDungHeThong(lastQuestion) || isReportsPage)) {
+  const studioHelp = cleanPath === studioPath && hoiVeCachDungHeThong(lastQuestion) &&
+    /cách dùng|cách sử dụng|hướng dẫn|ở đâu|thao tác|nút|menu|mở trang|trên hệ thống|trong phần mềm|lỗi|không thấy|không được|làm sao để/i.test(lastQuestion);
+  const needsGuide = cleanPath === studioPath ? studioHelp
+    : extras.freshAnswers || hoiVeCachDungHeThong(lastQuestion) || isReportsPage;
+  if (extras.tools !== false && needsGuide) {
     try {
       kho = await taiKhoTriThuc();
     } catch (err) {
@@ -467,7 +471,7 @@ Với báo cáo chưa từng gặp, tự xác định mục đích từ tiêu đ
       : dungChiDanTriThuc(kho);
     systemPrompt += `\n\n${instructions}`;
   }
-  if (extras.freshAnswers && hasModuleScope) {
+  if (extras.freshAnswers && hasModuleScope && (cleanPath !== studioPath || studioHelp)) {
     const screens = Object.values(ROUTE_OF).filter((path) =>
       (path !== ROUTE_OF.admin || extras.userRole === 'master_admin') && canOpenPath(allowedModules, path, disabled));
     systemPrompt += `\nCác màn hình CRM trong phạm vi phiên hiện tại: ${screens.join(', ')}.`;

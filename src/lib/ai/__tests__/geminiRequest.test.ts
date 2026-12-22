@@ -165,6 +165,21 @@ describe('streamGeminiContent khi Gemini không dùng được', () => {
     expect(request.contents[0].parts.some((p: { text?: string }) => p.text?.includes(textData))).toBe(true);
   });
 
+  it('Studio phân biệt câu hỏi chiến lược và hướng dẫn phần mềm', async () => {
+    const bodies: any[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return sse('Được');
+    }));
+    for (const question of ['Đề xuất chiến lược kinh doanh từ KPI', 'Mở trang KPI ở đâu?']) {
+      for await (const part of streamGeminiContent([msg('1', 'user', question)], undefined, 'gemini-3.8-flash', undefined,
+        { currentPath: '/ai-studio', freshAnswers: true })) expect(part).toBe('Được');
+    }
+    expect(bodies[0].tools).toBeUndefined();
+    expect(bodies[0].system_instruction.parts[0].text).toContain('điều gì có thể khiến bạn đổi ý');
+    expect(bodies[1].tools).toBeDefined();
+  });
+
   it('chỉ khai báo công cụ tri thức khi câu hỏi là về cách dùng hệ thống', async () => {
     const bodies: any[] = [];
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {

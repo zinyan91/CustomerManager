@@ -1,6 +1,6 @@
 import { studioPath } from '../../lib/ai/studio';
 import { useFelixGreeting } from '../../hooks/useFelixGreeting';
-import { AccountGreeting } from '../AccountGreeting';
+import { DashboardGreeting } from '../DashboardGreeting';
 import { ExportContext } from '../../context/ReportExportContext';
 import type { CurrentExport } from '../../lib/reports/exportReport';
 import { ReportExportDialog } from './ReportExportDialog';
@@ -24,7 +24,7 @@ import { ReportsRoutes } from './ReportsRoutes';
 const Felix = lazy(() => import('../ai/AiChatDialog').then(module => ({ default: module.AiChatDialog })));
 
 export function ReportsApp() {
-  const { session, loading, role, roleLoading, fullName } = useAuth();
+  const { session, loading, role, roleLoading } = useAuth();
   const { ready, scopeKey, error, refreshUsers } = useUserScope();
   const { pathname } = useLocation();
   const [registry] = useState(() => new Map<string, CurrentExport>());
@@ -32,7 +32,7 @@ export function ReportsApp() {
   const [drawer, setDrawer] = useState(false);
   const [assistant, setAssistant] = useState<{ path: string; user: string } | null>(null);
   const felixOpen = !!assistant && assistant.path === pathname && assistant.user === session?.user.id;
-  const { greeting, date, time } = useFelixGreeting();
+  const { date, time } = useFelixGreeting();
   const mobile = useIsMobile();
   const pages = reportPages(role);
   const inStudio = pathname.toLowerCase().replace(/\/+$/, '') === studioPath;
@@ -98,9 +98,7 @@ export function ReportsApp() {
             ready ? <>
               {pages.some(page => page.id === 'department' &&
                 page.path === (pathname.replace(/\/+$/, '') || '/dashboard')) &&
-                <div className="px-4 pt-4 sm:px-6 sm:pt-5 print:hidden">
-                  <AccountGreeting greeting={greeting} fullName={fullName} />
-                </div>}
+                <DashboardGreeting />}
               <ReportsRoutes pages={pages} />
             </> : <LoadingState />}
         </ModulesReady>

@@ -1,0 +1,11 @@
+.dashboard-greeting {
+  --t-panel: #ffffff;
+  --t-ink: #0a192f;
+  --t-accent: #004cb8;
+}
+
+:root.dark .dashboard-greeting {
+  --t-panel: #0a1628;
+  --t-ink: #f0f6fc;
+  --t-accent: #38bdf8;
+}

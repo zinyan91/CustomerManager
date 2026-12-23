@@ -7,6 +7,8 @@ import { SidebarCollapseProvider } from '../context/SidebarCollapseProvider';
 import { useSidebarCollapse } from '../context/SidebarCollapseContext';
 import { LoginView } from './LoginView';
 import { Header } from './Header';
+import { DashboardGreeting } from './DashboardGreeting';
+import { ROUTE_OF } from '../lib/routes';
 import { Sidebar } from './Sidebar';
 import { PrimaryRail } from './PrimaryRail';
 import { CommandPalette } from './CommandPalette';
@@ -109,6 +111,11 @@ function AppLayoutContent() {
               // key = phạm vi tài khoản: đổi tài khoản thì remount để mọi màn nạp lại đúng dữ liệu
               <Fragment key={scopeKey}>
                 <ModuleGate>
+                  {location.pathname.replace(/\/+$/, '') === ROUTE_OF.dashboard && (
+                    <div className="-mx-4 -mt-3.5 mb-4 sm:-mt-4 md:-mx-6 2xl:-mx-8 print:hidden">
+                      <DashboardGreeting />
+                    </div>
+                  )}
                   {section !== 'admin' && screenId !== 'savings-pledge' &&
                     screenId !== 'loans' && screenId !== 'credit-contracts' && <CustomerContextBar />}
                   <Outlet />

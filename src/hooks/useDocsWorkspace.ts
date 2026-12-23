@@ -1,4 +1,4 @@
-import {useLease} from './useLease';
+import {useSyncedDossier} from './useSyncedDossier';
 import {createReport} from '../lib/appraisal/reportDraft';
 import {isReport} from '../lib/appraisal/reportParts';
 import {useDisbursement} from './useDisbursement';
@@ -8,7 +8,7 @@ import { useAppraisal } from './useAppraisal';
 import { manualProposal,newProposal,updateProposal,type Proposal } from '../lib/appraisal/proposal';
 import { proposalStore } from '../lib/appraisal/proposalStore';
 
-type Screen='home'|'new'|'edit'|'view'|'legacy'|'dossier'|'draw'|'drawNew'|'lease';
+type Screen='home'|'new'|'edit'|'view'|'legacy'|'dossier'|'draw'|'drawNew'|'lease'|'repair';
 
 export function useDocsWorkspace(owner:string) {
   const store=useMemo(()=>proposalStore(owner),[owner]);
@@ -40,10 +40,11 @@ export function useDocsWorkspace(owner:string) {
     window.addEventListener('beforeunload',warn);
     return ()=>window.removeEventListener('beforeunload',warn);
   },[dirty]);
-  const lease=useLease(owner,screen==='home',navigate,setDirty);
+  const repair=useSyncedDossier('repair',owner,screen==='home',navigate,setDirty);
+  const lease=useSyncedDossier('lease',owner,screen==='home',navigate,setDirty);
   const gn=useDisbursement(owner,screen==='home',navigate,setDirty);
   function navigate(next:Screen,row?:Proposal):boolean{
-    if(gn.busy || lease.busy)return false;
+    if(gn.busy || lease.busy || repair.busy)return false;
     if (dirty && !window.confirm('Rời biểu mẫu và bỏ thay đổi chưa lưu?')) return false;
     window.scrollTo(0,0);setLinkedId('');setMenu(false);setAi(false);setDirty(false);setError('');setCurrent(row);setPreview(next==='view');setScreen(next);
     return true;
@@ -60,7 +61,8 @@ export function useDocsWorkspace(owner:string) {
   const allowed=new Map(legacy.customers.map(person=>[person.Id,person.CifKh]));
   const allowedCifs = new Set(allowed.values());
   const visibleLeases = lease.rows.filter(({common}) => !common.partyA.cif || allowedCifs.has(common.partyA.cif));
-  return {lease: {...lease, rows: visibleLeases},gn,selected:current?.form??(current?'BM11':selected),legacy,screen,current,customer,dirty,menu,setMenu,ai,setAi,group,setGroup,preview,setPreview,navigate,error,
+  const visibleRepairs = repair.rows.filter(({common}) => !common.partyA.cif || allowedCifs.has(common.partyA.cif));
+  return {repair: {...repair, rows: visibleRepairs},lease: {...lease, rows: visibleLeases},gn,selected:current?.form??(current?'BM11':selected),legacy,screen,current,customer,dirty,menu,setMenu,ai,setAi,group,setGroup,preview,setPreview,navigate,error,
     rows:rows.filter(row=>row.customerId===null || allowed.get(row.customerId)===row.cif),
     startManual:(name:string,spouse?:string|number)=>{
       if(navigate('edit',isReport(selected)?createReport(selected,crypto.randomUUID(),legacy.customers,undefined,name,spouse):manualProposal(crypto.randomUUID(),name,spouse,legacy.customers)))setDirty(true);

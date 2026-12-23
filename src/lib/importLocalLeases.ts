@@ -1,11 +1,11 @@
-import type { Lease } from './leaseStore';
+import type { SyncedDossier } from './dossierStore';
 
-export async function importLocalLeases(owner: string, rows: Lease[], save: (row: Lease) => Promise<Lease | undefined>) {
+export async function importLocalLeases(owner: string, rows: SyncedDossier[], save: (row: SyncedDossier) => Promise<SyncedDossier | undefined>) {
   const prefix = 'felix.docs.lease.v1.' + owner + '.';
   for (const key of Object.keys(localStorage).filter(key => key.startsWith(prefix))) {
     const raw = localStorage.getItem(key);
     if (!raw || localStorage.getItem('synced.' + key)) continue;
-    const row: Lease = JSON.parse(raw);
+    const row: SyncedDossier = JSON.parse(raw);
     if (!row.id || prefix + row.id !== key) throw Error('Không đọc được bản nháp cho thuê.');
     if (!rows.some(r => r.id === row.id)) {
       const saved = await save({...row, revision: 0});

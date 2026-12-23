@@ -1,4 +1,4 @@
-import { leaseParts } from '../../../lib/leaseStore';
+import { leaseParts, repairParts } from '../../../lib/dossierStore';
 import { TEMPLATE_BY_ID } from '../registry/templates';
 import { FilePenLine, Plus, Eye, Pencil, Trash2 } from 'lucide-react';
 import type { DocsState } from '../../../hooks/useDocsWorkspace';
@@ -7,7 +7,7 @@ import { sections } from '../../../lib/disbursement/draft';
 import { Button } from '../../ui/Button';
 
 export function Overview({ c }: { c: DocsState }) {
-  const { gn, lease } = c;
+  const { gn, lease, repair } = c;
   const rows = [
     ...c.rows.map((row) => ({
       key: row.id,
@@ -20,17 +20,17 @@ export function Overview({ c }: { c: DocsState }) {
       edit: () => c.navigate('edit', row),
       remove: () => c.remove(row),
     })),
-    ...lease.rows.map(row => ({
-      key: 'lease-' + row.id,
+    ...[lease, repair].flatMap(group => group.rows.map(row => ({
+      key: row.template + row.id,
       name: row.common.partyA.name || 'Khách hàng mới',
       cif: row.common.partyA.cif,
-      label: TEMPLATE_BY_ID[row.template].label,
-      part: leaseParts[row.part],
+      label: group === repair ? 'Hồ sơ sửa chữa nhà' : TEMPLATE_BY_ID[row.template].label,
+      part: (group === repair ? repairParts : leaseParts)[row.part],
       saved: row.saved,
-      view: () => lease.open(row, true),
-      edit: () => lease.open(row),
-      remove: () => lease.remove(row),
-    })),
+      view: () => group.open(row, true),
+      edit: () => group.open(row),
+      remove: () => group.remove(row),
+    }))),
     ...gn.rows.map((row) => ({
       key: row.id,
       name: row.payload.common.partyA.name || 'Khách hàng mới',
@@ -44,7 +44,7 @@ export function Overview({ c }: { c: DocsState }) {
     })),
   ]
     .sort((a, b) => b.saved - a.saved);
-  const loading = c.legacy.loadingCustomers || gn.loading || lease.loading;
+  const loading = c.legacy.loadingCustomers || gn.loading || lease.loading || repair.loading;
   return (
     <div className="p-4 sm:p-7">
       <header className="flex items-center justify-between gap-3 mb-6">
@@ -58,6 +58,7 @@ export function Overview({ c }: { c: DocsState }) {
         </Button>
       </header>
       <section className="rounded-xl border border-line bg-panel">
+        {repair.error && <Button onClick={repair.retry}>Thử lại</Button>}
         {lease.error && <Button onClick={lease.retry}>Thử lại</Button>}
         {gn.error && (
           <div role="alert" className="text-neg p-4">
@@ -90,7 +91,7 @@ export function Overview({ c }: { c: DocsState }) {
                     <div className="flex">
                       <Button aria-label="Sửa" variant="ghost" onClick={row.edit}><Pencil size={16}/></Button>
                       <Button aria-label="Xem" variant="ghost" onClick={row.view}><Eye size={16}/></Button>
-                      <Button aria-label="Xóa" disabled={gn.busy || lease.busy} variant="ghost" className="text-neg!" onClick={row.remove}><Trash2 size={16}/></Button>
+                      <Button aria-label="Xóa" disabled={gn.busy || lease.busy || repair.busy} variant="ghost" className="text-neg!" onClick={row.remove}><Trash2 size={16}/></Button>
                     </div>
                   </td>
                 </tr>
@@ -102,7 +103,7 @@ export function Overview({ c }: { c: DocsState }) {
           <p className="p-5">Đang tải…</p>
         ) : (
           !rows.length &&
-          !lease.error && !gn.error &&
+          !repair.error && !lease.error && !gn.error &&
           !c.error &&
           !c.legacy.customerError && (
             <div className="grid justify-items-center gap-4 py-16 text-ink-muted">

@@ -19,7 +19,9 @@ export function DocsSidebar({ctrl,c}:{ctrl:Controller;c:DocsState}) {
           {c.group===g.id && <div className="ml-5 border-l border-line pl-2 text-[13px] text-ink-muted">
             {g.id==='giai_ngan'?<>
               <button className={item} aria-pressed={c.screen==='drawNew'} onClick={()=>c.openForm('giai_ngan')}>Tạo hồ sơ giải ngân</button>
-            </>:g.id==='appraisal'?folders.map((title,i)=><div key={title}>
+            </>:g.id==='sua_chua_nha'?
+              <button className={item} aria-pressed={c.screen==='repair'} onClick={()=>c.repair.start('construction')}>Tạo hồ sơ sửa chữa nhà</button>
+            :g.id==='appraisal'?folders.map((title,i)=><div key={title}>
               <h3 className="px-3 pt-3 pb-1 text-xs font-semibold text-ink">{title}</h3>
               {forms.filter(f=>f.folder===i).map(f=><button key={f.id} className={item}
                 aria-pressed={f.id===c.selected?['edit','view','new'].includes(c.screen):c.screen==='legacy' && c.legacy.form.id===f.id}

@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { emptyCommon } from '../lib/dossier';
-import { leaseStore, type Lease } from '../lib/leaseStore';
+import { dossierStore, type DossierKind, type SyncedDossier } from '../lib/dossierStore';
 import { TEMPLATE_BY_ID } from '../components/documents/registry/templates';
 import { errorText } from './useDisbursement';
 
 
-export function useLease(owner: string, home: boolean, navigate: (screen: 'lease') => boolean,
+export function useSyncedDossier(kind: DossierKind, owner: string, home: boolean, navigate: (screen: DossierKind) => boolean,
   dirty: (value: boolean) => void) {
-  const store = useMemo(() => leaseStore(owner), [owner]);
-  const [rows, setRows] = useState<Lease[]>([]);
-  const [draft, setDraft] = useState<Lease>();
+  const store = useMemo(() => dossierStore(owner, kind), [owner, kind]);
+  const [rows, setRows] = useState<SyncedDossier[]>([]);
+  const [draft, setDraft] = useState<SyncedDossier>();
   const [view, setView] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -35,16 +35,16 @@ export function useLease(owner: string, home: boolean, navigate: (screen: 'lease
       window.removeEventListener('focus', refresh);
     };
   }, [home, store, attempt]);
-  function open(row: Lease, preview = false) {
-    if (!navigate('lease')) return;
+  function open(row: SyncedDossier, preview = false) {
+    if (!navigate(kind)) return;
     setError('');
     setDraft(row);
     setView(preview);
     dirty(!row.saved);
   }
-  async function persist(row: Lease, remove = false) {
+  async function persist(row: SyncedDossier, remove = false) {
     if (lock.current) return;
-    if (remove && !window.confirm('Xóa ' + TEMPLATE_BY_ID[row.template].label + ' của ' +
+    if (remove && !window.confirm('Xóa ' + (kind === 'repair' ? 'hồ sơ sửa chữa nhà' : TEMPLATE_BY_ID[row.template].label) + ' của ' +
         (row.common.partyA.name || 'khách hàng mới') + '?')) return;
     lock.current = true;
     setBusy(true);
@@ -61,13 +61,13 @@ export function useLease(owner: string, home: boolean, navigate: (screen: 'lease
     rows, draft, view, setView, error, open,
     start: (template: string) => open({id: crypto.randomUUID(), template, common: emptyCommon(),
       specific: structuredClone(TEMPLATE_BY_ID[template].specificDefaults), part: 0, saved: 0, revision: 0}),
-    patch(change: {common?: Partial<Lease['common']>, specific?: Lease['specific'], part?: number}) {
+    patch(change: {common?: Partial<SyncedDossier['common']>, specific?: SyncedDossier['specific'], part?: number}) {
       if (view || lock.current) return;
       setDraft(old => old && {...old, ...change,
         common: {...old.common, ...change.common}, specific: {...old.specific, ...change.specific}});
       dirty(true);
     },
     save: () => draft && persist(draft),
-    remove: (row: Lease) => persist(row, true)
+    remove: (row: SyncedDossier) => persist(row, true)
   };
 }

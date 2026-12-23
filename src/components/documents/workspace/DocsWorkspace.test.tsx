@@ -5,13 +5,13 @@ import {useDocumentDossierController} from '../../../hooks/useDocumentDossierCon
 import {readFileSync} from 'node:fs';
 import template from '../../../../apps/standalone/appraisal/BM11.json';
 import DocsWorkspace from './DocsWorkspace';
-import type {Lease} from '../../../lib/leaseStore';
-const leases = new Map<string, Lease>();
-vi.mock('../../../lib/leaseStore', async importOriginal => ({
-  ...await importOriginal<typeof import('../../../lib/leaseStore')>(),
-  leaseStore: () => ({
-    list: async () => [...leases.values()],
-    write: async (row: Lease, remove: boolean) => {
+import type {SyncedDossier} from '../../../lib/dossierStore';
+const leases = new Map<string, SyncedDossier>();
+vi.mock('../../../lib/dossierStore', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../lib/dossierStore')>(),
+  dossierStore: (_owner: string, kind: string) => ({
+    list: async () => [...leases.values()].filter(r => (r.template === 'construction') === (kind === 'repair')),
+    write: async (row: SyncedDossier, remove: boolean) => {
       if (remove) { leases.delete(row.id); return; }
       const saved = {...row, saved: Date.now(), revision: row.revision + 1};
       leases.set(row.id, saved);
@@ -344,4 +344,42 @@ it('hiển thị cả năm hợp đồng cùng các bản nháp khác theo thờ
   expect(rows).toHaveLength(6);
   expect(rows.slice(0,5).map(r => r.children[3].textContent)).toEqual(names.reverse());
   expect(screen.queryByLabelText('Lọc loại hồ sơ')).toBeNull();
+});
+
+it('dùng chung dữ liệu sửa chữa nhà, lưu lựa chọn chứng từ và mở lại đúng phần', async () => {
+  const page = render(<Harness/>);
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+  const click = (name: string) => fireEvent.click(screen.getByText(name));
+  click('Hồ sơ sửa chữa nhà');
+  click('Tạo hồ sơ sửa chữa nhà');
+  fireEvent.click(await screen.findByText('Chọn An'));
+  fireEvent.change(screen.getByLabelText('Tổng giá trị (VNĐ)'), {target:{value:'3000000'}});
+  click('Hợp đồng thi công');
+  fireEvent.change(screen.getAllByRole('textbox')[0], {target:{value:'Đường Hoa'}});
+  click('Chứng từ');
+  expect(screen.getByText('HĐ Thi Công Nhà Ở')).toBeTruthy();
+  click('Đề nghị thanh toán');
+  expect(screen.getByText('Đề Nghị TT (Thi Công)')).toBeTruthy();
+  click('Giấy cam kết');
+  expect(screen.getByText('Giấy Cam Kết')).toBeTruthy();
+  click('Kèm giấy cam kết');
+  click('Lưu');
+  await screen.findByText(/Đã lưu/);
+  page.unmount();
+  render(<Harness/>);
+  const row = within((await screen.findByText('001')).closest('tr')!);
+  expect(row.getByText('Hồ sơ sửa chữa nhà')).toBeTruthy();
+  expect(row.getByText('Chứng từ')).toBeTruthy();
+  fireEvent.click(row.getByLabelText('Xem'));
+  expect(screen.queryByText('Giấy cam kết')).toBeNull();
+  expect(screen.queryByText('Lưu')).toBeNull();
+  click('Sửa');
+  expect(screen.getByRole('tab',{selected:true}).textContent).toContain('Chứng từ');
+  fireEvent.click(screen.getByRole('tab',{name:'Hợp đồng thi công'}));
+  expect(screen.getByDisplayValue('Đường Hoa')).toBeTruthy();
+  click('Thông tin và thanh toán');
+  expect((screen.getByLabelText('Tổng giá trị (VNĐ)') as HTMLInputElement).value.replace(/\D/g,'')).toBe('3000000');
+  click('Tổng quan');
+  fireEvent.click(await screen.findByLabelText('Xóa'));
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
 });

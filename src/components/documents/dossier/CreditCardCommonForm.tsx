@@ -14,14 +14,14 @@ import { fmtDate } from '../../../lib/utils';
 
 const ALL_NETWORKS: CardNetwork[] = ['Visa', 'Napas', 'Mastercard'];
 
-const INPUT = 'w-full rounded-xl p-2.5 border border-line/70 bg-surface/80 focus:border-accent text-xs text-ink';
-const LABEL = 'block mb-1 text-[11px] font-semibold text-ink-muted';
+const INPUT = 'w-full rounded-xl p-2.5 border border-line/70 bg-surface/80 focus:border-accent text-[13px] text-ink';
+const LABEL = 'block mb-1 text-[13px] font-semibold text-ink-muted';
 
 const Group: React.FC<{ title: string; accent?: string; children: React.ReactNode }> = ({
   title, accent = 'border-accent/40 text-accent', children,
 }) => (
   <div className={`pl-3.5 border-l-2 ${accent.split(' ')[0]}`}>
-    <div className={`text-[11px] font-bold uppercase tracking-wider mb-2.5 ${accent.split(' ')[1] ?? 'text-accent'}`}>
+    <div className={`text-[13px] font-bold uppercase tracking-wider mb-2.5 ${accent.split(' ')[1] ?? 'text-accent'}`}>
       {title}
     </div>
     {children}
@@ -31,6 +31,9 @@ const Group: React.FC<{ title: string; accent?: string; children: React.ReactNod
 export interface CreditCardCommonFormProps {
   common: DossierCommon;
   patch: (p: Partial<DossierCommon>) => void;
+  part?: number;
+  linkedId?: number;
+  onLink?: (id: number | null) => void;
   activeDocId?: string;
   activeSpecific?: unknown;
   patchSpecific?: (p: Record<string, unknown>) => void;
@@ -38,10 +41,10 @@ export interface CreditCardCommonFormProps {
 
 export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
   common,
-  patch,
+  patch, part, linkedId, onLink,
 }) => {
   const { customers, customerLoad } = useCustomerOptions();
-  const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(linkedId ?? null);
 
   const feeProfiles = useMemo(() => loadCardFeeProfiles(), []);
 
@@ -184,6 +187,7 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
 
   const handleSelectCustomer = (id: number | null) => {
     setSelectedCustomerId(id);
+    onLink?.(id);
     if (id !== null) {
       const c = customers.find(item => item.Id === id);
       if (c) {
@@ -212,7 +216,7 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* KHỐI 1: THÔNG TIN KHÁCH HÀNG (CHỦ THẺ CHÍNH) */}
+      {(part === undefined || part === 0) && (
       <Group title="Thông tin Khách hàng (Chủ thẻ chính)" accent="border-accent/60 text-accent">
         <div className="mb-3">
           <label className={LABEL}>Chọn nhanh từ Danh sách Khách hàng</label>
@@ -227,8 +231,8 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label className={LABEL}>Họ và tên</label>
-            <input
+            <label htmlFor="cc-holder-name" className={LABEL}>Họ và tên</label>
+            <input id="cc-holder-name"
               className={INPUT}
               value={partyA.name}
               onChange={e => patchPartyA({ name: e.target.value.toUpperCase() })}
@@ -237,8 +241,8 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
           </div>
 
           <div>
-            <label className={LABEL}>Mã CIF / Customer ID</label>
-            <input
+            <label htmlFor="cc-holder-cif" className={LABEL}>Mã CIF / Customer ID</label>
+            <input id="cc-holder-cif"
               className={INPUT}
               value={partyA.cif || ''}
               onChange={e => patchPartyA({ cif: e.target.value })}
@@ -345,9 +349,9 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
             />
           </div>
         </div>
-      </Group>
+      </Group>)}
 
-      {/* KHỐI 2: CHÍNH SÁCH & DANH SÁCH LOẠI THẺ (TỐI ĐA 3 LOẠI: VISA, NAPAS, MASTERCARD) */}
+      {(part === undefined || part === 1) && (
       <Group title="Chính sách & Danh sách Thẻ đăng ký (Visa / Napas / Mastercard)" accent="border-pos/60 text-pos">
         <div className="space-y-3 mb-3">
           {cards.map((cItem, idx) => {
@@ -361,20 +365,19 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
             return (
               <div data-workspace-panel
                 key={cItem.id}
-                className="p-3 rounded-xl border border-line/70 bg-surface/50 space-y-2.5 relative group"
+                className="p-3 rounded-xl border border-line/40 bg-surface/50 space-y-2.5 relative group"
               >
-                <div className="flex items-center justify-between pb-1.5 border-b border-line/40">
+                <div className="flex flex-wrap gap-2 items-center justify-between pb-1.5 border-b border-line/40">
                   <div className="flex items-center gap-2">
                     <span className="p-1 rounded-md bg-pos/15 text-pos">
                       <CreditCard size={13} />
                     </span>
-                    <span className="font-bold text-xs text-ink">
+                    <span className="font-bold text-[13px] text-ink">
                       Thẻ #{idx + 1}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    {/* Segmented Network Selector: Visa / Napas / Mastercard */}
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <div className="flex items-center gap-0.5 bg-surface border border-line/60 rounded-lg p-0.5">
                       {ALL_NETWORKS.map(netOpt => {
                         const isSelected = net === netOpt;
@@ -382,8 +385,9 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
                           <button
                             key={netOpt}
                             type="button"
+                            aria-pressed={isSelected}
                             onClick={() => handleCardNetworkChange(cItem.id, netOpt)}
-                            className={`px-2 py-0.5 text-[10px] font-bold rounded-md transition-colors cursor-pointer ${
+                            className={`px-2 py-0.5 text-xs font-bold rounded-md transition-colors cursor-pointer ${
                               isSelected
                                 ? 'bg-ink text-surface shadow-xs'
                                 : 'text-ink-muted hover:text-ink hover:bg-line/30'
@@ -399,11 +403,11 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
                       <button
                         type="button"
                         onClick={() => handleRemoveCard(cItem.id)}
-                        className="text-neg hover:text-neg-hover p-1 rounded-lg hover:bg-neg/10 transition-colors text-xs flex items-center gap-0.5 cursor-pointer ml-1"
-                        title="Xóa loại thẻ này"
+                        className="text-neg hover:text-neg-hover p-1 rounded-lg hover:bg-neg/10 transition-colors text-[13px] flex items-center gap-0.5 cursor-pointer ml-1"
+                        aria-label={`Xóa thẻ ${idx + 1}`}
                       >
                         <Trash2 size={13} />
-                        <span className="text-[11px]">Xóa</span>
+                        <span className="text-[13px]">Xóa</span>
                       </button>
                     )}
                   </div>
@@ -411,8 +415,8 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
 
                 <div className="space-y-2">
                   <div>
-                    <label className={LABEL}>Loại thẻ ({net} - Product Plan)</label>
-                    <select
+                    <label htmlFor={`cc-plan-${idx}`} className={LABEL}>Loại thẻ ({net} - Product Plan)</label>
+                    <select id={`cc-plan-${idx}`}
                       className={INPUT}
                       value={cItem.productPlan}
                       onChange={e => handleCardPlanChange(cItem.id, e.target.value)}
@@ -424,8 +428,8 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
                   </div>
 
                   <div>
-                    <label className={LABEL}>Mã phí thẻ (Fee Interest Profile)</label>
-                    <select
+                    <label htmlFor={`cc-fee-${idx}`} className={LABEL}>Mã phí thẻ (Fee Interest Profile)</label>
+                    <select id={`cc-fee-${idx}`}
                       className={INPUT}
                       value={cItem.feeIntProfile}
                       onChange={e => handleCardFeeChange(cItem.id, e.target.value)}
@@ -440,16 +444,16 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
             );
           })}
 
-          {cards.length < 3 ? (
+          {cards.length < 3 && (
             <div className="space-y-1.5 pt-1">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-ink-muted mr-1">Thêm nhanh:</span>
+                <span className="text-[13px] font-semibold text-ink-muted mr-1">Thêm nhanh:</span>
                 {ALL_NETWORKS.filter(n => !cards.some(c => (c.network || detectCardNetwork(c.productPlan)) === n)).map(n => (
                   <button
                     key={n}
                     type="button"
                     onClick={() => handleAddCard(n)}
-                    className="py-1 px-2.5 border border-dashed border-line hover:border-ink/60 rounded-lg text-xs font-semibold text-ink hover:bg-surface/80 transition-all flex items-center gap-1 cursor-pointer bg-surface/50"
+                    className="py-1 px-2.5 border border-dashed border-line hover:border-ink/60 rounded-lg text-[13px] font-semibold text-ink hover:bg-surface/80 transition-colors flex items-center gap-1 cursor-pointer bg-surface/50"
                   >
                     <Plus size={12} />
                     <span>Thẻ {n}</span>
@@ -458,25 +462,20 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
                 <button
                   type="button"
                   onClick={() => handleAddCard()}
-                  className="py-1 px-2.5 border border-dashed border-line hover:border-ink/60 rounded-lg text-xs font-semibold text-ink-muted hover:text-ink hover:bg-surface/80 transition-all flex items-center gap-1 cursor-pointer"
+                  className="py-1 px-2.5 border border-dashed border-line hover:border-ink/60 rounded-lg text-[13px] font-semibold text-ink-muted hover:text-ink hover:bg-surface/80 transition-colors flex items-center gap-1 cursor-pointer"
                 >
                   <Plus size={12} />
                   <span>Thêm loại khác</span>
                 </button>
               </div>
             </div>
-          ) : (
-            <div className="py-1.5 px-2.5 rounded-lg border border-line/50 bg-surface/40 text-[11px] font-medium text-ink-muted flex items-center gap-1.5">
-              <span className="text-pos font-bold">✓</span>
-              <span>Đã cấu hình đủ cả 3 loại thẻ: <strong>Visa</strong>, <strong>Napas</strong>, <strong>Mastercard</strong>.</span>
-            </div>
           )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-line/40">
           <div>
-            <label className={LABEL}>Hạn mức đề xuất (VNĐ)</label>
-            <input
+            <label htmlFor="cc-limit" className={LABEL}>Hạn mức đề xuất (VNĐ)</label>
+            <input id="cc-limit"
               className={INPUT}
               value={card.cardLimit || '30,000,000'}
               onChange={e => patchCard({ cardLimit: e.target.value })}
@@ -494,14 +493,14 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
             />
           </div>
         </div>
-      </Group>
+      </Group>)}
 
-      {/* KHỐI 3: CÁN BỘ & ĐƠN VỊ KINH DOANH */}
+      {(part === undefined || part === 2) && (
       <Group title="Cán bộ & Đơn vị phụ trách" accent="border-warn/60 text-warn">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div className="sm:col-span-2">
-            <label className={LABEL}>Đơn vị kinh doanh (TTKD)</label>
-            <input
+            <label htmlFor="cc-unit" className={LABEL}>Đơn vị kinh doanh (TTKD)</label>
+            <input id="cc-unit"
               className={INPUT}
               value={card.ttkdName || 'TTKD NGUYỄN ẢNH THỦ'}
               onChange={e => patchCard({ ttkdName: e.target.value })}
@@ -550,7 +549,7 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
           </div>
 
           <div className="sm:col-span-2 pt-2 border-t border-line/40">
-            <div className="text-[11px] font-bold text-ink-muted uppercase tracking-wider mb-2">
+            <div className="text-[13px] font-bold text-ink-muted uppercase tracking-wider mb-2">
               Cán bộ Hỗ trợ kinh doanh (Sale Support)
             </div>
           </div>
@@ -603,7 +602,7 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
             />
           </div>
         </div>
-      </Group>
+      </Group>)}
     </div>
   );
 };

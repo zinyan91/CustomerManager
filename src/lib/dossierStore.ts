@@ -2,7 +2,8 @@ import { importLocalLeases } from './importLocalLeases';
 import { supabase } from './supabase';
 import type { DossierCommon } from './dossier';
 
-export type DossierKind = 'lease' | 'repair';
+export type DossierKind = 'lease' | 'repair' | 'card';
+export const cardParts = ['Chủ thẻ', 'Thẻ và chính sách', 'Cán bộ và đơn vị', 'Chứng từ'];
 export const repairParts = ['Thông tin và thanh toán', 'Hợp đồng thi công', 'Chứng từ'];
 export const leaseParts = ['Thông tin chung', 'Điều khoản hợp đồng'];
 export interface SyncedDossier {
@@ -30,7 +31,7 @@ function decode({id, revision, updated_at, payload}: LeaseRecord): SyncedDossier
 }
 
 export function dossierStore(owner: string, kind: DossierKind) {
-  const tableName = kind === 'repair' ? 'docs_repairs' : 'docs_leases';
+  const tableName = {repair: 'docs_repairs', lease: 'docs_leases', card: 'docs_card_dossiers'}[kind];
   async function write(row: SyncedDossier, remove = false) {
     const { id, revision, template, common, specific, part } = row;
     const payload = {template, common, specific, part};

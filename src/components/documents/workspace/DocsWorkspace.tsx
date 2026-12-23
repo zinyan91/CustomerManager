@@ -27,10 +27,12 @@ function Workspace({ctrl,owner}:{ctrl:Controller;owner:string}) {
     <DocsSidebar c={c} ctrl={ctrl}/>
     <div className="min-w-0 flex-1">
       {(c.error || l.customerError) && <p role="alert" className="p-4 text-neg">{c.error || l.customerError}</p>}
-      {(c.screen==='home'||c.screen==='lease') && c.lease.error && <p role="alert" className="p-4 text-neg">{c.lease.error}</p>}
-      {(c.screen==='home'||c.screen==='repair') && c.repair.error && <p role="alert" className="p-4 text-neg">{c.repair.error}</p>}
-      {c.screen==='repair' && c.repair.draft && <SyncedDossierEditor key={c.repair.draft.id} c={c} row={c.repair.draft}/>}
-      {c.screen==='lease' && c.lease.draft && <SyncedDossierEditor key={c.lease.draft.id} c={c} row={c.lease.draft}/>}
+      {[c.lease,c.repair,c.card].map(group => c.screen===group.kind && group.draft && (
+        <div key={group.draft.id}>
+          {group.error && <p role="alert" className="p-4 text-neg">{group.error}</p>}
+          <SyncedDossierEditor c={c} editor={group} row={group.draft}/>
+        </div>
+      ))}
       {c.screen==='drawNew'&&<NewDraw c={c}/>}
       {c.screen==='draw'&&c.gn.draft&&<DrawEditor key={c.gn.draft.id} c={c}/>}
       {c.current && <ProposalEditor key={c.current.id} c={c} row={c.current}/>}

@@ -10,7 +10,7 @@ const leases = new Map<string, SyncedDossier>();
 vi.mock('../../../lib/dossierStore', async importOriginal => ({
   ...await importOriginal<typeof import('../../../lib/dossierStore')>(),
   dossierStore: (_owner: string, kind: string) => ({
-    list: async () => [...leases.values()].filter(r => (r.template === 'construction') === (kind === 'repair')),
+    list: async () => [...leases.values()].filter(r => (r.template === 'construction' ? 'repair' : r.template === 'cc_danh_muc' ? 'card' : 'lease') === kind),
     write: async (row: SyncedDossier, remove: boolean) => {
       if (remove) { leases.delete(row.id); return; }
       const saved = {...row, saved: Date.now(), revision: row.revision + 1};
@@ -382,4 +382,57 @@ it('dùng chung dữ liệu sửa chữa nhà, lưu lựa chọn chứng từ v�
   click('Tổng quan');
   fireEvent.click(await screen.findByLabelText('Xóa'));
   await screen.findByText('Chưa có biểu mẫu đang soạn');
+});
+
+it('lưu bộ thẻ theo chủ thẻ CRM, xem bốn mẫu và mở lại đúng phần', async () => {
+  const page = render(<Harness/>);
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+  const click = (name: string) => fireEvent.click(screen.getByText(name));
+  click('Thẻ tín dụng');
+  click('Tạo hồ sơ thẻ tín dụng');
+  fireEvent.click(await screen.findByText('Chọn An'));
+  click('Thẻ và chính sách');
+  fireEvent.change(screen.getByLabelText('Hạn mức đề xuất (VNĐ)'), {target:{value:'45,000,000'}});
+  click('Cán bộ và đơn vị');
+  fireEvent.change(screen.getByLabelText('Đơn vị kinh doanh (TTKD)'), {target:{value:'TTKD TEST'}});
+  click('Lưu');
+  await screen.findByText(/Đã lưu/);
+  page.unmount();
+  render(<Harness/>);
+  const row = within((await screen.findByText('001')).closest('tr')!);
+  expect([...leases.values()][0].specific.customerId).toBe(1);
+  expect(row.getByText('Lê An')).toBeTruthy();
+  expect(row.getByText('Hồ sơ thẻ tín dụng')).toBeTruthy();
+  expect(row.getByText('Cán bộ và đơn vị')).toBeTruthy();
+  fireEvent.click(row.getByLabelText('Xem'));
+  expect(screen.queryByText('Lưu')).toBeNull();
+  for (const name of ['Danh mục hồ sơ và điều kiện','Tờ trình cấp hạn mức thẻ','Phiếu yêu cầu phát hành thẻ','Hướng dẫn điền Phiếu yêu cầu']) {
+    fireEvent.click(screen.getByRole('button',{name}));
+    expect(screen.getByRole('heading',{name})).toBeTruthy();
+  }
+  click('Sửa');
+  expect(screen.getByDisplayValue('TTKD TEST')).toBeTruthy();
+  click('Thẻ và chính sách');
+  expect(screen.getByDisplayValue('45,000,000')).toBeTruthy();
+  click('Chứng từ');
+  expect(screen.getByRole('heading',{name:'Hướng dẫn điền Phiếu yêu cầu'})).toBeTruthy();
+  click('Lưu');
+  await screen.findByText(/Đã lưu/);
+  click('Tổng quan');
+  await screen.findByText('Chứng từ');
+  fireEvent.click(screen.getByLabelText('Xóa'));
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+});
+
+it('giữ bản nháp thẻ nhập CIF thủ công trên Tổng quan', async () => {
+  render(<Harness/>);
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+  const click = (name: string) => fireEvent.click(screen.getByText(name));
+  click('Thẻ tín dụng');
+  click('Tạo hồ sơ thẻ tín dụng');
+  fireEvent.change(screen.getByLabelText('Mã CIF / Customer ID'), {target:{value:'00999'}});
+  click('Lưu');
+  await screen.findByText(/Đã lưu/);
+  click('Tổng quan');
+  await screen.findByText('00999');
 });

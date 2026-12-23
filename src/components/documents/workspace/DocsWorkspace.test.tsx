@@ -5,6 +5,20 @@ import {useDocumentDossierController} from '../../../hooks/useDocumentDossierCon
 import {readFileSync} from 'node:fs';
 import template from '../../../../apps/standalone/appraisal/BM11.json';
 import DocsWorkspace from './DocsWorkspace';
+import type {Lease} from '../../../lib/leaseStore';
+const leases = new Map<string, Lease>();
+vi.mock('../../../lib/leaseStore', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../lib/leaseStore')>(),
+  leaseStore: () => ({
+    list: async () => [...leases.values()],
+    write: async (row: Lease, remove: boolean) => {
+      if (remove) { leases.delete(row.id); return; }
+      const saved = {...row, saved: Date.now(), revision: row.revision + 1};
+      leases.set(row.id, saved);
+      return saved;
+    }
+  })
+}));
 import {proposalStore} from '../../../lib/appraisal/proposalStore';
 
 vi.mock('../../../lib/disbursement/store',()=>({listDrafts:vi.fn(async()=>[]),saveDraft:vi.fn(),removeDraft:vi.fn()}));
@@ -24,7 +38,7 @@ vi.mock('../../ui/CustomerPicker',()=>({CustomerPicker:({onSelectCustomer,custom
 function Harness(){
   return <DocsWorkspace ctrl={useDocumentDossierController()}/>;
 }
-afterEach(()=>{cleanup();localStorage.clear();vi.restoreAllMocks();vi.unstubAllGlobals();});
+afterEach(()=>{leases.clear();cleanup();localStorage.clear();vi.restoreAllMocks();vi.unstubAllGlobals();});
 beforeEach(()=>{
   const data:Record<string,string>={};
   vi.stubGlobal('localStorage',Object.assign(data,{getItem:(k:string)=>data[k]??null,setItem:(k:string,v:string)=>{data[k]=v;},removeItem:(k:string)=>{delete data[k];},clear:vi.fn()}));
@@ -105,13 +119,13 @@ it('tạo, lưu đúng phần, mở lại sau tải trang, xem và xóa riêng t
   view.unmount();
   render(<Harness/>);
   await screen.findByText('Nhu cầu tín dụng');
-  click('Sửa');
+  fireEvent.click(screen.getByLabelText('Sửa'));
   expect(screen.getByDisplayValue('500')).toBeTruthy();
   click('Tổng quan');click('Tạo mới');expect((await screen.findByText('Chọn An')).getAttribute('data-ids')).toBe('1');click('Chọn An');click('Lưu');click('Tổng quan');
   const rows=screen.getAllByRole('row');
   expect(rows).toHaveLength(3);
-  fireEvent.click(within(rows[1]).getByText('Xóa'));
-  click('Xem');
+  fireEvent.click(within(rows[1]).getByLabelText('Xóa'));
+  fireEvent.click(screen.getByLabelText('Xem'));
   await screen.findByTitle('BM11 PDF');
   expect(screen.queryByText('Lưu')).toBeNull();
   click('Sửa');
@@ -141,7 +155,7 @@ it.each(['solo','manual','linked'])('lưu và mở lại khách hàng chưa có 
   expect(proposalStore('one').list()[0].customerId).toBeNull();
   view.unmount();render(<Harness/>);
   await screen.findByText('Minh Anh A');
-  click('Sửa');
+  fireEvent.click(screen.getByLabelText('Sửa'));
   expect(screen.getByDisplayValue('Minh Anh A')).toBeTruthy();
   if(mode!=='solo')expect(screen.getByDisplayValue(mode==='linked'?'Lê An':'Bảo')).toBeTruthy();
 });
@@ -191,7 +205,7 @@ it.each(['BM06','BM07','BM08','BM09'])('%s dùng trình soạn theo khách hàng
   fireEvent.click(screen.getByText('Lưu'));
   view.unmount();
   render(<Harness/>);
-  fireEvent.click(await screen.findByText('Sửa'));
+  fireEvent.click(await screen.findByLabelText('Sửa'));
   expect(screen.getByRole('tab',{selected:true}).textContent).toContain('Thẩm định');
   fireEvent.click(screen.getByText('Xem PDF'));
   await screen.findByTitle(id+' PDF');
@@ -270,13 +284,64 @@ it('tạo và lưu cả bộ giải ngân, mở lại đúng tab, nhân bản đ
   await screen.findByText(/Đã lưu/);
   view.unmount();
   render(<Harness/>);
-  fireEvent.click(await screen.findByText('Sửa'));
+  fireEvent.click(await screen.findByLabelText('Sửa'));
   expect(screen.getByRole('tab',{selected:true}).textContent).toContain('Chứng từ');
-  click('Tổng quan');fireEvent.click(await screen.findByText('Nhân bản'));
+  fireEvent.click(await screen.findByText('Nhân bản'));
   click('Hàng hóa');
   expect(screen.getByDisplayValue('Xi măng')).toBeTruthy();
   click('Lưu');
   await screen.findByText(/Đã lưu/);
   expect(rows[0].id).not.toBe(rows[1].id);
   vi.mocked(store.listDrafts).mockResolvedValue([]);
+});
+
+it('lưu, xem, sửa và xóa hợp đồng cho thuê trên bảng chung', async () => {
+  const view = render(<Harness/>);
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+  const click = (label: string) => fireEvent.click(screen.getByText(label));
+  click('Hồ sơ cho thuê');
+  click('HĐ Thuê Mặt Bằng');
+  fireEvent.click(await screen.findByText('Chọn An'));
+  click('Điều khoản hợp đồng');
+  fireEvent.change(screen.getAllByRole('textbox')[0], {target: {value: 'Đường Mai'}});
+  click('Lưu');
+  await screen.findByText(/Đã lưu/);
+  view.unmount();
+  render(<Harness/>);
+  const row = within((await screen.findByText('Lê An')).closest('tr')!);
+  expect(row.getAllByRole('cell').slice(0,5).map(cell => cell.textContent))
+    .toEqual(['1','001','Lê An','HĐ Thuê Mặt Bằng','Điều khoản hợp đồng']);
+  expect(row.getAllByRole('button').map(b => b.textContent)).toEqual(['','','']);
+  fireEvent.click(row.getByLabelText('Xem'));
+  expect(screen.queryByText('Lưu')).toBeNull();
+  click('Sửa');
+  expect(screen.getByDisplayValue('Đường Mai')).toBeTruthy();
+  click('Tổng quan');
+  await screen.findByText('001');
+  fireEvent.click(screen.getByLabelText('Xóa'));
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+});
+
+it('hiển thị cả năm hợp đồng cùng các bản nháp khác theo thời điểm lưu', async () => {
+  render(<Harness/>);
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+  const click = (label: string) => fireEvent.click(screen.getByText(label));
+  click('Tạo mới');
+  fireEvent.click(await screen.findByText('Chọn An'));
+  click('Lưu');
+  click('Tổng quan');
+  click('Hồ sơ cho thuê');
+  const names = ['HĐ Thuê Đất','HĐ Thuê Phòng Trọ','HĐ Thuê Nhà Ở','HĐ Thuê Nhà Kho','HĐ Thuê Mặt Bằng'];
+  for (const name of names) {
+    fireEvent.click(within(screen.getByRole('navigation')).getByText(name));
+    click('Điều khoản hợp đồng');
+    click('Lưu');
+    await screen.findByText(/Đã lưu/);
+    click('Tổng quan');
+    await within(screen.getByRole('table')).findByText(name);
+  }
+  const rows = screen.getAllByRole('row').slice(1);
+  expect(rows).toHaveLength(6);
+  expect(rows.slice(0,5).map(r => r.children[3].textContent)).toEqual(names.reverse());
+  expect(screen.queryByLabelText('Lọc loại hồ sơ')).toBeNull();
 });

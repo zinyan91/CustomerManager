@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { ArrowLeft, Save, Printer, Eye, FileText, FileDown, Sparkles, Pencil } from 'lucide-react';
+import { ArrowLeft, Copy, Save, Printer, Eye, FileText, FileDown, Sparkles, Pencil } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { ProposalTabs } from '../workspace/ProposalTabs';
 import type { DocsState } from '../../../hooks/useDocsWorkspace';
@@ -71,6 +71,7 @@ export function DrawEditor({ c }: { c: DocsState }) {
             Xem PDF
           </Button>
         )}
+        {!!row.revision && <Button variant="ghost" disabled={busy} leftIcon={<Copy size={16} />} onClick={() => gn.copy(row)}>Nhân bản</Button>}
         <Button variant="ghost" leftIcon={<Sparkles size={16} />} onClick={() => c.setAi(!c.ai)}>
           Trợ lý AI
         </Button>

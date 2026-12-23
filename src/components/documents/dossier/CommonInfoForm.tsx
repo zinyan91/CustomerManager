@@ -127,6 +127,7 @@ export const CommonInfoForm: React.FC<CommonInfoFormProps> = ({
       if (c) {
         setPartyA({
           name: c.FullName,
+          cif: c.CifKh,
           cccd: c.NationalId || '',
           address: c.Address || '',
           cccdDate: c.IdCardIssueDate ? fmtDate(c.IdCardIssueDate) : '',

@@ -6,6 +6,7 @@ import { AiMarkdownMessage } from './AiMarkdownMessage';
 import { formatFileSize } from '../../lib/ai/fileToAttachment';
 
 interface AiConversationProps {
+  welcome?: ReactNode;
   studio?: boolean;
   messages: AiChatMessage[];
   isStreaming: boolean;
@@ -23,6 +24,7 @@ interface AiConversationProps {
 }
 
 export function AiConversation({
+  welcome,
   studio = false,
   messages,
   isStreaming,
@@ -50,7 +52,7 @@ export function AiConversation({
   return (
     <div className="min-w-0 flex-1 overflow-y-auto p-4 space-y-4">
       {messages.length === 0 ? (
-        <EmptyWelcomeState studio={studio} onSelectPrompt={isStreaming ? undefined : onSelectPrompt} />
+        <EmptyWelcomeState welcome={welcome} studio={studio} onSelectPrompt={isStreaming ? undefined : onSelectPrompt} />
       ) : (
         <>
           {messages.map((msg) => (
@@ -213,7 +215,7 @@ export function AiConversation({
   );
 }
 
-function EmptyWelcomeState({ studio, onSelectPrompt }: Pick<AiConversationProps, 'onSelectPrompt' | 'studio'>) {
+function EmptyWelcomeState({ welcome, studio, onSelectPrompt }: Pick<AiConversationProps, 'welcome' | 'onSelectPrompt' | 'studio'>) {
   const prompts = studio ? [
     'Lập báo cáo tín dụng chi tiết theo nhóm nợ ở kỳ gần nhất.',
     'Tóm tắt biến động dư nợ giữa hai kỳ gần nhất.',
@@ -222,13 +224,8 @@ function EmptyWelcomeState({ studio, onSelectPrompt }: Pick<AiConversationProps,
   ] : ['Khoản vay nào đến hạn hôm nay?', 'Tuần này tôi cần theo dõi những khoản nợ nào?'];
   return (
     <div className={studio ? "mx-auto flex min-h-full max-w-2xl flex-col justify-center py-3 text-center" : "max-w-2xl mx-auto py-10 text-center"}>
-      <div className="space-y-3">
-        {!studio && <>
-        <FelixAiAvatar size="xl" status="idle" className="mx-auto" />
-        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-          Trợ lý Felix
-        </h3>
-        </>}
+      <div className="space-y-5">
+        {welcome}
         {onSelectPrompt && (
           <div className={studio ? "grid gap-2 text-left lg:grid-cols-2" : "grid gap-2 text-left"}>
             {prompts.map(question => (

@@ -1,6 +1,6 @@
 import { studioPath } from '../../lib/ai/studio';
 import { useFelixGreeting } from '../../hooks/useFelixGreeting';
-import { FelixGreeting } from './FelixGreeting';
+import { AccountGreeting } from '../AccountGreeting';
 import { ExportContext } from '../../context/ReportExportContext';
 import type { CurrentExport } from '../../lib/reports/exportReport';
 import { ReportExportDialog } from './ReportExportDialog';
@@ -24,7 +24,7 @@ import { ReportsRoutes } from './ReportsRoutes';
 const Felix = lazy(() => import('../ai/AiChatDialog').then(module => ({ default: module.AiChatDialog })));
 
 export function ReportsApp() {
-  const { session, loading, role, roleLoading } = useAuth();
+  const { session, loading, role, roleLoading, fullName } = useAuth();
   const { ready, scopeKey, error, refreshUsers } = useUserScope();
   const { pathname } = useLocation();
   const [registry] = useState(() => new Map<string, CurrentExport>());
@@ -98,7 +98,9 @@ export function ReportsApp() {
             ready ? <>
               {pages.some(page => page.id === 'department' &&
                 page.path === (pathname.replace(/\/+$/, '') || '/dashboard')) &&
-                <FelixGreeting greeting={greeting} open={felixOpen} onToggle={toggleFelix} />}
+                <div className="px-4 pt-4 sm:px-6 sm:pt-5 print:hidden">
+                  <AccountGreeting greeting={greeting} fullName={fullName} />
+                </div>}
               <ReportsRoutes pages={pages} />
             </> : <LoadingState />}
         </ModulesReady>

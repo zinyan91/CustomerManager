@@ -381,7 +381,7 @@ export const DashboardView: React.FC = () => {
       </div>
 
       {/* 1. Tầng Vĩ Mô: Top 5 Thẻ KPI Bento */}
-      <PersonalFelix dashboard />
+      <PersonalFelix />
       <DashboardSummaryKpis
         cardBg={cardBg}
         totalDebt={totalDebt}

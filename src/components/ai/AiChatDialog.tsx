@@ -347,8 +347,8 @@ export function AiChatDialog({
               </span>
             </div>
           )}
-          <PersonalFelix />
           <AiConversation
+            welcome={<PersonalFelix />}
             studio={mode === 'studio'}
             messages={assistant.messages}
             isStreaming={assistant.isStreaming}

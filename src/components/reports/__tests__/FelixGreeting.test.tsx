@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { useFelixGreeting } from '../../../hooks/useFelixGreeting';
 import { felixGreeting } from '../../../lib/felixGreeting';
-import { FelixGreeting } from '../FelixGreeting';
+import { AccountGreeting } from '../../AccountGreeting';
 import { AiConversation } from '../../ai/AiConversation';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -21,13 +21,16 @@ it('đổi ngày theo giờ Việt Nam', () => {
   expect(result.current).toMatchObject({ time: '00:00', greeting: 'Chào bạn', date: expect.stringContaining('23/12/2026') });
 });
 
-it('mở Felix và chỉ gửi câu hỏi khi chọn', () => {
-  const toggle = vi.fn();
+it('chào trực tiếp theo tên, không lặp nút trên header', () => {
+  const { container, rerender } = render(<AccountGreeting greeting="Chào bạn" fullName="  Minh Anh  " />);
+  expect(container.textContent).toBe('Chào Minh Anh!');
+  expect(container.querySelector('img, svg, button')).toBeNull();
+  rerender(<AccountGreeting greeting="Chào bạn" fullName=" " />);
+  expect(container.textContent).toBe('Chào bạn!');
+});
+
+it('chỉ gửi câu hỏi khi chọn', () => {
   const send = vi.fn();
-  render(<FelixGreeting greeting="Chào bạn" open={false} onToggle={toggle} />);
-  expect(screen.queryByText(/nhắc việc/i)).toBeNull();
-  fireEvent.click(screen.getByText('Hỏi Felix'));
-  expect(toggle).toHaveBeenCalledOnce();
   render(<AiConversation messages={[]} isStreaming={false} streamingText="" onSelectPrompt={send} />);
   expect(send).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Khoản vay nào đến hạn hôm nay?'));

@@ -31,6 +31,11 @@ export function partnerValues(id:string, draft:FormValues, borrower:Customer | u
   const document = nationalId || person?.NationalId || '';
   const issued = (linked?.SpouseIdCardIssueDate || person?.IdCardIssueDate)?.replace(/^(\d{4})-(\d{2})-(\d{2}).*$/, '$3/$2/$1') ?? '';
   const address = linked?.KhlqAddress?.trim() || person?.Address || '';
+  if (active && id==='BM11') {
+    const gender = linked?.SpouseGender ?? person?.Gender;
+    if (gender === 'male') result['15.0']='X';
+    if (gender === 'female') result['15.1']='X';
+  }
   if (id==='BM11') Object.assign(result,{'9.0':name,
     '12.0':(linked?.SpouseBirthDate || person?.BirthDate)?.replace(/^(\d{4})-(\d{2})-(\d{2}).*$/, '$3/$2/$1') ?? '',
     '30.0':linked?.SpouseTemporaryAddress || person?.TemporaryAddress || '','23.0':document,'24.0':issued,'27.0':address,

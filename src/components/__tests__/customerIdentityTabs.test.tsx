@@ -18,6 +18,19 @@ function Form() {
     drawerTab={tab} setDrawerTab={setTab} onClose={vi.fn()} onSave={vi.fn()} onDelete={vi.fn()} />;
 }
 
+it('giữ lựa chọn giới tính riêng khi chuyển giữa hai người', () => {
+  render(<Form />);
+  const select = () => screen.getByLabelText('Giới tính') as HTMLSelectElement;
+  fireEvent.change(select(), { target: { value: 'female' } });
+  fireEvent.click(screen.getByText('KH hôn phối'));
+  expect(select().value).toBe('');
+  fireEvent.change(select(), { target: { value: 'male' } });
+  fireEvent.click(screen.getByText('KH vay'));
+  expect(select().value).toBe('female');
+  fireEvent.click(screen.getByText('KH hôn phối'));
+  expect(select().value).toBe('male');
+});
+
 it('chuyển tab giữ bản nháp và ô chọn tạm trú độc lập', () => {
   render(<Form />);
   const same = () => screen.getByLabelText('Tạm trú giống thường trú') as HTMLInputElement;

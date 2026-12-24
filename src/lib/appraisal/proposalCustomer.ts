@@ -29,6 +29,11 @@ function income(text:string) {
 export function proposalCustomer(row:Proposal,cif:string,status:string,partnerCif:string):Partial<Customer> {
   if(row.customerId!==null)throw Error('Hồ sơ đã có trong Danh sách KH.');
   const v=reportIdentity(row);
+  function gender(n: number) {
+    const male = v[n+'.0'] === 'X';
+    const female = v[n+'.1'] === 'X';
+    return male === female ? undefined : male ? 'male' : 'female';
+  }
   const get=(n:number)=>v[n+'.0']?.trim()??'';
   const partner=Boolean(row.values.partner);
   if(!cif.trim() || !get(8))throw Error('Vui lòng nhập CIF và họ tên người vay.');
@@ -43,12 +48,12 @@ export function proposalCustomer(row:Proposal,cif:string,status:string,partnerCi
   const errors=validateCustomerForm({nationalId,phone,spouseNationalId,spousePhone});
   if(errors.length)throw Error(errors.join(' '));
   return {
-    CifKh:cif.trim(),FullName:get(8).toUpperCase(),NationalId:nationalId||null,
+    Gender:gender(14),CifKh:cif.trim(),FullName:get(8).toUpperCase(),NationalId:nationalId||null,
     IdCardIssueDate:issueDate(get(22)),BirthDate:issueDate(get(11),'Ngày sinh'),
     Address:get(26)||null,TemporaryAddress:get(29)||null,
     Phone:phone||null,Email:get(42)||null,MaritalStatus:status,MonthlyIncome:income(get(68)),
     ...(partner?{
-      KhlqRelationship:'Vợ / Chồng',CifKhlq:partnerCif.trim()||null,
+      SpouseGender:gender(15),KhlqRelationship:'Vợ / Chồng',CifKhlq:partnerCif.trim()||null,
       SpouseName:get(9).toUpperCase(),SpouseNationalId:spouseNationalId||null,
       SpousePhone:spousePhone||null,KhlqAddress:get(27)||null,SpouseTemporaryAddress:get(30)||null,
       SpouseBirthDate:issueDate(get(12),'Ngày sinh hôn phối'),SpouseIdCardIssueDate:issueDate(get(24)),SpouseIncome:income(get(75))

@@ -24,6 +24,8 @@ export function customerValues(form: string, customer?: Customer): FormValues {
   const result: FormValues = {};
   if (!customer) return result;
   if (form==='BM11') {
+    if (customer.Gender === 'male') result['14.0']='X';
+    if (customer.Gender === 'female') result['14.1']='X';
     if (customer.MaritalStatus==='Đã kết hôn') result['32.0']='X';
     if (customer.MaritalStatus==='Độc thân') result['32.1']='X';
     if (['Ly hôn','Góa','Goá'].includes(customer.MaritalStatus)) result['33.0']='X';

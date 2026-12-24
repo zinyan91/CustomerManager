@@ -69,6 +69,7 @@ export function patchDraft(
 export function buyer(c?: Customer) {
   return {
     ...emptyCommon().partyA,
+    gender: c?.Gender ?? undefined,
     name: c?.FullName ?? '',
     cif: c?.CifKh ?? '',
     cccd: c?.NationalId ?? '',

@@ -1,3 +1,4 @@
+import { CustomerGenderField } from './CustomerGenderField';
 import type { IdentityDraft } from '../../lib/customerIdentity';
 import React, { memo, useState } from 'react';
 import { UserCheck, Trash2, Archive, ArchiveRestore, Sparkles, Plus, Check, Phone } from 'lucide-react';
@@ -87,7 +88,8 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
     const same = spouse ? identity.spouseSame : identity.same;
     const permanent = spouse ? formState.inputKhlqAddress : formState.inputAddress;
     return <>
-      {spouse && <div className="grid gap-3 sm:grid-cols-3">
+      {spouse && <div className="grid gap-3 sm:grid-cols-2">
+        <CustomerGenderField spouse identity={identity} update={update} field={field} />
         <label>Ngày sinh<DateInput className={field} value={identity.spouseBirth} onChange={spouseBirth => update({ spouseBirth })} /></label>
         <label>Ngày cấp CCCD<DateInput className={field} value={identity.issued} onChange={issued => update({ issued })} /></label>
         <label>Nơi cấp CCCD<input className={field} value={identity.place} onChange={e => update({ place: e.target.value })} /></label>
@@ -270,9 +272,12 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
                 </select>
               </div>
             </div>
-            <label className="block font-semibold">Ngày sinh
-              <DateInput value={identity.birth} onChange={birth => update({ birth })} className={field} />
-            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <CustomerGenderField spouse={false} identity={identity} update={update} field={field} />
+              <label className="block font-semibold">Ngày sinh
+                <DateInput value={identity.birth} onChange={birth => update({ birth })} className={field} />
+              </label>
+            </div>
             <div>
               <label className="block font-semibold mb-1 text-ink">Tình trạng hôn nhân</label>
               <select

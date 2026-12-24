@@ -170,7 +170,7 @@ export function useDocumentTemplateController() {
 
   // Mẫu 6 & 7: Đề nghị thanh toán
   const [payMethodType, setPayMethodType] = useState<'cash' | 'transfer'>('transfer');
-  const [recipientTitle, setRecipientTitle] = useState<'Ông' | 'Bà'>('Ông');
+  const [recipientTitle, setRecipientTitle] = useState<'Ông' | 'Bà' | 'Ông/Bà'>('Ông/Bà');
   const [payCashName, setPayCashName] = useState('ĐỖ THỊ LAN ANH');
   const [payCashCccd, setPayCashCccd] = useState('0343 0300 4676');
   const [payCashCccdDate, setPayCashCccdDate] = useState('03/03/2022');

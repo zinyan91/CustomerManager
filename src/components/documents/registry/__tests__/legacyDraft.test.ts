@@ -17,7 +17,7 @@ describe('baseDraft', () => {
     expect(d.payStages).toEqual([]);
     expect(d.salePayMethod).toBe('cash');
     expect(d.payMethodType).toBe('transfer');
-    expect(d.recipientTitle).toBe('Ông');
+    expect(d.recipientTitle).toBe('Ông/Bà');
   });
 
   it('returns a fresh object (arrays not shared)', () => {

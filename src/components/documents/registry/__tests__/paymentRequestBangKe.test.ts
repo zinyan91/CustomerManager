@@ -6,7 +6,7 @@ function sampleCommon() {
   const c = emptyCommon();
   c.contractDate = '2026-04-09';
   c.totalAmount = '212.500.000';
-  c.partyA = { name: 'NGÔ NHỊ ĐẠT', cccd: '079090123456', cccdDate: '25/05/2023', cccdPlace: 'CCS', address: '', birthYear: '' };
+  c.partyA = { gender: 'male', name: 'NGÔ NHỊ ĐẠT', cccd: '079090123456', cccdDate: '25/05/2023', cccdPlace: 'CCS', address: '', birthYear: '' };
   c.partyB = { name: 'TRẦN THỊ PHƯƠNG', cccd: '079178025859', cccdDate: '29/11/2021', cccdPlace: 'Bộ Công An', address: '', birthYear: '' };
   c.bank = { owner: 'TRẦN THỊ PHƯƠNG', accNo: '0123456789', name: 'Vietcombank', branch: 'Chi nhánh TP.HCM' };
   c.items = [{ id: '1', name: 'Lúa giống', unit: 'Tấn', quantity: 25, price: 8500000 }];

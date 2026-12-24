@@ -21,7 +21,7 @@ export function baseDraft(): DocumentDraft {
     payMethodType: 'transfer', payCashName: '', payCashCccd: '', payCashCccdDate: '',
     payCashCccdPlace: '', payBankOwner: '', payBankAccNo: '', payBankName: '',
     payBankBranch: '', payStages: [],
-    recipientTitle: 'Ông',
+    recipientTitle: 'Ông/Bà',
     constDurationMonths: '', lhTermLabel: '',
   };
 }

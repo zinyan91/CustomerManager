@@ -12,6 +12,7 @@ describe('CommonInfoForm', () => {
   const mockCustomers = [
     {
       Id: 10,
+      Gender: 'female',
       FullName: 'HOÀNG VĂN THÁI',
       CifKh: 'CIF123',
       NationalId: '079090123456',
@@ -60,6 +61,7 @@ describe('CommonInfoForm', () => {
     expect(patch).toHaveBeenCalledWith({
       partyA: expect.objectContaining({
         name: 'HOÀNG VĂN THÁI',
+        gender: 'female',
         cccd: '079090123456',
         address: '123 Nguyễn Huệ, Q1, TP.HCM',
         cccdDate: '25/05/2023',
@@ -165,7 +167,7 @@ describe('CommonInfoForm', () => {
     );
 
     const salutation = screen.getByLabelText(/Xưng hô/i) as HTMLSelectElement;
-    expect(salutation.value).toBe('Bà');
+    expect(salutation.value).toBe('Ông/Bà');
     fireEvent.change(salutation, { target: { value: 'Ông' } });
     expect(patch).toHaveBeenCalledWith({ partyA: expect.objectContaining({ gender: 'male' }) });
 

@@ -7,7 +7,7 @@ import { paymentRequestConstTemplate, paymentConstToLegacyParams } from '../temp
 function sampleCommon() {
   const c = emptyCommon();
   c.contractDate = '2026-03-18';
-  c.partyA = { name: 'LÝ THỊ THÙY DUNG', cccd: '', cccdDate: '', cccdPlace: '', address: '', birthYear: '' };
+  c.partyA = { gender: 'female', name: 'LÝ THỊ THÙY DUNG', cccd: '', cccdDate: '', cccdPlace: '', address: '', birthYear: '' };
   c.partyB = { name: 'ĐỖ THỊ LAN ANH', cccd: '0343 0300 4676', cccdDate: '', cccdPlace: '', address: '', birthYear: '' };
   c.totalAmount = '1.003.700.000';
   c.bank = { owner: 'ĐỖ THỊ LAN ANH', accNo: '0123456789', name: 'Vietcombank', branch: 'CN TP.HCM' };

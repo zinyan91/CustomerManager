@@ -592,7 +592,7 @@ export interface DocumentDraft {
   payStages: PaymentStageItem[];
   saleStartDate?: string;
   saleEndDate?: string;
-  recipientTitle?: 'Ông' | 'Bà';
+  recipientTitle?: 'Ông' | 'Bà' | 'Ông/Bà';
   constDurationMonths: string;
   lhTermLabel: string;
   lrPartyAPhone?: string;
@@ -1347,7 +1347,7 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
     const docDateAction = isBangKe ? 'lập ngày' : 'ký ngày';
     const docValueLabel = isBangKe ? '1. Giá trị bảng kê' : '1. Giá trị hợp đồng';
 
-    const rTitle = recipientTitle || (buyerName.toLowerCase().includes('thị') ? 'Bà' : 'Ông');
+    const rTitle = recipientTitle || 'Ông/Bà';
 
     const displayBankName = (() => {
       const raw = (payBankName || '').trim();

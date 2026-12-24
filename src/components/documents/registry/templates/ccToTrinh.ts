@@ -40,7 +40,6 @@ export const defaultCcToTrinhSpecific: CcToTrinhSpecific = {
   cif: '005236683',
   birthDate: '19/01/1994',
   age: '32',
-  gender: 'female',
   idNumber: '0801 9401 3961',
   idDate: '20/08/2021',
   idPlace: 'Cục Cảnh Sát Quản Lý Hành Chính Về Trật Tự Xã Hội',
@@ -70,9 +69,9 @@ export function buildCcToTrinhHtml(common: DossierCommon, s: CcToTrinhSpecific =
   const cif = common?.partyA?.cif || s.cif || '005236683';
   const birthDate = common?.partyA?.birthYear || s.birthDate || '19/01/1994';
   const age = s.age || '32';
-  const gender = common?.partyA?.gender || s.gender || 'female';
+  const gender = common?.partyA?.gender ?? s.gender;
   const isFemale = gender === 'female';
-  const isMale = !isFemale;
+  const isMale = gender === 'male';
   const idNum = common?.partyA?.cccd || s.idNumber || '0801 9401 3961';
   const idDate = common?.partyA?.cccdDate || s.idDate || '20/08/2021';
   const idPlace = common?.partyA?.cccdPlace || s.idPlace || 'Cục Cảnh Sát Quản Lý Hành Chính Về Trật Tự Xã Hội';

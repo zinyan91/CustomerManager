@@ -127,6 +127,7 @@ export const CommonInfoForm: React.FC<CommonInfoFormProps> = ({
       if (c) {
         setPartyA({
           name: c.FullName,
+          gender: c.Gender ?? undefined,
           cif: c.CifKh,
           cccd: c.NationalId || '',
           address: c.Address || '',
@@ -276,10 +277,11 @@ export const CommonInfoForm: React.FC<CommonInfoFormProps> = ({
                 <select
                   aria-label="Xưng hô (Kính gửi trong Đề nghị thanh toán)"
                   title="Xưng hô trong Đề nghị thanh toán"
-                  className={INPUT.replace('w-full', 'w-20 shrink-0')}
+                  className={INPUT.replace('w-full', 'w-24 shrink-0')}
                   value={partyTitle(common.partyA)}
-                  onChange={e => setPartyA({ gender: e.target.value === 'Bà' ? 'female' : 'male' })}
+                  onChange={e => setPartyA({ gender: e.target.value === 'Bà' ? 'female' : e.target.value === 'Ông' ? 'male' : undefined })}
                 >
+                  <option value="Ông/Bà">Ông/Bà</option>
                   <option value="Ông">Ông</option>
                   <option value="Bà">Bà</option>
                 </select>

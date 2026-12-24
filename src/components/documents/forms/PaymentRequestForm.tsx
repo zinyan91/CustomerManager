@@ -17,8 +17,8 @@ export interface PaymentRequestFormProps {
   setSaleContractDate?: (v: string) => void;
   saleBuyerName: string;
   setSaleBuyerName: (v: string) => void;
-  recipientTitle?: 'Ông' | 'Bà';
-  setRecipientTitle?: (v: 'Ông' | 'Bà') => void;
+  recipientTitle?: 'Ông' | 'Bà' | 'Ông/Bà';
+  setRecipientTitle?: (v: 'Ông' | 'Bà' | 'Ông/Bà') => void;
   payMethodType?: 'cash' | 'transfer';
   setPayMethodType?: (v: 'cash' | 'transfer') => void;
   payCashName?: string;
@@ -51,7 +51,7 @@ export const PaymentRequestForm: React.FC<PaymentRequestFormProps> = ({
   saleContractDate,
   saleBuyerName,
   setSaleBuyerName,
-  recipientTitle = 'Ông',
+  recipientTitle = 'Ông/Bà',
   setRecipientTitle,
   payMethodType,
   setPayMethodType,
@@ -102,9 +102,10 @@ export const PaymentRequestForm: React.FC<PaymentRequestFormProps> = ({
           <div className="flex gap-1.5">
             <select
               value={recipientTitle}
-              onChange={e => setRecipientTitle && setRecipientTitle(e.target.value as 'Ông' | 'Bà')}
+              onChange={e => setRecipientTitle && setRecipientTitle(e.target.value as 'Ông' | 'Bà' | 'Ông/Bà')}
               className={`w-20 shrink-0 rounded-xl p-2.5 font-bold ${styles.inputStyle}`}
             >
+              <option value="Ông/Bà">Ông/Bà</option>
               <option value="Ông">Ông</option>
               <option value="Bà">Bà</option>
             </select>

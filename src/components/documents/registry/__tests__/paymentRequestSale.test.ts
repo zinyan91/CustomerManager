@@ -7,7 +7,7 @@ import { paymentRequestSaleTemplate, paymentToLegacyParams } from '../templates/
 function sampleCommon() {
   const c = emptyCommon();
   c.contractDate = '2026-04-09';
-  c.partyA = { name: 'NGÔ NHỊ ĐẠT', cccd: '', cccdDate: '', cccdPlace: '', address: '', birthYear: '' };
+  c.partyA = { gender: 'male', name: 'NGÔ NHỊ ĐẠT', cccd: '', cccdDate: '', cccdPlace: '', address: '', birthYear: '' };
   c.partyB = { name: 'TRẦN THỊ PHƯƠNG', cccd: '079178025859', cccdDate: '29/11/2021', cccdPlace: 'Bộ Công An', address: '', birthYear: '' };
   c.bank = { owner: 'ĐỖ THỊ LAN ANH', accNo: '0123456789', name: 'Vietcombank', branch: 'Chi nhánh TP.HCM' };
   c.items = [{ id: '1', name: 'Lúa', unit: 'Tấn', quantity: 25, price: 8500000 }];

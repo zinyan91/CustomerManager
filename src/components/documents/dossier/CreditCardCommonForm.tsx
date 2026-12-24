@@ -193,7 +193,6 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
       if (c) {
         const anyC = c as unknown as Record<string, unknown>;
         const bYear = anyC.DateOfBirth ? fmtDate(String(anyC.DateOfBirth)) : (anyC.BirthYear ? String(anyC.BirthYear) : '');
-        const isMale = anyC.Gender === 'Male' || anyC.Gender === 'Nam';
 
         patchPartyA({
           name: c.FullName,
@@ -205,7 +204,7 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
           cccdPlace: c.IdCardIssuePlace || '',
           phone: c.Phone || (typeof anyC.MobilePhone === 'string' ? anyC.MobilePhone : ''),
           birthYear: bYear,
-          gender: isMale ? 'male' : 'female',
+          gender: c.Gender ?? undefined,
           maritalStatus: c.MaritalStatus?.toLowerCase().includes('mar') ? 'married' : 'single',
         });
       }
@@ -298,9 +297,10 @@ export const CreditCardCommonForm: React.FC<CreditCardCommonFormProps> = ({
             <label className={LABEL}>Giới tính</label>
             <select
               className={INPUT}
-              value={partyA.gender || 'female'}
-              onChange={e => patchPartyA({ gender: e.target.value as 'male' | 'female' })}
+              value={partyA.gender ?? ''}
+              onChange={e => patchPartyA({ gender: e.target.value === 'male' || e.target.value === 'female' ? e.target.value : undefined })}
             >
+              <option value="">Chưa chọn</option>
               <option value="female">Nữ</option>
               <option value="male">Nam</option>
             </select>

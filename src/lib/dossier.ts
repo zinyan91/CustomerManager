@@ -135,11 +135,10 @@ export function emptyCommon(): DossierCommon {
   };
 }
 
-/** Xưng hô theo giới tính đã chọn; chưa chọn thì đoán theo tên (có chữ "thị" là Bà). */
-export function partyTitle(party: Party): 'Ông' | 'Bà' {
+export function partyTitle(party: Party): 'Ông' | 'Bà' | 'Ông/Bà' {
   if (party.gender === 'male') return 'Ông';
   if (party.gender === 'female') return 'Bà';
-  return /(^|\s)thị(\s|$)/iu.test(party.name.normalize('NFC')) ? 'Bà' : 'Ông';
+  return 'Ông/Bà';
 }
 
 function contractParty({ name, birthYear, cccd, cccdDate, cccdPlace, address }: Party) {

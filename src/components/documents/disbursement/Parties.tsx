@@ -26,8 +26,9 @@ function PartyFields({ p, set, buying }: { p: Party; set: (p: Party) => void; bu
           <select
             className={field}
             value={partyTitle(p)}
-            onChange={(e) => set({ ...p, gender: e.target.value === 'Ông' ? 'male' : 'female' })}
+            onChange={(e) => set({ ...p, gender: e.target.value === 'Ông' ? 'male' : e.target.value === 'Bà' ? 'female' : undefined })}
           >
+            <option>Ông/Bà</option>
             <option>Ông</option>
             <option>Bà</option>
           </select>

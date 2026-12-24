@@ -28,9 +28,11 @@ function AppLayoutContent() {
   const { ready, scopeKey } = useUserScope();
   const location = useLocation();
   const section = workspaceSectionOfPath(location.pathname, canViewDepartment);
-  const screenId = workspaceItemOfPath(location.pathname)?.screenId;
+  const workspaceItem = workspaceItemOfPath(location.pathname);
+  const screenId = workspaceItem?.screenId;
   const hasContextualAi = ['dispatches', 'storage', 'corporate-financial'].includes(screenId ?? '');
-  const continuousWorkspace = ['retail','dispatch','storage','documents','reference','finance','admin'].includes(section ?? '')
+  const continuousWorkspace = workspaceItem?.id === 'deposit-customers'
+    || ['retail','dispatch','storage','documents','reference','finance','admin'].includes(section ?? '')
     || ['customers', 'credit-contracts', 'disbursement', 'loans', 'collaterals'].includes(screenId ?? '');
   const flushReport = ['/kpi-forecast','/kpi-dot'].includes(location.pathname.replace(/\/+$/,''));
   const { isSecondaryCollapsed } = useSidebarCollapse();

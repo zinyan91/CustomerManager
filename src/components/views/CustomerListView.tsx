@@ -1,14 +1,14 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import type { Customer } from '../../types';
-import { isCustomerArchived, CUSTOMER_STATUS_LABEL, customerManagerCode, type CustomerStatusFilter } from '../../lib/customerStatus';
+import { isCustomerArchived, customerManagerCode } from '../../lib/customerStatus';
 import { fmtDate, formatNationalId, parseNationalIdInput, formatPhoneNumber } from '../../lib/utils';
 import {
-  Search, Plus, UserCheck, Users, Archive, ArchiveRestore,
-  Edit3, Phone, X
+  Search, Plus, UserCheck, Users, Phone, X
 } from 'lucide-react';
 import { Toast } from '../Toast';
 import { DataTable, type ColumnDef } from '../ui/DataTable';
+import { CustomerRowActions } from '../customers/CustomerRowActions';
 import { CustomerProgressCell } from '../customers/CustomerProgressCell';
 import { useCustomerProgress } from '../../hooks/useCustomerProgress';
 import { useCustomerListController, type CustomerPortfolioTab } from '../../hooks/useCustomerListController';
@@ -166,28 +166,27 @@ export const CustomerListView: React.FC = () => {
 
       {/* 3. Khung Tìm Kiếm & Bảng Dữ Liệu Khách Hàng */}
       <div data-workspace-panel className="bg-panel">
-        {/* Unified Command Toolbar: Tìm kiếm đa tiêu chí + Bộ lọc Trạng thái */}
-        <div className="workspace-toolbar flex flex-col xl:flex-row xl:items-center justify-between gap-3 px-4 py-3 border-b border-line">
-          {/* Cụm Tìm Kiếm Tinh Gọn */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               fetchCustomers();
             }}
-            className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 max-w-2xl"
+            className="workspace-toolbar grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(13rem,1.2fr)_auto] gap-2.5 px-4 py-3 border-b border-line"
           >
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" />
               <input
                 type="text"
+                aria-label="Mã CIF"
                 placeholder="Mã CIF..."
                 value={searchCif}
                 onChange={(e) => setSearchCif(e.target.value)}
-                className="w-full pl-8 pr-7 py-2 rounded-[var(--r-control)] border border-line bg-surface text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-accent transition-colors"
+                className="h-9 w-full pl-8 pr-7 py-2 rounded-[var(--r-control)] border border-line bg-surface text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-accent transition-colors"
               />
               {searchCif && (
                 <button
                   type="button"
+                  aria-label="Xóa CIF"
                   onClick={() => setSearchCif('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-faint hover:text-ink"
                 >
@@ -199,14 +198,16 @@ export const CustomerListView: React.FC = () => {
             <div className="relative">
               <input
                 type="text"
+                aria-label="Họ tên khách hàng"
                 placeholder="Họ tên Khách hàng..."
                 value={searchName}
                 onChange={(e) => setSearchName(e.target.value)}
-                className="w-full px-3 py-2 rounded-[var(--r-control)] border border-line bg-surface text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-accent transition-colors"
+                className="h-9 w-full px-3 py-2 rounded-[var(--r-control)] border border-line bg-surface text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-accent transition-colors"
               />
               {searchName && (
                 <button
                   type="button"
+                  aria-label="Xóa họ tên"
                   onClick={() => setSearchName('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-faint hover:text-ink"
                 >
@@ -215,69 +216,45 @@ export const CustomerListView: React.FC = () => {
               )}
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <div className="relative flex-1">
-                <input
-                  type="text"
-                  placeholder="Số CCCD..."
-                  value={formatNationalId(searchNationalId)}
-                  onChange={(e) => setSearchNationalId(parseNationalIdInput(e.target.value))}
-                  className="w-full px-3 py-2 rounded-[var(--r-control)] border border-line bg-surface text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-accent transition-colors"
-                />
-                {searchNationalId && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchNationalId('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-faint hover:text-ink"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-              <button
-                type="submit"
-                className="bg-accent hover:opacity-90 text-accent-ink px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-1 shrink-0 transition-all cursor-pointer shadow-xs"
-              >
-                <Search className="w-3.5 h-3.5" />
-                <span>Tìm</span>
-              </button>
+            <div className="relative">
+              <input
+                type="text"
+                aria-label="Số CCCD"
+                placeholder="Số CCCD..."
+                value={formatNationalId(searchNationalId)}
+                onChange={(e) => setSearchNationalId(parseNationalIdInput(e.target.value))}
+                className="h-9 w-full px-3 py-2 rounded-[var(--r-control)] border border-line bg-surface text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-accent transition-colors"
+              />
+              {searchNationalId && (
+                <button
+                  type="button"
+                  aria-label="Xóa CCCD"
+                  onClick={() => setSearchNationalId('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-faint hover:text-ink"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
             </div>
-          </form>
-
-          <div className="xl:w-48 xl:shrink-0">
             {portfolioTab === 'deposit' ? (
-              <Select aria-label="Nhân sự giao dịch" value={managerCode} onChange={event => setManagerCode(event.target.value)}>
-                <option value="">Tất cả KH tiền gửi</option>
+              <Select aria-label="Nhân sự giao dịch" className="h-9 w-full min-w-0" value={managerCode} onChange={event => setManagerCode(event.target.value)}>
+                <option value="">Tất cả nhân sự giao dịch</option>
                 <option value="none">Chưa phân công giao dịch</option>
                 {depositStaff.options.map(officer => <option key={officer.code} value={officer.code}>{officer.name}</option>)}
               </Select>
             ) : (
-              <Select aria-label="Mã CBQL" className="scheme-light dark:scheme-dark" value={managerCode} onChange={event => setManagerCode(event.target.value)}>
+              <Select aria-label="Mã CBQL" className="h-9 w-full min-w-0 scheme-light dark:scheme-dark" value={managerCode} onChange={event => setManagerCode(event.target.value)}>
                 <option value="">Tất cả Mã CBQL</option>
                 <option value="none">Chưa có Mã CBQL</option>
                 {managerCode && managerCode !== 'none' && !managerCodes.includes(managerCode) && <option value={managerCode}>{managerCode}</option>}
                 {managerCodes.map(cif => <option key={cif} value={cif}>{cif}</option>)}
               </Select>
             )}
-          </div>
-          {/* Phải: Bộ Lọc Trạng Thái Switcher */}
-          <div className="flex items-center bg-surface/80 p-0.5 rounded-xl border border-line/50 shrink-0">
-            {(['active', 'archived', 'ALL'] as CustomerStatusFilter[]).map(s => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setStatusFilter(s)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  statusFilter === s
-                    ? 'bg-accent text-accent-ink shadow-xs font-bold'
-                    : 'text-ink-faint hover:text-ink hover:bg-panel-muted/60'
-                }`}
-              >
-                {CUSTOMER_STATUS_LABEL[s]} ({statusCounts[s]})
-              </button>
-            ))}
-          </div>
-        </div>
+            <button type="submit" className={`${BTN_PRIMARY} inline-flex h-9 items-center justify-center gap-1.5 px-5 text-xs sm:col-span-2 lg:col-span-1`}>
+              <Search className="size-4" aria-hidden="true" />
+              Tìm
+            </button>
+          </form>
 
         {/* Bảng Dữ Liệu Khách Hàng Adaptive Table */}
         <div className="overflow-x-auto">
@@ -299,35 +276,17 @@ export const CustomerListView: React.FC = () => {
                 : 'Không tìm thấy khách hàng nào.'}
               cardTitle={c => c.FullName}
               cardSubtitle={c => c.CifKh}
+              className="[&_th:last-child]:w-px"
               actions={c => (
-                <div className="inline-flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      navigate(depositOnly.has(c.Id) ? customerPath('savings-pledge', c.Id) : customerProfilePath(c.Id));
-                    }}
-                    className="border border-line/80 bg-panel-muted/80 hover:bg-accent hover:text-accent-ink hover:border-accent text-ink px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center space-x-1 transition-all shadow-2xs cursor-pointer"
-                  >
-                    <Edit3 className="w-3 h-3" />
-                    <span>{depositOnly.has(c.Id) ? 'Xem tiền gửi' : canEdit ? 'Sửa' : 'Xem hồ sơ'}</span>
-                  </button>
-
-                  {canEdit && !depositOnly.has(c.Id) && <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleArchived(c);
-                    }}
-                    disabled={archiving === c.Id}
-                    className="border border-line/80 bg-panel-muted/80 hover:border-ink/40 text-ink-muted hover:text-ink px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all disabled:opacity-60 cursor-pointer shadow-2xs"
-                  >
-                    {isCustomerArchived(c)
-                      ? <ArchiveRestore className="w-3 h-3 text-pos" />
-                      : <Archive className="w-3 h-3" />}
-                    <span>{isCustomerArchived(c) ? 'Bỏ lưu trữ' : 'Lưu trữ hồ sơ'}</span>
-                  </button>}
-                </div>
+                <CustomerRowActions
+                  name={c.FullName}
+                  mainLabel={depositOnly.has(c.Id) ? 'Xem tiền gửi' : canEdit ? 'Sửa' : 'Xem hồ sơ'}
+                  onMain={() => navigate(depositOnly.has(c.Id) ? customerPath('savings-pledge', c.Id) : customerProfilePath(c.Id))}
+                  onArchive={canEdit && !depositOnly.has(c.Id) ? () => toggleArchived(c) : undefined}
+                  archived={isCustomerArchived(c)}
+                  archiving={archiving === c.Id}
+                  canEdit={canEdit}
+                />
               )}
               columns={([
                 {

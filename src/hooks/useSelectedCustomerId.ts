@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
+import { isPledgePath, pledgePath } from '../lib/depositRoutes';
 import { DEFAULT_ROUTE, screenIdOfPath } from '../lib/routes';
 import {
   isCustomerScopedScreen, parseCustomerPath, parseNumericId, screenPathFor,
@@ -18,7 +19,7 @@ export function useSelectedCustomerId(): number | null {
 export function useNavigationCustomerId(): number | null {
   const customerId = useSelectedCustomerId();
   const { pathname } = useLocation();
-  return parseCustomerPath(pathname)?.screen === 'savings-pledge' ? null : customerId;
+  return isPledgePath(pathname) || parseCustomerPath(pathname)?.screen === 'savings-pledge' ? null : customerId;
 }
 
 function screenOfLocation(pathname: string): CustomerScopedScreen | null {
@@ -36,6 +37,10 @@ export function useCustomerNavigate(): (customerId: number | null) => void {
   const { pathname } = useLocation();
 
   return useCallback((customerId: number | null) => {
+    if (isPledgePath(pathname)) {
+      navigate(pledgePath(customerId));
+      return;
+    }
     const screen = screenOfLocation(pathname);
     if (!screen) {
       navigate(customerId === null ? DEFAULT_ROUTE : `/customers/${customerId}/loans`);

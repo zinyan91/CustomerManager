@@ -6,6 +6,10 @@ import { useCallback } from 'react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router';
 import { useLoanPortfolioController } from '../../hooks/useLoanPortfolioController';
 
+vi.mock('../../lib/api/customerClassificationApi', () => ({
+  fetchCustomerClassificationAPI: async () => new Map([[55, { HasLoan: true }], [77, { HasLoan: true }]]),
+}));
+
 vi.mock('../../lib/api', () => ({
   fetchCustomersAPI: async () => ([{ Id: 55, FullName: 'Trần Thị B', CifKh: '900055' }]),
   fetchCreditContractsByCustomerAPI: async () => ([{

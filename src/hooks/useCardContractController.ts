@@ -5,7 +5,7 @@ import {
   fetchCardContractsByCustomerAPI, fetchCardSupplementaryHoldersAPI,
   saveCardContractAPI, replaceCardSupplementaryHoldersAPI, deleteCardContractAPI,
 } from '../lib/api';
-import { filterActiveCustomers } from '../lib/customerStatus';
+import { creditCustomerOptions } from '../lib/api/creditCustomers';
 import {
   CARD_TENOR_MONTHS, SUPPLEMENTARY_RELATIONS,
   cardPoliciesForCollateralKind, cardPolicyOf,
@@ -58,7 +58,7 @@ export function useCardContractController() {
   }, []);
 
   const reloadCustomers = useCallback(async () => {
-    const active = filterActiveCustomers(await fetchCustomersAPI());
+    const active = await creditCustomerOptions(await fetchCustomersAPI());
     active.sort((a, b) => (a.FullName || '').localeCompare(b.FullName || '', 'vi'));
     setCustomers(active);
   }, []);

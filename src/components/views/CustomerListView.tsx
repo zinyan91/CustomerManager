@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import type { Customer } from '../../types';
 import { isCustomerArchived, customerManagerCode } from '../../lib/customerStatus';
 import { fmtDate, formatNationalId, parseNationalIdInput, formatPhoneNumber } from '../../lib/utils';
@@ -8,12 +8,13 @@ import {
 } from 'lucide-react';
 import { Toast } from '../Toast';
 import { DataTable, type ColumnDef } from '../ui/DataTable';
+import { DepositTransferDialog } from '../customers/DepositTransferDialog';
 import { CustomerRowActions } from '../customers/CustomerRowActions';
 import { CustomerProgressCell } from '../customers/CustomerProgressCell';
 import { useCustomerProgress } from '../../hooks/useCustomerProgress';
 import { useCustomerListController, type CustomerPortfolioTab } from '../../hooks/useCustomerListController';
 import { CustomerDrawerForm } from '../customer/CustomerDrawerForm';
-import { customerPath, customerProfilePath } from '../../lib/customerRoutes';
+import { customerPath, customerProfilePath, parseNumericId } from '../../lib/customerRoutes';
 import { useSelectedCustomerId } from '../../hooks/useSelectedCustomerId';
 import { ROUTE_OF } from '../../lib/routes';
 import { useUserScope } from '../../context/UserScopeContext';
@@ -24,6 +25,10 @@ import { Select } from '../ui/Field';
 import { CustomerListSummaryStrip } from '../customers/CustomerListSummaryStrip';
 import { WorkspaceTabs } from '../ui/WorkspaceTabs';
 
+import { useOptionalModules } from '../../context/ModulesContext';
+import { belongsToCredit } from '../../lib/creditCustomers';
+import { depositCustomersPath, pledgePath } from '../../lib/depositRoutes';
+
 const PORTFOLIO_TABS = [
   { id: 'loan', label: 'KH vay' },
   { id: 'deposit', label: 'KH tiền gửi' },
@@ -31,9 +36,14 @@ const PORTFOLIO_TABS = [
   { id: 'unclassified', label: 'KH chưa phân loại' },
 ] as const;
 
-export const CustomerListView: React.FC = () => {
+export const CustomerListView: React.FC<{ deposits?: boolean }> = ({ deposits = false }) => {
+  const modules = useOptionalModules();
+  const credit = !modules || modules.allowed.includes('credit');
+  const tabs = PORTFOLIO_TABS.filter(({ id }) => deposits
+    ? id === 'deposit' || (credit && id === 'pledge')
+    : id === 'loan' || id === 'unclassified');
   const { can, user } = useAuth();
-  const canEdit = can('customer.edit');
+  const canEdit = credit && can('customer.edit');
   const { selectedUserId, selectedUser, setSelectedUserId } = useUserScope();
   const scopeBannerLabel =
     selectedUserId === 'all' ? 'Tất cả tài khoản' : selectedUserId === 'unassigned' ? 'Chưa phân công' : selectedUser?.fullName || 'Tài khoản đã chọn';
@@ -43,7 +53,9 @@ export const CustomerListView: React.FC = () => {
     portfolioTab,
     setPortfolioTab,
     depositStaff,
+    onDepositTransferred,
     depositOnly,
+    classification,
     managerCode,
     managerCodes,
     setManagerCode,
@@ -74,17 +86,23 @@ export const CustomerListView: React.FC = () => {
     handleSaveCustomer,
     handleDeleteCustomer,
     parseAndApplySnippet,
-  } = useCustomerListController();
+  } = useCustomerListController(deposits ? 'deposit' : 'loan', deposits && !credit);
+  const [transferTarget, setTransferTarget] = useState<Customer | null>(null);
+  const canTransfer = portfolioTab === 'deposit' && credit && can('customer.assign');
+  const productPath = (id: number) => portfolioTab === 'pledge' ? pledgePath(id) : customerPath('savings-pledge', id);
 
-  const customerIds = useMemo(() => portfolioTab === 'deposit' ? [] : visibleCustomers.map(c => c.Id), [portfolioTab, visibleCustomers]);
+  const customerIds = useMemo(() => deposits ? [] : visibleCustomers.map(c => c.Id), [deposits, visibleCustomers]);
   const { progress: progressMap, error: progressError } = useCustomerProgress(customerIds);
 
   const navigate = useNavigate();
   const openCustomer = (customer: Customer) => {
-    if (depositOnly.has(customer.Id)) navigate(customerPath('savings-pledge', customer.Id));
+    if (deposits) navigate(productPath(customer.Id));
     else openDrawerForEdit(customer);
   };
-  const profileCustomerId = useSelectedCustomerId();
+  const [params] = useSearchParams();
+  const scopedId = useSelectedCustomerId();
+  const profileCustomerId = deposits ? parseNumericId(params.get('profile')) : scopedId;
+  const fromPledge = params.get('tab') === 'pledge';
   const [profileAppliedFor, setProfileAppliedFor] = useState<number | null>(null);
 
   useEffect(() => {
@@ -95,17 +113,26 @@ export const CustomerListView: React.FC = () => {
     if (profileAppliedFor === profileCustomerId) return;
     const c = customers.find(x => x.Id === profileCustomerId);
     if (!c) return;
+    const info = classification.get(c.Id);
+    if (!deposits && !belongsToCredit(info)) {
+      navigate(`${depositCustomersPath}?profile=${c.Id}`, { replace: true });
+      return;
+    }
+    if (deposits) {
+      if (!info?.HasDeposit && !info?.HasPledge) return;
+      setPortfolioTab(info.HasPledge && (fromPledge || !info.HasDeposit) ? 'pledge' : 'deposit');
+    }
     setStatusFilter(isCustomerArchived(c) ? 'archived' : 'active');
     setProfileAppliedFor(profileCustomerId);
     openDrawerForEdit(c);
-  }, [profileCustomerId, profileAppliedFor, customers, openDrawerForEdit, setStatusFilter]);
+  }, [profileCustomerId, profileAppliedFor, customers, classification, deposits, fromPledge, navigate, setPortfolioTab, openDrawerForEdit, setStatusFilter]);
 
   useEffect(() => {
     if (profileCustomerId === null) return;
     if (profileAppliedFor !== profileCustomerId) return;
     if (isDrawerOpen) return;
-    navigate(ROUTE_OF.customers, { replace: true });
-  }, [profileCustomerId, profileAppliedFor, isDrawerOpen, navigate]);
+    navigate(deposits ? depositCustomersPath : ROUTE_OF.customers, { replace: true });
+  }, [profileCustomerId, profileAppliedFor, isDrawerOpen, navigate, deposits]);
 
   const khlqCount = useMemo(() => {
     return visibleCustomers.filter(c => !!c.SpouseName || !!c.CifKhlq).length;
@@ -153,7 +180,7 @@ export const CustomerListView: React.FC = () => {
         </div>
       )}
 
-      <WorkspaceTabs<CustomerPortfolioTab> tabs={PORTFOLIO_TABS} active={portfolioTab} onSelect={setPortfolioTab}
+      <WorkspaceTabs<CustomerPortfolioTab> tabs={tabs} active={portfolioTab} onSelect={setPortfolioTab}
         label="Danh mục khách hàng" idPrefix="customer-portfolio" wrap />
       <div role="tabpanel" id={`customer-portfolio-panel-${portfolioTab}`}
         aria-labelledby={`customer-portfolio-tab-${portfolioTab}`}>
@@ -164,7 +191,6 @@ export const CustomerListView: React.FC = () => {
         onStatusChange={setStatusFilter}
       />
 
-      {/* 3. Khung Tìm Kiếm & Bảng Dữ Liệu Khách Hàng */}
       <div data-workspace-panel className="bg-panel">
           <form
             onSubmit={(e) => {
@@ -280,8 +306,11 @@ export const CustomerListView: React.FC = () => {
               actions={c => (
                 <CustomerRowActions
                   name={c.FullName}
-                  mainLabel={depositOnly.has(c.Id) ? 'Xem tiền gửi' : canEdit ? 'Sửa' : 'Xem hồ sơ'}
-                  onMain={() => navigate(depositOnly.has(c.Id) ? customerPath('savings-pledge', c.Id) : customerProfilePath(c.Id))}
+                  mainLabel={deposits ? (portfolioTab === 'pledge' ? 'Xem cầm cố' : 'Xem tiền gửi') : canEdit ? 'Sửa' : 'Xem hồ sơ'}
+                  onMain={() => navigate(deposits ? productPath(c.Id) : customerProfilePath(c.Id))}
+                  onTransfer={canTransfer && !isCustomerArchived(c) ? () => setTransferTarget(c) : undefined}
+                  onProfile={deposits && !depositOnly.has(c.Id) && credit
+                    ? () => navigate(`${depositCustomersPath}?profile=${c.Id}&tab=${portfolioTab}`) : undefined}
                   onArchive={canEdit && !depositOnly.has(c.Id) ? () => toggleArchived(c) : undefined}
                   archived={isCustomerArchived(c)}
                   archiving={archiving === c.Id}
@@ -301,7 +330,7 @@ export const CustomerListView: React.FC = () => {
                 },
                 {
                   key: 'kh',
-                  label: 'Họ và Tên Khách hàng',
+                  label: 'Họ và tên khách hàng',
                   priority: 1,
                   render: c => (
                     <span className="font-bold text-ink text-xs group-hover:text-accent transition-colors">
@@ -374,7 +403,7 @@ export const CustomerListView: React.FC = () => {
                 },
               ] as ColumnDef<Customer>[]).filter(col =>
                 !(statusFilter === 'active' && col.key === 'luuTru')
-                && !(portfolioTab === 'deposit' && col.key === 'tienDo'),
+                && !(deposits && col.key === 'tienDo'),
               )}
             />
           )}
@@ -382,9 +411,19 @@ export const CustomerListView: React.FC = () => {
       </div>
       </div>
 
-      {/* Customer Modal Form Component */}
+      {canTransfer && transferTarget && <DepositTransferDialog
+        customer={transferTarget}
+        previous={depositStaff.assignments.get(transferTarget.Id) ?? null}
+        currentName={depositStaff.byCustomer.get(transferTarget.Id)?.name}
+        onClose={() => setTransferTarget(null)}
+        onTransferred={recipient => {
+          onDepositTransferred(transferTarget, recipient.Code, recipient.Name);
+          setTransferTarget(null);
+        }}
+      />}
       <CustomerDrawerForm
         isOpen={isDrawerOpen}
+        primaryLabel={deposits ? 'Khách hàng' : 'KH vay'}
         onClose={() => setIsDrawerOpen(false)}
         selectedCustomer={selectedCustomer}
         drawerTab={drawerTab}

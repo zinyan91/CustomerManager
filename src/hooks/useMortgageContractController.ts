@@ -3,7 +3,7 @@ import {
   fetchMortgageContractsAPI, fetchCollateralsByCustomerAPI, fetchCreditContractsByCustomerAPI,
   saveMortgageContractAPI, deleteMortgageContractAPI, MortgageLinkSaveError, fetchCustomersAPI,
 } from '../lib/api';
-import { filterActiveCustomers } from '../lib/customerStatus';
+import { creditCustomerOptions } from '../lib/api/creditCustomers';
 import {
   emptyMortgageDraft, filterMortgageContracts, paginate, validateMortgageContract,
   type MortgageContractDraft, type MortgageStatusFilter,
@@ -39,7 +39,7 @@ export function useMortgageContractController() {
 
   // Thanh khách hàng đầu trang chỉ hiện khi đã có khách, nên màn này phải tự có ô chọn khách.
   useEffect(() => {
-    fetchCustomersAPI().then(list => setAllCustomers(filterActiveCustomers(list))).catch((err: Error) =>
+    fetchCustomersAPI().then(creditCustomerOptions).then(setAllCustomers).catch((err: Error) =>
       setNotification({ type: 'error', message: `Không nạp được danh sách khách hàng: ${err.message}` }));
   }, []);
 

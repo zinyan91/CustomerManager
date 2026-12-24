@@ -1,7 +1,7 @@
 ---
 id: khach-hang
 tieuDe: Khách hàng
-moTa: Danh sách khách hàng, thêm và dán nhanh hồ sơ, kiểm tra CCCD và số điện thoại, lưu trữ thay vì xóa, phạm vi theo tài khoản
+moTa: Danh sách, hồ sơ và quyền quản lý khách hàng
 nhom: Hồ sơ tín dụng
 tuKhoa: [khách hàng, hồ sơ khách hàng, cif, cccd, cmnd, số điện thoại, dán nhanh, lưu trữ hồ sơ, xóa khách hàng, khlq, người bảo lãnh, tiến độ hồ sơ]
 trang: [/customers]
@@ -10,9 +10,9 @@ nguon: [src/components/views/CustomerListView.tsx, src/components/customer/Custo
 # Khách hàng
 
 ## Danh sách
+- Tín dụng gồm KH vay và KH chưa phân loại. Tiền gửi gồm KH gửi và cầm cố. KH vừa vay vừa gửi có ở cả hai.
 - Tìm theo Mã CIF, Họ tên, Số CCCD. Lọc theo trạng thái: Đang làm việc, Đã lưu trữ, Tất cả (kèm số lượng).
 - Cột "Tiến độ hồ sơ" cho biết khách đã có đủ ba phần chưa: Hợp đồng tín dụng, Quản lý khoản vay, Tài sản bảo đảm.
-- "XUẤT DANH MỤC ĐANG VAY" ra Excel danh sách khách đang vay kèm khoản vay (KUNN) và tài sản bảo đảm.
 - "THÊM KHÁCH HÀNG MỚI" mở form hồ sơ bên cạnh.
 
 ## Phạm vi theo tài khoản

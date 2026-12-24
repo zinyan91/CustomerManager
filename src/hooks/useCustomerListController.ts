@@ -1,3 +1,4 @@
+import { belongsToCredit } from '../lib/creditCustomers';
 import { normalizeIssuePlace } from '../lib/documentOptions';
 import { onReportSaved } from '../lib/reports/reportRefresh';
 import { identityDraft, identityFields } from '../lib/customerIdentity';
@@ -21,10 +22,10 @@ import { useAssignedDepositCustomers } from './useAssignedDepositCustomers';
 
 export type CustomerPortfolioTab = 'loan' | 'pledge' | 'deposit' | 'unclassified';
 
-export function useCustomerListController() {
+export function useCustomerListController(initialTab: CustomerPortfolioTab = 'loan', assignedOnly = false) {
   const { can } = useAuth();
   const { ownerScope, managedUsers } = useUserScope();
-  const canAssignOwner = can('customer.assign');
+  const canAssignOwner = initialTab === 'loan' && can('customer.assign');
   // KH tạo mới mặc định thuộc tài khoản đang xem; để trống thì API gán cho chính người tạo
   const defaultOwnerId = ownerScope.kind === 'user' ? ownerScope.userId : '';
   const ownerOptions = useMemo(
@@ -33,7 +34,7 @@ export function useCustomerListController() {
   );
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [classification, setClassification] = useState(new Map<number, CustomerClassification>());
-  const [portfolioTab, setPortfolioTab] = useState<CustomerPortfolioTab>('loan');
+  const [portfolioTab, setPortfolioTab] = useState<CustomerPortfolioTab>(initialTab);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const requestRef = useRef(0);
@@ -88,6 +89,13 @@ export function useCustomerListController() {
 
   const fetchCustomers = useCallback(async () => {
     const request = ++requestRef.current;
+    if (assignedOnly) {
+      setCustomers([]);
+      setClassification(new Map());
+      setLoadError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setLoadError(null);
     try {
@@ -105,7 +113,7 @@ export function useCustomerListController() {
     } finally {
       if (request === requestRef.current) setLoading(false);
     }
-  }, [ownerScope]);
+  }, [ownerScope, assignedOnly]);
 
   useEffect(() => {
     const requestVersion = requestRef;
@@ -117,8 +125,11 @@ export function useCustomerListController() {
   }, [fetchCustomers]);
 
   const managerCodes = useMemo(
-    () => [...new Set(customers.map(customerManagerCode).filter(Boolean))].sort(),
-    [customers],
+    () => [...new Set(customers.filter(c => {
+      const info = classification.get(c.Id);
+      return portfolioTab === 'pledge' ? info?.HasPledge : belongsToCredit(info);
+    }).map(customerManagerCode).filter(Boolean))].sort(),
+    [customers, classification, portfolioTab],
   );
   const filteredCustomers = useMemo(() => {
     const name = searchName.trim().toLocaleLowerCase('vi');
@@ -363,6 +374,10 @@ export function useCustomerListController() {
     loading: loading || depositStaff.loading || deposit.loading,
     loadError: loadError || depositStaff.error || deposit.error,
     depositStaff,
+    onDepositTransferred: (customer: Customer, code: string, name: string) => {
+      depositStaff.transferred(customer.Id, code);
+      showNotify('success', `Đã chuyển giao tiền gửi của ${customer.FullName} cho ${name}.`);
+    },
     depositOnly: deposit.assignedOnly,
     managerCode,
     managerCodes,

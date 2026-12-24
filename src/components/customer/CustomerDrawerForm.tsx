@@ -10,6 +10,7 @@ import { isCustomerArchived } from '../../lib/customerStatus';
 
 interface CustomerDrawerFormProps {
   isOpen: boolean;
+  primaryLabel?: string;
   onClose: () => void;
   selectedCustomer: Customer | null;
   drawerTab: 'basic' | 'khlq';
@@ -52,6 +53,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 
 export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
   isOpen,
+  primaryLabel = 'KH vay',
   onClose,
   selectedCustomer,
   drawerTab,
@@ -190,7 +192,7 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
             {(['basic', 'khlq'] as const).map(tab => (
               <button type="button" key={tab} aria-pressed={drawerTab === tab} onClick={() => setDrawerTab(tab)}
                 className={drawerTab === tab ? 'border-b-2 border-accent pb-2 font-bold text-accent' : 'pb-2 text-ink-muted'}>
-                {tab === 'basic' ? 'KH vay' : 'KH hôn phối'}
+                {tab === 'basic' ? primaryLabel : 'KH hôn phối'}
               </button>
             ))}
           </div>

@@ -1,10 +1,11 @@
+import { depositCustomersPath, isPledgePath, pledgePath } from './depositRoutes';
 import { NAV_ITEMS, type ScreenId, type NavItem } from './navigation';
 import { HUB_TASKS } from './hubTasks';
 import { canOpenPath, type ModuleId } from './modules';
 import { parseCustomerPath, screenPathFor } from './customerRoutes';
 import { screenIdOfPath } from './routes';
 import {
-  Boxes, Calculator, ChartNoAxesCombined, Database, FileSignature, FolderArchive, Landmark, LayoutDashboard,
+  Boxes, PiggyBank, Calculator, ChartNoAxesCombined, Database, FileSignature, FolderArchive, Landmark, LayoutDashboard,
   Newspaper, Receipt, Settings, ShieldCheck, TrendingUp, Users,
 } from 'lucide-react';
 import { ADMIN_NAV } from './adminNav';
@@ -12,7 +13,8 @@ import { ADMIN_NAV } from './adminNav';
 export const WORKSPACE_SECTIONS = [
   { id: 'overview', label: 'Tổng quan', items: ['dashboard'] },
   { id: 'forecast', label: 'Dự báo KPI', items: ['kpi-forecast'] },
-  { id: 'credit', label: 'Tín dụng', items: ['customers', 'loans', 'credit-contracts', 'collaterals', 'mortgage-contracts', 'savings-pledge', 'disbursement', 'credit-cards', 'post-loan'] },
+  { id: 'credit', label: 'Tín dụng', items: ['customers', 'loans', 'credit-contracts', 'collaterals', 'mortgage-contracts', 'disbursement', 'credit-cards', 'post-loan'] },
+  { id: 'deposit', label: 'Tiền gửi', items: ['deposit-customers', 'savings-pledge', 'pledges'] },
   { id: 'finance', label: 'Phân tích', items: ['business-plan', 'corporate-financial', 'xml-viewer', 'toi'] },
   { id: 'calculators', label: 'Công cụ tính toán', items: ['calculators'] },
   { id: 'documents', label: 'Hồ sơ chứng từ', items: ['templates'] },
@@ -27,7 +29,7 @@ export const WORKSPACE_SECTIONS = [
 export type WorkspaceSectionId = typeof WORKSPACE_SECTIONS[number]['id'];
 
 export const WORKSPACE_SECTION_ICONS: Record<WorkspaceSectionId, NavItem['icon']> = {
-  overview: LayoutDashboard, forecast: ChartNoAxesCombined, credit: Users, finance: TrendingUp, documents: FileSignature, dispatch: FolderArchive,
+  overview: LayoutDashboard, forecast: ChartNoAxesCombined, credit: Users, deposit: PiggyBank, finance: TrendingUp, documents: FileSignature, dispatch: FolderArchive,
   calculators: Calculator,
   storage: Database, retail: Boxes, reference: Landmark, admin: ShieldCheck, system: Settings,
 };
@@ -47,6 +49,10 @@ export interface WorkspaceItem {
 }
 
 const WORKSPACE_ITEMS: WorkspaceItem[] = [
+  { id: 'deposit-customers', screenId: 'savings-pledge', path: depositCustomersPath, task: true,
+    icon: Users, label: 'Danh sách KH', keywords: ['khách hàng tiền gửi', 'khách hàng cầm cố'] },
+  { id: 'pledges', screenId: 'savings-pledge', path: pledgePath(), task: true,
+    icon: Landmark, label: 'Cầm cố', keywords: ['cầm cố', 'khoản vay cầm cố'] },
   {
     id: 'kpi-forecast', screenId: 'dashboard' as const, path: '/kpi-forecast',
     icon: Calculator, label: 'Dự báo KPI', keywords: ['dự báo', 'kpi', 'RBO', 'CSO', 'thưởng', 'đợt', 'bứt phá', 'điểm thưởng', 'PFC', '3175'],
@@ -64,6 +70,7 @@ const WORKSPACE_ITEMS: WorkspaceItem[] = [
   },
   ...NAV_ITEMS.map(item => ({
     ...item, screenId: item.id,
+    ...(item.id === 'savings-pledge' ? { labelKey: undefined, label: 'Huy động', keywords: ['huy động', 'tiền gửi', 'sổ tiết kiệm'] } : {}),
     ...(item.id === 'admin' ? { labelKey: undefined, label: 'Tổng quan' } : {}),
   })),
   ...ADMIN_NAV.filter(item => item.id !== 'overview').map(item => ({
@@ -91,6 +98,7 @@ export interface WorkspaceSection {
 
 export function workspaceItemOfPath(pathname: string): WorkspaceItem | undefined {
   const clean = pathname.split(/[?#]/)[0].replace(/\/+$/, '') || '/dashboard';
+  if (isPledgePath(clean)) return WORKSPACE_ITEMS.find(item => item.id === 'pledges');
   const scoped = parseCustomerPath(clean);
   if (scoped?.screen === 'credit-contracts' || clean === '/credit-contracts') {
     return WORKSPACE_ITEMS.find(item => item.id === 'loans');

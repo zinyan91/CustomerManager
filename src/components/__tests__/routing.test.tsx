@@ -197,6 +197,16 @@ describe('tuyến lồng theo khách hàng', () => {
     expect(await screen.findByText(`MAN:${id}`)).toBeTruthy();
   });
 
+  it.each([
+    ['/deposit-customers', 'customers'],
+    ['/pledges', 'savings-pledge'],
+    ['/pledges/55', 'savings-pledge'],
+  ])('mở trực tiếp %s trong Tiền gửi', async (path, screenId) => {
+    dungAppO(path);
+    expect(await screen.findByText(`MAN:${screenId}`)).toBeTruthy();
+    expect(screen.queryByTestId('thanh-ngu-canh')).toBeNull();
+  });
+
   it('đường cầm cố theo khách không hiện khung dư nợ chung của màn tín dụng', async () => {
     dungAppO('/customers/55/savings-pledge');
     expect(await screen.findByText('MAN:savings-pledge')).toBeTruthy();

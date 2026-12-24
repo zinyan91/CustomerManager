@@ -16,6 +16,12 @@ const api = vi.hoisted(() => ({
     constructor(message: string, mortgageId: number) { super(message); this.mortgageId = mortgageId; }
   },
 }));
+vi.mock('../../lib/api/customerClassificationApi', () => ({
+  fetchCustomerClassificationAPI: async () => new Map([
+    [55, { HasLoan: true, HasDeposit: true }],
+    [999, { HasDeposit: true }],
+  ]),
+}));
 vi.mock('../../lib/api', () => api);
 const confirmMock = vi.hoisted(() => vi.fn());
 vi.mock('../../context/ConfirmContext', () => ({ useConfirm: () => confirmMock }));

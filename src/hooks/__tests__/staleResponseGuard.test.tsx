@@ -17,6 +17,10 @@ const fetchCollaterals = vi.fn();
 const fetchCards = vi.fn();
 const fetchSchedules = vi.fn();
 
+vi.mock('../../lib/api/customerClassificationApi', () => ({
+  fetchCustomerClassificationAPI: async () => new Map([[55, { HasLoan: true }], [77, { HasLoan: true }]]),
+}));
+
 vi.mock('../../lib/api', () => ({
   fetchCustomersAPI: (...a: unknown[]) => fetchCustomers(...a),
   fetchCreditContractsByCustomerAPI: (...a: unknown[]) => fetchCreditContracts(...a),

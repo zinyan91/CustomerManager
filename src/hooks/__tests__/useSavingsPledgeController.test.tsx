@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { MemoryRouter } from 'react-router';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { SAMPLE } from '../../lib/__tests__/fixtures/savingsPledgeSample';
 
@@ -37,7 +38,7 @@ beforeEach(() => {
 });
 
 async function loaded() {
-  const hook = renderHook(() => useSavingsPledgeController());
+  const hook = renderHook(() => useSavingsPledgeController(), { wrapper: MemoryRouter });
   await waitFor(() => expect(hook.result.current.loanRows).toHaveLength(2));
   return hook;
 }
@@ -51,7 +52,7 @@ describe('useSavingsPledgeController', () => {
 
   it('loi nap giu nguyen thong diep server', async () => {
     m.books.mockRejectedValue(new Error('relation "SavingsBooks" does not exist'));
-    const { result } = renderHook(() => useSavingsPledgeController());
+    const { result } = renderHook(() => useSavingsPledgeController(), { wrapper: MemoryRouter });
     await waitFor(() => expect(result.current.error).toBe('relation "SavingsBooks" does not exist'));
   });
 

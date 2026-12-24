@@ -4,6 +4,12 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router';
 
+vi.mock('../../lib/api/customerClassificationApi', () => ({
+  fetchCustomerClassificationAPI: async () => new Map([
+    [55, { HasLoan: true, HasDeposit: true }],
+    [999, { HasDeposit: true }],
+  ]),
+}));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ can: () => true }) }));
 vi.mock('../../lib/api/cardDirectoryApi', () => ({
   fetchCardDirectoryAPI: async () => [{
@@ -14,9 +20,13 @@ vi.mock('../../lib/api/cardDirectoryApi', () => ({
 vi.mock('../../lib/api', () => ({
   fetchCustomersAPI: async () => ([
     { Id: 55, FullName: 'Trần Thị B', CifKh: '900055' },
+    { Id: 999, FullName: 'Khách chỉ gửi', CifKh: '999' },
     { Id: 77, FullName: 'Lê Văn C', CifKh: '900077' },
   ]),
   fetchCollateralsByCustomerAPI: async () => [],
+  fetchContractsByCustomerAPI: async () => [],
+  fetchSavingsBooksByCustomerAPI: async () => [],
+  fetchPledgeLoanBundleByCustomerAPI: async () => ({ loans: [], links: [], repayments: [] }),
   fetchCardContractsByCustomerAPI: async () => [],
   fetchCardContractsStrictAPI: async () => [],
   fetchCardSupplementaryHoldersAPI: async () => [],
@@ -65,4 +75,10 @@ describe('CardContractView lấy khách từ URL', () => {
       expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('55');
     });
   });
+});
+
+it('bộ chọn thẻ giữ khách vay kiêm gửi, loại khách chỉ gửi', async () => {
+  dungLenO('/credit-cards');
+  expect(await screen.findByRole('option', { name: /Trần Thị B/ })).toBeTruthy();
+  expect(screen.queryByRole('option', { name: /Khách chỉ gửi/ })).toBeNull();
 });

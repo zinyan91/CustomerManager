@@ -66,7 +66,10 @@ describe('workspace shell navigation', () => {
     expect(credit.getAllByRole('link').slice(0, 2).map(link => link.textContent)).toEqual([
       'Danh sách khách hàng', 'Quản lý khoản vay',
     ]);
-    const savings = credit.getByRole('link', { name: 'Huy động & Cầm cố' });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiền gửi' }));
+    const deposits = within(screen.getByRole('group', { name: 'Tiền gửi' }));
+    expect(deposits.getAllByRole('link').map(link => link.textContent)).toEqual(['Danh sách KH', 'Huy động', 'Cầm cố']);
+    const savings = deposits.getByRole('link', { name: 'Huy động' });
     expect(savings.getAttribute('href')).toBe('/savings-pledge');
     fireEvent.click(savings);
     expect(screen.getByTestId('destination').textContent).toBe('/savings-pledge');
@@ -74,6 +77,7 @@ describe('workspace shell navigation', () => {
 
   it('mở HĐTD từ màn tiền gửi theo khách mà không mang CIF tiền gửi sang', () => {
     mount('/customers/56/savings-pledge');
+    fireEvent.click(screen.getByRole('button', { name: 'Tín dụng' }));
     const credit = within(screen.getByRole('group', { name: 'Tín dụng' }));
     const loans = credit.getByRole('link', { name: 'Quản lý khoản vay' });
     expect(loans.getAttribute('href')).toBe('/credit-contracts');

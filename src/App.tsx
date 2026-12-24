@@ -5,6 +5,7 @@ import { LegacyHubRedirect } from './components/hub/LegacyHubRedirect';
 import { ViewSkeleton } from './components/SkeletonLoader';
 import { LoanWorkspaceLayout } from './components/views/LoanWorkspaceLayout';
 import { movedDestination } from './lib/movedDestination';
+import { depositCustomersPath, pledgePath } from './lib/depositRoutes';
 import { ROUTE_OF, DEFAULT_ROUTE } from './lib/routes';
 
 const DashboardView = lazy(() => import('./components/views/DashboardView').then(m => ({ default: m.DashboardView })));
@@ -60,6 +61,8 @@ export function App() {
         <Route path={ROUTE_OF.dashboard} element={<Suspense fallback={<ViewSkeleton />}><DashboardView /></Suspense>} />
         <Route path="/kpi-forecast" element={<Suspense fallback={<ViewSkeleton />}><KpiForecastView /></Suspense>} />
         <Route path="/kpi-dot" element={<Navigate to="/kpi-forecast?tab=dot" replace />} />
+        <Route path={depositCustomersPath} element={<Suspense fallback={<ViewSkeleton />}><CustomerListView key="deposit" deposits /></Suspense>} />
+        <Route path={`${pledgePath()}/:customerId?`} element={<Suspense fallback={<ViewSkeleton />}><SavingsPledgeView /></Suspense>} />
         <Route path={ROUTE_OF.customers} element={<Suspense fallback={<ViewSkeleton />}><CustomerListView /></Suspense>} />
         <Route path={ROUTE_OF.disbursement} element={<Navigate to="/hub/disbursement" replace />} />
         <Route element={<LoanWorkspaceLayout />}>

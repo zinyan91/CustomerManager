@@ -1,3 +1,4 @@
+import { belongsToCredit } from '../lib/creditCustomers';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Customer } from '../types';
 import { fetchCustomersAPI } from '../lib/api';
@@ -22,9 +23,9 @@ export function useCustomerProductDirectory(product: 'loan' | 'deposit', enabled
       try {
         const active = filterActiveCustomers(await fetchCustomersAPI());
         if (canceled) return;
-        setCustomers(active);
         const classifications = await fetchCustomerClassificationAPI(active.map(c => c.Id));
         if (canceled) return;
+        setCustomers(product === 'loan' ? active.filter(c => belongsToCredit(classifications.get(c.Id))) : active);
         setClassified(new Set([...classifications].flatMap(([id, c]) =>
           (product === 'loan' ? c.HasLoan : c.HasDeposit) ? [id] : [])));
       } catch (err) {

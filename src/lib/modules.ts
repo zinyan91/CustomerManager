@@ -1,3 +1,4 @@
+import { depositCustomersPath, isPledgePath } from './depositRoutes';
 import { HUB_TASKS, type HubTaskItem } from './hubTasks';
 import { parseCustomerPath } from './customerRoutes';
 import type { TranslationKey } from './i18n';
@@ -143,6 +144,7 @@ function normalizedPath(pathname: string) {
 
 export function featureIdOfPath(pathname: string): string | null {
   const clean = normalizedPath(pathname);
+  if (clean === depositCustomersPath || isPledgePath(clean)) return 'savings-pledge';
   if (clean === '/kpi-dot') return 'kpi-forecast';
   if (clean === '/hub/dispatches') return 'dispatches';
   if (clean === '/hub/storage') return 'storage';
@@ -196,6 +198,9 @@ export function canUseHubTask(allowed: readonly ModuleId[], task: Pick<HubTaskIt
 /** Đường dẫn không thuộc màn hay tác vụ nào do bộ định tuyến xử lý (trang không tồn tại). */
 export function canOpenPath(allowed: readonly ModuleId[], pathname: string, disabled: readonly string[] = []): boolean {
   const clean = normalizedPath(pathname);
+  if (isPledgePath(clean)) return allowed.includes('credit') && canOpenScreen(allowed, 'savings-pledge', disabled);
+  if (clean.startsWith('/pledges/')) return false;
+  if (clean === depositCustomersPath) return canOpenScreen(allowed, 'savings-pledge', disabled);
   const id = featureIdOfPath(clean);
   if (id && disabled.includes(id) && id !== 'settings' && id !== 'hub' && id !== 'admin') return false;
   if (clean === '/team-kpi' || clean === '/kpi-forecast' || clean === '/kpi-dot' || clean === '/loan-progress') return allowed.includes('credit');

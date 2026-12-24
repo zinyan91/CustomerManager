@@ -3,7 +3,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, within, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { ModulesContext } from '../../context/ModulesContext';
+import { MemoryRouter, Route, Routes } from 'react-router';
 
 const mockDownload = vi.fn();
 const mockBuild = vi.fn((_tables: unknown) => new Uint8Array([1]));
@@ -12,7 +13,17 @@ vi.mock('../../lib/xlsExport', async original => ({
   downloadBytes: (...args: unknown[]) => mockDownload(...args),
 }));
 const savedCustomer = vi.hoisted(() => vi.fn());
-vi.mock('../../lib/api/depositManagementApi', () => ({ fetchAssignedDepositCustomers: async () => [] }));
+const assignedCustomers = vi.hoisted(() => vi.fn().mockResolvedValue([]));
+const transferDeposit = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/api/depositManagementApi', () => ({
+  fetchAssignedDepositCustomers: assignedCustomers,
+  fetchDepositAssignmentCodes: async () => new Map([[1, '003189694']]),
+  fetchDepositRecipients: async () => [
+    { Code: '003189694', Name: 'Nhân viên giao dịch A', UserId: 'a' },
+    { Code: '002', Name: 'Nhân viên giao dịch B', UserId: 'b' },
+  ],
+  transferDepositCustomer: transferDeposit,
+}));
 
 vi.mock('../../context/UserScopeContext', async importOriginal => {
   const original = await importOriginal<typeof import('../../context/UserScopeContext')>();
@@ -25,7 +36,8 @@ vi.mock('../../context/UserScopeContext', async importOriginal => {
 vi.mock('../../lib/api/loanOfficerApi', () => ({
   listLoanOfficersAPI: async () => [
     { userId: 'rbo', code: '003133930', name: 'Cán bộ kinh doanh', position: 'rbo_staff' },
-    { userId: null, code: '003189694', name: 'Nhân viên giao dịch A', position: 'teller_cashier' },
+    { userId: 'b', code: '002', name: 'Nhân viên giao dịch B', position: 'controller' },
+    { userId: 'a', code: '003189694', name: 'Nhân viên giao dịch A', position: 'teller_cashier' },
   ],
 }));
 
@@ -68,7 +80,7 @@ vi.mock('../../lib/api', () => {
   const customers = [
     { Id: 1, FullName: 'Nguyễn Văn A', CifKh: '123456', ManagerCif: '3189694', OfficerCode: '003133930' },
     { Id: 2, FullName: 'Trần Văn B', CifKh: '234567', ManagerCif: '004567' },
-    { Id: 3, FullName: 'Lê Văn C', CifKh: '345678' },
+    { Id: 3, FullName: 'Lê Văn C', CifKh: '345678', OfficerCode: '888888888' },
     { Id: 4, FullName: 'Hồ sơ mới', CifKh: '456789' },
     { Id: 5, FullName: 'Khách chỉ cầm cố', CifKh: '567890' },
   ];
@@ -108,9 +120,17 @@ it('tách KH vay, KH tiền gửi, KH cầm cố và hồ sơ chưa phân loại
   await screen.findAllByText('Nguyễn Văn A');
   expect(screen.queryAllByText('Lê Văn C')).toHaveLength(0);
   expect(screen.queryAllByText('Khách chỉ cầm cố')).toHaveLength(0);
+  expect(screen.queryByRole('option', { name: '888888888' })).toBeNull();
   expect(screen.queryByRole('columnheader', { name: 'Nhóm nợ báo cáo' })).toBeNull();
   expect(screen.queryByText('Nhóm 4')).toBeNull();
-  await user.click(screen.getByRole('tab', { name: 'KH tiền gửi' }));
+  await user.click(screen.getByRole('tab', { name: 'KH chưa phân loại' }));
+  expect(screen.getAllByText('Hồ sơ mới').length).toBeGreaterThan(0);
+  expect(screen.queryAllByText('Lê Văn C')).toHaveLength(0);
+  expect(screen.queryByRole('tab', { name: 'KH tiền gửi' })).toBeNull();
+  cleanup();
+  render(<MemoryRouter><CustomerListView deposits /></MemoryRouter>);
+  expect(screen.queryByRole('tab', { name: 'KH vay' })).toBeNull();
+  await screen.findAllByText('Lê Văn C');
   expect(screen.queryByRole('columnheader', { name: 'Tiến độ hồ sơ' })).toBeNull();
   expect(await screen.findByRole('option', { name: 'Nhân viên giao dịch A' })).toBeTruthy();
   expect(await screen.findByRole('cell', { name: 'Nhân viên giao dịch A' })).toBeTruthy();
@@ -122,9 +142,7 @@ it('tách KH vay, KH tiền gửi, KH cầm cố và hồ sơ chưa phân loại
   expect(screen.getAllByText('Khách chỉ cầm cố').length).toBeGreaterThan(0);
   expect(screen.getAllByText('Nguyễn Văn A').length).toBeGreaterThan(0);
   expect(screen.queryAllByText('Trần Văn B')).toHaveLength(0);
-  await user.click(screen.getByRole('tab', { name: 'KH chưa phân loại' }));
-  expect(screen.getAllByText('Hồ sơ mới').length).toBeGreaterThan(0);
-  expect(screen.queryAllByText('Lê Văn C')).toHaveLength(0);
+
 });
 
 it('giữ các lựa chọn Mã CBQL khi tìm theo CIF khách hàng', async () => {
@@ -143,7 +161,10 @@ it('giữ các lựa chọn Mã CBQL khi tìm theo CIF khách hàng', async () =
   expect(screen.getByRole('option', { name: '003133930' })).toBeTruthy();
 
   await user.clear(customerSearch);
-  await user.click(screen.getByRole('tab', { name: 'KH tiền gửi' }));
+  cleanup();
+  render(<MemoryRouter><CustomerListView deposits /></MemoryRouter>);
+  expect(screen.queryByRole('tab', { name: 'KH vay' })).toBeNull();
+  await screen.findAllByText('Lê Văn C');
   const transactionFilter = screen.getByRole('combobox', { name: 'Nhân sự giao dịch' });
   await screen.findByRole('option', { name: 'Nhân viên giao dịch A' });
   await user.selectOptions(transactionFilter, 'none');
@@ -177,4 +198,73 @@ describe('Nút xuất danh mục đang vay chuyển về báo cáo', () => {
     expect(mockBuild).toHaveBeenCalledWith(['secured','matrix','pledge'].map(id => expect.objectContaining({ id })));
     expect(mockDownload.mock.calls[0][0]).toEqual(mockBuild.mock.results[0].value);
   });
+});
+
+it('tài khoản chỉ có quyền tiền gửi thấy khách được giao và không thấy cầm cố', async () => {
+  assignedCustomers.mockResolvedValueOnce([{ Id: 99, FullName: 'Khách được giao', CifKh: '123456789' }]);
+  render(<MemoryRouter>
+    <ModulesContext.Provider value={{ allowed: ['deposit'], ready: true, disabledFeatures: [], error: null, reload: vi.fn() }}>
+      <CustomerListView deposits />
+    </ModulesContext.Provider>
+  </MemoryRouter>);
+  expect((await screen.findAllByText('Khách được giao')).length).toBeGreaterThan(0);
+  expect(screen.queryByText('Nguyễn Văn A')).toBeNull();
+  expect(screen.queryByRole('tab', { name: 'KH cầm cố' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Chuyển giao' })).toBeNull();
+});
+
+it('liên kết cũ của khách chỉ gửi mở hồ sơ và đóng về danh sách tiền gửi', async () => {
+  const user = userEvent.setup();
+  render(<MemoryRouter initialEntries={['/customers/3/profile']}>
+    <Routes>
+      <Route path="/customers/:customerId/profile" element={<CustomerListView />} />
+      <Route path="/deposit-customers" element={<CustomerListView key="deposit" deposits />} />
+    </Routes>
+  </MemoryRouter>);
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByText(/HỒ SƠ KHÁCH HÀNG: Lê Văn C/)).toBeTruthy();
+  expect(within(dialog).queryByText('KH vay')).toBeNull();
+  expect(within(dialog).queryByLabelText('Mã CBQL')).toBeNull();
+  expect(within(dialog).queryByLabelText('Người phụ trách (tài khoản)')).toBeNull();
+  await user.click(within(dialog).getByRole('button', { name: /^hủy( bỏ)?$/i }));
+  expect(await screen.findByRole('tab', { name: 'KH tiền gửi' })).toBeTruthy();
+  expect(screen.queryByRole('tab', { name: 'KH vay' })).toBeNull();
+});
+
+it('chuyển riêng tiền gửi, hiển thị lỗi gốc và cập nhật bộ lọc sau khi máy chủ xác nhận', async () => {
+  const user = userEvent.setup();
+  transferDeposit.mockRejectedValueOnce(new Error('Phân công đã thay đổi')).mockResolvedValueOnce(undefined);
+  render(<MemoryRouter><CustomerListView deposits /></MemoryRouter>);
+  const row = await screen.findByRole('row', { name: /Nguyễn Văn A/ });
+  await user.click(within(row).getByRole('button', { name: 'Chuyển giao' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByText('Nhân viên giao dịch A')).toBeTruthy();
+  expect(dialog.queryByRole('option', { name: /giao dịch A/ })).toBeNull();
+  await user.selectOptions(dialog.getByRole('combobox', { name: 'Người nhận' }), '002');
+  const submit = dialog.getByRole('button', { name: 'Chuyển giao' });
+  await user.click(submit);
+  expect((await dialog.findByRole('alert')).textContent).toBe('Phân công đã thay đổi');
+  await user.click(submit);
+  expect(transferDeposit).toHaveBeenCalledWith(1, '003189694', expect.objectContaining({ Code: '002', UserId: 'b' }));
+  expect(savedCustomer).not.toHaveBeenCalled();
+  expect(await screen.findByRole('cell', { name: 'Nhân viên giao dịch B' })).toBeTruthy();
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Nhân sự giao dịch' }), '003189694');
+  expect(screen.queryByRole('row', { name: /Nguyễn Văn A/ })).toBeNull();
+  await user.click(screen.getByRole('tab', { name: 'KH cầm cố' }));
+  expect(screen.queryByRole('button', { name: 'Chuyển giao' })).toBeNull();
+});
+
+it('gom thao tác phụ theo đúng khách và chỉ hiển thị một bộ lọc trạng thái', async () => {
+  const user = userEvent.setup();
+  render(<MemoryRouter><CustomerListView deposits /></MemoryRouter>);
+  const row = await screen.findByRole('row', { name: /Nguyễn Văn A/ });
+  expect(within(row).getAllByRole('button')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: 'Đang làm việc (2)' }).getAttribute('aria-pressed')).toBe('true');
+  await user.click(within(row).getByRole('button', { name: /Thao tác khác/ }));
+  const actions = within(await screen.findByRole('dialog', { name: /Thao tác khác/ }));
+  expect(actions.getByRole('button', { name: 'Xem tiền gửi' })).toBeTruthy();
+  expect(actions.getByRole('button', { name: 'Lưu trữ hồ sơ' })).toBeTruthy();
+  await user.click(actions.getByRole('button', { name: 'Sửa hồ sơ' }));
+  expect(await screen.findByText(/HỒ SƠ KHÁCH HÀNG: Nguyễn Văn A/)).toBeTruthy();
+  expect(screen.queryByRole('dialog', { name: /Thao tác khác/ })).toBeNull();
 });

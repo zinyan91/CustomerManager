@@ -36,7 +36,7 @@ export function SavingsPledgeView() {
       <Toast toast={c.notification} onDismiss={() => c.setNotification(null)} />
 
       <WorkspacePageHeader
-        title={c.depositOnly ? 'Tiền gửi' : 'Huy động & Cầm cố'}
+        title={c.tab === 'loans' ? 'Cầm cố' : 'Huy động'}
         icon={PiggyBank}
         actions={c.customer && (
           <div className="flex gap-2">

@@ -1,4 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { isPledgePath, pledgePath } from '../lib/depositRoutes';
+import { screenPathFor } from '../lib/customerRoutes';
 import type { PledgeLoan, SavingsBook } from '../types';
 import type { PledgeLoanLinkInput } from '../lib/api';
 import { useCustomerProductDirectory } from './useCustomerProductDirectory';
@@ -38,7 +41,13 @@ export function useSavingsPledgeController() {
   const deposit = useAssignedDepositCustomers(directory.customers);
   const portfolio = useSavingsPortfolio(deposit.assignedIds);
   const [notification, setNotification] = useState<Notice>(null);
-  const [tab, setTab] = useState<SavingsPledgeTab>('savings');
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const tab: SavingsPledgeTab = !depositOnly && isPledgePath(pathname) ? 'loans' : 'savings';
+  const setTab = useCallback((next: SavingsPledgeTab) => {
+    if (next === tab || depositOnly) return;
+    navigate(next === 'loans' ? pledgePath(selectedCustomerId) : screenPathFor('savings-pledge', selectedCustomerId));
+  }, [navigate, tab, selectedCustomerId, depositOnly]);
   const [selectedBookId, setSelectedBookId] = useState<number | null>(null);
   const [selectedLoanId, setSelectedLoanId] = useState<number | null>(null);
   const [formKey, setFormKey] = useState(0);
@@ -47,7 +56,7 @@ export function useSavingsPledgeController() {
   const assignedOnly = selectedCustomerId !== null && deposit.assignedOnly.has(selectedCustomerId);
   const customer = pledgeCustomer ?? (selectedCustomerId === null ? null : deposit.assignedOnly.get(selectedCustomerId) ?? null);
   const depositDirectory = { ...deposit, options: deposit.customers };
-  const portfolioRows = assignedOnly
+  const portfolioRows = selectedCustomerId !== null
     ? portfolio.rows.filter(row => row.customerId === selectedCustomerId)
     : portfolio.rows;
 

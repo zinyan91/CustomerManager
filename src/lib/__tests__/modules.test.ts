@@ -208,3 +208,13 @@ describe('landingPath', () => {
     expect(landingPath([])).toBe(ROUTE_OF.settings);
   });
 });
+
+it('phân quyền danh sách tiền gửi và cầm cố theo cả đường dẫn trực tiếp', () => {
+  expect(canOpenPath(['deposit'], '/deposit-customers')).toBe(true);
+  expect(canOpenPath(['rates'], '/deposit-customers')).toBe(false);
+  for (const path of ['/pledges', '/pledges/12']) {
+    expect(canOpenPath(['credit'], path)).toBe(true);
+    expect(canOpenPath(['deposit'], path)).toBe(false);
+    expect(canOpenPath(['credit'], path, ['savings-pledge'])).toBe(false);
+  }
+});

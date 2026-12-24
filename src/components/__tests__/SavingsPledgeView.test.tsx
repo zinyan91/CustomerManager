@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter } from 'react-router';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import { SAMPLE } from '../../lib/__tests__/fixtures/savingsPledgeSample';
@@ -61,7 +62,7 @@ it('mở tiền gửi được giao và ẩn thao tác tạo khoản vay cầm c
     { CustomerId: 3, Account: 'TG333', CoreAccount: 'TG333', BalanceVnd: 500 },
     { CustomerId: 2, Account: 'TG222', CoreAccount: 'TG222', BalanceVnd: 500 },
   ] });
-  render(<SavingsPledgeView />);
+  render(<MemoryRouter><SavingsPledgeView /></MemoryRouter>);
   expect(await screen.findByText('TG333')).toBeTruthy();
   expect(screen.queryByText('TG222')).toBeNull();
   expect(screen.getByRole('button', { name: 'Thêm sổ tiết kiệm' })).toBeTruthy();
@@ -72,11 +73,16 @@ it('mở tiền gửi được giao và ẩn thao tác tạo khoản vay cầm c
 });
 
 async function renderLoaded() {
-  render(<SavingsPledgeView />);
+  render(<MemoryRouter><SavingsPledgeView /></MemoryRouter>);
   await screen.findByRole('row', { name: /^STK-0123-001/ });
 }
 
 describe('SavingsPledgeView', () => {
+  it('mở thẳng khoản vay cầm cố từ danh sách KH', async () => {
+    render(<MemoryRouter initialEntries={['/pledges/1']}><SavingsPledgeView /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Khoản vay cầm cố (2)' }).getAttribute('aria-selected')).toBe('true'));
+  });
+
   it('hiển thị sổ tiết kiệm và FIXDEP toàn danh mục trước khi chọn khách', async () => {
     m.customerId = null;
     m.deposits.mockResolvedValue({
@@ -86,7 +92,7 @@ describe('SavingsPledgeView', () => {
         { CustomerId: 2, Account: '00099', CoreAccount: '00099', BalanceVnd: 200_000_000,
           InterestPercent: 5, OpenDate: '2026-06-06', MaturityDate: '2026-12-06' }],
     });
-    render(<SavingsPledgeView />);
+    render(<MemoryRouter><SavingsPledgeView /></MemoryRouter>);
     const table = await screen.findByRole('table', { name: 'Sổ tiết kiệm' });
     expect(within(table).getByText('00123')).toBeTruthy();
     expect(within(table).getByText('TCBS 00456')).toBeTruthy();
@@ -116,7 +122,7 @@ describe('SavingsPledgeView', () => {
       ...Array.from({ length: 51 }, (_, i) => ({ ...reportRow, Account: `000000001${String(i).padStart(3, '0')}`, CoreAccount: `000091${i}` })),
       { ...reportRow, CustomerId: 2, Account: '000000000001', CoreAccount: '000000000001' },
     ] });
-    render(<SavingsPledgeView />);
+    render(<MemoryRouter><SavingsPledgeView /></MemoryRouter>);
     const search = await screen.findByRole('searchbox', { name: 'Tìm tên KH, CIF hoặc số tài khoản' });
     const manager = screen.getByRole('combobox', { name: 'Cán bộ quản lý' });
     await screen.findByRole('option', { name: /Cán bộ A.*51/ });
@@ -151,7 +157,7 @@ describe('SavingsPledgeView', () => {
       CustomerId: 1, Account: `MOC-${index}`, CoreAccount: `MOC-${index}`, BalanceVnd: 200,
       InterestPercent: 5.5, OpenDate: '2026-09-01', MaturityDate,
     })) });
-    render(<SavingsPledgeView />);
+    render(<MemoryRouter><SavingsPledgeView /></MemoryRouter>);
     const table = await screen.findByRole('table', { name: 'Sổ tiết kiệm' });
     const fillClasses = ['bg-accent-soft', 'bg-warn-soft', 'bg-warn', 'bg-neg-soft', 'bg-neg-soft', ''];
     dates.forEach((_, index) => {
@@ -238,7 +244,7 @@ describe('SavingsPledgeView', () => {
 
   it('loi tai hien nguyen thong diep, khac trang thai rong', async () => {
     m.books.mockRejectedValue(new Error('relation "SavingsBooks" does not exist'));
-    render(<SavingsPledgeView />);
+    render(<MemoryRouter><SavingsPledgeView /></MemoryRouter>);
     expect((await screen.findByRole('alert')).textContent).toContain('relation "SavingsBooks" does not exist');
     expect(screen.queryByText('Chưa có sổ tiết kiệm.')).toBeNull();
   });
@@ -265,7 +271,7 @@ describe('SavingsPledgeView', () => {
   it('trang thai rong', async () => {
     m.books.mockResolvedValue([]);
     m.loans.mockResolvedValue({ loans: [], links: [], repayments: [] });
-    render(<SavingsPledgeView />);
+    render(<MemoryRouter><SavingsPledgeView /></MemoryRouter>);
     expect(await screen.findByText('Chưa có sổ tiết kiệm.')).toBeTruthy();
   });
 });

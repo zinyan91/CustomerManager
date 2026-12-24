@@ -1,7 +1,7 @@
 ---
 id: huy-dong-cam-co
 tieuDe: Huy động & Cầm cố sổ tiết kiệm
-moTa: Quản lý sổ tiết kiệm của khách và khoản vay cầm cố sổ tiết kiệm, liên kết nhiều–nhiều, trả nợ trước hạn, đến hạn và tất toán sổ để cấn trừ
+moTa: Sổ tiết kiệm, vay cầm cố, trả nợ và tất toán
 nhom: Hồ sơ tín dụng
 tuKhoa: [huy động, tiền gửi, sổ tiết kiệm, stk, cầm cố, cầm cố sổ tiết kiệm, cctg, tất toán sổ, cấn trừ, giải chấp]
 trang: [/savings-pledge]
@@ -9,7 +9,9 @@ nguon: [src/lib/savingsBook.ts, src/lib/pledgeLoan.ts, src/lib/pledgeLoanMath.ts
 ---
 # Huy động & Cầm cố
 
-Chọn khách hàng để xem hai tab: **Sổ tiết kiệm** và **Khoản vay cầm cố**. Khoản vay cầm cố sổ tiết kiệm không còn tạo ở màn Hợp đồng tín dụng.
+Trong **Tiền gửi**, chọn **Huy động** để xem sổ hoặc **Cầm cố** để quản lý khoản vay.
+
+Ở **Danh sách KH → KH tiền gửi**, Admin chọn **Chuyển giao** trên dòng đang làm việc. Chọn nhân sự giao dịch có tài khoản hoạt động và quyền xem tiền gửi. Chủ hồ sơ và CBQL tín dụng giữ nguyên.
 
 ## Sổ tiết kiệm
 Mỗi sổ có số sổ, loại tiền gửi (VND, ngoại tệ, CCTG), số tiền, lãi suất, ngày gửi, kỳ hạn, phương thức lãnh lãi. Ngày đáo hạn tự tính từ ngày gửi và kỳ hạn.

@@ -1,6 +1,17 @@
 import { expect, it } from 'vitest';
 import { previewResults } from '../previewResults';
 import { resultOverview } from '../resultOverview';
+import { defaultKqkdSheet } from '../seed';
+import { cellValue } from '../sheet';
+
+it('xem kỳ cũ vẫn so với cuối năm mà không dùng số của ngày chốt tương lai', () => {
+  const source = defaultKqkdSheet();
+  const { sheet } = resultOverview(source, '2026-09-30');
+  const annual = sheet.columns.find(c => c.id === 'diffYear');
+  expect(annual).toMatchObject({ minuend: 'c20260930', subtrahend: 'c20251231' });
+  expect(cellValue(sheet, sheet.rows[0], annual!)).toBe(357_080 - 459_954);
+  expect(source.columns.find(c => c.id === 'diffYear')).toMatchObject({ minuend: 'c20261019' });
+});
 
 it('chọn ngày chốt thật, không tính ngày tương lai và không lấy mốc cột ghi đè cho KPI', () => {
   const { sheet } = previewResults('2026-12-17');

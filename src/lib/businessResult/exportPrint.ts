@@ -1,15 +1,19 @@
 import type { KqkdSheet } from '../../types/businessResult';
 import { escapeHtml } from '../blog/markdown';
+import { detailColumns } from './comparison';
+import { reportingSheet } from './reportedProfit';
 import { cellValue, formatKqkdNumber, rowNumbers, visibleRows } from './sheet';
 
 const formatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 const columnsPerPage = 5;
 
 export function buildKqkdPrintHtml(sheet: KqkdSheet): string {
+  sheet = reportingSheet(sheet);
+  const details = detailColumns(sheet);
   const rows = visibleRows(sheet);
   const numbers = rowNumbers(sheet);
-  const pages = Array.from({ length: Math.max(1, Math.ceil(sheet.columns.length / columnsPerPage)) }, (_, page) => {
-    const columns = sheet.columns.slice(page * columnsPerPage, (page + 1) * columnsPerPage);
+  const pages = Array.from({ length: Math.max(1, Math.ceil(details.length / columnsPerPage)) }, (_, page) => {
+    const columns = details.slice(page * columnsPerPage, (page + 1) * columnsPerPage);
     return `<section>
       <h1>${escapeHtml(sheet.title)}</h1>
       <p>${escapeHtml(sheet.subtitle)}</p>

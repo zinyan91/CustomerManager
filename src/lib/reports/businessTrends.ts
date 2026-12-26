@@ -1,9 +1,11 @@
 import type { IncomeReport, KqkdSheet } from '../../types/businessResult';
+import { reportingSheet } from '../businessResult/reportedProfit';
 import { actualOf, cellValue, periodColumns, visibleRows } from '../businessResult/sheet';
 import { foldSearch } from '../textFold';
 import { compareMeasures, selectPeriods, type Measure } from './compareMeasures';
 
 export function businessTrends(sheet: KqkdSheet, periods: string[], keyword: string, today = '9999-12-31') {
+  sheet = reportingSheet(sheet);
   const rows = visibleRows(sheet).filter(row => foldSearch(row.label).includes(foldSearch(keyword)));
   const series = new Map<string, Measure[]>();
   const dates = new Map<string, string>();
@@ -13,7 +15,7 @@ export function businessTrends(sheet: KqkdSheet, periods: string[], keyword: str
     dates.set(col.id, day);
     if (day > today) continue;
     const measures = rows.map(row => ({ name: row.label, unit: row.unit, value: cellValue(sheet, row, col) }));
-    if (measures.some(m => m.value !== null)) series.set(day, measures);
+    if (measures.length) series.set(day, measures);
   }
   const days = [...series.keys()].sort();
   const selected = selectPeriods(days, periods);
@@ -25,16 +27,14 @@ export function businessTrends(sheet: KqkdSheet, periods: string[], keyword: str
       if (col.kind !== 'gap') return [];
       const plan = scoped.columns.find(c => c.id === col.plan);
       if (!plan || (plan.label.match(/\b20\d{2}\b/)?.[0] ?? day.slice(0,4)) !== day.slice(0,4)) return [];
-      return rows.flatMap((row, index) => {
-        const measure = series.get(day)?.[index];
-        if (measure?.value == null) return [];
+      return rows.flatMap(row => {
         const gap = cellValue(scoped, row, col);
         const target = cellValue(scoped, row, plan);
-        const actual = actualOf(scoped, row);
-        if (gap === null || target === null || actual === null) return [];
+        const actual = actualOf(scoped, row, col);
+        if (target === null) return [];
         return [{ ngay: day, ten: row.label, donVi: row.unit, keHoach: plan.label, mucTieu: target,
           thucHien: actual, cachTinh: row.cumulative ? 'cộng dồn theo bảng' : 'số dư tại ngày chốt',
-          keHoachTruThucHien: gap, hoanThanhPhanTram: target > 0 ? actual / target * 100 : null }];
+          keHoachTruThucHien: gap, hoanThanhPhanTram: target !== 0 && actual !== null ? actual / target * 100 : null }];
       });
     });
   });

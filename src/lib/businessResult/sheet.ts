@@ -1,4 +1,5 @@
 import type { KqkdColumn, KqkdDiffColumn, KqkdGapColumn, KqkdRow, KqkdSheet } from '../../types/businessResult';
+import { readImportDate } from './importFiles';
 
 const isNum = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -34,10 +35,21 @@ function inputValue(sheet: KqkdSheet, row: KqkdRow, colId: string): number | nul
 }
 
 /** Thực hiện của một dòng để so với kế hoạch. */
-export function actualOf(sheet: KqkdSheet, row: KqkdRow): number | null {
-  const values = periodColumns(sheet).map(c => inputValue(sheet, row, c.id)).filter(isNum);
-  if (values.length === 0) return null;
-  return row.cumulative ? values.reduce((a, b) => a + b, 0) : values[values.length - 1];
+export function actualOf(sheet: KqkdSheet, row: KqkdRow, gap?: KqkdGapColumn): number | null {
+  const periods = periodColumns(sheet).map(c => ({
+    id: c.id, date: readImportDate(c.label) ?? readImportDate('01/' + c.label),
+  }));
+  const plan = gap && sheet.columns.find(c => c.id === gap.plan);
+  const year = gap?.label.match(/\b20\d{2}\b/)?.[0] ?? plan?.label.match(/\b20\d{2}\b/)?.[0];
+  const dated = periods.flatMap(p => p.date ? [{ id: p.id, date: p.date }] : [])
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const selected = dated.length ? dated.filter(p => !year || p.date.startsWith(year)) : periods;
+  const last = selected.at(-1);
+  if (!last) return null;
+  if (!row.cumulative && gap) return inputValue(sheet, row, last.id);
+  const values = selected.map(c => inputValue(sheet, row, c.id)).filter(isNum);
+  if (!row.cumulative) return values.at(-1) ?? null;
+  return values.length ? roundTiny(values.reduce((a, b) => a + b, 0)) : null;
 }
 
 /** Giá trị hiển thị của một ô: số nhập, hoặc số tự tính với cột chênh lệch và GAP. */
@@ -49,7 +61,7 @@ export function cellValue(sheet: KqkdSheet, row: KqkdRow, col: KqkdColumn): numb
     return a === null || b === null ? null : roundTiny(a - b);
   }
   const plan = rawValue(row, col.plan);
-  const actual = actualOf(sheet, row);
+  const actual = actualOf(sheet, row, col);
   return plan === null || actual === null ? null : roundTiny(plan - actual);
 }
 
@@ -83,7 +95,7 @@ export interface KqkdViewOptions {
 /** Các dòng hiển thị trên bảng xem và bản xuất. */
 export function visibleRows(sheet: KqkdSheet, { includeHidden = false }: KqkdViewOptions = {}): KqkdRow[] {
   const hidden = includeHidden ? new Set([archivedCasaRow]) : hiddenRowIds(sheet);
-  return sheet.rows.filter(r => !hidden.has(r.id));
+  return sheet.rows.filter(r => r.id !== 'reportedMonthlyProfit' && !hidden.has(r.id));
 }
 
 /** Số dòng chính đang đánh dấu ẩn (không tính dòng chi tiết ẩn theo). */

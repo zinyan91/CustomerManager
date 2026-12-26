@@ -10,7 +10,7 @@ export function gapCompletion(sheet: KqkdSheet, gapId: string) {
   return visibleRows(sheet).flatMap(row => {
     if (row.sub) return [];
     const plan = cellValue(sheet, row, planColumn);
-    const actual = actualOf(sheet, row);
+    const actual = actualOf(sheet, row, gapColumn);
     const gap = cellValue(sheet, row, gapColumn);
     if (plan === null || plan === 0 || actual === null || gap === null) return [];
     const percent = actual / plan * 100;

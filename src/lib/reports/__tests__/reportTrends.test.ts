@@ -38,6 +38,16 @@ it('không đổi ngày 16 thành ngày chốt khác', () => {
   expect(result.gapTheoKy).toHaveLength(1);
 });
 
+it('giữ mục tiêu năm khi kỳ đã chốt thiếu thực hiện, không lùi về kỳ trước trong tháng', () => {
+  const missing = structuredClone(sheet);
+  missing.rows[0].values.c = null;
+  const result = businessTrends(missing, ['2026-12'], 'du no');
+  expect(result.dienBien[0].ky).toBe('2026-12-17');
+  expect(result.gapTheoKy[0]).toMatchObject({
+    ngay: '2026-12-17', mucTieu: 120, thucHien: null, keHoachTruThucHien: null, hoanThanhPhanTram: null,
+  });
+});
+
 it('GAP dùng đúng ngày chốt và quy tắc số dư, cộng dồn', () => {
   const result = businessTrends(sheet, ['2026-12-15','2026-11'], '');
   expect(result.dienBien[1].chiTieu?.[0]).toMatchObject({ chenhLech: -10, thayDoiPhanTram: -10, xuHuong: 'giảm' });

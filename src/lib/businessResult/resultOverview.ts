@@ -1,7 +1,7 @@
 import { withReportedProfit } from './reportedProfit';
 import type { KqkdSheet } from '../../types/businessResult';
-import { dated, weekChart, workWeek } from './comparison';
-import { cellValue, visibleRows } from './sheet';
+import { currentComparisons, dated, weekChart, workWeek } from './comparison';
+import { actualOf, cellValue, visibleRows } from './sheet';
 
 const priority = ['huyDong', 'duNo', 'casa', 'the', 'soKh', 'baoHiem', 'thuPhiSoDep', 'toi'];
 const dayMs = 86400000;
@@ -19,8 +19,11 @@ export function resultOverview(source: KqkdSheet, selected = '', showHidden = fa
   const date = end.date;
   const historical = date !== dates.at(-1)?.date;
   const future = new Set(dates.filter(p => p.date > date).map(p => p.column.id));
-  const filtered = historical ? { ...source, columns: source.columns.filter(c =>
-    !future.has(c.id) && !(c.kind === 'diff' && (future.has(c.minuend) || future.has(c.subtrahend)))) } : source;
+  const scoped = historical ? currentComparisons({
+    ...source, columns: source.columns.filter(c => !future.has(c.id)),
+  }) : source;
+  const filtered = historical ? { ...scoped, columns: scoped.columns.filter(c =>
+    c.kind !== 'diff' || (!future.has(c.minuend) && !future.has(c.subtrahend))) } : source;
   const sheet = withReportedProfit(filtered, date);
   const periods = dates.filter(p => p.date <= date);
   const { monday, end: time } = workWeek(date);
@@ -43,7 +46,9 @@ export function resultOverview(source: KqkdSheet, selected = '', showHidden = fa
       const n = column ? cellValue(sheet, row, column) : null;
       return n === null ? null : round(n / divisor);
     };
-    const actual = value(end.column);
+    const rawActual = gap?.kind === 'gap' ? actualOf(sheet, row, gap) : cellValue(sheet, row, end.column);
+    const actual = rawActual === null ? null : round(rawActual / divisor);
+    const rawPlan = planColumn && cellValue(sheet, row, planColumn);
     const plan = value(planColumn);
     const difference = (a: number | null, b: number | null) => a === null || b === null ? null : round(a - b);
     const week = weekChart(sheet, row, date).data.map(p => ({
@@ -56,9 +61,9 @@ export function resultOverview(source: KqkdSheet, selected = '', showHidden = fa
     const gapValue = actual === null ? null : value(gap);
     return {
       id: row.id, label: row.label, actual, unit: divisor === 1000 ? 'tỷ đồng' : row.unit,
-      plan, gap: gapValue, percent: plan && gapValue !== null ? (plan - gapValue) / plan * 100 : null,
-      dayDelta: difference(actual, value(previousDay?.column)),
-      weekDelta: difference(actual, value(previousWeek?.column)), monthDelta: monthly[2].delta,
+      plan, gap: gapValue, percent: rawPlan && rawActual !== null ? rawActual / rawPlan * 100 : null,
+      dayDelta: difference(value(end.column), value(previousDay?.column)),
+      weekDelta: difference(value(end.column), value(previousWeek?.column)), monthDelta: monthly[2].delta,
       week, months: monthly, weekTotal: total(week), monthTotal: monthly.every(p => p.delta !== null) ? total(monthly) : null,
     };
   });

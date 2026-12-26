@@ -26,6 +26,11 @@ export function withReportedProfit(sheet: KqkdSheet, cutoff: string): KqkdSheet 
   }
   return { ...sheet, rows: sheet.rows.filter(r => r.id !== 'reportedMonthlyProfit').flatMap(r => r !== row ? [r] : [
     { ...row, label: 'LNTT lũy kế', cumulative: false, values: cumulative },
-    { ...row, id: 'reportedMonthlyProfit', label: 'LNTT tháng', sub: true, values: monthly },
+    { ...row, id: 'reportedMonthlyProfit', label: 'LNTT tháng', sub: true, hidden: true, values: monthly },
   ]) };
+}
+
+export function reportingSheet(sheet: KqkdSheet) {
+  const cutoff = dated(sheet).at(-1)?.date;
+  return cutoff ? withReportedProfit(sheet, cutoff) : sheet;
 }

@@ -301,6 +301,21 @@ it('đọc thu chi theo ngày chốt và giữ giá trị 0', async () => {
   expect(res.noiDung).not.toContain('2026-11-30');
 });
 
+it('Felix đọc cùng LNTT với bảng, không coi kỳ chưa có báo cáo là số 0', () => {
+  const record = kqkdRecord();
+  record.sheet.columns[0].label = '30/11/2026';
+  record.sheet.columns[1].label = '24/12/2026';
+  record.sheet.rows = [{ id: 'loiNhuan', label: 'Lợi nhuận', unit: 'Triệu đồng', sub: false,
+    cumulative: false, values: { c1: 0, c2: 0, p1: 100 } }];
+  record.sheet.incomeReports = [{ day: '2026-11-30', code: '2002', unit: '', rows: [
+    { label: 'E. LN trước thuế TNDN', values: [...Array(11).fill(1_000_000), null, 11_000_000] },
+  ] }];
+  const answer = dinhDangKqkdChoAi(record);
+  expect(answer).toContain('| LNTT lũy kế | Triệu đồng | 11 | - | - | - | 100 | - |');
+  expect(answer).not.toContain('LNTT tháng');
+  expect(answer).not.toContain('hoàn thành 0');
+});
+
 it('Felix chỉ đưa mốc mới nhất vào bảng tháng và giữ chênh lệch theo ngày', () => {
   const record = kqkdRecord();
   record.sheet.columns[0].label = '16/12/2026';

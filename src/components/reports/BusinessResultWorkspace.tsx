@@ -2,6 +2,7 @@ import { BusinessTrends } from './BusinessTrends';
 import type { TrendRange } from '../../lib/businessResult/trends';
 import { WorkspaceExport } from '../reports/WorkspaceExport';
 import { resultOverview } from '../../lib/businessResult/resultOverview';
+import { reportingSheet } from '../../lib/businessResult/reportedProfit';
 import { createPortal } from 'react-dom';
 import { ResultDatePicker } from './BusinessResultChanges';
 import { comparisonDefaults, comparisonLabels, detailColumns, olderMonthIds, savedComparison, setComparison } from '../../lib/businessResult/comparison';
@@ -67,7 +68,7 @@ export function BusinessResultWorkspace({ ctrl, actionsHost, initialDate = '', i
   const view = dashboard || isEditing || ctrl.neverSaved ? null : resultOverview(sheet, cutoff, ctrl.showHidden);
   const charts = chartMode && !!view?.date;
   const selectDate = (date: string) => setCutoff(date === view?.dates.at(-1)?.date ? '' : date);
-  const displayed = view?.sheet ?? sheet;
+  const displayed = view?.sheet ?? (isEditing ? sheet : reportingSheet(sheet));
   const details = detailColumns(displayed, isEditing);
   const columns = columnVisibility(olderMonthIds(displayed));
   const hiddenCount = hiddenMainRowCount(sheet);

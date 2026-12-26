@@ -1,4 +1,5 @@
 import { detailColumns } from './comparison';
+import { reportingSheet } from './reportedProfit';
 import type { KqkdSheet } from '../../types/businessResult';
 import { buildXlsx, columnLetter, type XlsxCell, type XlsxStyle } from '../xlsxWriter';
 import { NUM_FMT_ACCOUNTING, ST } from '../reports/sheetStyles';
@@ -22,6 +23,7 @@ function numberCell(v: number | null, computed: boolean, sub: boolean): XlsxCell
 
 /** Xuất bảng KQKD ra một sheet Excel: số tự tính ghi thành giá trị, ô tô nền xám nhạt. Dòng ẩn chỉ có khi includeHidden. */
 export function buildKqkdWorkbook(sheet: KqkdSheet, view: KqkdViewOptions & { hiddenColumns?: ReadonlySet<string>; editing?: boolean } = {}): Uint8Array {
+  if (!view.editing) sheet = reportingSheet(sheet);
   const columns = detailColumns(sheet, view.editing).filter(c => !view.hiddenColumns?.has(c.id));
   const width = 3 + columns.length;
   const last = columnLetter(width - 1);

@@ -47,8 +47,10 @@ describe('bảng KQKD mẫu khớp số tự tính của báo cáo nhanh', () =>
     expect(valueAt(s, 'toi', 'gap2026')).toBe(17_012);
   });
 
-  it('GAP LNTT lũy kế tính được (bảng gốc đang lỗi #REF!): 9.228 − 4.804', () => {
-    expect(valueAt(s, 'lnttLk', 'gap2026')).toBe(4_424);
+  it('không lấy LNTT kỳ trước bù kỳ thiếu, giữ số 0 và số thực hiện đúng kỳ', () => {
+    expect(valueAt(s, 'lnttLk', 'gap2026')).toBeNull();
+    expect(valueAt(setCell(s, 'lnttLk', 'c20261019', 0), 'lnttLk', 'gap2026')).toBe(9_228);
+    expect(valueAt(setCell(s, 'lnttLk', 'c20261019', 4_804), 'lnttLk', 'gap2026')).toBe(4_424);
   });
 
   it('chênh lệch để trống khi một trong hai mốc chưa có số', () => {

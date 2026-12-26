@@ -1,4 +1,6 @@
-import { changes, detailColumns } from '../../businessResult/comparison';
+import { changes, dated, detailColumns } from '../../businessResult/comparison';
+import { reportingSheet } from '../../businessResult/reportedProfit';
+import { gapCompletion } from '../../businessResult/gapCompletion';
 import { incomeText } from '../../businessResult/incomeExpense';
 import { fetchKqkdSheetAPI } from '../../api/businessResultApi';
 import { fetchDebtReportsAPI } from '../../api/debtReportApi';
@@ -67,7 +69,9 @@ export function dinhDangKqkdChoAi(
   record: Awaited<ReturnType<typeof fetchKqkdSheetAPI>>,
   tuKhoa = ''
 ): string {
-  const { sheet, updatedAt } = record;
+  const { updatedAt } = record;
+  const sheet = reportingSheet(record.sheet);
+  const cutoff = dated(sheet).at(-1)?.date;
   const kw = chuanHoa(tuKhoa);
   // Dòng đã ẩn trên bảng (vd Thu phí, Thu nhập lãi/dịch vụ) cũng không đưa cho AI.
   const shown = visibleRows(sheet);
@@ -88,11 +92,19 @@ export function dinhDangKqkdChoAi(
     const label = r.sub ? `↳ ${r.label}` : r.label;
     const cells = columns.map(c => formatKqkdNumber(cellValue(sheet, r, c), formatViNumber));
     for (const mode of ['week', 'month'] as const) {
-      const points = changes(sheet, r, mode);
+      const points = changes(sheet, r, mode, cutoff);
       cells.push(points
         .map(p => `${p.from} → ${p.to}: ${p.delta}`).join('; ') || '—');
     }
     lines.push(`| ${[label, r.unit || '—', ...cells].join(' | ')} |`);
+  }
+  if (cutoff) lines.push(`Ngày chốt: ${cutoff}. Dấu "-" là thiếu số liệu, không phải 0. Kế hoạch năm áp dụng cho mọi kỳ cùng năm, kể cả khi thiếu thực hiện. GAP = kế hoạch trừ thực hiện. GAP âm là vượt kế hoạch. Không suy diễn ô trống.`);
+  for (const col of columns) {
+    if (col.kind !== 'gap') continue;
+    const completion = gapCompletion(sheet, col.id).filter(point => rows.some(r => r.id === point.id));
+    for (const p of completion) {
+      lines.push(`${col.label} · ${p.label}: thực hiện ${formatKqkdNumber(p.actual, formatViNumber)}, hoàn thành ${formatViNumber(p.percent, 2)}%.`);
+    }
   }
   return lines.join('\n');
 }

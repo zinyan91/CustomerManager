@@ -1,6 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import type { KqkdRow, KqkdSheet } from '../../../types/businessResult';
 import { gapCompletion } from '../gapCompletion';
+import { cellValue } from '../sheet';
+import { resultOverview } from '../resultOverview';
+
+it('GAP theo năm, không phụ thuộc thứ tự cột và không cộng mốc năm trước', () => {
+  const data: KqkdSheet = {
+    ...sheet,
+    columns: [
+      { id: 'p2', label: '24/12/2026', kind: 'value' },
+      { id: 'old', label: '31/12/2025', kind: 'value' },
+      { id: 'p1', label: '30/11/2026', kind: 'value' },
+      { id: 'plan', label: 'KH 2026', kind: 'value' },
+      { id: 'gap', label: 'GAP 2026', kind: 'gap', plan: 'plan' },
+    ],
+    rows: [row('stock', { p1: 50, p2: 80, old: 10, plan: 100 }),
+      row('flow', { p1: 50, p2: 80, old: 10, plan: 100 }, { cumulative: true }),
+      row('zero', { p1: 1, p2: 0, plan: 0 })],
+  };
+  const values = () => data.rows.map(r => cellValue(data, r, data.columns[4]));
+  expect(values()).toEqual([20, -30, 0]);
+  expect(gapCompletion(data, 'gap').map(p => p.percent)).toEqual([80, 130]);
+  expect(resultOverview(data).metrics.map(m => m.percent)).toEqual([80, 130, null]);
+  data.columns.push({ id: 'future', label: '01/01/2027', kind: 'value' });
+  data.rows[0].values.future = 200;
+  expect(values()).toEqual([20, -30, 0]);
+});
 
 const row = (id: string, values: KqkdRow['values'], extras: Partial<KqkdRow> = {}): KqkdRow =>
   ({ id, label: id, unit: 'triệu', sub: false, cumulative: false, values, ...extras });

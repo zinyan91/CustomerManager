@@ -3,13 +3,15 @@ import { useAuth } from '../../context/AuthContext';
 import { useKpiReport } from '../../hooks/useKpiReport';
 import { kpiCompletion, kpiSeries, kpiYtdTarget } from '../../lib/kpiReport';
 import type { KpiTargetsData } from '../../types/kpi';
-import type { TeamMember } from '../../types/team';
+import type { Team, TeamMember } from '../../types/team';
+import { MemberTargetsPanel } from './MemberTargetsPanel';
+import { DepartmentKpiTable } from './DepartmentKpiTable';
 import { KpiResultCharts } from './KpiResultCharts';
 
 const format = (value: number | null) => value === null ? '—' : new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(value);
 
-export function KpiResultsPanel({ teamId, targets, month, members, viewTeam, revision }: {
-  teamId: string; targets: KpiTargetsData; month: string; members: TeamMember[]; viewTeam: boolean; revision: number;
+export function KpiResultsPanel({ teamId, targets, month, members, viewTeam, revision, reportTeams }: {
+  teamId: string; targets: KpiTargetsData; month: string; members: TeamMember[]; viewTeam: boolean; revision: number; reportTeams?: Team[];
 }) {
   const { user } = useAuth();
   const [scope, setScope] = useState(viewTeam ? 'team' : user?.id ?? '');
@@ -36,7 +38,13 @@ export function KpiResultsPanel({ teamId, targets, month, members, viewTeam, rev
       metric, definition.Aggregation, member.UserId).at(-1)?.actual ?? null,
   })) : [];
   const currentBatch = data?.batches.find(batch => batch.PeriodId === targets.periodId);
-  return <section className="rounded-lg border border-line bg-panel overflow-hidden">
+  return <>
+    {reportTeams && viewTeam && members.length > 0 && !controller.loading && !controller.error &&
+      <MemberTargetsPanel targets={targets}
+        observations={currentBatch ? data!.observations.filter(row => row.BatchId === currentBatch.Id) : []} />}
+    {reportTeams && viewTeam && data && !controller.loading && !controller.error &&
+      <DepartmentKpiTable teams={reportTeams} targets={targets} report={data} month={month} />}
+    <section className="rounded-lg border border-line bg-panel overflow-hidden">
     <div className="flex flex-wrap items-center justify-between gap-3 p-5 border-b border-line">
       <h2 className="font-semibold">Kết quả KPI</h2>
       {viewTeam && <label className="text-sm flex items-center gap-2">Phạm vi
@@ -71,5 +79,5 @@ export function KpiResultsPanel({ teamId, targets, month, members, viewTeam, rev
             <KpiResultCharts series={series} comparison={viewTeam ? comparison : []} unit={definition?.Unit ?? 'VND'} />
           </div>
         </>}
-  </section>;
+  </section></>;
 }

@@ -125,6 +125,28 @@ describe('AdminLoanOfficersView', () => {
       { employeeCode: '008', position: 'teller_cashier' }));
   });
 
+  it('đổi từ RBO sang PFC phải chọn lại cấp và giữ lựa chọn khi liên kết tài khoản', async () => {
+    api.listUsers.mockReturnValue([{ id: 'u1', role: 'user', rboLevel: 4, fullName: 'A' }]);
+    render(<AdminLoanOfficersView />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa cán bộ 005331002' }));
+    const role = screen.getByLabelText('Sửa vai trò');
+    fireEvent.change(role, { target: { value: 'RBO' } });
+    const rbo = screen.getByLabelText('Sửa cấp RBO') as HTMLSelectElement;
+    expect(rbo.options).toHaveLength(7);
+    expect(rbo.value).toBe('');
+    fireEvent.change(rbo, { target: { value: '6' } });
+    fireEvent.change(role, { target: { value: 'PFC' } });
+    const pfc = screen.getByLabelText('Sửa cấp PFC') as HTMLSelectElement;
+    expect(pfc.options).toHaveLength(4);
+    expect(pfc.value).toBe('');
+    fireEvent.change(pfc, { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Tài khoản người dùng'), { target: { value: 'u1' } });
+    expect(pfc.value).toBe('2');
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(api.updateLoanOfficerAPI).toHaveBeenCalledWith('005331002', 'NGUYỄN CHÍ CƯỜNG',
+      { employeeCode: null, position: 'pfc', level: 2, userId: 'u1' }));
+  });
+
   it('máy chủ từ chối thì hiện lỗi, giữ nguyên danh sách', async () => {
     api.deleteLoanOfficerAPI.mockRejectedValueOnce(new Error('Chỉ quản trị mới xóa được danh mục cán bộ.'));
     render(<AdminLoanOfficersView />);

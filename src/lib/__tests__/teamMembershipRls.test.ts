@@ -112,6 +112,7 @@ beforeAll(async () => {
   await db.exec(statementTimeMigration);
   await db.exec(kpiTargetsMigration);
   await db.exec(kpiImportMigration);
+  await db.exec(readFileSync('supabase/migrations/20261226144000_kpi_forecast_inputs.sql', 'utf8'));
   await db.exec(kpiCloseMigration);
   await db.exec(requestScopeMigration);
   await db.exec(`
@@ -429,6 +430,33 @@ describe('KPI import reconciliation and provenance', () => {
       FeeCredit: 0, FeeFx: 0, FeeCounterDigital: 0 }]);
     expect((await db.query('SELECT "FeeCancellation" FROM public."KpiObservations"')).rows)
       .toEqual([{ FeeCancellation: '-10.00' }]);
+  });
+  it('lưu dữ liệu dự báo theo bản công bố, không nhân đôi khi nhập lại', async () => {
+    await seedTargets();
+    const fee = { UserId: ids.member, MetricCode: 'service_fees', Amount: 0,
+      FeeNiceNumber: 0, FeeNonLife: 0, FeeLife: 0, FeeCancellation: 0,
+      FeeCredit: 0, FeeFx: 0, FeeCounterDigital: 0 };
+    const old = await publishRows([fee]);
+    const next = { ...fee, Forecast: { month: '2026-10', rank: 'RBO2', cards: 0 } };
+    const saved = await publishRows([next], 1);
+    expect(saved.rows).not.toEqual(old.rows);
+    expect((await publishRows([next], 2)).rows).toEqual(saved.rows);
+    expect((await db.query('SELECT "Forecast" FROM public."KpiObservations" WHERE "BatchId"=$1', [saved.rows[0].id])).rows)
+      .toEqual([{ Forecast: next.Forecast }]);
+  });
+  it.each([null, {}, { rank: 'RBO2' }, { rank: 'RBO2', cards: null }])('chặn bản thay thế làm mất dự báo %j', async Forecast => {
+    await seedTargets();
+    const fee = { UserId: ids.member, MetricCode: 'service_fees', Amount: 0,
+      FeeNiceNumber: 0, FeeNonLife: 0, FeeLife: 0, FeeCancellation: 0, FeeCredit: 0, FeeFx: 0, FeeCounterDigital: 0 };
+    await publishRows([{ ...fee, Forecast: { rank: 'RBO2', cards: 0 } }]);
+    await expect(publishRows([Forecast ? { ...fee, Forecast } : fee], 1)).rejects.toThrow(/mất dữ liệu dự báo/);
+  });
+  it('chặn cả trường hợp bỏ dòng phí có dự báo PFC', async () => {
+    await seedTargets();
+    await publishRows([{ UserId: ids.member, MetricCode: 'service_fees', Amount: 0,
+      FeeNiceNumber: 0, FeeNonLife: 0, FeeLife: 0, FeeCancellation: 0, FeeCredit: 0, FeeFx: 0, FeeCounterDigital: 0,
+      Forecast: { rank: 'PFC1', cards: 0 } }]);
+    await expect(publishRows([{ UserId: ids.member, MetricCode: 'net_loan', Amount: 12 }], 1)).rejects.toThrow(/mất dữ liệu dự báo/);
   });
   it('rejects a fees total that does not reconcile', async () => {
     await seedTargets();

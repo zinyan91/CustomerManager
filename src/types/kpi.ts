@@ -1,3 +1,5 @@
+import type { ForecastSupplement } from '../lib/kpiForecastImport';
+
 export interface KpiDefinition {
   Code: string;
   Name: string;
@@ -55,6 +57,7 @@ export const KPI_FEE_FIELDS = [
 export type KpiFeeField = typeof KPI_FEE_FIELDS[number];
 
 export type KpiObservationInput = {
+  Forecast?: ForecastSupplement | null;
   UserId: string;
   MetricCode: string;
   Amount: number;

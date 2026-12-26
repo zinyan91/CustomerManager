@@ -2,8 +2,11 @@ import { supabase } from '../supabase';
 import { buildOfficerNames, type LoanOfficer, type OfficerNames, type StaffDetails } from '../disbursementReport/officers';
 import { allPages } from './paging';
 
-const fields = 'Code, Name, UpdatedAt, EmployeeCode, Position, UserId';
-type OfficerRow = { Code: string; Name: string; UpdatedAt: string; EmployeeCode: LoanOfficer['employeeCode']; Position: LoanOfficer['position']; UserId: string | null };
+const fields = 'Code, Name, UpdatedAt, EmployeeCode, Position, UserId, StaffLevel, UseAccountLevel';
+type OfficerRow = {
+  Code: string; Name: string; UpdatedAt: string; EmployeeCode: LoanOfficer['employeeCode'];
+  Position: LoanOfficer['position']; UserId: string | null; StaffLevel: number | null; UseAccountLevel: boolean;
+};
 
 /** Danh mục cán bộ quản lý (bảng "LoanOfficers"): mã nhân viên → họ tên. */
 export async function fetchLoanOfficersAPI(): Promise<OfficerNames> {
@@ -20,11 +23,13 @@ export async function listLoanOfficersAPI(): Promise<LoanOfficer[]> {
 }
 
 const toOfficer = (r: OfficerRow): LoanOfficer =>
-  ({ code: r.Code, name: r.Name, updatedAt: r.UpdatedAt, employeeCode: r.EmployeeCode, position: r.Position, userId: r.UserId });
+  ({ code: r.Code, name: r.Name, updatedAt: r.UpdatedAt, employeeCode: r.EmployeeCode,
+    position: r.Position, userId: r.UserId, level: r.StaffLevel, useAccountLevel: r.UseAccountLevel });
 const staffFields = (details: StaffDetails | undefined) =>
   ({
     ...(details?.employeeCode !== undefined ? { EmployeeCode: details.employeeCode } : {}),
     ...(details?.position !== undefined ? { Position: details.position } : {}),
+    ...(details?.level !== undefined ? { StaffLevel: details.level, UseAccountLevel: false } : {}),
     ...(details?.userId !== undefined ? { UserId: details.userId } : {}),
   });
 

@@ -31,18 +31,17 @@ export function staffGroup(position?: StaffPosition | null): StaffGroup {
 }
 
 export interface StaffDetails {
+  level?: number | null;
+  useAccountLevel?: boolean;
   employeeCode?: string | null;
   position?: StaffPosition | null;
   userId?: string | null;
 }
 
-export interface LoanOfficer {
+export interface LoanOfficer extends StaffDetails {
   code: string;
   name: string;
   updatedAt: string;
-  employeeCode?: string | null;
-  position?: StaffPosition | null;
-  userId?: string | null;
 }
 
 /** Bỏ khoảng trắng thừa: mã viết liền, tên gộp các khoảng trắng liên tiếp. */

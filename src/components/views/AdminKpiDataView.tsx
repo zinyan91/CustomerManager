@@ -5,7 +5,7 @@ import { Select } from '../ui/Field';
 import { ErrorState, EmptyState, LoadingState } from '../ui/FeedbackStates';
 import { AdminPageHeader } from '../admin/AdminPageHeader';
 
-function AdminKpiDataContent() {
+function AdminKpiDataContent({ reports }: { reports: boolean }) {
   const workspace = useTeamWorkspace();
   return <div className="space-y-4 text-ink">
     <AdminPageHeader title="KPI team">
@@ -18,13 +18,13 @@ function AdminKpiDataContent() {
     </AdminPageHeader>
     {workspace.error ? <div role="alert"><ErrorState message={workspace.error} onRetry={workspace.reload} /></div>
       : workspace.loading ? <LoadingState />
-        : workspace.teamId ? <KpiTargetsWorkspace key={workspace.teamId} teamId={workspace.teamId} members={workspace.members} manage viewTeam />
+        : workspace.teamId ? <KpiTargetsWorkspace key={workspace.teamId} teamId={workspace.teamId} members={workspace.members} manage viewTeam reportTeams={reports ? workspace.teams : undefined} />
           : <EmptyState title="Chưa có team." />}
   </div>;
 }
 
 export function AdminKpiDataView({ reports = false }: { reports?: boolean }) {
   const { can } = useAuth();
-  return can(reports ? 'report.editAll' : 'team.manage') ? <AdminKpiDataContent />
+  return can(reports ? 'report.editAll' : 'team.manage') ? <AdminKpiDataContent reports={reports} />
     : <p role="alert" className="p-6 text-sm">Chỉ Master Admin được quản lý dữ liệu KPI.</p>;
 }

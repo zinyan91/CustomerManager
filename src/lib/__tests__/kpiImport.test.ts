@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseKpiImportRows, reconcileKpiImport, summarizeKpiImport } from '../kpiImport';
+import { forecastTemplate, parseSupplement } from '../kpiForecastImport';
+import { forecastLossErrors, parseKpiImportRows, reconcileKpiImport, summarizeKpiImport } from '../kpiImport';
 import type { KpiDefinition } from '../../types/kpi';
 
 const user = '00000000-0000-4000-8000-000000000001';
@@ -52,4 +53,20 @@ describe('import preview', () => {
       { userId: user, metricCode: 'service_fees', before: 10, after: null, change: 'removed' },
     ]);
   });
+});
+
+it('mẫu dự báo mới chỉ tạo dòng cho RBO và giữ nguyên dự báo cũ của PFC', () => {
+  const members = ['a','b','c'].map(UserId => ({ UserId, FullName: UserId, MembershipId: UserId,
+    TeamId: 'test', TeamRole: 'member' as const, EffectiveFrom: '', EffectiveTo: null }));
+  const ids = new Set(['b']);
+  const fresh = forecastTemplate(members, ids, [], '2026-11-01');
+  expect(fresh.rows.map(row => row.UserId)).toEqual(['b']);
+  expect(fresh.headers.join()).not.toContain('PFC');
+  const prior = { UserId: 'a', MetricCode: 'service_fees', Amount: 10,
+    Forecast: { rank: 'PFC2', month: '2026-11', cards: 0, rating: 'Hoàn thành', managedDeposit: 300 } };
+  const next = forecastTemplate(members, ids, [prior], '2026-11-01');
+  expect(next.rows.map(row => row.UserId)).toEqual(['a','b']);
+  expect(parseSupplement(next.rows[0])).toEqual(prior.Forecast);
+  expect(forecastLossErrors([{ ...prior, UserId: 'b' }], [prior])).toHaveLength(1);
+  expect(forecastLossErrors([{ ...prior, Forecast: parseSupplement(next.rows[0]) }], [prior])).toEqual([]);
 });

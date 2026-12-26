@@ -9,7 +9,7 @@ const field = 'rounded-md border border-line bg-surface px-3 py-2 text-sm text-i
 export function KpiImportPanel({ periodId, month, definitions, members, onPublished }: {
   periodId: string; month: string; definitions: KpiDefinition[]; members: TeamMember[]; onPublished: () => void;
 }) {
-  const controller = useKpiImport(periodId, definitions, members, onPublished);
+  const controller = useKpiImport(periodId, definitions, members, onPublished, month);
   const preview = controller.preview;
   return <section className="rounded-lg border border-line bg-panel p-5 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">

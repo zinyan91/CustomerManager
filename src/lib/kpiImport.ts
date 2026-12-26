@@ -1,3 +1,4 @@
+import { forecastColumns, forecastKeys, type ForecastSupplement } from './kpiForecastImport';
 import { KPI_FEE_FIELDS, type KpiDefinition, type KpiImportDifference, type KpiObservationInput } from '../types/kpi';
 
 function numeric(value: unknown): number | null {
@@ -32,6 +33,7 @@ export function parseKpiImportRows(
     keys.add(key);
     const row: KpiObservationInput = { UserId: userId, MetricCode: metric, Amount: amount };
     if (metric === 'service_fees') {
+      if (record.Forecast) row.Forecast = record.Forecast as ForecastSupplement;
       let sum = 0;
       for (const field of KPI_FEE_FIELDS) {
         const value = numeric(record[field]);
@@ -46,6 +48,18 @@ export function parseKpiImportRows(
   return { rows, errors };
 }
 
+export function forecastLossErrors(next: KpiObservationInput[], previous: KpiObservationInput[]) {
+  const incoming = new Map(next.filter(row => row.MetricCode === 'service_fees').map(row => [row.UserId, row.Forecast]));
+  return previous.flatMap(row => {
+    if (!row.Forecast || row.MetricCode !== 'service_fees') return [];
+    const replacement = incoming.get(row.UserId);
+    const missing = forecastKeys.filter(key => row.Forecast?.[key] != null && replacement?.[key] == null);
+    if (replacement && !missing.length) return [];
+    const fields = missing.map(key => forecastColumns[key]).join(', ');
+    return [`Bản thay thế sẽ làm mất dữ liệu dự báo của ${row.UserId}. Bổ sung trên sheet Dự báo KPI: ${fields || 'dòng dự báo'}.`];
+  });
+}
+
 export function reconcileKpiImport(next: KpiObservationInput[], previous: KpiObservationInput[]): KpiImportDifference[] {
   const key = (row: KpiObservationInput) => `${row.UserId}:${row.MetricCode}`;
   const before = new Map(previous.map(row => [key(row), row]));
@@ -53,7 +67,9 @@ export function reconcileKpiImport(next: KpiObservationInput[], previous: KpiObs
   return [...new Set([...after.keys(), ...before.keys()])].map(id => {
     const old = before.get(id);
     const row = after.get(id);
-    const changed = old && row && (old.Amount !== row.Amount || KPI_FEE_FIELDS.some(field => (old[field] ?? null) !== (row[field] ?? null)));
+    const changed = old && row && (old.Amount !== row.Amount
+      || forecastKeys.some(key => old.Forecast?.[key] !== row.Forecast?.[key])
+      || KPI_FEE_FIELDS.some(field => (old[field] ?? null) !== (row[field] ?? null)));
     return {
       userId: (row ?? old)!.UserId, metricCode: (row ?? old)!.MetricCode,
       before: old?.Amount ?? null, after: row?.Amount ?? null,

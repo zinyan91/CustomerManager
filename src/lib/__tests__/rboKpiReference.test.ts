@@ -1,7 +1,27 @@
+import { memberTargets } from '../memberTargets';
 import { describe, expect, it } from 'vitest';
 import { KPI_CAMPAIGN_3175 } from '../kpiCampaigns';
 import { calculateKpiForecast, createKpiForecastInputs } from '../kpiForecast';
 import { RBO_KPI_RANKS, RBO_KPI_REFERENCE } from '../rboKpiReference';
+
+it('ghép theo ID và lấy đủ bảy chỉ tiêu đúng cột của từng cấp', () => {
+  const members = RBO_KPI_RANKS.map(rank => ({ UserId: rank, FullName: 'Trùng tên' }));
+  const accounts = members.map(({ UserId }, i) => ({ id: UserId, role: 'user' as const, rboLevel: i + 1 }));
+  const rows = memberTargets(members, accounts.reverse(), []);
+  expect(rows).toHaveLength(6);
+  rows.forEach(({ rank, metrics }, i) => {
+    expect(rank).toBe(RBO_KPI_RANKS[i]);
+    expect(metrics.map(({ label, unit, value }) => ({ label, unit, value }))).toEqual(RBO_KPI_REFERENCE.map(({ label, unit, targets }) => ({ label, unit, value: targets[i] })));
+  });
+});
+
+it('không suy đoán cấp khi thiếu tài khoản, sai cấp hoặc là SRBO', () => {
+  const accounts = [null, 0, 2.5, 7, 3].map((rboLevel, i) => ({
+    id: String(i), role: i === 4 ? 'user_admin' as const : 'user' as const, rboLevel,
+  }));
+  const members = [...accounts, { id: 'missing' }].map(({ id }) => ({ UserId: id, FullName: id }));
+  expect(memberTargets(members, accounts, [])).toEqual([]);
+});
 
 const METRIC_IDS = [
   'netLoan',

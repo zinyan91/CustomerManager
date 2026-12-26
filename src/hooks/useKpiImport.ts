@@ -1,11 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
+import { useKpiMembers } from '../context/KpiMembersContext';
+import { forecastTemplate } from '../lib/kpiForecastImport';
 import { readKpiExcel, downloadKpiTemplate } from '../lib/kpiExcel';
-import { parseKpiImportRows, reconcileKpiImport, summarizeKpiImport } from '../lib/kpiImport';
+import { forecastLossErrors, parseKpiImportRows, reconcileKpiImport, summarizeKpiImport } from '../lib/kpiImport';
 import { fetchKpiBatches, fetchKpiObservations, publishKpiImport } from '../lib/api/kpiObservationApi';
 import type { KpiDefinition, KpiImportPreview } from '../types/kpi';
 import type { TeamMember } from '../types/team';
 
-export function useKpiImport(periodId: string, definitions: KpiDefinition[], members: TeamMember[], onPublished: () => void) {
+async function publishedKpi(periodId: string) {
+  const batches = await fetchKpiBatches([periodId]);
+  const latest = batches.sort((a, b) => b.Revision - a.Revision)[0];
+  const previous = latest ? await fetchKpiObservations([latest.Id]) : [];
+  return { previous, revision: latest?.Revision ?? 0 };
+}
+
+export function useKpiImport(periodId: string, definitions: KpiDefinition[], members: TeamMember[], onPublished: () => void, month?: string) {
+  const directory = useKpiMembers();
   const [preview, setPreview] = useState<KpiImportPreview | null>(null);
   const [source, setSource] = useState('');
   const [revision, setRevision] = useState(0);
@@ -24,15 +34,17 @@ export function useKpiImport(periodId: string, definitions: KpiDefinition[], mem
     setNotice(null);
     setPreview(null);
     try {
-      const [raw, batches] = await Promise.all([readKpiExcel(file), fetchKpiBatches([periodId])]);
-      const latest = batches.sort((a, b) => b.Revision - a.Revision)[0];
-      const previous = latest ? await fetchKpiObservations([latest.Id]) : [];
+      const [raw, { previous, revision }] = await Promise.all([readKpiExcel(file), publishedKpi(periodId)]);
       const parsed = parseKpiImportRows(raw, definitions, members.map(member => member.UserId));
       if (version !== request.current) return;
+      if (month && parsed.rows.some(row => row.Forecast?.month && row.Forecast.month !== month.slice(0, 7))) {
+        parsed.errors.push('Kỳ trên sheet Dự báo KPI không khớp kỳ đang chọn.');
+      }
+      parsed.errors.push(...forecastLossErrors(parsed.rows, previous));
       const differences = reconcileKpiImport(parsed.rows, previous);
       setPreview({ ...parsed, differences, totals: summarizeKpiImport(differences) });
       setSource(file.name);
-      setRevision(latest?.Revision ?? 0);
+      setRevision(revision);
     } catch (cause) {
       if (version === request.current) setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -54,7 +66,13 @@ export function useKpiImport(periodId: string, definitions: KpiDefinition[], mem
   };
   const download = async () => {
     setError(null);
-    try { await downloadKpiTemplate(definitions, members); }
+    try {
+      if (directory?.loading) throw new Error('Đang tải danh mục nhân sự.');
+      if (directory?.error) throw new Error(directory.error);
+      const { previous } = await publishedKpi(periodId);
+      const rboIds = new Set(directory?.rows.map(row => row.userId));
+      await downloadKpiTemplate(definitions, members, forecastTemplate(members, rboIds, previous, month ?? ''));
+    }
     catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
   };
   return { preview, source, revision, asOf, setAsOf, reason, setReason, busy, error, notice, read, publish, download };

@@ -64,7 +64,7 @@ const CSO_POLICY = [
   },
 ] as const;
 
-const RANK_POLICY: Record<KpiForecastRank, RankPolicy> = Object.fromEntries(
+export const RANK_POLICY: Record<KpiForecastRank, RankPolicy> = Object.fromEntries(
   [...RBO_POLICY, ...CSO_POLICY].map(({ rank, targets, points }) => [rank, { targets, points }]),
 ) as Record<KpiForecastRank, RankPolicy>;
 

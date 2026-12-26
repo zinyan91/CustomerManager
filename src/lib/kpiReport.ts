@@ -30,6 +30,12 @@ export function latestKpiBatches(batches: KpiBatch[]): KpiBatch[] {
   return [...latest.values()];
 }
 
+export function kpiUsersAt(memberships: KpiMembershipPeriod[], asOf: string) {
+  const end = Date.parse(`${asOf}T00:00:00+07:00`) + 86400000;
+  return [...new Set(memberships.filter(member => Date.parse(member.EffectiveFrom) < end
+    && (member.EffectiveTo === null || Date.parse(member.EffectiveTo) >= end)).map(member => member.UserId))];
+}
+
 export function kpiSeries(
   periods: KpiPeriod[], batches: KpiBatch[], observations: KpiObservation[], memberships: KpiMembershipPeriod[],
   throughMonth: string, metric: string, aggregation: 'flow' | 'stock', userId: string | null,
@@ -42,10 +48,7 @@ export function kpiSeries(
     const month = `${year}-${String(index + 1).padStart(2, '0')}`;
     const period = periods.find(item => item.Month.slice(0, 7) === month);
     const batch = latest.find(item => item.PeriodId === period?.Id);
-    const endOfSourceDay = batch ? Date.parse(`${batch.DataAsOf}T00:00:00+07:00`) + 86400000 : 0;
-    const users = userId ? [userId] : [...new Set(memberships.filter(member =>
-      Date.parse(member.EffectiveFrom) < endOfSourceDay
-      && (member.EffectiveTo === null || Date.parse(member.EffectiveTo) >= endOfSourceDay)).map(member => member.UserId))];
+    const users = userId ? [userId] : batch ? kpiUsersAt(memberships, batch.DataAsOf) : [];
     const rows = batch ? observations.filter(row => row.BatchId === batch.Id && row.MetricCode === metric && users.includes(row.UserId)) : [];
     const complete = Boolean(batch) && users.length > 0 && users.every(id => rows.some(row => row.UserId === id));
     const actual = complete ? Math.round(rows.reduce((sum, row) => sum + row.Amount, 0) * 100) / 100 : null;

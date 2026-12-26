@@ -38,6 +38,9 @@ beforeAll(async () => {
   await db.exec(M89);
   await db.exec(staffPositionMigration);
   await db.exec(staffAccountMigration);
+  await db.exec(readFileSync('supabase/migrations/20261207181000_loan_officer_rbo_titles.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261217094702_staff_work_role.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261226143500_staff_level.sql', 'utf8'));
   // Chạy lại không lỗi và không ghi đè tên đã sửa.
   await db.exec(`UPDATE public."LoanOfficers" SET "Name"='TEN DA SUA' WHERE "Code"='005331002'`);
   await db.exec(M89);
@@ -73,6 +76,18 @@ describe.sequential('migration 89 — LoanOfficers', () => {
     expect(r.rows[0]).toMatchObject({ Code: '009', UpdatedBy: admin });
     expect((await asUser(admin, `DELETE FROM public."LoanOfficers" WHERE "Code"='009' RETURNING *`)).rows).toHaveLength(1);
     await setFlag('test.admin', 'no');
+  });
+
+  it('cấp để trống mặc định, giới hạn theo vai trò', async () => {
+    expect((await db.query('SELECT * FROM "LoanOfficers" WHERE "StaffLevel" IS NOT NULL')).rows).toHaveLength(0);
+    const set = (role: string, level: number | null) => db.query(
+      'UPDATE "LoanOfficers" SET "Position"=$1, "StaffLevel"=$2 WHERE "Code"=$3', [role, level, '005331002']);
+    for (const [role, max] of [['rbo_staff', 6], ['pfc', 3], ['srbo', 0], ['controller', 0]] as const) {
+      for (let i = 1; i <= max; i++) await set(role, i);
+      await expect(set(role, max + 1)).rejects.toThrow(/check constraint/);
+      await expect(set(role, 0)).rejects.toThrow(/check constraint/);
+      await set(role, null);
+    }
   });
 
   it('tên rỗng bị chặn; anon không có quyền', async () => {

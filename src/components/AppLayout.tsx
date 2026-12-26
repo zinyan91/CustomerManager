@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, Fragment, type CSSProperties } from 'react';
+import { useState, useEffect, useCallback, useRef, Fragment, type CSSProperties } from 'react';
+import { DashboardTotalsContext, type DashboardState } from '../context/DashboardTotalsContext';
 import { Outlet, useLocation } from 'react-router';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -23,6 +24,7 @@ function AppLayoutContent() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isAiDialogOpen, setIsAiDialogOpen] = useState(false);
   const { session, loading, can } = useAuth();
+  const dashboard = useRef<DashboardState>(null);
   const isMasterAdmin = can('role.manage');
   const canViewDepartment = can('department.dashboard');
   const { ready, scopeKey } = useUserScope();
@@ -84,6 +86,7 @@ function AppLayoutContent() {
   }
 
   return (
+    <DashboardTotalsContext.Provider value={dashboard}>
     <div style={navVars} className="min-h-screen bg-surface text-ink flex flex-col antialiased relative overflow-x-hidden selection:bg-accent/20 selection:text-accent">
       {/* High-Performance Subtle Grid Background */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
@@ -150,6 +153,7 @@ function AppLayoutContent() {
         </>
       )}
     </div>
+    </DashboardTotalsContext.Provider>
   );
 }
 

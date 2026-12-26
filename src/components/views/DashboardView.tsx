@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { DashboardTotalsContext } from '../../context/DashboardTotalsContext';
 import { UI } from '../../lib/uiClasses';
 import { selectAlertRows } from '../../lib/reports/alertData';
 import { UPCOMING_DAYS } from '../../lib/duePeriod';
@@ -290,6 +291,18 @@ export const DashboardView: React.FC = () => {
     dueInMonthList, dueKunnList, dueCollateralList, paidPrincipalMap,
   }), [dueInMonthList, dueKunnList, dueCollateralList, paidPrincipalMap]);
 
+  const dashboard = React.useContext(DashboardTotalsContext);
+  const alerts = dueInMonthList.length + dueKunnList.length + dueHmtdList.length + dueCollateralList.length;
+  React.useLayoutEffect(() => {
+    if (!dashboard) return;
+    dashboard.current = loading ? null : loadError || scheduleError || {
+      customers: totalCustomersCount, debt: totalDebt, collateral: totalCollateralVal,
+      cards: theConHieuLuc.length, alerts, group1: onlyGroup1, date: fmtDate(today),
+    };
+    return () => { dashboard.current = null; };
+  }, [dashboard, loading, loadError, scheduleError, totalCustomersCount, totalDebt, totalCollateralVal,
+    theConHieuLuc.length, alerts, onlyGroup1, today]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full min-h-[400px]">
@@ -376,7 +389,7 @@ export const DashboardView: React.FC = () => {
         totalCollateralVal={totalCollateralVal}
         collateralsCount={collateralsCount}
         weightedLtv={weightedLtv}
-        dueAlertsTotal={dueInMonthList.length + dueKunnList.length + dueHmtdList.length + dueCollateralList.length}
+        dueAlertsTotal={alerts}
         formatMoney={formatMoney}
       />
 

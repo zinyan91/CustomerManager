@@ -6,7 +6,9 @@ import { kqkdRequest, renderKqkd } from '../lib/ai/studioKqkd';
 import { marketReport, marketTopic } from '../lib/ai/marketSearch';
 import { depositRequest } from '../lib/ai/depositRates';
 import { compareDeposits } from '../lib/ai/depositComparison';
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, useContext } from 'react';
+import { DashboardTotalsContext } from '../context/DashboardTotalsContext';
+import { asksDashboard, dashboardAnswer } from '../lib/ai/dashboardAnswer';
 import type { AiChatMessage, AiThreadSummary, AiAttachment, AiMemoryItem, AiWriteProposal } from '../types/ai';
 import type { DispatchDocument } from '../types/dispatch';
 import type { CorporateFinancialProfile } from '../types/corporateFinancial';
@@ -66,6 +68,7 @@ const isReportsPath = (path?: string) => {
  * userId null (chưa đăng nhập) thì chat chỉ nằm trong bộ nhớ, không lưu.
  */
 export function useAiAssistant(userId: string | null = null, assistantOptions: UseAiAssistantOptions = {}) {
+  const dashboard = useContext(DashboardTotalsContext);
   const [threads, setThreads] = useState<AiThreadSummary[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AiChatMessage[]>([]);
@@ -222,7 +225,8 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
       const targetDoc = overrideDoc !== undefined ? overrideDoc : attachedDoc;
       const history = options.baseHistory ?? messages;
       const search = !targetDoc && !hasAttachments && !options.reportReply ? archiveQuery(cleanText) : undefined;
-      const priorFiles = !search && !targetDoc && !hasAttachments && cleanText
+      const readDashboard = !targetDoc && !hasAttachments && !options.reportReply && asksDashboard(cleanText);
+      const priorFiles = !readDashboard && !search && !targetDoc && !hasAttachments && cleanText
         ? [...history].reverse().find(m => m.role === 'user')?.attachments : undefined;
       const files = attachments ?? priorFiles;
       if (onCreditFiles && !targetDoc && files?.length) {
@@ -289,6 +293,20 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
           return next;
         });
       };
+
+      if (readDashboard) {
+        const modules = allowedModulesRef.current;
+        const snapshot = dashboard?.current;
+        if (!userId || !modules || !canOpenScreen(modules, 'dashboard', disabledFeaturesRef.current)) {
+          commitAssistant('Cần quyền xem Tổng quan CRM để đọc các chỉ tiêu này.');
+        } else if (currentPathRef.current !== '/dashboard' || !snapshot) {
+          commitAssistant('Hãy mở Tổng quan CRM và đợi tải xong dữ liệu để xem các chỉ tiêu hiện tại.');
+        } else {
+          commitAssistant(typeof snapshot === 'string' ? snapshot : dashboardAnswer(snapshot));
+        }
+        setIsStreaming(false);
+        return;
+      }
 
       if (search) {
         const run = ++archiveRun.current;
@@ -558,7 +576,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
         );
       }
     },
-    [isStreaming, attachedDoc, activeThreadId, messages, createNewThread, model, userId, assistantOptions.freshAnswers, assistantOptions.studioFormat, assistantOptions.canReadPayments, onCreditFiles]
+    [dashboard, isStreaming, attachedDoc, activeThreadId, messages, createNewThread, model, userId, assistantOptions.freshAnswers, assistantOptions.studioFormat, assistantOptions.canReadPayments, onCreditFiles]
   );
 
   /** Hỏi lại AI một câu đã nhận câu trả lời dùng chung: bỏ bộ nhớ, đọc lại văn bản và làm mới câu trả lời. */

@@ -51,8 +51,8 @@ export function AiConversation({
 
   return (
     <div className="min-w-0 flex-1 overflow-y-auto p-4 space-y-4">
-      {messages.length === 0 ? (
-        <EmptyWelcomeState welcome={welcome} studio={studio} onSelectPrompt={isStreaming ? undefined : onSelectPrompt} />
+      {messages.length === 0 && !isStreaming ? (
+        <EmptyWelcomeState welcome={welcome} studio={studio} onSelectPrompt={onSelectPrompt} />
       ) : (
         <>
           {messages.map((msg) => (

@@ -13,6 +13,16 @@ const msgs = (fromCache?: boolean): AiChatMessage[] => [
 
 const base = { isStreaming: false, streamingText: '', onSelectPrompt: () => {} };
 
+it('hiện tiến trình khi phân loại tệp đầu tiên và trả lại lời chào khi dừng', () => {
+  const props = { ...base, messages: [], welcome: 'Xin chào', statusText: 'Đang đọc PDF' };
+  const { rerender } = render(<AiConversation {...props} isStreaming />);
+  expect(screen.getByText('Đang đọc PDF')).toBeTruthy();
+  expect(screen.queryByText('Xin chào')).toBeNull();
+  rerender(<AiConversation {...props} />);
+  expect(screen.getByText('Xin chào')).toBeTruthy();
+  expect(screen.queryByText('Đang đọc PDF')).toBeNull();
+});
+
 describe('AiConversation - câu trả lời dùng chung', () => {
   it('câu trả lời lấy từ bộ nhớ dùng chung có ghi chú và nút Hỏi lại AI', () => {
     const onRefresh = vi.fn();

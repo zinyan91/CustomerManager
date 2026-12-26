@@ -1,3 +1,5 @@
+import {spacePdfParagraphs} from '../docsPdfSpacing';
+import {readSpacing} from '../docsSpacingStore';
 import type {Content,TDocumentDefinitions} from 'pdfmake/interfaces';
 import type {FormValues,TemplateMap} from '../../types/appraisal';
 import {readDocsFont} from '../docsFontStore';
@@ -55,5 +57,5 @@ export async function exportReport(map:TemplateMap,values:FormValues){
       ]};
     }
   };
-  return new Uint8Array(await engine.createPdf(definition).getBuffer());
+  return new Uint8Array(await engine.createPdf(spacePdfParagraphs(definition,readSpacing())).getBuffer());
 }

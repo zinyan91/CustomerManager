@@ -135,12 +135,20 @@ describe('Final review — sua loi', () => {
     expect(rows[0].maxLoan).toBeNull();
   });
 
-  it('F7: uu tien ngay het hieu luc da luu, khop voi man Tai san', () => {
+  it('F7: fallback ve ngay het hieu luc da luu khi chua co AppraisalDate', () => {
     const rows = mapCollateralRows([KH], [{
       Id: 9, CustomerId: 1, AssetCode: 'TS-NHAP', AppraisedValue: 100, LtvPercent: 80,
       AppraisalDate: null, AppraisalExpiryDate: '2026-12-31',
     }]);
     expect(rows[0].expiryDate).toBe('2026-12-31');
+  });
+
+  it('Med 5: uu tien appraisalExpiryDate(c) tinh tu ngay/thoi han dinh gia truoc cot text AppraisalExpiryDate cu', () => {
+    const rows = mapCollateralRows([KH], [{
+      Id: 10, CustomerId: 1, AssetCode: 'TS-REAPP', AppraisedValue: 100, LtvPercent: 80,
+      AppraisalDate: '2026-03-01', AppraisalTenorMonths: 12, AppraisalExpiryDate: '2025-03-01',
+    }]);
+    expect(rows[0].expiryDate).toBe('2027-03-01');
   });
 
   it('khach hang da luu tru bi loai khoi danh sach KUNN, Due, HDTD va TSBD', () => {

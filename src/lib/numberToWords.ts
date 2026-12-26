@@ -1,6 +1,6 @@
 const ONES = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
 
-const GROUP_UNITS = ['', 'nghìn', 'triệu', 'tỷ', 'nghìn tỷ', 'triệu tỷ'];
+const PERIOD_UNITS = ['', 'nghìn', 'triệu'];
 
 export const MAX_SUPPORTED = Number.MAX_SAFE_INTEGER;
 
@@ -55,10 +55,14 @@ export function numberToVietnameseWords(value: number | null | undefined): strin
   const spoken: string[] = [];
 
   for (let i = highestIndex; i >= 0; i--) {
-    if (groups[i] === 0) continue;
-    const text = readTriple(groups[i], i !== highestIndex);
-    const unit = GROUP_UNITS[i] ?? '';
-    spoken.push(unit ? `${text} ${unit}` : text);
+    if (groups[i] !== 0) {
+      const text = readTriple(groups[i], i !== highestIndex);
+      const unit = PERIOD_UNITS[i % 3] ?? '';
+      spoken.push(unit ? `${text} ${unit}` : text);
+    }
+    if (i === 3 && highestIndex >= 3) {
+      spoken.push('tỷ');
+    }
   }
 
   const body = spoken.join(' ').replace(/\s+/g, ' ').trim();
@@ -83,10 +87,52 @@ export function moneyToVietnameseWords(
 
 export function parseMoneyText(text: string | null | undefined): number | null {
   if (text === null || text === undefined) return null;
-  const digits = String(text).replace(/\D/g, '');
-  if (!digits) return null;
-  const value = parseInt(digits, 10);
-  return isNaN(value) ? null : value;
+  const trimmed = String(text).trim();
+  if (!trimmed) return null;
+
+  const negative = trimmed.startsWith('-');
+  const body = negative ? trimmed.slice(1).trim() : trimmed;
+  const compact = body.replace(/\s+/g, '').replace(/[^\d.,]/g, '');
+  if (!compact || !/\d/.test(compact)) return null;
+
+  let normalized = compact;
+  const hasDot = compact.includes('.');
+  const hasComma = compact.includes(',');
+
+  if (hasDot && hasComma) {
+    if (compact.lastIndexOf('.') > compact.lastIndexOf(',')) {
+      normalized = compact.replace(/,/g, '');
+    } else {
+      normalized = compact.replace(/\./g, '').replace(',', '.');
+    }
+  } else if (hasDot) {
+    const dotCount = (compact.match(/\./g) || []).length;
+    if (dotCount > 1) {
+      normalized = compact.replace(/\./g, '');
+    } else {
+      const [before = '', after = ''] = compact.split('.');
+      if (after.length === 3 && before !== '' && before !== '0') {
+        normalized = compact.replace(/\./g, '');
+      }
+    }
+  } else if (hasComma) {
+    const commaCount = (compact.match(/,/g) || []).length;
+    if (commaCount > 1) {
+      normalized = compact.replace(/,/g, '');
+    } else {
+      const [before = '', after = ''] = compact.split(',');
+      if (after.length === 3 && before !== '' && before !== '0') {
+        normalized = compact.replace(/,/g, '');
+      } else {
+        normalized = compact.replace(',', '.');
+      }
+    }
+  }
+
+  const value = parseFloat(normalized);
+  if (!Number.isFinite(value)) return null;
+  if (value === 0) return 0;
+  return negative ? -value : value;
 }
 
 export function moneyTextToWords(

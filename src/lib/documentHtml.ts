@@ -1,4 +1,5 @@
 import { fmtDate, parseAnyDate } from './utils';
+import { escapeHtml } from './escapeHtml';
 import { formatMoneyWith, formatMoneyTextWith, formatQuantityWith, parseMoneyWith } from './formatSettings';
 import { moneyTextToWords, moneyToVietnameseWords } from './numberToWords';
 import type { TemplateType } from '../types/documents';
@@ -9,6 +10,8 @@ import { buildEstimateDocHtml } from './estimateExport';
 import { deliveryDays } from './documents/paymentStages';
 
 const nfc = (str?: string) => (str ? str.normalize('NFC') : '');
+const esc = (str?: string | number | null) =>
+  str === null || str === undefined ? '' : escapeHtml(String(str).normalize('NFC'));
 
 const titleCaseName = (str: string) =>
   nfc(str).trim().toLowerCase().replace(/(^|\s)(\p{L})/gu, (_, sp, ch) => sp + ch.toUpperCase());
@@ -35,7 +38,8 @@ export function buildGiayCamKetHtml(input: {
   noiCap: string;
   ngayLap: string;
 }): string {
-  const dateFormatted = input.ngayLap ? ngayThangNam(input.ngayLap) : 'ngày ..... tháng ..... năm 20...';
+  const year = new Intl.DateTimeFormat('vi-VN', { year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+  const dateFormatted = 'ngày ..... tháng ..... năm ' + year;
 
   return `
     <div data-doc-section="bm04" class="bm04-sheet">
@@ -47,8 +51,8 @@ export function buildGiayCamKetHtml(input: {
       <p class="text-center no-indent font-bold text-[14pt] bm04-title">GIẤY CAM KẾT</p>
       <p class="no-indent">&nbsp;</p>
       <p class="no-indent font-bold bm04-section-title">BÊN CAM KẾT</p>
-      <p class="bm04-name no-indent">Tôi tên là: <strong>${nfc(input.hoTen)}</strong></p>
-      <p class="bm04-fill no-indent">Số CCCD/CC: <span>${nfc(input.cccd)}</span><span class="doc-tab"></span>cấp ngày: <span>${nfc(input.ngayCap)}</span><span class="doc-tab"></span>Nơi cấp: <span>${nfc(input.noiCap)}</span></p>
+      <p class="bm04-name no-indent">Tôi tên là: <strong>${esc(input.hoTen)}</strong></p>
+      <p class="bm04-fill no-indent">Số CCCD/CC: <span>${esc(input.cccd)}</span><span class="doc-tab"></span>cấp ngày: <span>${esc(input.ngayCap)}</span><span class="doc-tab"></span>Nơi cấp: <span>${esc(input.noiCap)}</span></p>
       <p class="no-indent">Nay, Tôi cam kết các nội dung sau:</p>
       <p class="bm04-bullet">Tôi không có tài khoản thanh toán tại bất kỳ tổ chức cung ứng dịch vụ thanh toán nào.</p>
       <p class="bm04-bullet">Tôi cam kết chịu trách nhiệm trước pháp luật về tính chính xác, trung thực của các thông tin, hồ sơ và chứng từ đã cung cấp cho Vietbank.</p>
@@ -61,7 +65,7 @@ export function buildGiayCamKetHtml(input: {
               <div class="font-bold">BÊN CAM KẾT</div>
               <div class="font-italic">(Ký, ghi rõ họ tên)</div>
               <div class="sig-space" style="height: 80px;">&nbsp;</div>
-              <div class="font-bold">${nfc(input.hoTen) || '&nbsp;'}</div>
+              <div class="font-bold">${esc(input.hoTen) || '&nbsp;'}</div>
             </td>
           </tr>
         </tbody>
@@ -104,10 +108,10 @@ export interface BuildLeaseRoomParams {
 }
 
 export function buildLeaseRoomHtml(input: BuildLeaseRoomParams): string {
-  const dateFormatted = input.contractDate ? ngayThangNam(input.contractDate) : 'ngày ..... tháng ..... năm 20...';
+  const dateFormatted = input.contractDate ? esc(ngayThangNam(input.contractDate)) : 'ngày ..... tháng ..... năm 20...';
   const locationText = input.location
-    ? `Tại địa chỉ: ${nfc(input.location)}`
-    : (input.houseNo ? `Tại địa chỉ: ${nfc(input.houseNo)}` : 'Tại địa chỉ: ................................................................................');
+    ? `Tại địa chỉ: ${esc(input.location)}`
+    : (input.houseNo ? `Tại địa chỉ: ${esc(input.houseNo)}` : 'Tại địa chỉ: ................................................................................');
 
   const formatCoTenants = (raw?: string) => {
     if (!raw || !raw.trim()) {
@@ -124,7 +128,7 @@ export function buildLeaseRoomHtml(input: BuildLeaseRoomParams): string {
         <p class="clause-p no-indent">- ....................................................................................................................................................</p>
       `;
     }
-    return lines.map(line => `<p class="clause-p no-indent">- ${nfc(line)}</p>`).join('');
+    return lines.map(line => `<p class="clause-p no-indent">- ${esc(line)}</p>`).join('');
   };
 
   return `
@@ -141,29 +145,29 @@ export function buildLeaseRoomHtml(input: BuildLeaseRoomParams): string {
     <p class="clause-p no-indent">Đại diện các bên gồm có:</p>
 
     <p class="clause-p font-bold uppercase no-indent pt-1">CHỦ NHÀ (BÊN A)</p>
-    <p class="clause-p no-indent">- Ông (Bà): <strong>${nfc(input.partyA.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Sinh năm: <strong>${input.partyA.birthYear || '.........'}</strong></p>
-    <p class="clause-p no-indent">- CCCD số: <strong>${input.partyA.cccd || '........................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Cấp ngày: <strong>${input.partyA.cccdDate || '.../.../20...'}</strong></p>
-    <p class="clause-p no-indent">- Tại: <strong>${nfc(input.partyA.cccdPlace) || '................................................'}</strong></p>
-    <p class="clause-p no-indent">- Địa chỉ thường trú: <strong>${nfc(input.partyA.address) || '................................................'}</strong></p>
-    <p class="clause-p no-indent">- Điện thoại: <strong>${nfc(input.partyAPhone) || '........................'}</strong></p>
+    <p class="clause-p no-indent">- Ông (Bà): <strong>${esc(input.partyA.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Sinh năm: <strong>${esc(input.partyA.birthYear) || '.........'}</strong></p>
+    <p class="clause-p no-indent">- CCCD số: <strong>${esc(input.partyA.cccd) || '........................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Cấp ngày: <strong>${esc(input.partyA.cccdDate) || '.../.../20...'}</strong></p>
+    <p class="clause-p no-indent">- Tại: <strong>${esc(input.partyA.cccdPlace) || '................................................'}</strong></p>
+    <p class="clause-p no-indent">- Địa chỉ thường trú: <strong>${esc(input.partyA.address) || '................................................'}</strong></p>
+    <p class="clause-p no-indent">- Điện thoại: <strong>${esc(input.partyAPhone) || '........................'}</strong></p>
 
     <p class="clause-p font-bold uppercase no-indent pt-2">NGƯỜI THUÊ (BÊN B)</p>
-    <p class="clause-p no-indent">- Ông (Bà): <strong>${nfc(input.partyB.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Sinh năm: <strong>${input.partyB.birthYear || '.........'}</strong></p>
-    <p class="clause-p no-indent">- CCCD số: <strong>${input.partyB.cccd || '........................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Cấp ngày: <strong>${input.partyB.cccdDate || '.../.../20...'}</strong></p>
-    <p class="clause-p no-indent">- Tại: <strong>${nfc(input.partyB.cccdPlace) || '................................................'}</strong></p>
-    <p class="clause-p no-indent">- Địa chỉ thường trú: <strong>${nfc(input.partyB.address) || '................................................'}</strong></p>
-    <p class="clause-p no-indent">- Điện thoại: <strong>${nfc(input.partyBPhone) || '........................'}</strong></p>
+    <p class="clause-p no-indent">- Ông (Bà): <strong>${esc(input.partyB.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Sinh năm: <strong>${esc(input.partyB.birthYear) || '.........'}</strong></p>
+    <p class="clause-p no-indent">- CCCD số: <strong>${esc(input.partyB.cccd) || '........................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Cấp ngày: <strong>${esc(input.partyB.cccdDate) || '.../.../20...'}</strong></p>
+    <p class="clause-p no-indent">- Tại: <strong>${esc(input.partyB.cccdPlace) || '................................................'}</strong></p>
+    <p class="clause-p no-indent">- Địa chỉ thường trú: <strong>${esc(input.partyB.address) || '................................................'}</strong></p>
+    <p class="clause-p no-indent">- Điện thoại: <strong>${esc(input.partyBPhone) || '........................'}</strong></p>
 
     <p class="clause-p font-bold no-indent pt-1">Những người cùng thuê phòng:</p>
     ${formatCoTenants(input.coTenants)}
 
     <p class="clause-p font-italic no-indent pt-2">Sau khi bàn bạc, hai bên đã đi đến thống nhất ký hợp đồng này với những điều khoản như sau:</p>
 
-    <p class="clause-p no-indent"><strong>ĐIỀU I:</strong> Bên A đồng ý cho bên B thuê: <strong>${input.roomNo ? `phòng số ${nfc(input.roomNo)}` : '................................................'}</strong></p>
-    <p class="clause-p no-indent">Căn nhà số: <strong>${nfc(input.houseNo || input.location) || '................................................'}</strong> (do bên A làm chủ sở hữu).</p>
-    <p class="clause-p no-indent">✓ Giá cho thuê là: <strong>${input.monthlyPrice ? `${input.monthlyPrice} đồng/tháng` : '........................ đồng/tháng'}</strong> (Tiền điện, nước, điện thoại và các nhu cầu khác các bên tự thanh toán nếu có).</p>
-    <p class="clause-p no-indent">✓ Mục đích cho thuê: <strong>${nfc(input.purpose) || 'Ở'}</strong></p>
-    <p class="clause-p no-indent">✓ Thời hạn hợp đồng cho thuê là: <strong>${input.termMonths ? `${input.termMonths} tháng` : '........................ tháng'}</strong></p>
+    <p class="clause-p no-indent"><strong>ĐIỀU I:</strong> Bên A đồng ý cho bên B thuê: <strong>${input.roomNo ? `phòng số ${esc(input.roomNo)}` : '................................................'}</strong></p>
+    <p class="clause-p no-indent">Căn nhà số: <strong>${esc(input.houseNo || input.location) || '................................................'}</strong> (do bên A làm chủ sở hữu).</p>
+    <p class="clause-p no-indent">✓ Giá cho thuê là: <strong>${input.monthlyPrice ? `${esc(input.monthlyPrice)} đồng/tháng` : '........................ đồng/tháng'}</strong> (Tiền điện, nước, điện thoại và các nhu cầu khác các bên tự thanh toán nếu có).</p>
+    <p class="clause-p no-indent">✓ Mục đích cho thuê: <strong>${esc(input.purpose) || 'Ở'}</strong></p>
+    <p class="clause-p no-indent">✓ Thời hạn hợp đồng cho thuê là: <strong>${input.termMonths ? `${esc(input.termMonths)} tháng` : '........................ tháng'}</strong></p>
 
     <p class="clause-p no-indent pt-2"><strong>ĐIỀU II:</strong> Bên B đồng ý thuê phòng của bên A với những nội dung nêu tại điều I của hợp đồng này.</p>
 
@@ -200,13 +204,13 @@ export function buildLeaseRoomHtml(input: BuildLeaseRoomParams): string {
             <p class="text-center font-bold uppercase no-indent">ĐẠI DIỆN BÊN B</p>
             <p class="text-center font-italic text-[11pt] no-indent">(Ký và ghi rõ họ tên)</p>
             <div class="sig-space" style="height: 80px;">&nbsp;</div>
-            <p class="text-center font-bold uppercase no-indent">${nfc(input.partyB.name) || '&nbsp;'}</p>
+            <p class="text-center font-bold uppercase no-indent">${esc(input.partyB.name) || '&nbsp;'}</p>
           </td>
           <td class="text-center" style="width: 50%; text-align: center; vertical-align: top;">
             <p class="text-center font-bold uppercase no-indent">ĐẠI DIỆN BÊN A</p>
             <p class="text-center font-italic text-[11pt] no-indent">(Ký và ghi rõ họ tên)</p>
             <div class="sig-space" style="height: 80px;">&nbsp;</div>
-            <p class="text-center font-bold uppercase no-indent">${nfc(input.partyA.name) || '&nbsp;'}</p>
+            <p class="text-center font-bold uppercase no-indent">${esc(input.partyA.name) || '&nbsp;'}</p>
           </td>
         </tr>
       </tbody>
@@ -242,8 +246,8 @@ export interface BuildLeaseWarehouseParams {
 }
 
 export function buildLeaseWarehouseHtml(input: BuildLeaseWarehouseParams): string {
-  const signDateFormatted = input.signDate ? ngayThangNam(input.signDate) : 'ngày ..... tháng ..... năm 20...';
-  const placeFormatted = input.signPlace ? `${nfc(input.signPlace)} ` : '';
+  const signDateFormatted = input.signDate ? esc(ngayThangNam(input.signDate)) : 'ngày ..... tháng ..... năm 20...';
+  const placeFormatted = input.signPlace ? `${esc(input.signPlace)} ` : '';
 
   return `
     <div class="text-center no-indent">
@@ -256,25 +260,25 @@ export function buildLeaseWarehouseHtml(input: BuildLeaseWarehouseParams): strin
     </div>
 
     <p class="clause-p font-bold uppercase no-indent pt-1">(BÊN A) BÊN CHO THUÊ NHÀ KHO</p>
-    <p class="clause-p no-indent">- Họ và tên: <strong>${nfc(input.partyA.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Sinh năm: <strong>${input.partyA.birthYear || '.........'}</strong></p>
-    <p class="clause-p no-indent">- CMND/CCCD số: <strong>${input.partyA.cccd || '........................'}</strong> &nbsp;&nbsp; cấp ngày: ${input.partyA.cccdDate || '.../.../20...'} &nbsp;&nbsp; Tại: ${nfc(input.partyA.cccdPlace) || '........................'}</p>
-    <p class="clause-p no-indent">- Hộ khẩu thường trú: ${nfc(input.partyA.address) || '................................................'}</p>
+    <p class="clause-p no-indent">- Họ và tên: <strong>${esc(input.partyA.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Sinh năm: <strong>${esc(input.partyA.birthYear) || '.........'}</strong></p>
+    <p class="clause-p no-indent">- CMND/CCCD số: <strong>${esc(input.partyA.cccd) || '........................'}</strong> &nbsp;&nbsp; cấp ngày: ${esc(input.partyA.cccdDate) || '.../.../20...'} &nbsp;&nbsp; Tại: ${esc(input.partyA.cccdPlace) || '........................'}</p>
+    <p class="clause-p no-indent">- Hộ khẩu thường trú: ${esc(input.partyA.address) || '................................................'}</p>
 
     <p class="clause-p font-bold uppercase no-indent pt-2">(BÊN B) BÊN THUÊ NHÀ</p>
-    <p class="clause-p no-indent">- Họ và tên: <strong>${nfc(input.partyB.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Sinh năm: <strong>${input.partyB.birthYear || '.........'}</strong></p>
-    <p class="clause-p no-indent">- CMND/CCCD số: <strong>${input.partyB.cccd || '........................'}</strong> &nbsp;&nbsp; cấp ngày: ${input.partyB.cccdDate || '.../.../20...'} &nbsp;&nbsp; Tại: ${nfc(input.partyB.cccdPlace) || '........................'}</p>
-    <p class="clause-p no-indent">- Hộ khẩu thường trú: ${nfc(input.partyB.address) || '................................................'}</p>
+    <p class="clause-p no-indent">- Họ và tên: <strong>${esc(input.partyB.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Sinh năm: <strong>${esc(input.partyB.birthYear) || '.........'}</strong></p>
+    <p class="clause-p no-indent">- CMND/CCCD số: <strong>${esc(input.partyB.cccd) || '........................'}</strong> &nbsp;&nbsp; cấp ngày: ${esc(input.partyB.cccdDate) || '.../.../20...'} &nbsp;&nbsp; Tại: ${esc(input.partyB.cccdPlace) || '........................'}</p>
+    <p class="clause-p no-indent">- Hộ khẩu thường trú: ${esc(input.partyB.address) || '................................................'}</p>
 
     <p class="clause-p no-indent pt-2">Hai bên thỏa thuận và đồng ý với những nội dung sau:</p>
 
     <p class="clause-p font-bold no-indent pt-1">ĐIỀU 1:</p>
-    <p class="clause-p no-indent">- Bên A đồng ý cho bên B thuê kho với diện tích là: <strong>${input.area ? `${input.area} m²` : '................ m²'}</strong></p>
-    <p class="clause-p no-indent">- Địa chỉ: <strong>${nfc(input.warehouseAddress) || '................................................'}</strong></p>
-    <p class="clause-p no-indent">- Thời hạn thuê kho kể từ <strong>${fmtDate(input.startDate) || 'ngày ... tháng ... năm ...'}</strong> đến <strong>${fmtDate(input.endDate) || 'ngày ... tháng ... năm ...'}</strong></p>
+    <p class="clause-p no-indent">- Bên A đồng ý cho bên B thuê kho với diện tích là: <strong>${input.area ? `${esc(input.area)} m²` : '................ m²'}</strong></p>
+    <p class="clause-p no-indent">- Địa chỉ: <strong>${esc(input.warehouseAddress) || '................................................'}</strong></p>
+    <p class="clause-p no-indent">- Thời hạn thuê kho kể từ <strong>${esc(fmtDate(input.startDate)) || 'ngày ... tháng ... năm ...'}</strong> đến <strong>${esc(fmtDate(input.endDate)) || 'ngày ... tháng ... năm ...'}</strong></p>
 
     <p class="clause-p font-bold no-indent pt-2">ĐIỀU 2:</p>
-    <p class="clause-p no-indent">- Tiền thuê kho là: <strong>${input.monthlyPrice ? `${input.monthlyPrice} đ/tháng` : '................ đ/tháng'}</strong> ${input.monthlyPrice ? `(Bằng chữ: ${moneyTextToWords(input.monthlyPrice)})` : ''}</p>
-    <p class="clause-p no-indent">- Tiền thuê kho bên B thanh toán cho bên A vào <strong>${input.paymentDay ? `ngày ${input.paymentDay} hàng tháng` : 'ngày ..... hàng tháng'}</strong></p>
+    <p class="clause-p no-indent">- Tiền thuê kho là: <strong>${input.monthlyPrice ? `${esc(input.monthlyPrice)} đ/tháng` : '................ đ/tháng'}</strong> ${input.monthlyPrice ? `(Bằng chữ: ${esc(moneyTextToWords(input.monthlyPrice))})` : ''}</p>
+    <p class="clause-p no-indent">- Tiền thuê kho bên B thanh toán cho bên A vào <strong>${input.paymentDay ? `ngày ${esc(input.paymentDay)} hàng tháng` : 'ngày ..... hàng tháng'}</strong></p>
 
     <p class="clause-p font-bold uppercase no-indent pt-2">ĐIỀU 3: TRÁCH NHIỆM BÊN A</p>
     <p class="clause-p no-indent">- Giao nhà kho cho bên B đúng ngày hợp đồng.</p>
@@ -297,13 +301,13 @@ export function buildLeaseWarehouseHtml(input: BuildLeaseWarehouseParams): strin
             <p class="text-center font-bold uppercase no-indent">ĐẠI DIỆN BÊN A</p>
             <p class="text-center font-italic text-[11pt] no-indent">(Ký và ghi rõ họ tên)</p>
             <div class="sig-space" style="height: 80px;">&nbsp;</div>
-            <p class="text-center font-bold uppercase no-indent">${nfc(input.partyA.name) || '&nbsp;'}</p>
+            <p class="text-center font-bold uppercase no-indent">${esc(input.partyA.name) || '&nbsp;'}</p>
           </td>
           <td class="text-center" style="width: 50%; text-align: center; vertical-align: top;">
             <p class="text-center font-bold uppercase no-indent">ĐẠI DIỆN BÊN B</p>
             <p class="text-center font-italic text-[11pt] no-indent">(Ký và ghi rõ họ tên)</p>
             <div class="sig-space" style="height: 80px;">&nbsp;</div>
-            <p class="text-center font-bold uppercase no-indent">${nfc(input.partyB.name) || '&nbsp;'}</p>
+            <p class="text-center font-bold uppercase no-indent">${esc(input.partyB.name) || '&nbsp;'}</p>
           </td>
         </tr>
       </tbody>
@@ -338,8 +342,8 @@ export interface BuildLoanContractParams {
 }
 
 export function buildLoanContractHtml(input: BuildLoanContractParams): string {
-  const dateFormatted = input.contractDate ? ngayThangNam(input.contractDate) : 'ngày … tháng … năm …';
-  const locationFormatted = input.location ? nfc(input.location) : '……………………';
+  const dateFormatted = input.contractDate ? esc(ngayThangNam(input.contractDate)) : 'ngày … tháng … năm …';
+  const locationFormatted = input.location ? esc(input.location) : '……………………';
 
   return `
     <div class="text-center no-indent">
@@ -354,25 +358,25 @@ export function buildLoanContractHtml(input: BuildLoanContractParams): string {
     <p class="clause-p no-indent">Hôm nay, ${dateFormatted}, tại ${locationFormatted}, chúng tôi gồm:</p>
 
     <p class="clause-p font-bold uppercase no-indent pt-1">BÊN CHO VAY (BÊN A):</p>
-    <p class="clause-p no-indent">- Ông/bà: <strong>${nfc(input.partyA.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Sinh năm: <strong>${input.partyA.birthYear || '.........'}</strong></p>
-    <p class="clause-p no-indent">- CCCD số: <strong>${input.partyA.cccd || '........................'}</strong> &nbsp;&nbsp; Cấp ngày: ${input.partyA.cccdDate || '.../.../20...'} &nbsp;&nbsp; Nơi cấp: ${nfc(input.partyA.cccdPlace) || '........................'}</p>
-    <p class="clause-p no-indent">- Hộ khẩu thường trú: ${nfc(input.partyA.address) || '................................................'}</p>
+    <p class="clause-p no-indent">- Ông/bà: <strong>${esc(input.partyA.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Sinh năm: <strong>${esc(input.partyA.birthYear) || '.........'}</strong></p>
+    <p class="clause-p no-indent">- CCCD số: <strong>${esc(input.partyA.cccd) || '........................'}</strong> &nbsp;&nbsp; Cấp ngày: ${esc(input.partyA.cccdDate) || '.../.../20...'} &nbsp;&nbsp; Nơi cấp: ${esc(input.partyA.cccdPlace) || '........................'}</p>
+    <p class="clause-p no-indent">- Hộ khẩu thường trú: ${esc(input.partyA.address) || '................................................'}</p>
 
     <p class="clause-p font-bold uppercase no-indent pt-2">BÊN VAY (BÊN B):</p>
-    <p class="clause-p no-indent">- Ông/bà: <strong>${nfc(input.partyB.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Sinh năm: <strong>${input.partyB.birthYear || '.........'}</strong></p>
-    <p class="clause-p no-indent">- CCCD số: <strong>${input.partyB.cccd || '........................'}</strong> &nbsp;&nbsp; Cấp ngày: ${input.partyB.cccdDate || '.../.../20...'} &nbsp;&nbsp; Nơi cấp: ${nfc(input.partyB.cccdPlace) || '........................'}</p>
-    <p class="clause-p no-indent">- Hộ khẩu thường trú: ${nfc(input.partyB.address) || '................................................'}</p>
+    <p class="clause-p no-indent">- Ông/bà: <strong>${esc(input.partyB.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Sinh năm: <strong>${esc(input.partyB.birthYear) || '.........'}</strong></p>
+    <p class="clause-p no-indent">- CCCD số: <strong>${esc(input.partyB.cccd) || '........................'}</strong> &nbsp;&nbsp; Cấp ngày: ${esc(input.partyB.cccdDate) || '.../.../20...'} &nbsp;&nbsp; Nơi cấp: ${esc(input.partyB.cccdPlace) || '........................'}</p>
+    <p class="clause-p no-indent">- Hộ khẩu thường trú: ${esc(input.partyB.address) || '................................................'}</p>
 
     <p class="clause-p font-bold uppercase no-indent pt-2">ĐIỀU 1: SỐ TIỀN VAY VÀ MỤC ĐÍCH</p>
-    <p class="clause-p no-indent">- Bên A đồng ý cho bên B vay và bên B đồng ý vay số tiền là: <strong>${input.loanAmount ? `${input.loanAmount} VNĐ` : '................................ VNĐ'}</strong></p>
-    <p class="clause-p no-indent">(Bằng chữ: <em>${input.loanAmount ? moneyTextToWords(input.loanAmount) : '................................................................'}</em>)</p>
-    <p class="clause-p no-indent">- Mục đích vay: <strong>${nfc(input.loanPurpose) || 'Tiêu dùng / Phục vụ sản xuất kinh doanh'}</strong></p>
+    <p class="clause-p no-indent">- Bên A đồng ý cho bên B vay và bên B đồng ý vay số tiền là: <strong>${input.loanAmount ? `${esc(input.loanAmount)} VNĐ` : '................................ VNĐ'}</strong></p>
+    <p class="clause-p no-indent">(Bằng chữ: <em>${input.loanAmount ? esc(moneyTextToWords(input.loanAmount)) : '................................................................'}</em>)</p>
+    <p class="clause-p no-indent">- Mục đích vay: <strong>${esc(input.loanPurpose) || 'Tiêu dùng / Phục vụ sản xuất kinh doanh'}</strong></p>
 
     <p class="clause-p font-bold uppercase no-indent pt-2">ĐIỀU 2: THỜI HẠN VAY</p>
-    <p class="clause-p no-indent">Từ ngày: <strong>${fmtDate(input.startDate) || '……………………..'}</strong> đến ngày: <strong>${fmtDate(input.endDate) || '………………………'}</strong></p>
+    <p class="clause-p no-indent">Từ ngày: <strong>${esc(fmtDate(input.startDate)) || '……………………..'}</strong> đến ngày: <strong>${esc(fmtDate(input.endDate)) || '………………………'}</strong></p>
 
     <p class="clause-p font-bold uppercase no-indent pt-2">ĐIỀU 3: PHƯƠNG THỨC TRẢ NỢ</p>
-    <p class="clause-p no-indent">Hình thức thanh toán: <strong>${input.paymentMethod || 'tiền mặt / chuyển khoản'}</strong></p>
+    <p class="clause-p no-indent">Hình thức thanh toán: <strong>${esc(input.paymentMethod) || 'tiền mặt / chuyển khoản'}</strong></p>
 
     <p class="clause-p font-bold uppercase no-indent pt-2">ĐIỀU 4: CAM KẾT</p>
     <p class="clause-p no-indent">- Bên B cam kết sử dụng tiền đúng mục đích và thanh toán đầy đủ, đúng hạn.</p>
@@ -389,13 +393,13 @@ export function buildLoanContractHtml(input: BuildLoanContractParams): string {
             <p class="text-center font-bold uppercase no-indent">ĐẠI DIỆN BÊN A</p>
             <p class="text-center font-italic text-[11pt] no-indent">(Ký, ghi rõ họ tên)</p>
             <div class="sig-space" style="height: 80px;">&nbsp;</div>
-            <p class="text-center font-bold uppercase no-indent">${nfc(input.partyA.name) || '&nbsp;'}</p>
+            <p class="text-center font-bold uppercase no-indent">${esc(input.partyA.name) || '&nbsp;'}</p>
           </td>
           <td class="text-center" style="width: 50%; text-align: center; vertical-align: top;">
             <p class="text-center font-bold uppercase no-indent">ĐẠI DIỆN BÊN B</p>
             <p class="text-center font-italic text-[11pt] no-indent">(Ký, ghi rõ họ tên)</p>
             <div class="sig-space" style="height: 80px;">&nbsp;</div>
-            <p class="text-center font-bold uppercase no-indent">${nfc(input.partyB.name) || '&nbsp;'}</p>
+            <p class="text-center font-bold uppercase no-indent">${esc(input.partyB.name) || '&nbsp;'}</p>
           </td>
         </tr>
       </tbody>
@@ -434,9 +438,9 @@ export interface BuildLeaseLandParams {
 }
 
 export function buildLeaseLandHtml(input: BuildLeaseLandParams): string {
-  const dateFormatted = input.contractDate ? ngayThangNam(input.contractDate) : 'ngày … tháng … năm ……';
-  const contractNoFormatted = input.contractNo ? input.contractNo : '....………';
-  const locationFormatted = input.location ? nfc(input.location) : '................................';
+  const dateFormatted = input.contractDate ? esc(ngayThangNam(input.contractDate)) : 'ngày … tháng … năm ……';
+  const contractNoFormatted = input.contractNo ? esc(input.contractNo) : '....………';
+  const locationFormatted = input.location ? esc(input.location) : '................................';
 
   return `
     <table class="w-full no-border mb-2 font-serif" style="width: 100%; border: none; border-collapse: collapse;">
@@ -467,26 +471,26 @@ export function buildLeaseLandHtml(input: BuildLeaseLandParams): string {
     <p class="clause-p no-indent pt-1">Hôm nay, ${dateFormatted}, tại ${locationFormatted}, chúng tôi gồm:</p>
 
     <p class="clause-p font-bold uppercase no-indent pt-1">BÊN CHO THUÊ ĐẤT (BÊN A):</p>
-    <p class="clause-p no-indent">- Ông/bà: <strong>${nfc(input.partyA.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Năm sinh: <strong>${input.partyA.birthYear || '.........'}</strong></p>
-    <p class="clause-p no-indent">- CCCD số: <strong>${input.partyA.cccd || '........................'}</strong> &nbsp;&nbsp; Ngày cấp: ${input.partyA.cccdDate || '.../.../20...'} &nbsp;&nbsp; Nơi cấp: ${nfc(input.partyA.cccdPlace) || '........................'}</p>
-    <p class="clause-p no-indent">- Nơi ĐKTT: ${nfc(input.partyA.address) || '................................................'}</p>
+    <p class="clause-p no-indent">- Ông/bà: <strong>${esc(input.partyA.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Năm sinh: <strong>${esc(input.partyA.birthYear) || '.........'}</strong></p>
+    <p class="clause-p no-indent">- CCCD số: <strong>${esc(input.partyA.cccd) || '........................'}</strong> &nbsp;&nbsp; Ngày cấp: ${esc(input.partyA.cccdDate) || '.../.../20...'} &nbsp;&nbsp; Nơi cấp: ${esc(input.partyA.cccdPlace) || '........................'}</p>
+    <p class="clause-p no-indent">- Nơi ĐKTT: ${esc(input.partyA.address) || '................................................'}</p>
 
     <p class="clause-p font-bold uppercase no-indent pt-2">BÊN THUÊ ĐẤT (BÊN B):</p>
-    <p class="clause-p no-indent">- Ông/bà: <strong>${nfc(input.partyB.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Năm sinh: <strong>${input.partyB.birthYear || '.........'}</strong></p>
-    <p class="clause-p no-indent">- CCCD số: <strong>${input.partyB.cccd || '........................'}</strong> &nbsp;&nbsp; Ngày cấp: ${input.partyB.cccdDate || '.../.../20...'} &nbsp;&nbsp; Nơi cấp: ${nfc(input.partyB.cccdPlace) || '........................'}</p>
-    <p class="clause-p no-indent">- Nơi ĐKTT: ${nfc(input.partyB.address) || '................................................'}</p>
+    <p class="clause-p no-indent">- Ông/bà: <strong>${esc(input.partyB.name) || '................................................'}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Năm sinh: <strong>${esc(input.partyB.birthYear) || '.........'}</strong></p>
+    <p class="clause-p no-indent">- CCCD số: <strong>${esc(input.partyB.cccd) || '........................'}</strong> &nbsp;&nbsp; Ngày cấp: ${esc(input.partyB.cccdDate) || '.../.../20...'} &nbsp;&nbsp; Nơi cấp: ${esc(input.partyB.cccdPlace) || '........................'}</p>
+    <p class="clause-p no-indent">- Nơi ĐKTT: ${esc(input.partyB.address) || '................................................'}</p>
 
     <p class="clause-p no-indent pt-2">Hai Bên thỏa thuận ký hợp đồng thuê đất với các điều, khoản sau đây:</p>
 
     <p class="clause-p font-bold no-indent pt-1">Điều 1. Bên cho thuê đất cho Bên thuê đất thuê khu đất như sau:</p>
-    <p class="clause-p no-indent">- Diện tích đất: <strong>${input.landArea ? `${input.landArea} m²` : '.............. m²'}</strong>, tại: <strong>${nfc(input.landAddress || input.location) || '................................................'}</strong></p>
-    <p class="clause-p no-indent">- Thời hạn thuê đất: <strong>${input.termYears ? `${input.termYears} năm` : '...... năm'}</strong>, kể từ <strong>${fmtDate(input.startDate) || 'ngày ... tháng ... năm ...'}</strong> đến <strong>${fmtDate(input.endDate) || 'ngày ... tháng ... năm ...'}</strong></p>
-    <p class="clause-p no-indent">- Mục đích sử dụng đất thuê: <strong>${nfc(input.purpose) || '................................................'}</strong></p>
+    <p class="clause-p no-indent">- Diện tích đất: <strong>${input.landArea ? `${esc(input.landArea)} m²` : '.............. m²'}</strong>, tại: <strong>${esc(input.landAddress || input.location) || '................................................'}</strong></p>
+    <p class="clause-p no-indent">- Thời hạn thuê đất: <strong>${input.termYears ? `${esc(input.termYears)} năm` : '...... năm'}</strong>, kể từ <strong>${esc(fmtDate(input.startDate)) || 'ngày ... tháng ... năm ...'}</strong> đến <strong>${esc(fmtDate(input.endDate)) || 'ngày ... tháng ... năm ...'}</strong></p>
+    <p class="clause-p no-indent">- Mục đích sử dụng đất thuê: <strong>${esc(input.purpose) || '................................................'}</strong></p>
 
     <p class="clause-p font-bold no-indent pt-2">Điều 2. Bên thuê đất có trách nhiệm trả tiền thuê đất theo quy định sau:</p>
-    <p class="clause-p no-indent">- Giá đất tính tiền thuê đất là: <strong>${input.rentPricePerYear ? `${input.rentPricePerYear} đồng/năm` : '................ đồng/năm'}</strong>${input.rentPricePerYear ? ` (Bằng chữ: ${moneyTextToWords(input.rentPricePerYear)})` : ''}</p>
-    <p class="clause-p no-indent">- Tiền thuê đất được tính từ: <strong>${fmtDate(input.startDate) || 'ngày ... tháng ... năm ...'}</strong></p>
-    <p class="clause-p no-indent">- Phương thức nộp tiền thuê đất: <strong>${nfc(input.paymentMethod) || '................................................'}</strong></p>
+    <p class="clause-p no-indent">- Giá đất tính tiền thuê đất là: <strong>${input.rentPricePerYear ? `${esc(input.rentPricePerYear)} đồng/năm` : '................ đồng/năm'}</strong>${input.rentPricePerYear ? ` (Bằng chữ: ${esc(moneyTextToWords(input.rentPricePerYear))})` : ''}</p>
+    <p class="clause-p no-indent">- Tiền thuê đất được tính từ: <strong>${esc(fmtDate(input.startDate)) || 'ngày ... tháng ... năm ...'}</strong></p>
+    <p class="clause-p no-indent">- Phương thức nộp tiền thuê đất: <strong>${esc(input.paymentMethod) || '................................................'}</strong></p>
     <p class="clause-p no-indent">- Việc cho thuê đất không làm mất quyền của Nhà nước là đại diện chủ sở hữu đất đai và mọi tài nguyên nằm trong lòng đất.</p>
 
     <p class="clause-p font-bold no-indent pt-2">Điều 3. Việc sử dụng đất trên khu đất thuê phải phù hợp với mục đích sử dụng đất đã ghi tại Điều 1 của Hợp đồng này.</p>
@@ -517,13 +521,13 @@ export function buildLeaseLandHtml(input: BuildLeaseLandParams): string {
             <p class="text-center font-bold uppercase no-indent">BÊN CHO THUÊ ĐẤT</p>
             <p class="text-center font-italic text-[11pt] no-indent">(Ký, ghi rõ họ tên)</p>
             <div class="sig-space" style="height: 80px;">&nbsp;</div>
-            <p class="text-center font-bold uppercase no-indent">${nfc(input.partyA.name) || '&nbsp;'}</p>
+            <p class="text-center font-bold uppercase no-indent">${esc(input.partyA.name) || '&nbsp;'}</p>
           </td>
           <td class="text-center" style="width: 50%; text-align: center; vertical-align: top;">
             <p class="text-center font-bold uppercase no-indent">BÊN THUÊ ĐẤT</p>
             <p class="text-center font-italic text-[11pt] no-indent">(Ký, ghi rõ họ tên)</p>
             <div class="sig-space" style="height: 80px;">&nbsp;</div>
-            <p class="text-center font-bold uppercase no-indent">${nfc(input.partyB.name) || '&nbsp;'}</p>
+            <p class="text-center font-bold uppercase no-indent">${esc(input.partyB.name) || '&nbsp;'}</p>
           </td>
         </tr>
       </tbody>
@@ -717,21 +721,21 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
         </div>
         <div class="text-center pt-2 pb-2 no-indent">
           <h1>HỢP ĐỒNG THUÊ MẶT BẰNG KINH DOANH</h1>
-          <p class="text-center font-italic text-[11pt] no-indent">Số: ${mbContractNo}</p>
+          <p class="text-center font-italic text-[11pt] no-indent">Số: ${esc(mbContractNo)}</p>
         </div>
-        <p class="clause-p no-indent">Hôm nay, ngày ${fmtDate(mbContractDate)}, tại địa chỉ ${nfc(mbLocation)}, chúng tôi gồm có:</p>
+        <p class="clause-p no-indent">Hôm nay, ngày ${esc(fmtDate(mbContractDate))}, tại địa chỉ ${esc(mbLocation)}, chúng tôi gồm có:</p>
         <p class="clause-p font-bold uppercase no-indent">BÊN CHO THUÊ (BÊN A):</p>
-        <p class="clause-p no-indent">- Họ và tên: <strong>${nfc(mbPartyAName)}</strong> &nbsp;|&nbsp; CCCD số: <strong>${mbPartyACccd}</strong> do Cục Cảnh sát QLHC về TTXH cấp ngày ${mbPartyACccdDate}.</p>
-        <p class="clause-p no-indent">- Địa chỉ thường trú: ${nfc(mbPartyAAddress)}.</p>
+        <p class="clause-p no-indent">- Họ và tên: <strong>${esc(mbPartyAName)}</strong> &nbsp;|&nbsp; CCCD số: <strong>${esc(mbPartyACccd)}</strong> do Cục Cảnh sát QLHC về TTXH cấp ngày ${esc(mbPartyACccdDate)}.</p>
+        <p class="clause-p no-indent">- Địa chỉ thường trú: ${esc(mbPartyAAddress)}.</p>
         <p class="clause-p font-bold uppercase no-indent pt-2">BÊN THUÊ (BÊN B):</p>
-        <p class="clause-p no-indent">- Họ và tên: <strong>${nfc(mbPartyBName)}</strong> &nbsp;|&nbsp; CCCD số: <strong>${mbPartyBCccd}</strong> do Cục Cảnh sát QLHC về TTXH cấp ngày ${mbPartyBCccdDate}.</p>
-        <p class="clause-p no-indent">- Địa chỉ thường trú: ${nfc(mbPartyBAddress)}.</p>
+        <p class="clause-p no-indent">- Họ và tên: <strong>${esc(mbPartyBName)}</strong> &nbsp;|&nbsp; CCCD số: <strong>${esc(mbPartyBCccd)}</strong> do Cục Cảnh sát QLHC về TTXH cấp ngày ${esc(mbPartyBCccdDate)}.</p>
+        <p class="clause-p no-indent">- Địa chỉ thường trú: ${esc(mbPartyBAddress)}.</p>
         <h2>ĐIỀU 1: NỘI DUNG HỢP ĐỒNG</h2>
-        <p class="clause-p no-indent">Bên A đồng ý cho Bên B thuê mặt bằng kinh doanh tại địa chỉ: <strong>${nfc(mbLocation)}</strong>.</p>
-        <p class="clause-p no-indent">Thời hạn thuê là 12 tháng kể từ ngày <strong>${fmtDate(mbStartDate)}</strong> đến hết ngày <strong>${fmtDate(mbEndDate)}</strong>.</p>
+        <p class="clause-p no-indent">Bên A đồng ý cho Bên B thuê mặt bằng kinh doanh tại địa chỉ: <strong>${esc(mbLocation)}</strong>.</p>
+        <p class="clause-p no-indent">Thời hạn thuê là 12 tháng kể từ ngày <strong>${esc(fmtDate(mbStartDate))}</strong> đến hết ngày <strong>${esc(fmtDate(mbEndDate))}</strong>.</p>
         <h2>ĐIỀU 2: GIÁ THUÊ VÀ ĐẶT CỌC</h2>
-        <p class="clause-p no-indent">1. Giá thuê mặt bằng là: <strong>${mbMonthlyPrice} VNĐ/tháng</strong> (Bằng chữ: ${moneyTextToWords(mbMonthlyPrice)} mỗi tháng).</p>
-        <p class="clause-p no-indent">2. Tiền đặt cọc bảo đảm thực hiện hợp đồng là: <strong>${mbDepositAmount} VNĐ</strong>.</p>
+        <p class="clause-p no-indent">1. Giá thuê mặt bằng là: <strong>${esc(mbMonthlyPrice)} VNĐ/tháng</strong> (Bằng chữ: ${esc(moneyTextToWords(mbMonthlyPrice))} mỗi tháng).</p>
+        <p class="clause-p no-indent">2. Tiền đặt cọc bảo đảm thực hiện hợp đồng là: <strong>${esc(mbDepositAmount)} VNĐ</strong>.</p>
         <table class="sig-table font-serif" style="width: 100%; margin-top: 20pt;">
           <tbody>
             <tr>
@@ -739,13 +743,13 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
                 <p class="text-center font-bold uppercase no-indent">BÊN CHO THUÊ (BÊN A)</p>
                 <p class="text-center font-italic text-[11pt] no-indent">(Ký và ghi rõ họ tên)</p>
                 <div class="sig-space">&nbsp;<br />&nbsp;<br />&nbsp;<br />&nbsp;</div>
-                <p class="text-center font-bold uppercase no-indent">${nfc(mbPartyAName)}</p>
+                <p class="text-center font-bold uppercase no-indent">${esc(mbPartyAName)}</p>
               </td>
               <td class="text-center" style="width: 50%; text-align: center; vertical-align: top;">
                 <p class="text-center font-bold uppercase no-indent">BÊN THUÊ (BÊN B)</p>
                 <p class="text-center font-italic text-[11pt] no-indent">(Ký và ghi rõ họ tên)</p>
                 <div class="sig-space">&nbsp;<br />&nbsp;<br />&nbsp;<br />&nbsp;</div>
-                <p class="text-center font-bold uppercase no-indent">${nfc(mbPartyBName)}</p>
+                <p class="text-center font-bold uppercase no-indent">${esc(mbPartyBName)}</p>
               </td>
             </tr>
           </tbody>
@@ -757,7 +761,7 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
       const d = deposit;
       const taxLabel = (side: string) => (side === 'A' ? 'bên A' : 'bên B');
       const getBirthYearDisplay = (year?: string, cccd?: string) => {
-        if (year && year.trim()) return ` &nbsp;|&nbsp; Sinh năm: ${nfc(year.trim())}`;
+        if (year && year.trim()) return ` &nbsp;|&nbsp; Sinh năm: ${esc(year.trim())}`;
         if (!cccd) return '';
         const digits = cccd.replace(/\D/g, '');
         if (digits.length === 12) {
@@ -785,30 +789,30 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
         <p class="clause-p no-indent">Chúng tôi gồm có:</p>
 
         <p class="clause-p font-bold uppercase no-indent">I. BÊN MUA: (Gọi tắt là bên A)</p>
-        <p class="clause-p no-indent">- ${nfc(d.buyerTitle)}: <strong>${nfc(d.buyerName)}</strong>${getBirthYearDisplay(d.buyerBirthYear, d.buyerCccd)}</p>
-        <p class="clause-p no-indent">- CCCD số: <strong>${nfc(d.buyerCccd)}</strong> &nbsp;|&nbsp; Cấp ngày: ${nfc(d.buyerCccdDate)} &nbsp;|&nbsp; Cấp tại: ${nfc(d.buyerCccdPlace)}</p>
-        <p class="clause-p no-indent">- HKTT: ${nfc(d.buyerAddress)}</p>
+        <p class="clause-p no-indent">- ${esc(d.buyerTitle)}: <strong>${esc(d.buyerName)}</strong>${getBirthYearDisplay(d.buyerBirthYear, d.buyerCccd)}</p>
+        <p class="clause-p no-indent">- CCCD số: <strong>${esc(d.buyerCccd)}</strong> &nbsp;|&nbsp; Cấp ngày: ${esc(d.buyerCccdDate)} &nbsp;|&nbsp; Cấp tại: ${esc(d.buyerCccdPlace)}</p>
+        <p class="clause-p no-indent">- HKTT: ${esc(d.buyerAddress)}</p>
 
         <p class="clause-p font-bold uppercase no-indent pt-2">II. BÊN BÁN: (Gọi tắt là bên B)</p>
-        <p class="clause-p no-indent">- ${nfc(d.sellerTitle)}: <strong>${nfc(d.sellerName)}</strong>${getBirthYearDisplay(d.sellerBirthYear, d.sellerCccd)}</p>
-        <p class="clause-p no-indent">- CCCD số: <strong>${nfc(d.sellerCccd)}</strong> &nbsp;|&nbsp; Cấp ngày: ${nfc(d.sellerCccdDate)} &nbsp;|&nbsp; Cấp tại: ${nfc(d.sellerCccdPlace)}</p>
-        <p class="clause-p no-indent">- HKTT: ${nfc(d.sellerAddress)}</p>
+        <p class="clause-p no-indent">- ${esc(d.sellerTitle)}: <strong>${esc(d.sellerName)}</strong>${getBirthYearDisplay(d.sellerBirthYear, d.sellerCccd)}</p>
+        <p class="clause-p no-indent">- CCCD số: <strong>${esc(d.sellerCccd)}</strong> &nbsp;|&nbsp; Cấp ngày: ${esc(d.sellerCccdDate)} &nbsp;|&nbsp; Cấp tại: ${esc(d.sellerCccdPlace)}</p>
+        <p class="clause-p no-indent">- HKTT: ${esc(d.sellerAddress)}</p>
 
         <p class="clause-p no-indent pt-2">Hai bên đồng ý và thống nhất thỏa thuận như sau:</p>
 
         <h2>III. ĐỐI TƯỢNG CỦA HỢP ĐỒNG</h2>
         <p class="clause-p no-indent">Bên B đồng ý bán cho bên A phần đất và tài sản trên đất:</p>
-        <p class="clause-p no-indent">- Thửa đất số: <strong>${nfc(d.parcelNo)}</strong> &nbsp;|&nbsp; Tờ bản đồ số: <strong>${nfc(d.mapSheetNo)}</strong></p>
-        <p class="clause-p no-indent">- Diện tích: <strong>${nfc(d.area)} m²</strong> (Bằng chữ: ${nfc(d.areaInWords)}).</p>
-        <p class="clause-p no-indent">- Địa chỉ thửa đất: ${nfc(d.parcelAddress)}</p>
-        <p class="clause-p no-indent">- Loại đất: Đất ở tại đô thị: <strong>${nfc(d.urbanResidentialArea)} m²</strong> &nbsp;|&nbsp; Đất trồng cây lâu năm: <strong>${nfc(d.perennialCropArea)} m²</strong></p>
-        <p class="clause-p no-indent">- Giấy CNQSDĐ số <strong>${nfc(d.certificateNo)}</strong>, vào sổ cấp GCN số: <strong>${nfc(d.certificateBookNo)}</strong> do ${nfc(d.certificateIssuer)} cấp ngày ${nfc(d.certificateDate)}.</p>
+        <p class="clause-p no-indent">- Thửa đất số: <strong>${esc(d.parcelNo)}</strong> &nbsp;|&nbsp; Tờ bản đồ số: <strong>${esc(d.mapSheetNo)}</strong></p>
+        <p class="clause-p no-indent">- Diện tích: <strong>${esc(d.area)} m²</strong> (Bằng chữ: ${esc(d.areaInWords)}).</p>
+        <p class="clause-p no-indent">- Địa chỉ thửa đất: ${esc(d.parcelAddress)}</p>
+        <p class="clause-p no-indent">- Loại đất: Đất ở tại đô thị: <strong>${esc(d.urbanResidentialArea)} m²</strong> &nbsp;|&nbsp; Đất trồng cây lâu năm: <strong>${esc(d.perennialCropArea)} m²</strong></p>
+        <p class="clause-p no-indent">- Giấy CNQSDĐ số <strong>${esc(d.certificateNo)}</strong>, vào sổ cấp GCN số: <strong>${esc(d.certificateBookNo)}</strong> do ${esc(d.certificateIssuer)} cấp ngày ${esc(d.certificateDate)}.</p>
 
         <h2>IV. GIÁ CẢ VÀ PHƯƠNG THỨC THANH TOÁN</h2>
-        <p class="clause-p no-indent">- Giá chuyển nhượng: <strong>${nfc(d.transferPrice)}đ</strong> (Bằng chữ: ${moneyTextToWords(d.transferPrice)})</p>
+        <p class="clause-p no-indent">- Giá chuyển nhượng: <strong>${esc(d.transferPrice)}đ</strong> (Bằng chữ: ${esc(moneyTextToWords(d.transferPrice))})</p>
         <p class="clause-p no-indent">- Hình thức thanh toán:</p>
-        <p class="clause-p no-indent">- Lần 1: Bên A đặt cọc cho bên B số tiền <strong>${nfc(d.deposit1)} đồng</strong> (Bằng chữ: ${moneyTextToWords(d.deposit1)}) ngay khi ký hợp đồng này.</p>
-        <p class="clause-p no-indent">- Lần 2: Bên A sẽ tiếp tục thanh toán cho bên B số tiền <strong>${nfc(d.payment2)} đồng</strong> (Bằng chữ: ${moneyTextToWords(d.payment2)})</p>
+        <p class="clause-p no-indent">- Lần 1: Bên A đặt cọc cho bên B số tiền <strong>${esc(d.deposit1)} đồng</strong> (Bằng chữ: ${esc(moneyTextToWords(d.deposit1))}) ngay khi ký hợp đồng này.</p>
+        <p class="clause-p no-indent">- Lần 2: Bên A sẽ tiếp tục thanh toán cho bên B số tiền <strong>${esc(d.payment2)} đồng</strong> (Bằng chữ: ${esc(moneyTextToWords(d.payment2))})</p>
         <p class="clause-p no-indent">- Các khoản phí, lệ phí: thuế thu nhập cá nhân ${taxLabel(d.incomeTaxBy)} chịu, ${taxLabel(d.registrationTaxBy)} chịu thuế trước bạ sang tên.</p>
 
         <h2>V. THỎA THUẬN CHUNG</h2>
@@ -828,7 +832,7 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
         <p class="clause-p no-indent">- Hai bên đã tự đọc hợp đồng, đã hiểu và đồng ý tất cả các điều khoản ghi trong hợp đồng và ký vào hợp đồng này trước sự có mặt của người làm chứng.</p>
         <p class="clause-p no-indent">Hợp đồng đặt cọc này được lập thành 02 (hai) bản có giá trị pháp lý như nhau, mỗi bên giữ 01 (một) bản.</p>
 
-        <p class="text-right font-italic pt-3 no-indent">${nfc(d.signPlace)}, ngày ${fmtDate(d.signDate)}</p>
+        <p class="text-right font-italic pt-3 no-indent">${esc(d.signPlace)}, ngày ${esc(fmtDate(d.signDate))}</p>
 
         <table class="sig-table font-serif" style="width: 100%; table-layout: fixed; margin-top: 20pt;">
           <tbody>
@@ -837,7 +841,7 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
                 <p class="text-center font-bold uppercase no-indent">BÊN A</p>
                 <p class="text-center font-italic text-[11pt] no-indent">(Ký, ghi rõ họ tên)</p>
                 <div class="sig-space">&nbsp;<br />&nbsp;<br />&nbsp;<br />&nbsp;</div>
-                <p class="text-center font-bold uppercase no-indent" style="white-space: nowrap;">${nfc(d.buyerName)}</p>
+                <p class="text-center font-bold uppercase no-indent" style="white-space: nowrap;">${esc(d.buyerName)}</p>
               </td>
               <td class="text-center" style="width: 34%; text-align: center; vertical-align: top;">
                 <p class="text-center font-bold uppercase no-indent">NGƯỜI LÀM CHỨNG</p>
@@ -849,7 +853,7 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
                 <p class="text-center font-bold uppercase no-indent">BÊN B</p>
                 <p class="text-center font-italic text-[11pt] no-indent">(Ký, ghi rõ họ tên)</p>
                 <div class="sig-space">&nbsp;<br />&nbsp;<br />&nbsp;<br />&nbsp;</div>
-                <p class="text-center font-bold uppercase no-indent" style="white-space: nowrap;">${nfc(d.sellerName)}</p>
+                <p class="text-center font-bold uppercase no-indent" style="white-space: nowrap;">${esc(d.sellerName)}</p>
               </td>
             </tr>
           </tbody>
@@ -870,46 +874,46 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
         <p class="clause-p no-indent">- Căn cứ Bộ luật Dân sự số 91/2015/QH13 ngày 24/11/2015;</p>
         <p class="clause-p no-indent">- Căn cứ Luật Thương mại số 36/2005/QH11 ngày 14 tháng 06 năm 2005;</p>
         <p class="clause-p no-indent">- Căn cứ vào nhu cầu và sự thỏa thuận của các bên tham gia Hợp đồng;</p>
-        <p class="clause-p no-indent">Hôm nay, ngày ${fmtDate(mbContractDate)}, các Bên gồm:</p>
+        <p class="clause-p no-indent">Hôm nay, ngày ${esc(fmtDate(mbContractDate))}, các Bên gồm:</p>
 
         <p class="clause-p font-bold uppercase no-indent">BÊN CHO THUÊ (BÊN A):</p>
-        <p class="clause-p no-indent">- Ông/bà: <strong>${nfc(mbPartyAName)}</strong></p>
-        <p class="clause-p no-indent">- CCCD số: <strong>${mbPartyACccd}</strong> &nbsp;|&nbsp; Ngày cấp: ${mbPartyACccdDate} &nbsp;|&nbsp; Nơi cấp: Cục Cảnh sát QLHC về TTXH.</p>
-        <p class="clause-p no-indent">- Nơi ĐKTT: ${nfc(mbPartyAAddress)}.</p>
+        <p class="clause-p no-indent">- Ông/bà: <strong>${esc(mbPartyAName)}</strong></p>
+        <p class="clause-p no-indent">- CCCD số: <strong>${esc(mbPartyACccd)}</strong> &nbsp;|&nbsp; Ngày cấp: ${esc(mbPartyACccdDate)} &nbsp;|&nbsp; Nơi cấp: Cục Cảnh sát QLHC về TTXH.</p>
+        <p class="clause-p no-indent">- Nơi ĐKTT: ${esc(mbPartyAAddress)}.</p>
         <p class="clause-p font-bold uppercase no-indent pt-2">BÊN THUÊ (BÊN B):</p>
-        <p class="clause-p no-indent">- Ông/bà: <strong>${nfc(mbPartyBName)}</strong></p>
-        <p class="clause-p no-indent">- CCCD số: <strong>${mbPartyBCccd}</strong> &nbsp;|&nbsp; Ngày cấp: ${mbPartyBCccdDate} &nbsp;|&nbsp; Nơi cấp: Cục Cảnh sát QLHC về TTXH.</p>
-        <p class="clause-p no-indent">- Nơi ĐKTT: ${nfc(mbPartyBAddress)}.</p>
+        <p class="clause-p no-indent">- Ông/bà: <strong>${esc(mbPartyBName)}</strong></p>
+        <p class="clause-p no-indent">- CCCD số: <strong>${esc(mbPartyBCccd)}</strong> &nbsp;|&nbsp; Ngày cấp: ${esc(mbPartyBCccdDate)} &nbsp;|&nbsp; Nơi cấp: Cục Cảnh sát QLHC về TTXH.</p>
+        <p class="clause-p no-indent">- Nơi ĐKTT: ${esc(mbPartyBAddress)}.</p>
         <p class="clause-p no-indent">Bên A và Bên B sau đây gọi chung là “Hai Bên” hoặc “Các Bên”.</p>
         <p class="clause-p no-indent">Sau khi thảo luận, Hai Bên thống nhất đi đến ký kết Hợp đồng thuê nhà (“Hợp Đồng”) với các điều khoản và điều kiện dưới đây:</p>
 
         <h2>Điều 1: Nhà ở và các tài sản cho thuê kèm theo nhà ở</h2>
-        <p class="clause-p no-indent">1.1. Bên A đồng ý cho Bên B thuê và Bên B cũng đồng ý thuê quyền sử dụng đất và một căn nhà <strong>${nfc(lhFloors)}</strong> tầng gắn liền với quyền sử dụng đất tại địa chỉ: <strong>${nfc(mbLocation)}</strong> để sử dụng làm nơi để ở.</p>
-        <p class="clause-p no-indent">- Diện tích quyền sử dụng đất: <strong>${nfc(lhLandArea)} m²</strong>;</p>
-        <p class="clause-p no-indent">- Diện tích căn nhà: <strong>${nfc(lhHouseArea)} m²</strong>;</p>
+        <p class="clause-p no-indent">1.1. Bên A đồng ý cho Bên B thuê và Bên B cũng đồng ý thuê quyền sử dụng đất và một căn nhà <strong>${esc(lhFloors)}</strong> tầng gắn liền với quyền sử dụng đất tại địa chỉ: <strong>${esc(mbLocation)}</strong> để sử dụng làm nơi để ở.</p>
+        <p class="clause-p no-indent">- Diện tích quyền sử dụng đất: <strong>${esc(lhLandArea)} m²</strong>;</p>
+        <p class="clause-p no-indent">- Diện tích căn nhà: <strong>${esc(lhHouseArea)} m²</strong>;</p>
         <p class="clause-p no-indent">1.2. Bên A cam kết quyền sử dụng đất và căn nhà gắn liền trên đất trên là tài sản sở hữu hợp pháp của Bên A. Mọi tranh chấp phát sinh từ tài sản cho thuê trên Bên A hoàn toàn chịu trách nhiệm trước pháp luật.</p>
 
         <h2>Điều 2: Bàn giao và sử dụng diện tích thuê</h2>
-        <p class="clause-p no-indent">2.1. Thời điểm Bên A bàn giao tài sản thuê vào ngày <strong>${fmtDate(lhHandoverDate)}</strong>;</p>
+        <p class="clause-p no-indent">2.1. Thời điểm Bên A bàn giao tài sản thuê vào ngày <strong>${esc(fmtDate(lhHandoverDate))}</strong>;</p>
         <p class="clause-p no-indent">2.2. Bên B được toàn quyền sử dụng tài sản thuê kể từ thời điểm được Bên A bàn giao từ thời điểm quy định tại Mục 2.1 trên đây.</p>
 
         <h2>Điều 3: Thời hạn thuê</h2>
-        <p class="clause-p no-indent">3.1. Bên A cam kết cho Bên B thuê tài sản thuê với thời hạn là <strong>${lhTermLabel}</strong> kể từ ngày bàn giao Tài sản thuê;</p>
+        <p class="clause-p no-indent">3.1. Bên A cam kết cho Bên B thuê tài sản thuê với thời hạn là <strong>${esc(lhTermLabel)}</strong> kể từ ngày bàn giao Tài sản thuê;</p>
         <p class="clause-p no-indent">3.2. Hết thời hạn thuê nêu trên nếu Bên B có nhu cầu tiếp tục sử dụng thì Bên A phải ưu tiên cho Bên B tiếp tục thuê.</p>
 
         <h2>Điều 4: Đặt cọc tiền thuê nhà</h2>
-        <p class="clause-p no-indent">4.1. Bên B sẽ giao cho Bên A một khoản tiền là <strong>${mbDepositAmount} VNĐ</strong> ngay sau khi ký hợp đồng này. Số tiền này là tiền đặt cọc để đảm bảo thực hiện Hợp đồng cho thuê nhà.</p>
+        <p class="clause-p no-indent">4.1. Bên B sẽ giao cho Bên A một khoản tiền là <strong>${esc(mbDepositAmount)} VNĐ</strong> ngay sau khi ký hợp đồng này. Số tiền này là tiền đặt cọc để đảm bảo thực hiện Hợp đồng cho thuê nhà.</p>
         <p class="clause-p no-indent">4.2. Nếu Bên B đơn phương chấm dứt hợp đồng mà không thực hiện nghĩa vụ báo trước tới Bên A thì Bên A sẽ không phải hoàn trả lại Bên B số tiền đặt cọc này.</p>
         <p class="clause-p no-indent">Nếu Bên A đơn phương chấm dứt hợp đồng mà không thực hiện nghĩa vụ báo trước tới Bên B thì Bên A sẽ phải hoàn trả lại Bên B số tiền đặt cọc và phải bồi thường thêm một khoản bằng chính tiền đặt cọc.</p>
         <p class="clause-p no-indent">4.3. Tiền đặt cọc của Bên B sẽ không được dùng để thanh toán tiền thuê. Nếu Bên B vi phạm Hợp Đồng làm phát sinh thiệt hại cho Bên A thì Bên A có quyền khấu trừ tiền đặt cọc để bù đắp các chi phí khắc phục thiệt hại phát sinh. Mức chi phí bù đắp thiệt hại sẽ được Các Bên thống nhất bằng văn bản.</p>
         <p class="clause-p no-indent">4.4. Vào thời điểm kết thúc thời hạn thuê hoặc kể từ ngày chấm dứt Hợp đồng, Bên A sẽ hoàn lại cho Bên B số tiền đặt cọc sau khi đã khấu trừ khoản tiền chi phí để khắc phục thiệt hại (nếu có).</p>
 
         <h2>Điều 5: Tiền thuê nhà</h2>
-        <p class="clause-p no-indent">5.1. Tiền thuê nhà đối với diện tích thuê nêu tại Mục 1.1 Điều 1 là: <strong>${mbMonthlyPrice} VNĐ/tháng</strong>.</p>
+        <p class="clause-p no-indent">5.1. Tiền thuê nhà đối với diện tích thuê nêu tại Mục 1.1 Điều 1 là: <strong>${esc(mbMonthlyPrice)} VNĐ/tháng</strong>.</p>
         <p class="clause-p no-indent">5.2. Tiền thuê nhà không bao gồm chi phí khác như tiền điện, nước, vệ sinh... Khoản tiền này sẽ do Bên B trả theo khối lượng, công suất sử dụng thực tế của Bên B hàng tháng, được tính theo đơn giá của nhà nước.</p>
 
         <h2>Điều 6: Phương thức thanh toán tiền thuê nhà</h2>
-        <p class="clause-p no-indent">Tiền thuê nhà được thanh toán theo 01 (một) tháng/lần vào ngày <strong>${nfc(lhPaymentDay)}</strong> hàng tháng.</p>
+        <p class="clause-p no-indent">Tiền thuê nhà được thanh toán theo 01 (một) tháng/lần vào ngày <strong>${esc(lhPaymentDay)}</strong> hàng tháng.</p>
         <p class="clause-p no-indent">Các chi phí khác được Bên B tự thanh toán với các cơ quan, đơn vị có liên quan khi được yêu cầu.</p>
         <p class="clause-p no-indent">Việc thanh toán tiền thuê nhà được thực hiện bằng đồng tiền Việt Nam theo hình thức trả trực tiếp bằng tiền mặt.</p>
 
@@ -954,13 +958,13 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
                 <p class="text-center font-bold uppercase no-indent">BÊN CHO THUÊ</p>
                 <p class="text-center font-italic text-[11pt] no-indent">(Ký và ghi rõ họ tên)</p>
                 <div class="sig-space">&nbsp;<br />&nbsp;<br />&nbsp;<br />&nbsp;</div>
-                <p class="text-center font-bold uppercase no-indent">${nfc(mbPartyAName)}</p>
+                <p class="text-center font-bold uppercase no-indent">${esc(mbPartyAName)}</p>
               </td>
               <td class="text-center" style="width: 50%; text-align: center; vertical-align: top;">
                 <p class="text-center font-bold uppercase no-indent">BÊN THUÊ</p>
                 <p class="text-center font-italic text-[11pt] no-indent">(Ký và ghi rõ họ tên)</p>
                 <div class="sig-space">&nbsp;<br />&nbsp;<br />&nbsp;<br />&nbsp;</div>
-                <p class="text-center font-bold uppercase no-indent">${nfc(mbPartyBName)}</p>
+                <p class="text-center font-bold uppercase no-indent">${esc(mbPartyBName)}</p>
               </td>
             </tr>
           </tbody>
@@ -1098,20 +1102,20 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
         <div class="text-center pt-3 pb-1 no-indent">
           <h1>HỢP ĐỒNG THI CÔNG NHÀ Ở DÂN DỤNG</h1>
         </div>
-        <p class="clause-p no-indent">Căn cứ vào nhu cầu và khả năng hợp tác của hai bên. Hôm nay, ngày ${fmtDate(constContractDate)}, chúng tôi gồm có:</p>
+        <p class="clause-p no-indent">Căn cứ vào nhu cầu và khả năng hợp tác của hai bên. Hôm nay, ngày ${esc(fmtDate(constContractDate))}, chúng tôi gồm có:</p>
 
         <p class="clause-p font-bold uppercase no-indent">BÊN THUÊ THI CÔNG XÂY DỰNG (BÊN A):</p>
-        <p class="clause-p no-indent">- Họ và tên: <strong>${nfc(constPartyAName)}</strong></p>
-        <p class="clause-p no-indent">- CCCD số: <strong>${nfc(constPartyACccd)}</strong> &nbsp;|&nbsp; Địa chỉ: ${nfc(constPartyAAddress)}</p>
+        <p class="clause-p no-indent">- Họ và tên: <strong>${esc(constPartyAName)}</strong></p>
+        <p class="clause-p no-indent">- CCCD số: <strong>${esc(constPartyACccd)}</strong> &nbsp;|&nbsp; Địa chỉ: ${esc(constPartyAAddress)}</p>
 
         <p class="clause-p font-bold uppercase no-indent pt-2">BÊN NHẬN THI CÔNG XÂY DỰNG (BÊN B):</p>
-        <p class="clause-p no-indent">- Họ và tên: <strong>${nfc(constPartyBName)}</strong></p>
-        <p class="clause-p no-indent">- CCCD số: <strong>${nfc(constPartyBCccd)}</strong></p>
+        <p class="clause-p no-indent">- Họ và tên: <strong>${esc(constPartyBName)}</strong></p>
+        <p class="clause-p no-indent">- CCCD số: <strong>${esc(constPartyBCccd)}</strong></p>
 
         <p class="clause-p no-indent pt-2">Hai bên thỏa thuận ký hợp đồng với các điều khoản như sau:</p>
         <h2>Điều 1: Nội dung và phạm vi công việc</h2>
         <p class="clause-p no-indent"><strong>1. Địa điểm thi công:</strong></p>
-        <p class="clause-p no-indent">Bên B nhận thi công/sửa chữa nhà ở dân dụng tại địa chỉ: <strong>${nfc(constSiteAddress)}</strong>.</p>
+        <p class="clause-p no-indent">Bên B nhận thi công/sửa chữa nhà ở dân dụng tại địa chỉ: <strong>${esc(constSiteAddress)}</strong>.</p>
         <p class="clause-p no-indent"><strong>2. Phạm vi công việc mà Bên B đảm nhận:</strong></p>
         <p class="clause-p no-indent">Bên B nhận thực hiện toàn bộ phần nhân công (hoặc cả nhân công + vật liệu, tùy thỏa thuận) cho các hạng mục sau:</p>
         <p class="clause-p no-indent">- Sửa chữa/tân trang phần tường: trát, bả, sơn lại toàn bộ các mảng tường bị hư hỏng.</p>
@@ -1124,16 +1128,16 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
         <p class="clause-p no-indent">- Vật liệu (nếu Bên B cung cấp) phải đúng chủng loại, nhãn hiệu và chất lượng theo cam kết với Bên A.</p>
 
         <h2>Điều 2: Thời gian và tiến độ thực hiện</h2>
-        <p class="clause-p no-indent">- Ngày khởi công: <strong>${fmtDate(constStartDate)}</strong>.</p>
-        <p class="clause-p no-indent">- Ngày hoàn thành dự kiến: <strong>${fmtDate(constEndDate)}</strong>.</p>
-        <p class="clause-p no-indent">- Tổng thời gian thực hiện dự kiến: <strong>${constDurationMonths}</strong> (không tính Thứ 7, Chủ nhật).</p>
+        <p class="clause-p no-indent">- Ngày khởi công: <strong>${esc(fmtDate(constStartDate))}</strong>.</p>
+        <p class="clause-p no-indent">- Ngày hoàn thành dự kiến: <strong>${esc(fmtDate(constEndDate))}</strong>.</p>
+        <p class="clause-p no-indent">- Tổng thời gian thực hiện dự kiến: <strong>${esc(constDurationMonths)}</strong> (không tính Thứ 7, Chủ nhật).</p>
         <p class="clause-p no-indent">Trường hợp bất khả kháng (thiên tai, dịch bệnh, thay đổi thiết kế theo yêu cầu Bên A), hai bên sẽ điều chỉnh tiến độ bằng văn bản.</p>
 
         <h2>Điều 3: Giá trị hợp đồng và phương thức thanh toán</h2>
-        <p class="clause-p no-indent">- Tổng giá trị hợp đồng: <strong>${constTotalPrice} VNĐ</strong>.</p>
+        <p class="clause-p no-indent">- Tổng giá trị hợp đồng: <strong>${esc(constTotalPrice)} VNĐ</strong>.</p>
         <p class="clause-p no-indent">- Phương thức thanh toán:</p>
-        <p class="clause-p no-indent">- Đợt 1: Bên A thanh toán cho Bên B số tiền là: <strong>${constDepositStage1} VNĐ</strong>.</p>
-        <p class="clause-p no-indent">- Đợt 2: Số tiền còn lại là <strong>${constStage2Amount} VNĐ</strong> sẽ được Bên A thanh toán toàn bộ trước khi bàn giao hoàn thiện công trình.</p>
+        <p class="clause-p no-indent">- Đợt 1: Bên A thanh toán cho Bên B số tiền là: <strong>${esc(constDepositStage1)} VNĐ</strong>.</p>
+        <p class="clause-p no-indent">- Đợt 2: Số tiền còn lại là <strong>${esc(constStage2Amount)} VNĐ</strong> sẽ được Bên A thanh toán toàn bộ trước khi bàn giao hoàn thiện công trình.</p>
 
         <h2>Điều 4: Quyền và nghĩa vụ của các bên</h2>
         <p class="clause-p no-indent"><strong>1. Quyền và nghĩa vụ của Bên A:</strong></p>
@@ -1160,7 +1164,7 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
 
         <h2>Điều 5: Nghiệm thu, bàn giao và bảo hành</h2>
         <p class="clause-p no-indent">- Hai bên tiến hành nghiệm thu theo từng giai đoạn và nghiệm thu tổng thể khi công trình hoàn thành.</p>
-        <p class="clause-p no-indent">- Thời gian bảo hành: <strong>${nfc(constWarrantyMonths)} tháng</strong> kể từ ngày bàn giao. Bảo hành chỉ áp dụng với lỗi kỹ thuật trong quá trình thi công, không áp dụng cho hao mòn tự nhiên hoặc tác động bên ngoài (ngập nước, hỏa hoạn, thiên tai, tự ý thay đổi kết cấu công trình...).</p>
+        <p class="clause-p no-indent">- Thời gian bảo hành: <strong>${esc(constWarrantyMonths)} tháng</strong> kể từ ngày bàn giao. Bảo hành chỉ áp dụng với lỗi kỹ thuật trong quá trình thi công, không áp dụng cho hao mòn tự nhiên hoặc tác động bên ngoài (ngập nước, hỏa hoạn, thiên tai, tự ý thay đổi kết cấu công trình...).</p>
         <p class="clause-p no-indent">- Trong thời gian bảo hành, Bên B có trách nhiệm sửa chữa, khắc phục miễn phí các lỗi do thi công.</p>
 
         <h2>Điều 6: Điều khoản chung</h2>
@@ -1175,13 +1179,13 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
                 <p class="text-center font-bold uppercase no-indent">BÊN THUÊ THI CÔNG (BÊN A)</p>
                 <p class="text-center font-italic text-[11pt] no-indent">(Ký và ghi rõ họ tên)</p>
                 <div class="sig-space">&nbsp;<br />&nbsp;<br />&nbsp;<br />&nbsp;</div>
-                <p class="text-center font-bold uppercase no-indent">${nfc(constPartyAName)}</p>
+                <p class="text-center font-bold uppercase no-indent">${esc(constPartyAName)}</p>
               </td>
               <td class="text-center" style="width: 50%; text-align: center; vertical-align: top;">
                 <p class="text-center font-bold uppercase no-indent">BÊN NHẬN THI CÔNG (BÊN B)</p>
                 <p class="text-center font-italic text-[11pt] no-indent">(Ký và ghi rõ họ tên)</p>
                 <div class="sig-space">&nbsp;<br />&nbsp;<br />&nbsp;<br />&nbsp;</div>
-                <p class="text-center font-bold uppercase no-indent">${nfc(constPartyBName)}</p>
+                <p class="text-center font-bold uppercase no-indent">${esc(constPartyBName)}</p>
               </td>
             </tr>
           </tbody>
@@ -1220,11 +1224,11 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
       const itemsRowsHtml = saleItems.map((item, idx) => `
         <tr>
           <td class="text-center font-bold">${idx + 1}</td>
-          <td class="text-left">${nfc(item.name)}</td>
-          <td class="text-center">${item.unit}</td>
-          <td class="text-center">${formatQuantityWith(item.quantity)}</td>
-          <td class="text-right">${formatMoneyWith(item.price)}</td>
-          <td class="text-right font-bold">${formatMoneyWith(item.quantity * item.price)}</td>
+          <td class="text-left">${esc(item.name)}</td>
+          <td class="text-center">${esc(item.unit)}</td>
+          <td class="text-center">${esc(formatQuantityWith(item.quantity))}</td>
+          <td class="text-right">${esc(formatMoneyWith(item.price))}</td>
+          <td class="text-right font-bold">${esc(formatMoneyWith(item.quantity * item.price))}</td>
         </tr>
       `).join('');
 
@@ -1238,19 +1242,19 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
           <h1>HỢP ĐỒNG MUA BÁN HÀNG HOÁ</h1>
         </div>
 
-        <p class="clause-p">Hôm nay, ${ngayThangNam(saleContractDate)}, chúng tôi gồm có:</p>
+        <p class="clause-p">Hôm nay, ${esc(ngayThangNam(saleContractDate))}, chúng tôi gồm có:</p>
 
         <p class="clause-p font-bold uppercase no-indent">BÊN MUA (BÊN A):</p>
-        <p class="clause-p no-indent">- Họ và tên: <strong>${nfc(saleBuyerName)}</strong></p>
-        <p class="clause-p no-indent">- Địa chỉ: ${nfc(saleBuyerAddress)}</p>
+        <p class="clause-p no-indent">- Họ và tên: <strong>${esc(saleBuyerName)}</strong></p>
+        <p class="clause-p no-indent">- Địa chỉ: ${esc(saleBuyerAddress)}</p>
 
         <p class="clause-p font-bold uppercase no-indent pt-1">BÊN BÁN (BÊN B):</p>
-        <p class="clause-p no-indent">- Họ và tên: <strong>${nfc(saleSellerName)}</strong></p>
+        <p class="clause-p no-indent">- Họ và tên: <strong>${esc(saleSellerName)}</strong></p>
         ${salePayMethod === 'cash' ? `
-        <p class="clause-p no-indent">- CCCD số: <strong>${nfc(saleSellerCccd)}</strong> &nbsp;|&nbsp; Ngày cấp: ${nfc(saleSellerCccdDate)} &nbsp;|&nbsp; Nơi cấp: ${nfc(saleSellerCccdPlace)}</p>
+        <p class="clause-p no-indent">- CCCD số: <strong>${esc(saleSellerCccd)}</strong> &nbsp;|&nbsp; Ngày cấp: ${esc(saleSellerCccdDate)} &nbsp;|&nbsp; Nơi cấp: ${esc(saleSellerCccdPlace)}</p>
         ` : `
-        <p class="clause-p no-indent">- Số tài khoản: <strong>${nfc(saleBankAccNo)}</strong></p>
-        <p class="clause-p no-indent">- Ngân hàng: <strong>${nfc(saleBankName)}</strong>${saleBankBranch ? ` &nbsp;|&nbsp; Chi nhánh: ${nfc(saleBankBranch)}` : ''}</p>
+        <p class="clause-p no-indent">- Số tài khoản: <strong>${esc(saleBankAccNo)}</strong></p>
+        <p class="clause-p no-indent">- Ngân hàng: <strong>${esc(saleBankName)}</strong>${saleBankBranch ? ` &nbsp;|&nbsp; Chi nhánh: ${esc(saleBankBranch)}` : ''}</p>
         `}
 
         <p class="clause-p pt-1">Hai bên cùng thống nhất ký kết Hợp đồng mua bán hàng hóa với các điều khoản sau đây:</p>
@@ -1271,18 +1275,18 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
             ${itemsRowsHtml}
             <tr>
               <td colSpan="5" class="text-bold text-center font-bold">Tổng cộng</td>
-              <td class="text-right font-bold text-[13pt]">${formatMoneyWith(totalSaleAmount)}</td>
+              <td class="text-right font-bold text-[13pt]">${esc(formatMoneyWith(totalSaleAmount))}</td>
             </tr>
           </tbody>
         </table>
 
         <h2>ĐIỀU 2: THỜI HẠN HỢP ĐỒNG</h2>
-        <p class="clause-p">Thời hạn thực hiện Hợp đồng kể từ ngày <strong>${fmtDate(saleStartDate || saleContractDate)}</strong> đến ngày <strong>${fmtDate(saleEndDate || saleContractDate)}</strong>.</p>
+        <p class="clause-p">Thời hạn thực hiện Hợp đồng kể từ ngày <strong>${esc(fmtDate(saleStartDate || saleContractDate))}</strong> đến ngày <strong>${esc(fmtDate(saleEndDate || saleContractDate))}</strong>.</p>
 
         <h2>ĐIỀU 3: THỜI HẠN VÀ PHƯƠNG THỨC THANH TOÁN</h2>
-        <p class="clause-p"><strong>1. Tổng giá trị thanh toán:</strong> Bên Mua thanh toán cho Bên Bán tổng số tiền là: <strong>${formatMoneyWith(totalSaleAmount)} đồng</strong> (Bằng chữ: ${moneyToVietnameseWords(totalSaleAmount)}).</p>
+        <p class="clause-p"><strong>1. Tổng giá trị thanh toán:</strong> Bên Mua thanh toán cho Bên Bán tổng số tiền là: <strong>${esc(formatMoneyWith(totalSaleAmount))} đồng</strong> (Bằng chữ: ${esc(moneyToVietnameseWords(totalSaleAmount))}).</p>
         <p class="clause-p"><strong>2. Tiến độ thanh toán:</strong> Mỗi một lô hàng khi Bên B xuất ra cho Bên A thì Bên A sẽ thanh toán như sau:</p>
-        <p class="item-p">– Lần 1: Bên A thanh toán cho Bên B số tiền là: <strong>${formatMoneyTextWith(salePaymentStage1)} đồng</strong>.</p>
+        <p class="item-p">– Lần 1: Bên A thanh toán cho Bên B số tiền là: <strong>${esc(formatMoneyTextWith(salePaymentStage1))} đồng</strong>.</p>
         <p class="item-p">– Lần 2: Số tiền còn lại sẽ được Bên A thanh toán toàn bộ trước khi nhận hàng dựa trên phiếu đề nghị thanh toán.</p>
         <p class="clause-p"><strong>3. Phương thức thanh toán:</strong> Bên A thanh toán cho Bên B bằng hình thức <strong>${salePayMethod === 'cash' ? 'tiền mặt' : 'chuyển khoản'}</strong>, theo thông tin Bên B đã nêu tại phần đầu Hợp đồng này.</p>
 
@@ -1315,13 +1319,13 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
                 <p class="text-center font-bold uppercase no-indent">ĐẠI DIỆN BÊN BÁN</p>
                 <p class="text-center font-italic text-[11pt] no-indent">(Ký và ghi rõ họ tên)</p>
                 <div class="sig-space">&nbsp;<br />&nbsp;<br />&nbsp;<br />&nbsp;</div>
-                <p class="text-center font-bold uppercase no-indent">${nfc(saleSellerName)}</p>
+                <p class="text-center font-bold uppercase no-indent">${esc(saleSellerName)}</p>
               </td>
               <td class="text-center" style="width: 50%; text-align: center; vertical-align: top;">
                 <p class="text-center font-bold uppercase no-indent">ĐẠI DIỆN BÊN MUA</p>
                 <p class="text-center font-italic text-[11pt] no-indent">(Ký và ghi rõ họ tên)</p>
                 <div class="sig-space">&nbsp;<br />&nbsp;<br />&nbsp;<br />&nbsp;</div>
-                <p class="text-center font-bold uppercase no-indent">${nfc(saleBuyerName)}</p>
+                <p class="text-center font-bold uppercase no-indent">${esc(saleBuyerName)}</p>
               </td>
             </tr>
           </tbody>
@@ -1356,24 +1360,25 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
       return raw.replace(/^(Ngân hàng\s*(TMCP|CP|TNHH)?\s*)/i, '').trim() || raw;
     })();
 
+    const safeTitle = esc(rTitle);
     const stagesHtml = payStages.length > 0 ? payStages.map((st) => {
       let actionText = '';
       if (st.status === 'paid') {
-        actionText = `${rTitle} ${givenName(buyerName)} đã thanh toán số tiền là:`;
+        actionText = `${safeTitle} ${esc(givenName(buyerName))} đã thanh toán số tiền là:`;
       } else if (st.status === 'current') {
-        actionText = `${rTitle} ${givenName(buyerName)} thanh toán số tiền đợt này là:`;
+        actionText = `${safeTitle} ${esc(givenName(buyerName))} thanh toán số tiền đợt này là:`;
       } else {
         actionText = `Số tiền các đợt thanh toán tiếp theo:`;
       }
       const cleanName = nfc(st.stageName).replace(/\s*\([^)]*\)/g, '').trim() || nfc(st.stageName);
       return `
         <p class="clause-p no-indent">
-          + <strong>${cleanName}:</strong> ${actionText} <strong>${formatMoneyTextWith(st.amount)} đồng</strong>
+          + <strong>${esc(cleanName)}:</strong> ${actionText} <strong>${esc(formatMoneyTextWith(st.amount))} đồng</strong>
         </p>
       `;
     }).join('') : `
       <p class="clause-p no-indent">
-        + <strong>Thanh toán một lần:</strong> ${rTitle} ${givenName(buyerName)} thanh toán số tiền là: <strong>${totalAmountStr} đồng</strong>
+        + <strong>Thanh toán một lần:</strong> ${safeTitle} ${esc(givenName(buyerName))} thanh toán số tiền là: <strong>${esc(totalAmountStr)} đồng</strong>
       </p>
     `;
 
@@ -1385,18 +1390,18 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
       const cccdPlace = payCashCccdPlace || 'CCS QLHC về TTXH';
 
       infoHtml = `
-        <p class="clause-p no-indent">– Họ & tên: <strong>${nfc(name)}</strong></p>
-        <p class="clause-p no-indent">– CCCD số: <strong>${nfc(cccd)}</strong></p>
-        <p class="clause-p no-indent">– Ngày cấp: <strong>${nfc(cccdDate)}</strong></p>
-        <p class="clause-p no-indent">– Nơi cấp: <strong>${nfc(cccdPlace)}</strong></p>
+        <p class="clause-p no-indent">– Họ & tên: <strong>${esc(name)}</strong></p>
+        <p class="clause-p no-indent">– CCCD số: <strong>${esc(cccd)}</strong></p>
+        <p class="clause-p no-indent">– Ngày cấp: <strong>${esc(cccdDate)}</strong></p>
+        <p class="clause-p no-indent">– Nơi cấp: <strong>${esc(cccdPlace)}</strong></p>
       `;
     } else {
       const owner = payBankOwner || sellerName;
       infoHtml = `
-        <p class="clause-p no-indent">– Họ tên chủ tài khoản: <strong>${nfc(owner)}</strong></p>
-        <p class="clause-p no-indent">– Số tài khoản: <strong>${nfc(payBankAccNo)}</strong></p>
-        <p class="clause-p no-indent">– Ngân hàng: <strong>${nfc(displayBankName)}</strong></p>
-        <p class="clause-p no-indent">– Chi nhánh: <strong>${nfc(payBankBranch)}</strong></p>
+        <p class="clause-p no-indent">– Họ tên chủ tài khoản: <strong>${esc(owner)}</strong></p>
+        <p class="clause-p no-indent">– Số tài khoản: <strong>${esc(payBankAccNo)}</strong></p>
+        <p class="clause-p no-indent">– Ngân hàng: <strong>${esc(displayBankName)}</strong></p>
+        <p class="clause-p no-indent">– Chi nhánh: <strong>${esc(payBankBranch)}</strong></p>
       `;
     }
 
@@ -1415,12 +1420,12 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
         <h1>GIẤY ĐỀ NGHỊ THANH TOÁN</h1>
       </div>
 
-      <p class="clause-p no-indent">Kính gửi: <strong>${rTitle} ${nfc(buyerName)}</strong></p>
+      <p class="clause-p no-indent">Kính gửi: <strong>${safeTitle} ${esc(buyerName)}</strong></p>
 
-      <p class="clause-p no-indent">Căn cứ ${docTypeTitle} ${docDateAction} <strong>${fmtDate(contractDateStr)}</strong> giữa ${rTitle} ${titleCaseName(buyerName)} và ${titleCaseName(sellerName)}, tôi xin đề nghị thanh toán theo các nội dung sau:</p>
+      <p class="clause-p no-indent">Căn cứ ${docTypeTitle} ${docDateAction} <strong>${esc(fmtDate(contractDateStr))}</strong> giữa ${safeTitle} ${esc(titleCaseName(buyerName))} và ${esc(titleCaseName(sellerName))}, tôi xin đề nghị thanh toán theo các nội dung sau:</p>
 
-      <p class="clause-p no-indent font-bold">${docValueLabel}: <strong>${totalAmountStr} đồng</strong></p>
-      <p class="clause-p no-indent font-italic pl-4">(Bằng chữ: ${moneyTextToWords(totalAmountStr)})</p>
+      <p class="clause-p no-indent font-bold">${docValueLabel}: <strong>${esc(totalAmountStr)} đồng</strong></p>
+      <p class="clause-p no-indent font-italic pl-4">(Bằng chữ: ${esc(moneyTextToWords(totalAmountStr))})</p>
 
       <p class="clause-p no-indent font-bold pt-1">2. Thời hạn thanh toán:</p>
       ${stagesHtml}
@@ -1428,7 +1433,7 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
       <p class="clause-p no-indent font-bold pt-1">3. Thông tin thanh toán (${payMethodType === 'cash' ? 'Thanh toán tiền mặt' : 'Thanh toán chuyển khoản'}):</p>
       ${infoHtml}
 
-      <p class="clause-p no-indent pt-3">Kính mong ${rTitle} ${nfc(buyerName)} sắp xếp thanh toán số tiền nêu trên theo đúng tiến độ đã thỏa thuận${isBangKe ? '' : ' trong hợp đồng'}.</p>
+      <p class="clause-p no-indent pt-3">Kính mong ${safeTitle} ${esc(buyerName)} sắp xếp thanh toán số tiền nêu trên theo đúng tiến độ đã thỏa thuận${isBangKe ? '' : ' trong hợp đồng'}.</p>
 
       <p class="clause-p no-indent pt-1">Trân trọng!</p>
 
@@ -1440,7 +1445,7 @@ export function buildDocumentHtml(selectedTemplate: TemplateType, draft: Documen
               <p class="text-center font-bold uppercase no-indent">NGƯỜI ĐỀ NGHỊ THANH TOÁN</p>
               <p class="text-center font-italic text-[11pt] no-indent">(Ký và ghi rõ họ tên)</p>
               <div class="sig-space">&nbsp;<br />&nbsp;<br />&nbsp;<br />&nbsp;</div>
-              <p class="text-center font-bold uppercase no-indent">${nfc(sellerName)}</p>
+              <p class="text-center font-bold uppercase no-indent">${esc(sellerName)}</p>
             </td>
           </tr>
         </tbody>

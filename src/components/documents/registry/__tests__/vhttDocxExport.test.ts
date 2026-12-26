@@ -212,3 +212,18 @@ describe('Tải Word theo mẫu gốc', () => {
     expect(xml).toContain('HD-123 ngày 15/12/2026');
   });
 });
+
+it('BM14 xuất từng khoản và cộng riêng gốc, lãi trong Word', () => {
+  const t = TEMPLATE_BY_ID.bm14_tra_no_truoc_han;
+  const loans = [
+    { contractNo: 'HD-A', gnnNo: 'GN-1', principalAmount: '1.200.000', interestAmount: '4,000' },
+    { contractNo: 'HD-B', loanAccNo: '000123', principalAmount: '500,000', interestAmount: '500' },
+    { contractNo: 'HD-C', principalAmount: '300000' },
+  ];
+  const html = t.buildHtml(emptyCommon(), { loans, contractNo: 'HD-cu' });
+  const xml = zipPart(htmlToDocx(html), 'word/document.xml');
+  for (const value of ['HD-A', 'GN-1', 'HD-B', '000123', 'HD-C']) expect(xml).toContain(value);
+  expect(xml).not.toContain('HD-cu');
+  expect(xml.replace(/[.,]/g, '')).toMatch(/Tổng cộng.*2000000.*4500/s);
+  expect(t.buildHtml(emptyCommon(), { contractNo: 'HD-cu' })).toContain('HD-cu');
+});

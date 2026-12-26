@@ -1,3 +1,4 @@
+import {useSpacingSnapshot} from './useSpacingSnapshot';
 import {supportsPartner} from '../lib/appraisal/partner';
 import {useEffect,useRef,useState} from 'react';
 import {useAppraisalTemplate} from './useAppraisalTemplate';
@@ -7,6 +8,7 @@ import {exportForm,exportPdf} from '../lib/appraisal/exportForm';
 import type {Proposal} from '../lib/appraisal/proposal';
 
 export function useProposalOutput(row:Proposal,preview:boolean) {
+  const spacing=useSpacingSnapshot();
   const id=row.form??'BM11';
   const template=useAppraisalTemplate(id,supportsPartner(id) && !row.values.partner);
   const {file}=template;
@@ -28,7 +30,7 @@ export function useProposalOutput(row:Proposal,preview:boolean) {
       setUrl(src);
     }).catch(e=>{if(!cancelled){setError(String(e));pending.current=false;setPrinting(false);}});
     return ()=>{cancelled=true;if(src)URL.revokeObjectURL(src);};
-  },[id,file,preview,row.values,printing]);
+  },[id,file,preview,row.values,printing,spacing]);
   function print(){
     try {frame.current?.contentWindow?.print();}
     catch(e){setError(String(e));}

@@ -12,26 +12,34 @@ const classification = vi.hoisted(() => vi.fn(async () => new Map([
 ])));
 vi.mock('../../lib/api/customerClassificationApi', () => ({ fetchCustomerClassificationAPI: classification }));
 
-vi.mock('../../lib/api', () => ({
-  fetchMortgageContractsAPI: async () => [],
-  fetchContractsAPI: async () => [{ Id: 1, CustomerId: 55, CollateralId: 100, IsSettled: false }],
-  fetchAllCreditContractsAPI: async () => [],
-  fetchCollateralsAPI: async () => ([
+vi.mock('../../lib/api', () => {
+  const fetchContracts = async () => [{ Id: 1, CustomerId: 55, CollateralId: 100, IsSettled: false }];
+  const fetchCollaterals = async () => ([
     { Id: 1, CustomerId: 55, AssetCode: 'TS-55', AssetType: 'BĐS - Loại 1', AppraisedValue: 1_000_000_000, LtvPercent: 80 },
     { Id: 2, CustomerId: 77, AssetCode: 'TS-77', AssetType: 'BĐS - Loại 1', AppraisedValue: 2_000_000_000, LtvPercent: 80 },
     { Id: 88, CustomerId: 88, AssetCode: 'TS-88', AppraisedValue: 3_000_000_000 },
     { Id: 100, CustomerId: 100, AssetCode: 'TS-100', AppraisedValue: 4_000_000_000 },
-  ]),
-  fetchCustomersAPI: async () => ([
+  ]);
+  const fetchCustomers = async () => ([
     { Id: 55, FullName: 'Trần Thị B', CifKh: '900055' },
     { Id: 77, FullName: 'Lê Văn C', CifKh: '900077' },
     { Id: 88, FullName: 'Chỉ gửi tiền', CifKh: '900088' },
     { Id: 99, FullName: 'Đang lập hồ sơ tín dụng', CifKh: '900099' },
     { Id: 100, FullName: 'Chủ tài sản của khoản vay', CifKh: '900100' },
-  ]),
-  saveCollateralAPI: async () => ({}),
-  deleteCollateralAPI: async () => {},
-}));
+  ]);
+  return {
+    fetchMortgageContractsAPI: async () => [],
+    fetchContractsAPI: fetchContracts,
+    fetchContractsStrictAPI: fetchContracts,
+    fetchAllCreditContractsAPI: async () => [],
+    fetchCollateralsAPI: fetchCollaterals,
+    fetchCollateralsStrictAPI: fetchCollaterals,
+    fetchCustomersAPI: fetchCustomers,
+    fetchCustomersStrictAPI: fetchCustomers,
+    saveCollateralAPI: async () => ({}),
+    deleteCollateralAPI: async () => {},
+  };
+});
 
 import { useCollateralController } from '../../hooks/useCollateralController';
 import { CollateralView } from '../views/CollateralView';

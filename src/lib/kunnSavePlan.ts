@@ -14,6 +14,25 @@ export interface KunnSavePlan {
   remove: number[];
 }
 
+function preservedDebtGroup(autoDebt: number, ...candidates: Array<number | null | undefined>): number {
+  let highest = Math.max(1, autoDebt);
+  for (const candidate of candidates) {
+    if (candidate !== undefined && candidate !== null && Number.isFinite(candidate)) {
+      highest = Math.max(highest, candidate);
+    }
+  }
+  return highest;
+}
+
+function assertPrincipalSumMatchesLoan(
+  rows: ReadonlyArray<Pick<RepaymentSchedule, 'PrincipalAmount'>>,
+  loanAmount: number | null | undefined,
+): void {
+  if (!rows.length || rows.reduce((total, r) => total + r.PrincipalAmount, 0) !== (loanAmount ?? 0)) {
+    throw new Error('Tổng gốc các kỳ không khớp số tiền giải ngân.');
+  }
+}
+
 export function planKunnSave(payload: Partial<LoanContract>, previous: LoanContract | null,
   before: RepaymentSchedule[], parents: CreditContract[], principalLocked: boolean, today: string): KunnSavePlan {
   const contract = { ...payload, Id: previous?.Id };
@@ -28,8 +47,14 @@ export function planKunnSave(payload: Partial<LoanContract>, previous: LoanContr
       ? repriceUnpaidInterestAfterPrincipalEdit(before, adjusted, previous, draft, today)
       : !explicit ? redateKunnScheduleAfterCollection(before, previous, draft) : null;
     if (redated) {
-      contract.DebtGroup = getAutoDebtGroupInfo(redated, today).debtGroup;
-      plan.changes = redated.filter((row, index) => row !== before[index]);
+      const changes = redated.filter((row, index) => row !== before[index]);
+      if (changes.length > 0) assertPrincipalSumMatchesLoan(redated, draft.LoanAmount);
+      contract.DebtGroup = preservedDebtGroup(
+        getAutoDebtGroupInfo(redated, today).debtGroup,
+        previous.DebtGroup,
+        contract.DebtGroup,
+      );
+      plan.changes = changes;
       return plan;
     }
 
@@ -67,9 +92,12 @@ export function regenerateKunnRows(plan: KunnSavePlan, draft: LoanContract, toda
   }
   const replaced = new Set([...diff.toDeleteIds, ...diff.toUpsert.map(r => r.Id)]);
   const finalRows = [...before.filter(r => !replaced.has(r.Id)), ...diff.toUpsert.map(r => ({ ...r, Id: r.Id ?? 0 }))];
-  if (!previous && (!finalRows.length || finalRows.reduce((total, r) => total + r.PrincipalAmount, 0) !== draft.LoanAmount)) {
-    throw new Error('Tổng gốc các kỳ không khớp số tiền giải ngân.');
-  }
-  contract.DebtGroup = getAutoDebtGroupInfo(finalRows, today).debtGroup;
+  assertPrincipalSumMatchesLoan(finalRows, draft.LoanAmount);
+  contract.DebtGroup = preservedDebtGroup(
+    getAutoDebtGroupInfo(finalRows, today).debtGroup,
+    previous?.DebtGroup,
+    contract.DebtGroup,
+    draft.DebtGroup,
+  );
   return { ...plan, changes: diff.toUpsert, remove: diff.toDeleteIds };
 }

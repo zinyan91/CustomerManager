@@ -19,7 +19,6 @@ export function useContractDirectory(enabled: boolean, revision: number) {
     const refresh = () => setVersion(v => v + 1);
     window.addEventListener('focus', refresh);
     setError('');
-    setRecords(undefined);
     Promise.all([fetchCustomersStrictAPI(), fetchAllCreditContractsAPI()])
       .then(([customers, contracts]) => { if (active) setRecords({ customers, contracts }); })
       .catch(err => { if (active) setError(err instanceof Error ? err.message : String(err)); });
@@ -71,7 +70,8 @@ export function useContractProposal(doc: LoanDocument, directory: ReturnType<typ
       });
     return () => { active = false; };
   }, [doc, selected, records]);
-  const checked = result && result.owner === selected && result.source === records ? result : undefined;
+  // Giữ form ổn định cho cùng khách hàng khi danh mục tải lại nền, tránh mất dữ liệu đang nhập.
+  const checked = result && result.owner.Id === selected?.Id && (!result.error || result.source === records) ? result : undefined;
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState('');
   const pending = useRef(false);

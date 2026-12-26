@@ -1,11 +1,12 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+import { observeSession, supabase } from '../lib/supabase';
 import { sessionChanged } from '../lib/sharedSession';
 import { crmOrigin, sessionKey } from '../lib/sessionOrigins';
 import { can as canRole, isAppRole, type AppRole, type Capability } from '../lib/permissions';
 import { clearCachedEntries } from '../lib/drive/driveEntriesCache';
-import { clearStoredAccess } from '../lib/drive/driveToken';
+import { clearDriveAccess, syncDriveAccessUser } from '../lib/drive/driveToken';
+import { clearAllLocalPiiCaches, setActiveCacheUserId, syncLocalCacheUser } from '../lib/localCacheScope';
 import { signInWithUsername } from '../lib/api/usernameLogin';
 import { AuthContext, type AuthContextType } from './AuthContext';
 
@@ -22,7 +23,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const current = ++revision;
       void supabase.auth.getSession().then(({ data, error }) => {
         if (current !== revision) return;
-        if (error) console.error(error);
+        if (error) {
+          console.error(error);
+          setLoading(false);
+          return;
+        }
+        observeSession(data.session);
+        syncDriveAccessUser(data.session?.user?.id ?? null);
+        syncLocalCacheUser(data.session?.user?.id ?? null);
         setSession(data.session);
         setLoading(false);
       }).catch(error => {
@@ -33,18 +41,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const onStorage = (event: StorageEvent) => {
       if (location.origin === crmOrigin && (event.key === sessionKey || event.key === null)) sync();
     };
+    const resume = () => {
+      if (document.visibilityState === 'visible') sync();
+    };
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('online', resume);
+    window.addEventListener('pageshow', resume);
     sessionChanged.addEventListener('change', sync);
     window.addEventListener('storage', onStorage);
     sync();
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
       revision++;
+      observeSession(newSession);
+      syncDriveAccessUser(newSession?.user?.id ?? null);
+      syncLocalCacheUser(newSession?.user?.id ?? null);
       setSession(newSession);
       setLoading(false);
     });
 
     return () => {
       revision++;
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('online', resume);
+      window.removeEventListener('pageshow', resume);
       sessionChanged.removeEventListener('change', sync);
       window.removeEventListener('storage', onStorage);
       sub.subscription.unsubscribe();
@@ -55,9 +75,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (!userId) return;
+    syncDriveAccessUser(userId);
+    syncLocalCacheUser(userId);
     return () => {
       clearCachedEntries();
-      clearStoredAccess();
+      clearDriveAccess();
     };
   }, [userId]);
 
@@ -122,7 +144,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = useCallback(async () => {
     // Máy dùng chung không giữ lại danh sách tệp của người vừa đăng xuất
     clearCachedEntries();
-    clearStoredAccess();
+    clearDriveAccess();
+    clearAllLocalPiiCaches();
+    setActiveCacheUserId(null);
     await supabase.auth.signOut();
     setRole(null);
     setFullName(null);

@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
+  applyRateFloor,
+  buildRateAdjustmentContractUpdate,
+  buildRateAdjustmentItem,
   buildRateTimeline,
   buildContractRateTimeline,
+  computeAdjustedRatePercent,
   resolveRateAt,
   splitPeriodByRate,
   getEffectiveActiveRate,
@@ -636,5 +640,117 @@ describe('hỗ trợ lãi suất 0% hợp lệ (#10)', () => {
       RateHistory: JSON.stringify([{ id: '1', effectiveDate: '2026-06-01', ratePercent: 0 }]),
     } as unknown as LoanContract;
     expect(getEffectiveActiveRate(cAdj0, '2026-07-01')).toBe(0);
+  });
+});
+
+describe('điều chỉnh lãi suất — áp sàn và phụ trội chuẩn hóa', () => {
+  it('computeAdjustedRatePercent áp applyRateFloor(base + margin) rồi cộng penalty', () => {
+    expect(applyRateFloor(4, 7)).toBe(7);
+    expect(computeAdjustedRatePercent(6, -2, 0.5, 7)).toBeCloseTo(7.5, 10);
+    expect(computeAdjustedRatePercent(5, -8, 0, 6)).toBeCloseTo(6, 10);
+    expect(computeAdjustedRatePercent(0, 0, 0, null)).toBe(0);
+  });
+
+  it('buildRateAdjustmentItem áp sàn, không chặn sai khi có sàn hoặc lãi 0%, và nhận phụ trội 0 tường minh', () => {
+    const floored = buildRateAdjustmentItem({
+      id: 'a1',
+      effectiveDate: '2026-07-01',
+      baseRateInput: '6',
+      marginInput: '-2',
+      penaltyInput: '0.5',
+      floorInput: '7',
+    });
+    expect(floored.ok).toBe(true);
+    if (floored.ok) {
+      expect(floored.item.ratePercent).toBeCloseTo(7.5, 10);
+      expect(floored.item.baseRatePercent).toBe(6);
+      expect(floored.item.marginPercent).toBe(-2);
+      expect(floored.item.penaltyPercent).toBe(0.5);
+    }
+
+    const negWithFloor = buildRateAdjustmentItem({
+      id: 'a2',
+      effectiveDate: '2026-07-01',
+      baseRateInput: '5',
+      marginInput: '-8',
+      penaltyInput: '0',
+      fallbackPenaltyInput: '0.5',
+      floorInput: '6',
+    });
+    expect(negWithFloor.ok).toBe(true);
+    if (negWithFloor.ok) {
+      expect(negWithFloor.item.ratePercent).toBeCloseTo(6, 10);
+      expect(negWithFloor.item.penaltyPercent).toBeUndefined();
+    }
+
+    const explicitZero = buildRateAdjustmentItem({
+      id: 'a3',
+      effectiveDate: '2026-07-01',
+      baseRateInput: '0',
+      marginInput: '0',
+      penaltyInput: '0',
+      floorInput: '',
+    });
+    expect(explicitZero.ok).toBe(true);
+    if (explicitZero.ok) {
+      expect(explicitZero.item.ratePercent).toBe(0);
+      expect(explicitZero.item.baseRatePercent).toBe(0);
+    }
+  });
+
+  it('buildRateAdjustmentContractUpdate dùng buildRateFields loại trừ nhánh ưu đãi, giữ sàn và phụ trội', () => {
+    const prev: LoanContract = {
+      Id: 10,
+      CustomerId: 1,
+      ContractNumber: 'KUNN-01',
+      ContractType: 1,
+      DisbursementDate: '2026-01-01',
+      PreferentialRate: 0.08,
+      PreferentialPeriodMonths: 12,
+      PostPreferentialRate: 0.11,
+      RateFloorAnnual: 0.07,
+      PenaltySurcharge: 0.5,
+      RateHistory: JSON.stringify([{ id: 'old', effectiveDate: '2026-03-01', ratePercent: 8.5 }]),
+    };
+
+    const res = buildRateAdjustmentContractUpdate({
+      contract: prev,
+      effectiveDate: '2026-07-01',
+      baseRateInput: '6',
+      marginInput: '-2',
+      penaltyInput: '',
+      reason: 'Điều chỉnh Q3',
+      id: 'adj-1',
+    });
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.item.ratePercent).toBeCloseTo(7.5, 10);
+      expect(res.item.penaltyPercent).toBe(0.5);
+      expect(res.updatedContract.PreferentialRate).toBeNull();
+      expect(res.updatedContract.PreferentialPeriodMonths).toBeNull();
+      expect(res.updatedContract.PostPreferentialRate).toBeNull();
+      expect(res.updatedContract.BaseRate).toBeCloseTo(0.06, 10);
+      expect(res.updatedContract.MarginRate).toBeCloseTo(-0.02, 10);
+      expect(res.updatedContract.NormalRate).toBeCloseTo(0.07, 10);
+      expect(res.updatedContract.RateFloorAnnual).toBeCloseTo(0.07, 10);
+      expect(res.updatedContract.PenaltySurcharge).toBe(0.5);
+      expect(res.updatedContract.InterestRate).toBeCloseTo(0.075, 10);
+      expect(res.nextHistory.map(h => h.id)).toEqual(['old', 'adj-1']);
+    }
+
+    const clearedPenalty = buildRateAdjustmentContractUpdate({
+      contract: prev,
+      effectiveDate: '2026-07-01',
+      baseRateInput: '6',
+      marginInput: '-2',
+      penaltyInput: '0',
+      id: 'adj-2',
+    });
+    expect(clearedPenalty.ok).toBe(true);
+    if (clearedPenalty.ok) {
+      expect(clearedPenalty.item.ratePercent).toBeCloseTo(7, 10);
+      expect(clearedPenalty.updatedContract.PenaltySurcharge).toBe(0);
+    }
   });
 });

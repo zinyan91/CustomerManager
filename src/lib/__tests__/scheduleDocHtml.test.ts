@@ -93,4 +93,10 @@ describe('buildScheduleDocHtml', () => {
     expect(html).not.toContain('<img src=x');
     expect(html).toContain('&lt;img src=x');
   });
+
+  it('có print-color-adjust: exact khi in', () => {
+    const html = buildScheduleDocHtml(baseInput);
+    expect(html).toContain('print-color-adjust: exact');
+    expect(html).toContain('-webkit-print-color-adjust: exact');
+  });
 });

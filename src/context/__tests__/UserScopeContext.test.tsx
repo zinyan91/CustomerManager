@@ -6,6 +6,7 @@ import React from 'react';
 import { UserScopeProvider } from '../UserScopeProvider';
 import { useUserScope } from '../UserScopeContext';
 import { AuthProvider } from '../AuthProvider';
+import { observeSession } from '../../lib/supabase';
 import { getActiveOwnerScope } from '../../lib/ownerScopeStore';
 
 const state = vi.hoisted(() => ({
@@ -15,6 +16,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('../../lib/supabase', () => ({
+  observeSession: vi.fn(),
   supabase: {
     auth: {
       getSession: async () => ({
@@ -67,6 +69,25 @@ beforeEach(() => {
 });
 
 describe('UserScopeContext - admin', () => {
+  it('đọc lại phiên khi hiện tab, khôi phục trang hoặc có mạng trở lại', async () => {
+    const { result, unmount } = renderHook(() => useUserScope(), { wrapper });
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    for (const event of ['visibilitychange', 'pageshow', 'online']) {
+      vi.mocked(observeSession).mockClear();
+      await act(async () => {
+        (event === 'visibilitychange' ? document : window).dispatchEvent(new Event(event));
+      });
+      expect(observeSession).toHaveBeenCalledWith(expect.objectContaining({
+        user: expect.objectContaining({ id: state.userId }),
+      }));
+    }
+    unmount();
+    vi.mocked(observeSession).mockClear();
+    window.dispatchEvent(new Event('online'));
+    await Promise.resolve();
+    expect(observeSession).not.toHaveBeenCalled();
+  });
+
   it('mặc định thấy tất cả khách hàng', async () => {
     const { result } = renderHook(() => useUserScope(), { wrapper });
     await waitFor(() => expect(result.current.ready).toBe(true));

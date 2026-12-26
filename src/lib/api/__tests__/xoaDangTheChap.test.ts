@@ -4,7 +4,7 @@ type Result = { data?: unknown; error?: { code?: string; message: string } | nul
 
 function builder(result: Result) {
   const b: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'or', 'delete']) b[m] = vi.fn(() => b);
+  for (const m of ['select', 'eq', 'or', 'not', 'order', 'range', 'delete']) b[m] = vi.fn(() => b);
   b.then = (ok: (v: Result) => unknown, fail: (e: unknown) => unknown) =>
     Promise.resolve({ data: null, error: null, ...result }).then(ok, fail);
   return b;
@@ -33,6 +33,7 @@ beforeEach(() => {
 describe('xoá bản ghi đang nằm trong hợp đồng thế chấp', () => {
   it('xoá tài sản đang thế chấp: thông báo tiếng Việt, không lộ lỗi khoá ngoại', async () => {
     queue.LoanContracts = [builder({ data: [] })];
+    queue.CreditContracts = [builder({ data: [] })];
     queue.Collaterals = [builder({ error: FK_TS })];
     await expect(deleteCollateralAPI(3)).rejects.toThrow('Không thể xoá: tài sản đang nằm trong hợp đồng thế chấp. Gỡ tài sản khỏi HĐTC trước.');
   });

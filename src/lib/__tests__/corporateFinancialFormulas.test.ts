@@ -4,6 +4,7 @@ import {
   computeB02,
   computeB01b,
   checkB01aBalance,
+  checkB01bBalance,
   computeFinancialRatios,
 } from '../corporateFinancialFormulas';
 import {
@@ -264,6 +265,35 @@ describe('checkB01aBalance — kiem tra can doi', () => {
   });
 });
 
+describe('checkB01bBalance — kiem tra can doi B01b ca hai ky', () => {
+  it('can doi khi ca so cuoi nam va so dau nam deu khop', () => {
+    const st = createEmptyB01b(2026);
+    set(st, '110', 1000, 800);
+    set(st, '310', 400, 300);
+    set(st, '410', 600, 500);
+
+    const r = checkB01bBalance(computeB01b(st));
+
+    expect(r.isBalancedCurrent).toBe(true);
+    expect(r.diffCurrent).toBe(0);
+    expect(r.isBalancedPrevious).toBe(true);
+    expect(r.diffPrevious).toBe(0);
+  });
+
+  it('bat lech can doi ky dau nam du ky cuoi nam da khop', () => {
+    const st = createEmptyB01b(2026);
+    set(st, '110', 1000, 950);
+    set(st, '310', 400, 400);
+    set(st, '410', 600, 400);
+
+    const r = checkB01bBalance(computeB01b(st));
+
+    expect(r.isBalancedCurrent).toBe(true);
+    expect(r.isBalancedPrevious).toBe(false);
+    expect(r.diffPrevious).toBe(150);
+  });
+});
+
 describe('computeFinancialRatios — bo ti so tai chinh', () => {
   function duLieuChuan(): { b01a: B01aStatement; b02: B02Statement } {
     const b01a = createEmptyB01a(2026);
@@ -315,16 +345,32 @@ describe('computeFinancialRatios — bo ti so tai chinh', () => {
     expect(r.inventoryTurnover).toBe(7.5);
   });
 
-  it('mau so bang 0 tra ve 0, khong sinh NaN hay Infinity', () => {
+  it('mau so bang 0 khong sinh NaN hay Infinity; debtToEquity va roe tra null khi VCSH <= 0', () => {
     const b01a = createEmptyB01a(2026);
     const b02 = createEmptyB02(2026);
 
     const r = computeFinancialRatios(b01a, b02);
 
+    expect(r.debtToEquity).toBeNull();
+    expect(r.roe).toBeNull();
     for (const [ten, so] of Object.entries(r)) {
+      if (ten === 'debtToEquity' || ten === 'roe') continue;
       expect(Number.isFinite(so), `${ten} phai la so huu han`).toBe(true);
       expect(so, `${ten} phai bang 0 khi chua nhap lieu`).toBe(0);
     }
+  });
+
+  it('VCSH am tra null cho debtToEquity va roe thay vi 0% gay hieu nham', () => {
+    const { b01a, b02 } = duLieuChuan();
+    set(b01a, '411', 1000);
+    set(b01a, '417', -1500);
+
+    const r = computeFinancialRatios(b01a, b02);
+
+    expect(r.debtToEquity).toBeNull();
+    expect(r.roe).toBeNull();
+    expect(r.debtToAssets).toBe(30);
+    expect(r.roa).toBe(48);
   });
 
   it('nhan bieu THO va tu chay lai compute ben trong', () => {

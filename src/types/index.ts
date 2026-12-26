@@ -1,4 +1,5 @@
 export interface Customer {
+  ProfileVersion?: number;
   Id: number;
 
   OwnerId?: string | null;

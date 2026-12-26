@@ -3,7 +3,7 @@ import { ROUTE_OF } from '../routes';
 import {
   CUSTOMER_SCOPED_SCREENS, isCustomerScopedScreen,
   customerPath, customerProfilePath, kunnSchedulePath,
-  screenPathFor, parseCustomerPath,
+  screenPathFor, parseCustomerPath, customerScreenOfPath,
 } from '../customerRoutes';
 
 describe('customerRoutes — dựng đường dẫn', () => {
@@ -62,5 +62,19 @@ describe('customerRoutes — đọc ngược đường dẫn', () => {
     expect(parseCustomerPath('/customers/abc/loans')).toBeNull();
     expect(parseCustomerPath('/customers/55/khong-co-man-nay')).toBeNull();
     expect(parseCustomerPath('')).toBeNull();
+  });
+
+  it('customerScreenOfPath nhận diện mọi tuyến khách hàng và lịch trả nợ kể cả id không phải số', () => {
+    expect(customerScreenOfPath('/customers/abc/profile')).toBe('customers');
+    expect(customerScreenOfPath('/customers/abc/credit-contracts')).toBe('credit-contracts');
+    expect(customerScreenOfPath('/customers/abc/loans')).toBe('loans');
+    expect(customerScreenOfPath('/customers/abc/loans/xyz/schedule')).toBe('loans');
+    expect(customerScreenOfPath('/customers/abc/collaterals')).toBe('collaterals');
+    expect(customerScreenOfPath('/customers/abc/mortgage-contracts')).toBe('mortgage-contracts');
+    expect(customerScreenOfPath('/customers/abc/savings-pledge')).toBe('savings-pledge');
+    expect(customerScreenOfPath('/customers/abc/credit-cards')).toBe('credit-cards');
+    expect(customerScreenOfPath('/customers/abc/post-loan-control')).toBe('post-loan');
+    expect(customerScreenOfPath('/loans/xyz/schedule')).toBe('loans');
+    expect(customerScreenOfPath('/customers/abc/khong-co-man-nay')).toBeNull();
   });
 });

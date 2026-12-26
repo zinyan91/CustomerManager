@@ -6,6 +6,16 @@ import { reportErrorMessage } from '../lib/reports/errorMessage';
 import { onReportSaved } from '../lib/reports/reportRefresh';
 import type { LoanTrackingPeriod, LoanTrackingRow } from '../types/loanTracking';
 
+export function resolveLoanTrackingPeriod(
+  periods: readonly LoanTrackingPeriod[],
+  requested?: string,
+  current = '',
+): string {
+  if (requested && periods.some(item => item.period === requested)) return requested;
+  if (current && periods.some(item => item.period === current)) return current;
+  return periods[0]?.period ?? '';
+}
+
 export function useLoanTrackingReport() {
   const [periods, setPeriods] = useState<LoanTrackingPeriod[]>([]);
   const [selectedPeriod, selectPeriod] = useState('');
@@ -32,7 +42,7 @@ export function useLoanTrackingReport() {
       if (!active) return;
       setCustomerNames(names);
       setPeriods(result);
-      selectPeriod(result[0]?.period ?? '');
+      selectPeriod(current => resolveLoanTrackingPeriod(result, refresh.period, current));
     }).catch(error => {
       if (active) setLoadError(reportErrorMessage(error));
     }).finally(() => {

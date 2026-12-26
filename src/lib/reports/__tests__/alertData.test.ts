@@ -185,3 +185,35 @@ describe('cảnh báo KUNN đến hạn gồm khoản vay cầm cố', () => {
     expect(selectAlertRows(late, { ...filters, onlyGroup1: false }).kunn.map((r) => r.daysLeft)).toEqual([-10]);
   });
 });
+
+describe('Med 2 & Med 5 — HĐTD đã đóng, HĐTD chưa có KUNN và tìm NewAddress', () => {
+  it('loại KUNN thuộc HĐTD đã đóng khỏi các cảnh báo due, kunn, credit và collateral', () => {
+    const data: AlertSnapshot = {
+      ...snapshot,
+      creditContracts: [{ ...snapshot.creditContracts[0], IsClosed: true }],
+    };
+    const rows = selectAlertRows(data, filters);
+    expect(rows.due).toEqual([]);
+    expect(rows.kunn).toEqual([]);
+    expect(rows.credit).toEqual([]);
+    expect(rows.collateral).toEqual([]);
+  });
+
+  it('vẫn cảnh báo HĐTD hạn mức còn mở sắp hết hạn dù chưa giải ngân KUNN nào', () => {
+    const data: AlertSnapshot = {
+      ...snapshot,
+      contracts: [],
+      periods: [],
+    };
+    const rows = selectAlertRows(data, filters);
+    expect(rows.credit.map(r => r.masterNo)).toEqual(['HM-1']);
+  });
+
+  it('tìm kiếm TSBĐ khớp cả NewAddress', () => {
+    const data: AlertSnapshot = {
+      ...snapshot,
+      collaterals: [{ ...snapshot.collaterals[0], Address: 'Xã cũ', NewAddress: 'Phường An Khánh mới' }],
+    };
+    expect(selectAlertRows(data, { ...filters, search: 'an khánh' }).collateral).toHaveLength(1);
+  });
+});

@@ -6,6 +6,6 @@ export const RBO_KPI_REFERENCE = [
   { label: 'Tăng ròng CASA bình quân', unit: 'Triệu đồng', targets: [140, 160, 210, 230, 260, 310] },
   { label: 'Quản lý quy mô dư nợ', unit: 'Triệu đồng', targets: [40000, 43100, 56000, 61600, 71000, 85000] },
   { label: 'Doanh số phí', unit: 'Triệu đồng', targets: [17, 18, 24, 26, 38, 50] },
-  { label: 'Số lượng khách hàng active', unit: 'Khách hàng', targets: [18, 20, 26, 29, 35, 41] },
+  { label: 'Số lượng khách hàng active', unit: 'Khách hàng', targets: [18, 20, 26, 29, 34, 41] },
   { label: 'Số lượng thẻ tín dụng active', unit: 'Thẻ', targets: [3, 3, 3, 4, 4, 5] },
 ] as const;

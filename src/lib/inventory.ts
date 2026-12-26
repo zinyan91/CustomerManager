@@ -112,10 +112,12 @@ export function parseInventoryText(text: string): InventoryItem[] {
         return;
       }
       const unit = cols[2]?.trim() || 'Cái';
+      const hasValueCols = cols.length >= 8;
       const begQty = parseDecimalNumber(cols[3] || '0');
-      const impQty = parseDecimalNumber(cols[5] || cols[4] || '0');
-      const expQty = parseDecimalNumber(cols[7] || cols[5] || '0');
-      const price = parseDecimalNumber(cols[cols.length - 1] || '0');
+      const impQty = parseDecimalNumber((hasValueCols ? cols[5] : cols[4]) || '0');
+      const expQty = parseDecimalNumber((hasValueCols ? cols[7] : cols[5]) || '0');
+      const priceCol = hasValueCols ? (cols.length >= 9 ? cols[cols.length - 1] : '0') : (cols[6] || '0');
+      const price = parseDecimalNumber(priceCol);
 
       items.push({
         id: nextItemId(),

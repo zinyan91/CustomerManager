@@ -239,7 +239,11 @@ export function normalizeLang(raw: unknown): Lang {
 }
 
 export function loadLang(): Lang {
-  return normalizeLang(localStorage.getItem(LANG_STORAGE_KEY));
+  try {
+    return normalizeLang(localStorage.getItem(LANG_STORAGE_KEY));
+  } catch {
+    return 'vi';
+  }
 }
 
 export function translate(lang: Lang, key: TranslationKey, vars?: Record<string, string | number>): string {

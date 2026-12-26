@@ -5,26 +5,29 @@ import {
   PROGRAM_FIELDS, draftSection, sectionsFor, type DraftRow, type DraftSectionId, type RateProgramData,
 } from '../rateProgramDraft';
 
-const pick = (row: DraftRow, keys: readonly string[]) =>
-  Object.fromEntries(keys.map(k => [k, row[k] ?? null]));
+const normalizeCell = (value: unknown) =>
+  typeof value === 'string' && value.trim() === '' ? null : (value ?? null);
 
-/** Đọc thông tin chung và các bảng con của một chương trình theo đúng các phần của loại chương trình đó. */
+const pick = (row: DraftRow, keys: readonly string[]) =>
+  Object.fromEntries(keys.map(k => [k, normalizeCell(row[k])]));
+
 export async function fetchRateProgramDataAPI(program: RateProgram): Promise<RateProgramData> {
   const sections: RateProgramData['sections'] = {};
   await Promise.all(sectionsFor(program.Kind).map(async section => {
-    const { data, error } = await supabase
+    let query = supabase
       .from(section.table)
       .select('*')
-      .eq('ProgramId', program.Id)
-      .order('SortOrder', { ascending: true, nullsFirst: false })
-      .order('Id', { ascending: true });
+      .eq('ProgramId', program.Id);
+    for (const column of section.orderBy) {
+      query = query.order(column, { ascending: true, nullsFirst: false });
+    }
+    const { data, error } = await query;
     if (error) throw new Error(`Không đọc được ${section.label.toLowerCase()}: ${error.message}`);
     sections[section.id] = (data ?? []) as DraftRow[];
   }));
   return { program: { ...program }, sections };
 }
 
-/** Sửa thông tin chung của bản nháp. Máy chủ từ chối nếu chương trình đã xác nhận. */
 export async function updateDraftProgramAPI(id: number, program: RateProgramData['program']): Promise<void> {
   const { data, error } = await supabase
     .from('RatePrograms')
@@ -36,24 +39,57 @@ export async function updateDraftProgramAPI(id: number, program: RateProgramData
   if (!data?.length) throw new Error('Không lưu được: chỉ admin sửa được, và chỉ khi chương trình còn là bản nháp.');
 }
 
-/**
- * Thay toàn bộ dòng của một phần trong bản nháp. Thêm dòng mới trước rồi mới xóa dòng cũ, nên lỗi giữa chừng
- * không làm mất dữ liệu (cùng lắm còn dòng cũ, lưu lại là sạch).
- */
+// Xóa dòng cũ trước khi chèn dòng mới để không đụng partial unique index trên RateProgramPrepaymentFees;
+// giữ bản sao dòng cũ trong RAM để khôi phục nếu bước chèn lỗi.
 export async function replaceDraftSectionAPI(programId: number, id: DraftSectionId, rows: DraftRow[]): Promise<void> {
   const section = draftSection(id);
   const keys = section.fields.map(f => f.key);
-  const { data: old, error: readError } = await supabase.from(section.table).select('Id').eq('ProgramId', programId);
-  if (readError) throw new Error(readError.message);
-  if (rows.length > 0) {
-    const payload = rows.map((r, i) => ({ ...pick(r, keys), ProgramId: programId, SortOrder: (i + 1) * 10 }));
-    const { error } = await supabase.from(section.table).insert(payload);
-    if (error) throw new Error(`Không lưu được ${section.label.toLowerCase()}: ${error.message}`);
+  let readQuery = supabase.from(section.table).select('*').eq('ProgramId', programId);
+  for (const column of section.orderBy) {
+    readQuery = readQuery.order(column, { ascending: true, nullsFirst: false });
   }
-  const oldIds = (old ?? []).map(r => r.Id as number);
+  const { data: old, error: readError } = await readQuery;
+  if (readError) throw new Error(readError.message);
+
+  const oldRows = (old ?? []) as DraftRow[];
+  const oldIds = oldRows.map(r => r.Id as number);
+
   if (oldIds.length > 0) {
-    const { error } = await supabase.from(section.table).delete().in('Id', oldIds);
-    if (error) throw new Error(`Đã thêm dòng mới nhưng chưa xóa được dòng cũ của ${section.label.toLowerCase()}: ${error.message}. Lưu lại lần nữa.`);
+    const { data: deleted, error: delError } = await supabase
+      .from(section.table)
+      .delete()
+      .in('Id', oldIds)
+      .select('Id');
+    if (delError) throw new Error(`Không xóa được dòng cũ của ${section.label.toLowerCase()}: ${delError.message}`);
+    if (!deleted || deleted.length < oldIds.length) {
+      throw new Error(`Không xóa được dòng cũ của ${section.label.toLowerCase()}: chỉ admin sửa được bản nháp.`);
+    }
+  }
+
+  if (rows.length > 0) {
+    const payload = rows.map((r, i) => ({
+      ...pick(r, keys),
+      ProgramId: programId,
+      ...(section.hasSortOrder ? { SortOrder: (i + 1) * 10 } : {}),
+    }));
+    const { error: insertError } = await supabase.from(section.table).insert(payload);
+    if (insertError) {
+      if (oldRows.length > 0) {
+        const restorePayload = oldRows.map((r, i) => ({
+          ...pick(r, keys),
+          ProgramId: programId,
+          ...(section.hasSortOrder ? { SortOrder: r.SortOrder ?? (i + 1) * 10 } : {}),
+        }));
+        const { error: restoreError } = await supabase.from(section.table).insert(restorePayload);
+        if (restoreError) {
+          throw new Error(
+            `Không lưu được ${section.label.toLowerCase()}: ${insertError.message}. `
+            + `Khôi phục dữ liệu cũ thất bại: ${restoreError.message}.`
+          );
+        }
+      }
+      throw new Error(`Không lưu được ${section.label.toLowerCase()}: ${insertError.message}`);
+    }
   }
 }
 

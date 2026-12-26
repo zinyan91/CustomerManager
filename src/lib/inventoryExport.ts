@@ -4,6 +4,7 @@ import {
   type StatementItem, type StatementSellerInfo, type RetailInvoiceItem, type RetailInvoiceHeader,
 } from './statement';
 import { fmtDate, todayIso } from './utils';
+import { escapeHtml } from './escapeHtml';
 import { formatMoneyWith, formatQuantityWith } from './formatSettings';
 
 export function buildPurchaseStatementXlsx(
@@ -83,16 +84,16 @@ export function buildPurchaseStatementXlsx(
     { value: '', style: bHeaderStyle },
   ]);
 
-  const n = Math.max(1, items.length);
-  const startRow = 15;
-  const endRow = startRow + n - 1;
-
   if (items.length > 0) {
-    merges.push(`A${startRow}:A${endRow}`);
-    merges.push(`B${startRow}:B${endRow}`);
+    const startRow = rows.length + 1;
+    const endRow = startRow + items.length - 1;
+    if (items.length > 1) {
+      merges.push(`A${startRow}:A${endRow}`);
+      merges.push(`B${startRow}:B${endRow}`);
+    }
     if (isTransfer) {
       merges.push(`C${startRow}:D${endRow}`);
-    } else {
+    } else if (items.length > 1) {
       merges.push(`C${startRow}:C${endRow}`);
       merges.push(`D${startRow}:D${endRow}`);
     }
@@ -117,7 +118,7 @@ export function buildPurchaseStatementXlsx(
     ]);
   });
 
-  const totalRowIndex = endRow + 1;
+  const totalRowIndex = rows.length + 1;
   const bTotalStyle: XlsxStyle = { bold: true, border: true };
 
   rows.push([
@@ -135,7 +136,7 @@ export function buildPurchaseStatementXlsx(
 
   rows.push([]);
 
-  const dateRowIndex = totalRowIndex + 2;
+  const dateRowIndex = rows.length + 1;
   rows.push([
     { value: '' }, { value: '' }, { value: '' }, { value: '' }, { value: '' },
     { value: 'Tp. HCM, ngày ….. tháng …... năm 20…', style: { align: 'center', border: false } },
@@ -145,7 +146,7 @@ export function buildPurchaseStatementXlsx(
 
   rows.push([]);
 
-  const sigTitleRowIndex = dateRowIndex + 2;
+  const sigTitleRowIndex = rows.length + 1;
   rows.push([
     { value: 'Bên bán hàng', style: { bold: true, align: 'center', border: false } },
     { value: '' }, { value: '' }, { value: '' }, { value: '' },
@@ -179,17 +180,17 @@ export function buildPurchaseStatementDocHtml(
     const c = computeStatementItem(it);
     return `
       <tr>
-        <td class="text-center font-mono">${idx === 0 ? (c.dateStr || '&hellip;') : ''}</td>
-        <td>${idx === 0 ? (info.sellerName || '') : ''}</td>
+        <td class="text-center font-mono">${idx === 0 ? (c.dateStr ? escapeHtml(c.dateStr) : '&hellip;') : ''}</td>
+        <td>${idx === 0 ? escapeHtml(info.sellerName) : ''}</td>
         ${isTransfer
-          ? `<td colspan="2">${idx === 0 ? stkText : ''}</td>`
-          : `<td>${idx === 0 ? (info.sellerAddress || '') : ''}</td><td>${idx === 0 ? stkText : ''}</td>`}
-        <td class="font-bold">${c.itemName}</td>
-        <td class="text-center font-mono">${c.unit || 'Cái'}</td>
-        <td class="text-right font-mono">${formatQuantityWith(c.qty)}</td>
-        <td class="text-right font-mono">${formatMoneyWith(c.unitPrice)}</td>
-        <td class="text-right font-mono font-bold">${formatMoneyWith(c.amount)}</td>
-        <td>${c.note || ''}</td>
+          ? `<td colspan="2">${idx === 0 ? escapeHtml(stkText) : ''}</td>`
+          : `<td>${idx === 0 ? escapeHtml(info.sellerAddress) : ''}</td><td>${idx === 0 ? escapeHtml(stkText) : ''}</td>`}
+        <td class="font-bold">${escapeHtml(c.itemName)}</td>
+        <td class="text-center font-mono">${escapeHtml(c.unit || 'Cái')}</td>
+        <td class="text-right font-mono">${escapeHtml(formatQuantityWith(c.qty))}</td>
+        <td class="text-right font-mono">${escapeHtml(formatMoneyWith(c.unitPrice))}</td>
+        <td class="text-right font-mono font-bold">${escapeHtml(formatMoneyWith(c.amount))}</td>
+        <td>${escapeHtml(c.note)}</td>
       </tr>
     `;
   }).join('');
@@ -282,13 +283,13 @@ export function buildPurchaseStatementDocHtml(
       <div class="doc-title">BẢNG KÊ MUA BÁN HÀNG HÓA DỊCH VỤ</div>
 
       <div class="party-box">
-        <strong>Bên bán hàng:</strong> ${info.sellerName || '....................................'}<br/>
+        <strong>Bên bán hàng:</strong> ${escapeHtml(info.sellerName) || '....................................'}<br/>
         ${isTransfer
-          ? `<strong>Thông tin chuyển khoản:</strong> ${stkText}<br/>`
-          : `<strong>Địa chỉ:</strong> ${info.sellerAddress || '....................................'}<br/>`}
+          ? `<strong>Thông tin chuyển khoản:</strong> ${escapeHtml(stkText)}<br/>`
+          : `<strong>Địa chỉ:</strong> ${escapeHtml(info.sellerAddress) || '....................................'}<br/>`}
         <br/>
-        <strong>Bên mua hàng:</strong> ${info.buyerName || '....................................'}<br/>
-        <strong>Địa chỉ:</strong> ${info.buyerAddress || '....................................'}
+        <strong>Bên mua hàng:</strong> ${escapeHtml(info.buyerName) || '....................................'}<br/>
+        <strong>Địa chỉ:</strong> ${escapeHtml(info.buyerAddress) || '....................................'}
       </div>
 
       <table class="doc-table">
@@ -414,8 +415,7 @@ export function buildRetailInvoiceXlsx(
     ]);
   }
 
-  const startRowIndex = 7;
-  const totalRowIndex = startRowIndex + Math.max(10, items.length);
+  const totalRowIndex = rows.length + 1;
 
   // Total Summary Row
   const bTotStyle: XlsxStyle = { bold: true, border: true };
@@ -431,7 +431,7 @@ export function buildRetailInvoiceXlsx(
 
   // Date & Signature Rows
   rows.push([]); rows.push([]); rows.push([]);
-  const dateRowIndex = totalRowIndex + 4;
+  const dateRowIndex = rows.length + 1;
   rows.push([
     { value: '' }, { value: '' }, { value: '' },
     { value: '…., Ngày …. Tháng …. Năm ….', style: { align: 'center', border: false } },
@@ -439,7 +439,7 @@ export function buildRetailInvoiceXlsx(
   ]);
   merges.push(`D${dateRowIndex}:F${dateRowIndex}`);
 
-  const sigTitleRowIndex = dateRowIndex + 1;
+  const sigTitleRowIndex = rows.length + 1;
   rows.push([
     { value: 'KHÁCH HÀNG', style: { bold: true, align: 'center', border: false } },
     { value: '' }, { value: '' },
@@ -469,8 +469,8 @@ export function buildRetailInvoiceDocHtml(
     return `
       <tr>
         <td class="text-center">${idx + 1}</td>
-        <td class="font-bold">${c.itemName}</td>
-        <td class="text-center">${c.unit}</td>
+        <td class="font-bold">${escapeHtml(c.itemName)}</td>
+        <td class="text-center">${escapeHtml(c.unit)}</td>
         <td class="text-right font-mono">${c.qty.toLocaleString('vi-VN')}</td>
         <td class="text-right font-mono">${c.unitPrice.toLocaleString('vi-VN')}</td>
         <td class="text-right font-mono font-bold">${c.amount.toLocaleString('vi-VN')}</td>
@@ -483,9 +483,15 @@ export function buildRetailInvoiceDocHtml(
     <html>
     <head>
       <meta charset="utf-8"/>
-      <title>Hóa đơn bán lẻ - ${header.shopName || ''}</title>
+      <title>Hóa đơn bán lẻ - ${escapeHtml(header.shopName)}</title>
       <style>
         @page { size: A4 portrait; margin: 15mm 15mm 15mm 20mm; }
+        @media print {
+          html, body {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+        }
         body { font-family: 'Times New Roman', Times, serif, sans-serif; font-size: 13px; color: #000000; margin: 0; padding: 0; }
         .shop-name { text-align: center; font-size: 20px; font-weight: bold; text-transform: uppercase; margin-bottom: 5px; }
         .doc-subtitle { text-align: center; font-size: 16px; font-weight: bold; margin-bottom: 20px; }
@@ -502,13 +508,13 @@ export function buildRetailInvoiceDocHtml(
       </style>
     </head>
     <body>
-      <div class="shop-name">${header.shopName || 'CỬA HÀNG BÁN LẺ'}</div>
+      <div class="shop-name">${escapeHtml(header.shopName) || 'CỬA HÀNG BÁN LẺ'}</div>
       <div class="doc-subtitle">HÓA ĐƠN BÁN LẺ</div>
 
       <div class="info-block">
-        <strong>Họ tên người mua hàng:</strong> ${header.buyerName || '....................................'}<br/>
-        <strong>Địa chỉ:</strong> ${header.buyerAddress || '....................................'}<br/>
-        <strong>Ngày lập:</strong> ${header.invoiceDateStr || fmtDate(todayIso())}
+        <strong>Họ tên người mua hàng:</strong> ${escapeHtml(header.buyerName) || '....................................'}<br/>
+        <strong>Địa chỉ:</strong> ${escapeHtml(header.buyerAddress) || '....................................'}<br/>
+        <strong>Ngày lập:</strong> ${escapeHtml(header.invoiceDateStr || fmtDate(todayIso()))}
       </div>
 
       <table>
@@ -536,7 +542,7 @@ export function buildRetailInvoiceDocHtml(
           <strong>KHÁCH HÀNG</strong><br/>
           <small style="font-style: italic;">(Ký và ghi rõ họ tên)</small>
           <div style="height: 60px;"></div>
-          <strong>${header.buyerName || ''}</strong>
+          <strong>${escapeHtml(header.buyerName)}</strong>
         </div>
         <div class="sig-box">
           <strong>NGƯỜI BÁN HÀNG</strong><br/>

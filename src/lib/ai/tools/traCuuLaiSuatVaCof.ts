@@ -60,6 +60,8 @@ export const KHAI_BAO_CONG_CU_LAI_SUAT = {
 };
 
 export interface LaiSuatCofToolDeps {
+  canReadRates?: boolean;
+  canReadCof?: boolean;
   today?: () => string;
   fetchRatePrograms?: () => Promise<RateProgram[]>;
   fetchTiers?: (programIds: number[]) => Promise<RateProgramTier[]>;
@@ -264,15 +266,31 @@ export function taoCongCuLaiSuatVaCof(deps: LaiSuatCofToolDeps = {}): ToolTable 
   const getCofStd = deps.fetchCofStandardRates ?? fetchCofStandardRatesAPI;
   const getCofItems = deps.fetchCofRateItems ?? fetchCofRateItemsAPI;
 
+  const allowRates = deps.canReadRates === true;
+  const allowCof = deps.canReadCof === true;
+
   return {
     [TEN_CONG_CU_LAI_SUAT]: async (args) => {
+      if (!allowRates && !allowCof) {
+        return {
+          khongCoQuyen: 'Tài khoản hiện tại chưa được cấp quyền module Lãi suất và vốn để tra cứu lãi suất hoặc COF.',
+        };
+      }
       const phanMuc = chonPhanMuc(args.phanMuc);
       const tuKhoa = typeof args.tuKhoa === 'string' ? args.tuKhoa.trim() : '';
       const rawDate = typeof args.ngayHieuLuc === 'string' ? args.ngayHieuLuc.trim() : '';
       const onDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : getToday();
 
-      const needRates = phanMuc !== 'cof';
-      const needCof = phanMuc === 'tat-ca' || phanMuc === 'cof';
+      const needRates = phanMuc !== 'cof' && allowRates;
+      const needCof = (phanMuc === 'tat-ca' || phanMuc === 'cof') && allowCof;
+
+      if (!needRates && !needCof) {
+        return {
+          khongCoQuyen: phanMuc === 'cof'
+            ? 'Tài khoản hiện tại chưa được cấp quyền xem bảng giá mua bán vốn nội bộ (COF).'
+            : 'Tài khoản hiện tại chưa được cấp quyền xem biểu lãi suất.',
+        };
+      }
 
       const [programs, cofPrograms] = await Promise.all([
         needRates ? getPrograms() : Promise.resolve([] as RateProgram[]),

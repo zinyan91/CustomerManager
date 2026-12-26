@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   computeBusinessPlan, revenueGrowthOf, planDriversOf, emptyBusinessPlanInput,
   DEFAULT_MAX_DTI_PERCENT, DEFAULT_GROWTH_FACTOR, PERIOD_DRIVER_KEYS,
+  UNIT_FACTOR, UNIT_LABEL, formatBusinessPlanMoney, businessPlanKpiValues,
+  limitExceedsNeedWarning,
   type BusinessPlanInput, type PeriodDrivers, type BalanceSheetInput,
 } from '../businessPlan';
 import { pvAnnuityFactor, dtiMaxMonthlyPayment } from '../calcMath';
@@ -380,5 +382,105 @@ describe('emptyBusinessPlanInput', () => {
     expect(r.limit!.actual.avgWorkingCapitalNeed).toBe(0);
     expect(Number.isNaN(r.actual.profitBeforeTax)).toBe(false);
     expect(Number.isNaN(r.plan.profitBeforeTax)).toBe(false);
+  });
+});
+
+describe('hiển thị KPI theo đơn vị và cảnh báo vượt nhu cầu hạn mức (H9)', () => {
+  it('quy đổi 3 chỉ tiêu KPI đúng theo UNIT_FACTOR, không lệch 1.000.000 lần với nhãn trđ', () => {
+    const r = computeBusinessPlan(baseInput);
+    const kpiMillion = businessPlanKpiValues(r, 'million');
+    const kpiVnd = businessPlanKpiValues(r, 'vnd');
+
+    expect(UNIT_FACTOR.million).toBe(1_000_000);
+    expect(UNIT_LABEL.million).toBe('trđ');
+    expect(kpiMillion.revenueAnnual).toBeCloseTo(1320, 6);
+    expect(kpiMillion.profitAfterTax).toBeCloseTo(131.2, 6);
+    expect(kpiMillion.recommendedLimit).toBeCloseTo(r.limit!.plan.avgWorkingCapitalNeed / M, 6);
+
+    expect(kpiVnd.revenueAnnual).toBeCloseTo(1320 * M, 2);
+    expect(kpiVnd.profitAfterTax).toBeCloseTo(131.2 * M, 2);
+    expect(kpiVnd.recommendedLimit).toBeCloseTo(r.limit!.plan.avgWorkingCapitalNeed, 2);
+
+    expect(formatBusinessPlanMoney(r.plan.revenueAnnual, 'million')).toBe('1.320');
+    expect(formatBusinessPlanMoney(r.plan.profitAfterTax, 'million')).toBe('131,2');
+    expect(formatBusinessPlanMoney(r.plan.revenueAnnual, 'vnd')).toBe('1.320.000.000');
+  });
+
+  it('KPI hạn mức đề xuất lấy recommended khi là hồ sơ cho vay từng lần', () => {
+    const r = computeBusinessPlan({
+      ...baseInput,
+      kind: 'each_time',
+      household: {
+        otherIncomeMonthly: 50 * M,
+        livingExpenseMonthly: 8 * M,
+        existingDebtPaymentMonthly: 4 * M,
+        maxDtiPercent: 60,
+      },
+      eachTime: {
+        projectCost: 1500 * M,
+        ownFunds: 500 * M,
+        tenorMonths: 120,
+        rateAnnualPercent: 10,
+        collateralCapacity: 800 * M,
+      },
+    });
+
+    expect(businessPlanKpiValues(r, 'million').recommendedLimit).toBe(800);
+    expect(formatBusinessPlanMoney(r.eachTime!.recommended, 'million')).toBe('800');
+    expect(limitExceedsNeedWarning(r.limit, 2026, 2027)).toBeNull();
+  });
+
+  it('cảnh báo khi chỉ kỳ kế hoạch vượt nhu cầu vốn lưu động một vòng', () => {
+    const r = computeBusinessPlan({
+      ...baseInput,
+      requestedLimitActual: 200 * M,
+      requestedLimitPlan: 900 * M,
+    });
+    expect(r.limit!.actual.exceedsNeed).toBe(false);
+    expect(r.limit!.plan.exceedsNeed).toBe(true);
+
+    const warning = limitExceedsNeedWarning(r.limit, 2026, 2027);
+    expect(warning).not.toBeNull();
+    expect(warning).toContain('2027');
+    expect(warning).not.toContain('2026');
+  });
+
+  it('cảnh báo khi chỉ kỳ thực hiện vượt nhu cầu vốn lưu động một vòng', () => {
+    const r = computeBusinessPlan({
+      ...baseInput,
+      requestedLimitActual: 500 * M,
+      requestedLimitPlan: 100 * M,
+    });
+    expect(r.limit!.actual.exceedsNeed).toBe(true);
+    expect(r.limit!.plan.exceedsNeed).toBe(false);
+
+    const warning = limitExceedsNeedWarning(r.limit, 2026, 2027);
+    expect(warning).not.toBeNull();
+    expect(warning).toContain('2026');
+    expect(warning).not.toContain('2027');
+  });
+
+  it('cảnh báo nêu cả hai kỳ khi cả thực hiện và kế hoạch đều vượt nhu cầu', () => {
+    const r = computeBusinessPlan({
+      ...baseInput,
+      requestedLimitActual: 500 * M,
+      requestedLimitPlan: 900 * M,
+    });
+    expect(r.limit!.actual.exceedsNeed).toBe(true);
+    expect(r.limit!.plan.exceedsNeed).toBe(true);
+
+    const warning = limitExceedsNeedWarning(r.limit, 2026, 2027);
+    expect(warning).not.toBeNull();
+    expect(warning).toContain('2026');
+    expect(warning).toContain('2027');
+  });
+
+  it('không cảnh báo khi cả hai kỳ đều nằm trong nhu cầu', () => {
+    const r = computeBusinessPlan({
+      ...baseInput,
+      requestedLimitActual: 200 * M,
+      requestedLimitPlan: 200 * M,
+    });
+    expect(limitExceedsNeedWarning(r.limit, 2026, 2027)).toBeNull();
   });
 });

@@ -75,6 +75,9 @@ export async function saveInventoryDebtDb(item: ReceivableItem, kind: InventoryD
 }
 
 export async function deleteInventoryDebtDb(id: string): Promise<void> {
-  const { error } = await supabase.from(TABLE).delete().eq('Id', id);
+  const { data, error } = await supabase.from(TABLE).delete().eq('Id', id).select('Id');
   if (error) throw new Error(error.message);
+  if (!data || data.length === 0) {
+    throw new Error('Không xóa được công nợ trên máy chủ (không có quyền hoặc bản ghi không tồn tại).');
+  }
 }

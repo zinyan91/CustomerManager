@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { zipNames, zipPart } from './zipRead';
 import {
-  parseDocumentHtml, documentXml, paragraphXml, tableXml, buildDocx, htmlToDocx,
+  parseDocumentHtml, documentXml, paragraphXml, tableXml, buildDocx, htmlToDocx, vhttFooterXml,
   MIME_DOCX, DOCX_FONT, CLAUSE_INDENT, ITEM_INDENT, CONTENT_WIDTH,
   type DocxParagraph, type DocxTable,
 } from '../docxWriter';
@@ -547,5 +547,74 @@ describe('ảnh logo trong thân tài liệu', () => {
     expect(relId).toBeTruthy();
     expect(zipPart(bytes, 'word/document.xml')).toContain(`r:embed="${relId}"`);
     expect(zipPart(bytes, '[Content_Types].xml')).toContain('Extension="png"');
+  });
+});
+
+describe('lược đồ OOXML hợp lệ cho vhttFooterXml, paragraphXml và styles.xml', () => {
+  function assertValidXml(xml: string): Document {
+    const parsed = new DOMParser().parseFromString(xml, 'application/xml');
+    expect(parsed.querySelector('parsererror')).toBeNull();
+    return parsed;
+  }
+
+  function assertInOrder(xml: string, tags: string[]): void {
+    const positions = tags.map(tag => xml.indexOf(tag));
+    expect(positions.every((at, i) => at >= 0 && (i === 0 || at > positions[i - 1]))).toBe(true);
+  }
+
+  it('vhttFooterXml không chứa chuỗi lỗi rFonts, là XML hợp lệ và xếp đúng thứ tự CT_RPr', () => {
+    const xml = vhttFooterXml('BM01 & Giấy đề nghị <2026>', 'Arial', 9026);
+    expect(xml).not.toContain("' + rFonts + '");
+    expect(xml).not.toContain('rFonts +');
+    expect(xml).toContain('BM01 &amp; Giấy đề nghị &lt;2026&gt;');
+
+    const doc = assertValidXml(xml);
+    const rPrMatches = [...xml.matchAll(/<w:rPr>([\s\S]*?)<\/w:rPr>/g)];
+    expect(rPrMatches.length).toBeGreaterThanOrEqual(6);
+    for (const [, inner] of rPrMatches) {
+      assertInOrder(inner, ['<w:rFonts ', '<w:i/>', '<w:iCs/>', '<w:sz ', '<w:szCs ']);
+    }
+    expect(doc.getElementsByTagName('w:rFonts').length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('htmlToDocx trên biểu mẫu VHTT tạo word/footer1.xml hợp lệ không vỡ XML', () => {
+    const html = `
+      <div class="vhtt-doc" data-vhtt-form="BM01">
+        <p class="p-center"><strong>GIẤY ĐỀ NGHỊ GIẢI NGÂN</strong></p>
+        <div class="vhtt-footer">
+          <span class="vhtt-footer-left"><em>BM01_....../2026/TB-TGĐ</em></span>
+          <span class="vhtt-footer-right"><em>Trang 1/1</em></span>
+        </div>
+      </div>
+    `;
+    const bytes = htmlToDocx(html);
+    const footer = zipPart(bytes, 'word/footer1.xml');
+    expect(footer).not.toContain("' + rFonts + '");
+    assertValidXml(footer);
+    expect(footer).toContain('BM01_....../2026/TB-TGĐ');
+  });
+
+  it('paragraphXml xếp đúng thứ tự CT_PPrBase: keepNext, numPr, tabs, spacing, ind, jc', () => {
+    const xml = paragraphXml({
+      kind: 'p',
+      runs: [{ text: 'Mục 1' }],
+      keepNext: true,
+      numId: 1,
+      tabs: [{ pos: 3420, leader: 'dot' }],
+      before: 60,
+      after: 120,
+      line: 276,
+      left: 720,
+      hanging: 360,
+      align: 'justify',
+    });
+    assertValidXml(`<w:root xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${xml}</w:root>`);
+    assertInOrder(xml, ['<w:keepNext/>', '<w:numPr>', '<w:tabs>', '<w:spacing ', '<w:ind ', '<w:jc ']);
+  });
+
+  it('styles.xml xếp đúng thứ tự CT_RPr: rFonts, color, sz, szCs', () => {
+    const styles = zipPart(buildDocx([]), 'word/styles.xml');
+    assertValidXml(styles);
+    assertInOrder(styles, ['<w:rFonts ', '<w:color ', '<w:sz ', '<w:szCs ']);
   });
 });

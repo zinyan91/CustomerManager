@@ -49,8 +49,8 @@ const HEADER_ROW_1 = 4;
 const FIRST_DATA_ROW = 6;
 
 const ST = {
-  title: { bold: true, align: 'center', vAlign: 'center' } satisfies XlsxStyle,
-  subtitle: { italic: true, align: 'center' } satisfies XlsxStyle,
+  title: { bold: true, align: 'center', vAlign: 'center', border: false } satisfies XlsxStyle,
+  subtitle: { italic: true, align: 'center', border: false } satisfies XlsxStyle,
   header: { bold: true, align: 'center', vAlign: 'center', fill: HEADER_FILL, border: true, wrap: true } satisfies XlsxStyle,
   code: { bold: true, align: 'center', border: true } satisfies XlsxStyle,
   text: { align: 'left', border: true } satisfies XlsxStyle,

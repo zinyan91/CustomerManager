@@ -1,26 +1,51 @@
 export function createQueue(limit, capacity) {
   const waiting = new Set();
   let active = 0;
-  function release() {
-    const next = waiting.values().next().value;
-    if (next) next();
-    else active--;
+
+  function makeRelease() {
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      release();
+    };
   }
+
+  function release() {
+    while (waiting.size > 0) {
+      const next = waiting.values().next().value;
+      waiting.delete(next);
+      if (next.resume()) return;
+    }
+    active--;
+  }
+
   return async signal => {
     if (signal.aborted) return;
     if (active < limit) {
       active++;
-      return release;
+      return makeRelease();
     }
     if (waiting.size >= capacity) return;
     return new Promise(resolve => {
-      function resume() {
-        waiting.delete(resume);
-        signal.removeEventListener('abort', resume);
-        resolve(signal.aborted ? undefined : release);
+      const entry = {
+        resume() {
+          waiting.delete(entry);
+          signal.removeEventListener('abort', onAbort);
+          if (signal.aborted) {
+            resolve(undefined);
+            return false;
+          }
+          resolve(makeRelease());
+          return true;
+        },
+      };
+      function onAbort() {
+        waiting.delete(entry);
+        resolve(undefined);
       }
-      waiting.add(resume);
-      signal.addEventListener('abort', resume, { once: true });
+      waiting.add(entry);
+      signal.addEventListener('abort', onAbort, { once: true });
     });
   };
 }

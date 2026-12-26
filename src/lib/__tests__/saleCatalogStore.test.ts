@@ -1,9 +1,54 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { scopedCacheKey, setActiveCacheUserId } from '../localCacheScope';
+
+const dbMock = vi.hoisted(() => ({
+  mode: 'online' as 'online' | 'offline',
+  rows: [] as Record<string, unknown>[],
+  deletedRows: [] as Record<string, unknown>[],
+}));
+
+vi.mock('../supabase', () => {
+  const dbError = { message: 'CSDL không khả dụng' };
+  return {
+    supabase: {
+      from: () => ({
+        select: () => ({
+          order: () => ({
+            order: () => ({
+              range: () => Promise.resolve(
+                dbMock.mode === 'offline'
+                  ? { data: null, error: dbError }
+                  : { data: dbMock.rows, error: null },
+              ),
+            }),
+          }),
+        }),
+        upsert: () => Promise.resolve(
+          dbMock.mode === 'offline'
+            ? { data: null, error: dbError }
+            : { data: null, error: null },
+        ),
+        delete: () => ({
+          eq: () => ({
+            select: () => Promise.resolve(
+              dbMock.mode === 'offline'
+                ? { data: null, error: dbError }
+                : { data: dbMock.deletedRows, error: null },
+            ),
+          }),
+        }),
+      }),
+    },
+  };
+});
+
 import {
   loadSaleCatalogs,
   saveSaleCatalog,
   deleteSaleCatalog,
   resetSaleCatalogs,
+  fetchSaleCatalogsFromCloud,
+  deleteSaleCatalogFromCloud,
   BUILTIN_SALE_CATALOGS,
   type SaleCatalogProfile,
 } from '../saleCatalogStore';
@@ -13,14 +58,23 @@ describe('saleCatalogStore', () => {
 
   beforeEach(() => {
     for (const k in store) delete store[k];
+    dbMock.mode = 'online';
+    dbMock.rows = [];
+    dbMock.deletedRows = [{ Id: 'to-delete' }];
+    setActiveCacheUserId(null);
     globalThis.localStorage = {
       getItem: (k: string) => store[k] ?? null,
       setItem: (k: string, v: string) => { store[k] = v; },
       removeItem: (k: string) => { delete store[k]; },
       clear: () => { for (const k in store) delete store[k]; },
-      length: 0,
-      key: () => null,
+      get length() { return Object.keys(store).length; },
+      key: (i: number) => Object.keys(store)[i] ?? null,
     };
+  });
+
+  afterEach(() => {
+    setActiveCacheUserId(null);
+    vi.restoreAllMocks();
   });
 
   it('loads builtin catalogs when storage is empty', () => {
@@ -65,7 +119,6 @@ describe('saleCatalogStore', () => {
     };
     saveSaleCatalog(custom);
 
-    // Update with more items
     const updatedCustom: SaleCatalogProfile = {
       ...custom,
       name: '👗 Shop Thời Trang Nam Nữ',
@@ -101,5 +154,30 @@ describe('saleCatalogStore', () => {
     const resetList = resetSaleCatalogs();
     expect(resetList.length).toBe(BUILTIN_SALE_CATALOGS.length);
     expect(loadSaleCatalogs().some(c => c.id === 'temp-1')).toBe(false);
+  });
+
+  it('fetchSaleCatalogsFromCloud khi DB trả thành công [] không hồi sinh danh mục cũ trong localStorage', async () => {
+    setActiveCacheUserId('user-sale');
+    store[scopedCacheKey('CUSTOMER_MANAGER_SALE_CATALOGS_V1')] = JSON.stringify([
+      ...BUILTIN_SALE_CATALOGS,
+      { id: 'stale-custom', name: 'Đã xóa trên server', category: 'Cũ', items: [] },
+    ]);
+    dbMock.mode = 'online';
+    dbMock.rows = [];
+
+    const fetched = await fetchSaleCatalogsFromCloud();
+
+    expect(fetched.some(c => c.id === 'stale-custom')).toBe(false);
+    expect(fetched).toHaveLength(BUILTIN_SALE_CATALOGS.length);
+  });
+
+  it('deleteSaleCatalogFromCloud phát hiện RLS chặn 0 dòng', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    dbMock.mode = 'online';
+    dbMock.deletedRows = [];
+
+    const res = await deleteSaleCatalogFromCloud('blocked-id');
+    expect(res.syncedToServer).toBe(false);
+    expect(res.error).toBeTruthy();
   });
 });

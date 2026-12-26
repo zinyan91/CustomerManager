@@ -1,4 +1,6 @@
 import type { SaleItem } from '../types/documents';
+import { allPages } from './api/paging';
+import { safeLocalStorage, scopedCacheKey } from './localCacheScope';
 import { supabase } from './supabase';
 
 export interface SaleCatalogProfile {
@@ -7,6 +9,11 @@ export interface SaleCatalogProfile {
   category: string;
   isBuiltin?: boolean;
   items: SaleItem[];
+}
+
+export interface SaleCatalogSyncResult {
+  syncedToServer: boolean;
+  error?: string;
 }
 
 export const BUILTIN_SALE_CATALOGS: SaleCatalogProfile[] = [
@@ -100,19 +107,23 @@ export const BUILTIN_SALE_CATALOGS: SaleCatalogProfile[] = [
 
 const STORAGE_KEY = 'CUSTOMER_MANAGER_SALE_CATALOGS_V1';
 
-function getStorage(): Storage | null {
-  if (typeof localStorage !== 'undefined') return localStorage;
-  if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
-  return null;
+function writeCatalogCache(list: SaleCatalogProfile[]): void {
+  const storage = safeLocalStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(scopedCacheKey(STORAGE_KEY), JSON.stringify(list));
+  } catch {
+    // ignore storage quota errors
+  }
 }
 
 export function loadSaleCatalogs(): SaleCatalogProfile[] {
-  const storage = getStorage();
+  const storage = safeLocalStorage();
   if (!storage) return BUILTIN_SALE_CATALOGS;
   try {
-    const raw = storage.getItem(STORAGE_KEY);
+    const raw = storage.getItem(scopedCacheKey(STORAGE_KEY));
     if (!raw) {
-      storage.setItem(STORAGE_KEY, JSON.stringify(BUILTIN_SALE_CATALOGS));
+      writeCatalogCache(BUILTIN_SALE_CATALOGS);
       return BUILTIN_SALE_CATALOGS;
     }
     const parsed = JSON.parse(raw);
@@ -137,87 +148,58 @@ export function saveSaleCatalog(profile: SaleCatalogProfile): SaleCatalogProfile
     updated = [profile, ...current];
   }
 
-  const storage = getStorage();
-  if (storage) {
-    storage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  }
-
-  // Đồng bộ lên Supabase Cloud trong background (non-blocking)
-  saveSaleCatalogToCloud(profile).catch(err => {
-    console.warn('Lưu Supabase sale catalog background:', err);
-  });
-
+  writeCatalogCache(updated);
+  void saveSaleCatalogToCloud(profile);
   return updated;
 }
 
 export function deleteSaleCatalog(id: string): SaleCatalogProfile[] {
   const current = loadSaleCatalogs();
   const updated = current.filter(c => c.id !== id);
-  const storage = getStorage();
-  if (storage) {
-    storage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  }
-
-  // Xóa trên Supabase Cloud trong background
-  deleteSaleCatalogFromCloud(id).catch(err => {
-    console.warn('Xóa Supabase sale catalog background:', err);
-  });
-
+  writeCatalogCache(updated);
+  void deleteSaleCatalogFromCloud(id);
   return updated;
 }
 
 export function resetSaleCatalogs(): SaleCatalogProfile[] {
-  const storage = getStorage();
-  if (storage) {
-    storage.setItem(STORAGE_KEY, JSON.stringify(BUILTIN_SALE_CATALOGS));
-  }
+  writeCatalogCache(BUILTIN_SALE_CATALOGS);
   return BUILTIN_SALE_CATALOGS;
 }
 
-// --- Cloud Sync Helpers (Supabase PostgreSQL) ---
-
 export async function fetchSaleCatalogsFromCloud(): Promise<SaleCatalogProfile[]> {
   try {
-    const { data, error } = await supabase
-      .from('SaleCatalogProfiles')
-      .select('*')
-      .order('CreatedAt', { ascending: true });
+    const data = await allPages<Record<string, any>>((from, to) =>
+      supabase
+        .from('SaleCatalogProfiles')
+        .select('*')
+        .order('CreatedAt', { ascending: true })
+        .order('Id', { ascending: true })
+        .range(from, to),
+    );
 
-    if (error) throw error;
-    if (!data || data.length === 0) return loadSaleCatalogs();
-
-    const cloudList: SaleCatalogProfile[] = data.map(row => ({
-      id: row.Id,
-      name: row.Name,
-      category: row.Category,
-      isBuiltin: row.IsBuiltin,
-      items: Array.isArray(row.Items) ? row.Items : [],
-    }));
-
-    // Hợp nhất dữ liệu đám mây với các mẫu mặc định
-    const currentLocal = loadSaleCatalogs();
     const mergedMap = new Map<string, SaleCatalogProfile>();
-
-    // Nạp builtin trước
     BUILTIN_SALE_CATALOGS.forEach(c => mergedMap.set(c.id, c));
-    // Nạp local
-    currentLocal.forEach(c => mergedMap.set(c.id, c));
-    // Nạp cloud đè lên
-    cloudList.forEach(c => mergedMap.set(c.id, c));
+
+    for (const row of data) {
+      mergedMap.set(row.Id, {
+        id: row.Id,
+        name: row.Name,
+        category: row.Category,
+        isBuiltin: row.IsBuiltin,
+        items: Array.isArray(row.Items) ? row.Items : [],
+      });
+    }
 
     const finalMerged = Array.from(mergedMap.values());
-    const storage = getStorage();
-    if (storage) {
-      storage.setItem(STORAGE_KEY, JSON.stringify(finalMerged));
-    }
+    writeCatalogCache(finalMerged);
     return finalMerged;
   } catch (err) {
-    console.warn('fetchSaleCatalogsFromCloud fallback to local:', err);
+    console.error('fetchSaleCatalogsFromCloud fallback to local:', err);
     return loadSaleCatalogs();
   }
 }
 
-export async function saveSaleCatalogToCloud(profile: SaleCatalogProfile): Promise<void> {
+export async function saveSaleCatalogToCloud(profile: SaleCatalogProfile): Promise<SaleCatalogSyncResult> {
   try {
     const payload = {
       Id: profile.id,
@@ -230,20 +212,38 @@ export async function saveSaleCatalogToCloud(profile: SaleCatalogProfile): Promi
     const { error } = await supabase
       .from('SaleCatalogProfiles')
       .upsert([payload]);
-    if (error) throw error;
+    if (error) {
+      console.error('saveSaleCatalogToCloud error:', error);
+      return { syncedToServer: false, error: error.message };
+    }
+    return { syncedToServer: true };
   } catch (err) {
-    console.warn('saveSaleCatalogToCloud error:', err);
+    const error = err instanceof Error ? err.message : String(err);
+    console.error('saveSaleCatalogToCloud error:', err);
+    return { syncedToServer: false, error };
   }
 }
 
-export async function deleteSaleCatalogFromCloud(id: string): Promise<void> {
+export async function deleteSaleCatalogFromCloud(id: string): Promise<SaleCatalogSyncResult> {
   try {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('SaleCatalogProfiles')
       .delete()
-      .eq('Id', id);
-    if (error) throw error;
+      .eq('Id', id)
+      .select('Id');
+    if (error) {
+      console.error('deleteSaleCatalogFromCloud error:', error);
+      return { syncedToServer: false, error: error.message };
+    }
+    if (!data || data.length === 0) {
+      const msg = 'Không xóa được bộ danh mục trên máy chủ (không có quyền hoặc bản ghi không tồn tại).';
+      console.error('deleteSaleCatalogFromCloud:', msg);
+      return { syncedToServer: false, error: msg };
+    }
+    return { syncedToServer: true };
   } catch (err) {
-    console.warn('deleteSaleCatalogFromCloud error:', err);
+    const error = err instanceof Error ? err.message : String(err);
+    console.error('deleteSaleCatalogFromCloud error:', err);
+    return { syncedToServer: false, error };
   }
 }

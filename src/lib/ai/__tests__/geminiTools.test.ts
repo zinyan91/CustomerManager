@@ -228,7 +228,7 @@ describe('streamGeminiContent với công cụ tri thức', () => {
     expect(names).not.toContain('docKpiNhanSu');
   });
 
-  it('ở trang /tools/reports với quyền credit: cấp đủ công cụ tra cứu, bộ nhớ và đề xuất theo quyền', async () => {
+  it('ở trang /tools/reports với quyền credit: SRBO chỉ đọc hồ sơ tín dụng, không cấp công cụ đề xuất ghi và liệt kê đủ tab Báo cáo huy động', async () => {
     m.kho.mockResolvedValue([CHU_DE]);
     const f = vi.fn(async () => khoiSse(parts([{ text: 'ok' }])));
     vi.stubGlobal('fetch', f);
@@ -239,25 +239,48 @@ describe('streamGeminiContent với công cụ tri thức', () => {
       userId: 'u-1',
       userRole: 'user_admin',
       onProposeAction: () => {},
+      exportBridge: { deliver: () => true, current: () => 0 },
     });
     expect(kq).toBe('ok');
 
     const body = bodyCuaLanGoi(f, 0);
     const names = body.tools[0].functionDeclarations.map((d: { name: string }) => d.name);
     expect(names).toEqual([
+      'xuatTepFelix',
       'traCuuHeThong',
       'docTrungTamBaoCao',
       'phanTichBaoCao',
       'traCuuKhachHang',
       'docTeamKpiVaTienDo',
       'docKpiNhanSu',
-      'traCuuLaiSuatVaCof',
-      'traCuuQuyDinhNghiepVu',
       'docKiemSoatSauVay',
       'quanLyBoNho',
-      'deXuatCapNhatDuLieu',
     ]);
+    const exportTool = body.tools[0].functionDeclarations.find((d: { name: string }) => d.name === 'xuatTepFelix');
+    expect(exportTool.parameters.properties.nguon.enum).toContain('tien-do');
     expect(body.system_instruction.parts[0].text).toContain('TRANG NGƯỜI DÙNG ĐANG MỞ: /tools/reports');
+    expect(body.system_instruction.parts[0].text).toContain('Báo cáo huy động');
+  });
+
+  it('Admin và RBO có quyền credit vẫn được cấp công cụ đề xuất ghi; SRBO có thêm quyền kho vẫn bị chặn ghi khách hàng/tiến độ', async () => {
+    m.kho.mockResolvedValue([CHU_DE]);
+    const f = vi.fn(async () => khoiSse(parts([{ text: 'ok' }])));
+    vi.stubGlobal('fetch', f);
+
+    await gom({ currentPath: '/tools/reports', allowedModules: ['credit'], userId: 'u-1', userRole: 'master_admin', onProposeAction: () => {} });
+    expect(bodyCuaLanGoi(f, 0).tools[0].functionDeclarations.map((d: { name: string }) => d.name)).toContain('deXuatCapNhatDuLieu');
+
+    await gom({ currentPath: '/customers', allowedModules: ['credit'], userId: 'u-2', userRole: 'user', onProposeAction: () => {} });
+    expect(bodyCuaLanGoi(f, 1).tools[0].functionDeclarations.map((d: { name: string }) => d.name)).toContain('deXuatCapNhatDuLieu');
+
+    const propose = vi.fn();
+    const srboFetch = vi.fn()
+      .mockResolvedValueOnce(khoiSse(parts([{ functionCall: { name: 'deXuatCapNhatDuLieu', args: { loaiDuLieu: 'khach-hang', hoTen: 'A' } } }])))
+      .mockResolvedValueOnce(khoiSse(parts([{ text: 'Không có quyền.' }])));
+    vi.stubGlobal('fetch', srboFetch);
+    await gom({ currentPath: '/tools/reports', allowedModules: ['credit', 'inventory'], userId: 'u-3', userRole: 'user_admin', onProposeAction: propose });
+    expect(propose).not.toHaveBeenCalled();
+    expect(JSON.stringify(bodyCuaLanGoi(srboFetch, 1).contents[2])).toContain('khongTheTaoDeXuat');
   });
 
   it('hỏi /reports nhưng thiếu quyền module credit/tools: không cấp công cụ tín dụng/báo cáo, vẫn cấp tra cứu chung & văn thư', async () => {
@@ -277,7 +300,28 @@ describe('streamGeminiContent với công cụ tri thức', () => {
     expect(out).toBe('ok');
     const body = bodyCuaLanGoi(f, 0);
     const names = body.tools[0].functionDeclarations.map((d: { name: string }) => d.name);
-    expect(names).toEqual(['traCuuHeThong', 'traCuuLaiSuatVaCof', 'traCuuQuyDinhNghiepVu', 'traCuuVanThu']);
+    expect(names).toEqual(['traCuuHeThong', 'traCuuVanThu']);
+  });
+
+  it('M10: chỉ khai báo traCuuLaiSuatVaCof và traCuuQuyDinhNghiepVu khi có quyền module và không bị tắt trong disabledFeatures', async () => {
+    m.kho.mockResolvedValue([CHU_DE]);
+    const f = vi.fn(async () => khoiSse(parts([{ text: 'ok' }])));
+    vi.stubGlobal('fetch', f);
+
+    await gom({ userId: 'u-1' });
+    expect(bodyCuaLanGoi(f, 0).tools[0].functionDeclarations.map((d: { name: string }) => d.name)).toEqual(['traCuuHeThong']);
+
+    await gom({ allowedModules: ['rates'], disabledFeatures: ['cof'] });
+    expect(bodyCuaLanGoi(f, 1).tools[0].functionDeclarations.map((d: { name: string }) => d.name)).toContain('traCuuLaiSuatVaCof');
+
+    await gom({ allowedModules: ['rates'], disabledFeatures: ['rate-quote', 'cof'] });
+    expect(bodyCuaLanGoi(f, 2).tools[0].functionDeclarations.map((d: { name: string }) => d.name)).not.toContain('traCuuLaiSuatVaCof');
+
+    await gom({ allowedModules: ['tools'], disabledFeatures: ['service-fees', 'card-policies', 'mdsdv'] });
+    expect(bodyCuaLanGoi(f, 3).tools[0].functionDeclarations.map((d: { name: string }) => d.name)).toContain('traCuuQuyDinhNghiepVu');
+
+    await gom({ allowedModules: ['tools'], disabledFeatures: ['service-fees', 'card-policies', 'mdsdv', 'blog'] });
+    expect(bodyCuaLanGoi(f, 4).tools[0].functionDeclarations.map((d: { name: string }) => d.name)).not.toContain('traCuuQuyDinhNghiepVu');
   });
 
   it('tài khoản chỉ có quyền kho nhận cả công cụ đọc và đề xuất ghi', async () => {

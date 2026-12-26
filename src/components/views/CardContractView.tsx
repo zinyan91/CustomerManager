@@ -19,6 +19,7 @@ export const CardContractView: React.FC = () => {
     reloadCustomers,
     contracts,
     collaterals,
+    savingsBooks,
     notification,
     setNotification,
     loading,
@@ -40,6 +41,8 @@ export const CardContractView: React.FC = () => {
     setFPolicyKey,
     fCollateralId,
     setFCollateralId,
+    fSavingsBookId,
+    setFSavingsBookId,
     fIssueDate,
     setFIssueDate,
     fNote,
@@ -141,6 +144,8 @@ export const CardContractView: React.FC = () => {
           setFPolicyKey={setFPolicyKey}
           fCollateralId={fCollateralId}
           setFCollateralId={setFCollateralId}
+          fSavingsBookId={fSavingsBookId}
+          setFSavingsBookId={setFSavingsBookId}
           fIssueDate={fIssueDate}
           setFIssueDate={setFIssueDate}
           fNote={fNote}
@@ -154,6 +159,7 @@ export const CardContractView: React.FC = () => {
           rule={rule}
           policiesForKind={policiesForKind}
           collaterals={collaterals}
+          savingsBooks={savingsBooks}
           loading={loading}
           onSave={save}
           onClose={() => setShowForm(false)}

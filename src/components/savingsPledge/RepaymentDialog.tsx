@@ -82,14 +82,18 @@ function RepaymentDialogBody({ loan, bundle, today, onClose, onSubmit }: BodyPro
             </Field>
             {kind === 'offset' && (
               <Field label="Sổ tất toán" htmlFor="rp-book">
-                <Select id="rp-book" value={form.offsetBookId ?? ''} onChange={(e) => form.setOffsetBookId(Number(e.target.value))}>
+                <Select id="rp-book" value={form.offsetBookId ?? ''} onChange={(e) => form.setOffsetBookId(e.target.value ? Number(e.target.value) : null)}>
                   {form.linkedBooks.map((b) => <option key={b.Id} value={b.Id}>{b.BookNumber}</option>)}
                 </Select>
               </Field>
             )}
           </div>
 
-          {!quote.ok && !(kind === 'partial' && form.principal === 0) && <p role="alert" className="text-xs font-semibold text-neg">{quote.error}</p>}
+          {!quote.ok && !(kind === 'partial' && form.principal === 0) && (
+            <p role="alert" className="rounded-[var(--r-control)] bg-neg-soft px-3 py-2 text-xs font-semibold text-neg">
+              {quote.error}
+            </p>
+          )}
 
           {quote.ok && (
             <table className="w-full text-xs border border-line rounded-[var(--r-control)]">

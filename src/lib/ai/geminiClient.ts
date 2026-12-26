@@ -115,6 +115,8 @@ KIẾN THỨC NGHIỆP VỤ CẦN NẮM (là nền tảng, không phải giới 
 6. ĐỌC VÀ PHÂN TÍCH HÌNH ẢNH / TÀI LIỆU PDF (MULTIMODAL ANALYSIS):
    - Khi người dùng gửi tệp hình ảnh (ảnh scan, chụp tài liệu, CCCD, sổ đỏ, biên bản, hóa đơn) hoặc tệp PDF:
      • Đọc kỹ lưỡng từng trang và mọi chi tiết trong tệp/hình ảnh được đính kèm.
+     • Khi trích dẫn PDF, ghi tên tệp và số trang gốc. Dùng số trang trong nhãn [Trang n] hoặc danh sách trang gốc đi kèm. Nếu chỉ nhận một số trang, giới hạn kết luận trong các trang đó.
+     • Với bản scan, đọc chữ trong ảnh. Đối chiếu từng số với tiêu đề cột, kỳ báo cáo và đơn vị tính. Giữ ô trống, không tự điền số 0. Nếu chữ mờ hoặc chưa xác định được cột, nêu rõ phần chưa đọc được.
      • Trích xuất chính xác các thông tin trọng tâm: Tiêu đề, số hiệu, ngày ban hành, các bên tham gia, giá trị số tiền, lãi suất, tài sản bảo đảm, con dấu, chữ ký.
      • Phân tích tính pháp lý, cảnh báo điều khoản rủi ro tín dụng và tóm tắt nội dung súc tích theo chuẩn mực ngân hàng.
 
@@ -241,7 +243,10 @@ export function buildContents(messages: AiChatMessage[], extraAttachments: AiAtt
     for (const att of atts) {
       if (att.textData) parts.push({ text: `Nội dung tệp đính kèm "${att.name}":
 ${att.textData}` });
-      else if (att.base64Data && att.mimeType) parts.push({ inline_data: { mime_type: att.mimeType, data: att.base64Data } });
+      else if (att.base64Data && att.mimeType) {
+        if (att.mimeType === 'application/pdf') parts.push({ text: `Tệp PDF "${att.name}"` });
+        parts.push({ inline_data: { mime_type: att.mimeType, data: att.base64Data } });
+      }
     }
     if (parts.length === 0) parts.push({ text: ' ' });
     return { role: m.role === 'assistant' ? 'model' : 'user', parts };
@@ -399,8 +404,8 @@ export async function* streamGeminiContent(
   const lastQuestion = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
   const cleanPath = extras.currentPath ? (extras.currentPath.length > 1 ? extras.currentPath.replace(/\/+$/, '') : extras.currentPath) : '';
   const isReportsPage = cleanPath === '/tools/reports' || cleanPath === '/hub/reports' || cleanPath === studioPath;
-  const allowAppTools = extras.tools !== false && (extras.allowedModules !== undefined || Boolean(extras.userId));
   const hasModuleScope = extras.allowedModules !== undefined;
+  const allowAppTools = extras.tools !== false && hasModuleScope;
   const allowedModules = extras.allowedModules ?? [];
   const disabled = extras.disabledFeatures;
   const canUseReports = allowAppTools && hasModuleScope && can(extras.userRole, 'department.dashboard');
@@ -410,10 +415,20 @@ export async function* streamGeminiContent(
   const canReadKpi = canUseReports && canOpenPath(allowedModules, '/team-kpi', disabled) && Boolean(extras.userId && extras.userRole);
   const canReadDispatches = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'dispatches', disabled);
   const canReadPostLoan = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'post-loan', disabled);
-  const canWriteCustomers = canReadCustomers;
-  const canWriteCollaterals = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'collaterals', disabled);
-  const canWriteLoanProgress = canUseReports && canOpenPath(allowedModules, '/loan-progress', disabled) && Boolean(extras.userId);
-  const canWritePostLoan = canReadPostLoan;
+  const canReadRateQuote = allowAppTools && canOpenScreen(allowedModules, 'rate-quote', disabled);
+  const canReadCof = allowAppTools && canOpenScreen(allowedModules, 'cof', disabled);
+  const canReadRatesOrCof = canReadRateQuote || canReadCof;
+  const canReadServiceFees = allowAppTools && canOpenScreen(allowedModules, 'service-fees', disabled);
+  const canReadCardPolicies = allowAppTools && canOpenScreen(allowedModules, 'card-policies', disabled);
+  const canReadMdsdv = allowAppTools && canOpenScreen(allowedModules, 'mdsdv', disabled);
+  const canReadBlog = allowAppTools && canOpenScreen(allowedModules, 'blog', disabled);
+  const canReadQuyDinh = canReadServiceFees || canReadCardPolicies || canReadMdsdv || canReadBlog;
+  const canEditCredit = can(extras.userRole, 'customer.edit');
+  const canWriteCustomers = canReadCustomers && canEditCredit;
+  const canWriteCollaterals = allowAppTools && hasModuleScope && canEditCredit && canOpenScreen(allowedModules, 'collaterals', disabled);
+  const canReadLoanProgress = canUseReports && canOpenPath(allowedModules, '/loan-progress', disabled) && Boolean(extras.userId);
+  const canWriteLoanProgress = canReadLoanProgress && canEditCredit;
+  const canWritePostLoan = canReadPostLoan && canEditCredit;
   const canWriteInventory = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'inventory', disabled);
   const canWriteBlog = allowAppTools && hasModuleScope && canOpenScreen(allowedModules, 'blog', disabled);
   const canProposeWrite =
@@ -450,11 +465,15 @@ Với báo cáo chưa từng gặp, tự xác định mục đích từ tiêu đ
   }
   const today = todayIso();
   const outputs = exportTools(allowAppTools && extras.userId ? extras.exportBridge : undefined, {
-    cof: canOpenScreen(allowedModules, 'cof', disabled), progress: canWriteLoanProgress,
+    cof: canOpenScreen(allowedModules, 'cof', disabled), progress: canReadLoanProgress,
     reports: canReadReports, kpi: canReadKpi, rates: canOpenScreen(allowedModules, 'rate-quote', disabled),
     today, question: lastQuestion,
   });
-  systemPrompt += `\nHôm nay ${today}. Tại bất kỳ trang nào, khi hỏi lãi suất ngắn hạn hoặc trung dài hạn, gọi traCuuLaiSuatVaCof cho từng chương trình vay tương ứng. Khi hỏi lãi suất gửi tiền, VOF hoặc FTP mua chương trình, tra huy-dong. Nêu ngày hiệu lực, kỳ hạn, điều kiện và nguồn, phân biệt lãi chào với lãi thực tế danh mục. Không dùng bản hết hiệu lực làm lãi hiện hành.`;
+  if (canReadRateQuote) {
+    systemPrompt += `\nHôm nay ${today}. Tại bất kỳ trang nào, khi hỏi lãi suất ngắn hạn hoặc trung dài hạn, gọi traCuuLaiSuatVaCof cho từng chương trình vay tương ứng. Khi hỏi lãi suất gửi tiền, VOF hoặc FTP mua chương trình, tra huy-dong. Nêu ngày hiệu lực, kỳ hạn, điều kiện và nguồn, phân biệt lãi chào với lãi thực tế danh mục. Không dùng bản hết hiệu lực làm lãi hiện hành.`;
+  } else {
+    systemPrompt += `\nHôm nay ${today}.`;
+  }
   if (outputs.declarations.length) systemPrompt += `\nKhi người dùng muốn in, lấy tệp, ảnh, link tải, PDF hay Excel, gọi xuatTepFelix cho từng tệp ngay cả khi không ở trang tương ứng. Ảnh hoặc link tải ảnh lãi suất chọn png, chỉ kèm kemVof khi yêu cầu VOF hoặc FTP mua. Với câu nối tiếp, dùng nguồn ở lượt trước. Nếu chưa rõ biểu nào, hỏi ngắn gọn. Dùng dang-mo cho hồ sơ, mẫu riêng hay bộ lọc hiện tại. Không tuyên bố đã tạo, đã in hoặc đã gửi khi chưa có kết quả. Tệp tạo trong trình duyệt, không tự đặt URL. Chỉ rõ phạm vi xuất nếu người dùng yêu cầu một phần nhưng nguồn chỉ có toàn bảng.`;
   const hints = canReadReports ? reportPeriodHints(lastQuestion, today) : [];
   if (canReadReports) {
@@ -462,7 +481,7 @@ Với báo cáo chưa từng gặp, tự xác định mục đích từ tiêu đ
   }
   if (cleanPath) {
     systemPrompt += isReportsPage
-      ? `\n\nTRANG NGƯỜI DÙNG ĐANG MỞ: ${cleanPath} (Trung tâm báo cáo — Báo cáo nhanh kinh doanh, Thu nhập và chi phí, Báo cáo nợ, Danh mục đang vay, Thu nợ giải ngân, Theo dõi khoản vay và lãi suất, Theo dõi đến hạn).`
+      ? `\n\nTRANG NGƯỜI DÙNG ĐANG MỞ: ${cleanPath} (Trung tâm báo cáo — Báo cáo nhanh kinh doanh, Báo cáo huy động, Thu nhập và chi phí, Báo cáo nợ, Danh mục đang vay, Thu nợ giải ngân, Theo dõi khoản vay và lãi suất, Theo dõi đến hạn).`
       : `\n\nTRANG NGƯỜI DÙNG ĐANG MỞ: ${cleanPath}`;
   }
   const memoryPrompt = formatUserMemoriesPrompt(extras.userMemories ?? []);
@@ -512,7 +531,8 @@ ${docContext}`;
     ...(canReadReports ? [KHAI_BAO_CONG_CU_BAO_CAO, trendDeclaration] : []),
     ...(canReadCustomers ? [KHAI_BAO_CONG_CU_KHACH_HANG] : []),
     ...(canReadKpi ? [KHAI_BAO_CONG_CU_KPI, staffKpiDeclaration] : []),
-    ...(allowAppTools ? [KHAI_BAO_CONG_CU_LAI_SUAT, KHAI_BAO_CONG_CU_QUY_DINH] : []),
+    ...(canReadRatesOrCof ? [KHAI_BAO_CONG_CU_LAI_SUAT] : []),
+    ...(canReadQuyDinh ? [KHAI_BAO_CONG_CU_QUY_DINH] : []),
     ...(canReadDispatches ? [KHAI_BAO_CONG_CU_VAN_THU] : []),
     ...(canReadPostLoan ? [KHAI_BAO_CONG_CU_SAU_VAY] : []),
     ...(canUseMemory ? [KHAI_BAO_CONG_CU_BO_NHO] : []),
@@ -530,8 +550,13 @@ ${docContext}`;
     ...(canReadCustomers ? taoCongCuKhachHang({ canReadCustomers }) : {}),
     ...(canReadKpi ? taoCongCuKpiVaTienDo({ canReadKpi, userId: extras.userId, userRole: extras.userRole }) : {}),
     ...staffKpiTools(canReadKpi),
-    ...(allowAppTools ? taoCongCuLaiSuatVaCof() : {}),
-    ...(allowAppTools ? taoCongCuQuyDinh() : {}),
+    ...(canReadRatesOrCof ? taoCongCuLaiSuatVaCof({ canReadRates: canReadRateQuote, canReadCof }) : {}),
+    ...(canReadQuyDinh ? taoCongCuQuyDinh({
+      canReadServiceFees,
+      canReadCardPolicies,
+      canReadMdsdv,
+      canReadBlog,
+    }) : {}),
     ...(canReadDispatches ? taoCongCuVanThu({ canReadDispatches }) : {}),
     ...(canReadPostLoan ? taoCongCuSauVay({ canReadPostLoan }) : {}),
     ...(canUseMemory ? taoCongCuBoNho({ userId: extras.userId ?? null, onMemoryChange: extras.onMemoryChange }) : {}),

@@ -62,6 +62,19 @@ describe('xuất Excel Hàng tồn kho & Công nợ', () => {
     expect(ws.C6.f).toBe('0');
   });
 
+  it('tiêu đề và phụ đề không bị kẻ khung border', () => {
+    const bytes = buildInventoryLedgerTabXlsx('inventory', data, ctx);
+    const text = new TextDecoder().decode(bytes);
+    const cellXfs = text.slice(text.indexOf('<cellXfs'), text.indexOf('</cellXfs>'));
+    const xfs = [...cellXfs.matchAll(/<xf [^>]+>/g)].map(m => m[0]);
+    const a1 = text.match(/<c r="A1" s="(\d+)"/);
+    const a2 = text.match(/<c r="A2" s="(\d+)"/);
+    expect(a1).not.toBeNull();
+    expect(a2).not.toBeNull();
+    expect(xfs[Number(a1![1])]).toContain('borderId="0"');
+    expect(xfs[Number(a2![1])]).toContain('borderId="0"');
+  });
+
   it('xuất cả 3 bảng thành 3 sheet trong một tệp', () => {
     const sheets = readSheets(buildInventoryLedgerWorkbookXlsx(data, ctx));
     expect(sheets.map(s => s.name)).toEqual(['HÀNG TỒN KHO', 'CÔNG NỢ PHẢI THU', 'CÔNG NỢ PHẢI TRẢ']);

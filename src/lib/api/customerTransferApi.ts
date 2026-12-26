@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import { allPages } from './paging';
 import { parseTransferCounts, type TransferCounts, type TransferCustomer } from '../customerTransfer';
 
 const MISSING_CODES = ['PGRST202', 'PGRST205', '42883', '42P01'];
@@ -21,13 +22,18 @@ export interface TransferLogEntry {
 }
 
 export async function fetchCustomersOf(userId: string): Promise<TransferCustomer[]> {
-  const { data, error } = await supabase
-    .from('Customers')
-    .select('Id, CifKh, FullName')
-    .eq('OwnerId', userId)
-    .order('FullName');
-  if (error) throw failure('Không nạp được khách hàng của người chuyển', error);
-  return (data ?? []).map((r) => ({ id: r.Id as number, cif: (r.CifKh as string | null) ?? '', name: (r.FullName as string | null) ?? '' }));
+  const rows = await allPages<{ Id: number; CifKh: string | null; FullName: string | null }>(async (from, to) => {
+    const res = await supabase
+      .from('Customers')
+      .select('Id, CifKh, FullName')
+      .eq('OwnerId', userId)
+      .order('FullName')
+      .order('Id', { ascending: true })
+      .range(from, to);
+    if (res.error) throw failure('Không nạp được khách hàng của người chuyển', res.error);
+    return res;
+  });
+  return rows.map((r) => ({ id: r.Id, cif: r.CifKh ?? '', name: r.FullName ?? '' }));
 }
 
 export async function previewTransfer(fromUserId: string, customerIds: readonly number[]): Promise<TransferCounts> {

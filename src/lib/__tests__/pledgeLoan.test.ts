@@ -98,6 +98,51 @@ describe('quoteRepayment', () => {
     const q = quoteRepayment({ loan: CC_0418, repayments: [], kind: 'offset', date: '2026-10-27' });
     expect(q).toMatchObject({ ok: false, error: 'Chọn sổ tiết kiệm để tất toán.' });
   });
+
+  it('can tru dao han thieu lai suat so bi chan, khong coi la 0%', () => {
+    const q = quoteRepayment({
+      loan: CC_0907, repayments: [], kind: 'offset', date: '2027-02-02',
+      offsetBook: { ...STK_002, InterestRate: null },
+    });
+    expect(q.ok).toBe(false);
+    expect(q.error).toContain('lãi suất sổ');
+  });
+
+  it('can tru thieu ngay gui bi chan, khong coi lai bang 0d', () => {
+    const qNull = quoteRepayment({
+      loan: CC_0907, repayments: [], kind: 'offset', date: '2027-02-02',
+      offsetBook: { ...STK_002, OpenDate: null, MaturityDate: '2027-02-02' },
+    });
+    expect(qNull.ok).toBe(false);
+    expect(qNull.error).toContain('ngày gửi');
+
+    const qEmpty = quoteRepayment({
+      loan: CC_0907, repayments: [], kind: 'offset', date: '2026-10-27',
+      offsetBook: { ...STK_002, OpenDate: '', MaturityDate: '2027-02-02' },
+    });
+    expect(qEmpty.ok).toBe(false);
+    expect(qEmpty.error).toContain('ngày gửi');
+  });
+
+  it('can tru dao han thieu ca ngay gui va lai suat neu ro ca hai', () => {
+    const q = quoteRepayment({
+      loan: CC_0907, repayments: [], kind: 'offset', date: '2027-02-02',
+      offsetBook: { ...STK_002, OpenDate: null, InterestRate: null, MaturityDate: '2027-02-02' },
+    });
+    expect(q.ok).toBe(false);
+    expect(q.error).toContain('ngày gửi');
+    expect(q.error).toContain('lãi suất sổ');
+  });
+
+  it('can tru truoc han co ngay gui van tinh theo lai suat khong ky han du chua nhap lai suat co ky han', () => {
+    const q = quoteRepayment({
+      loan: CC_0907, repayments: [], kind: 'offset', date: '2026-10-27',
+      offsetBook: { ...STK_002, InterestRate: null },
+    });
+    expect(q.ok).toBe(true);
+    expect(q.offset?.early).toBe(true);
+    expect(q.offset?.savingsRatePercent).toBe(0.2);
+  });
 });
 
 describe('qua han, nhom no, trang thai', () => {

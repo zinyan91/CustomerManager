@@ -47,6 +47,10 @@ export const KHAI_BAO_CONG_CU_QUY_DINH = {
 };
 
 export interface QuyDinhToolDeps {
+  canReadServiceFees?: boolean;
+  canReadCardPolicies?: boolean;
+  canReadMdsdv?: boolean;
+  canReadBlog?: boolean;
   fetchBlogPosts?: () => Promise<BlogPost[]>;
 }
 
@@ -233,29 +237,52 @@ async function dinhDangBlog(tuKhoa: string, fetchPosts: () => Promise<BlogPost[]
 
 export function taoCongCuQuyDinh(deps: QuyDinhToolDeps = {}): ToolTable {
   const getBlogPosts = deps.fetchBlogPosts ?? fetchBlogPostsAPI;
+  const allowServiceFees = deps.canReadServiceFees === true;
+  const allowCardPolicies = deps.canReadCardPolicies === true;
+  const allowMdsdv = deps.canReadMdsdv === true;
+  const allowBlog = deps.canReadBlog === true;
+  const hasAnyAccess = allowServiceFees || allowCardPolicies || allowMdsdv || allowBlog;
 
   return {
     [TEN_CONG_CU_QUY_DINH]: async (args) => {
+      if (!hasAnyAccess) {
+        return {
+          khongCoQuyen: 'Tài khoản hiện tại chưa được cấp quyền xem quy định và danh mục nghiệp vụ.',
+        };
+      }
       const danhMuc = chonDanhMuc(args.danhMuc);
       const tuKhoa = typeof args.tuKhoa === 'string' ? args.tuKhoa.trim() : '';
       const soTinNhanSms = typeof args.soTinNhanSms === 'number' && Number.isFinite(args.soTinNhanSms)
         ? args.soTinNhanSms
         : null;
 
+      if ((danhMuc === 'bieu-phi' || danhMuc === 'charge-code') && !allowServiceFees) {
+        return { khongCoQuyen: 'Tài khoản hiện tại chưa được cấp quyền xem Biểu phí dịch vụ.' };
+      }
+      if (danhMuc === 'chinh-sach-the' && !allowCardPolicies) {
+        return { khongCoQuyen: 'Tài khoản hiện tại chưa được cấp quyền xem Chính sách thẻ tín dụng.' };
+      }
+      if (danhMuc === 'muc-dich-sdv' && !allowMdsdv) {
+        return { khongCoQuyen: 'Tài khoản hiện tại chưa được cấp quyền xem Mã mục đích sử dụng vốn (MĐSDV).' };
+      }
+      if (danhMuc === 'blog' && !allowBlog) {
+        return { khongCoQuyen: 'Tài khoản hiện tại chưa được cấp quyền xem Blog nghiệp vụ.' };
+      }
+
       const sections: string[] = [];
-      if (danhMuc === 'tat-ca' || danhMuc === 'bieu-phi') {
+      if (allowServiceFees && (danhMuc === 'tat-ca' || danhMuc === 'bieu-phi')) {
         sections.push(dinhDangBieuPhi(tuKhoa, soTinNhanSms));
       }
-      if (danhMuc === 'tat-ca' || danhMuc === 'charge-code') {
+      if (allowServiceFees && (danhMuc === 'tat-ca' || danhMuc === 'charge-code')) {
         sections.push(dinhDangChargeCode(tuKhoa));
       }
-      if (danhMuc === 'tat-ca' || danhMuc === 'chinh-sach-the') {
+      if (allowCardPolicies && (danhMuc === 'tat-ca' || danhMuc === 'chinh-sach-the')) {
         sections.push(dinhDangChinhSachThe(tuKhoa));
       }
-      if (danhMuc === 'muc-dich-sdv' || (danhMuc === 'tat-ca' && tuKhoa)) {
+      if (allowMdsdv && (danhMuc === 'muc-dich-sdv' || (danhMuc === 'tat-ca' && (Boolean(tuKhoa) || (!allowServiceFees && !allowCardPolicies && !allowBlog))))) {
         sections.push(dinhDangMdsdv(tuKhoa));
       }
-      if (danhMuc === 'tat-ca' || danhMuc === 'blog') {
+      if (allowBlog && (danhMuc === 'tat-ca' || danhMuc === 'blog')) {
         sections.push(await dinhDangBlog(tuKhoa, getBlogPosts));
       }
 

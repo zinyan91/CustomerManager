@@ -1,0 +1,9 @@
+[Unit]
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+UMask=0077
+Environment=HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_PROGRESS_BARS=1
+ExecStart=/bin/bash /opt/felix-backup/backup.sh
+TimeoutStartSec=30min

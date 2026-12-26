@@ -2,14 +2,23 @@ import type { Collateral } from '../types';
 import { parseAnyDate, formatAssetType, todayIso } from './utils';
 
 export const ASSET_TYPE_LTV: ReadonlyArray<readonly [string, number]> = [
-
   ['Loại 1', 80],
   ['Loại 2', 70],
   ['Loại 3', 60],
   ['Loại 4', 55],
   ['Hạn chế nhận TS', 0],
+  ['Sổ tiết kiệm ngoại tệ', 90],
+  ['Sổ tiết kiệm khác', 90],
   ['Sổ tiết kiệm', 100],
   ['STK khác', 90],
+  ['STK ngoại tệ', 90],
+  ['STK', 100],
+  ['Tiền gửi / STK ngoại tệ', 90],
+  ['Tiền gửi ngoại tệ', 90],
+  ['Tiền gửi khác', 90],
+  ['Tiền gửi / STK', 100],
+  ['Tiền gửi / Sổ tiết kiệm', 100],
+  ['Tiền gửi', 100],
   ['Giấy tờ', 80],
   ['Phương tiện', 70],
   ['Máy móc', 60],
@@ -52,14 +61,28 @@ export function defaultLtvForAssetType(assetType?: string | null): number {
     .replace(/^(BĐS|BDS)\s+/i, '')
     .trim();
 
+  if (/^hạn chế/i.test(cleaned)) return 0;
+
+  const lower = cleaned.toLowerCase();
   for (const [name, ltv] of ASSET_TYPE_LTV) {
-    if (cleaned === name) return ltv;
+    if (lower === name.toLowerCase()) return ltv;
   }
   for (const [name, ltv] of ASSET_TYPE_LTV) {
-    if (cleaned.startsWith(name)) return ltv;
+    if (lower.startsWith(name.toLowerCase())) return ltv;
   }
   return 80;
 }
+
+export const CREDIT_CAPACITY_ASSET_OPTIONS: Record<string, { label: string; assetType: string; ltv: number }> = {
+  cat1: { label: 'Bất động sản Loại 1 (Vị trí đẹp, mặt tiền hẻm rộng)', assetType: 'Loại 1', ltv: defaultLtvForAssetType('Loại 1') / 100 },
+  cat2: { label: 'Bất động sản Loại 2 (Hẻm nhỏ, ô tô vào được)', assetType: 'Loại 2', ltv: defaultLtvForAssetType('Loại 2') / 100 },
+  cat3: { label: 'Bất động sản Loại 3 (Hẻm xe máy, ngõ sâu)', assetType: 'Loại 3', ltv: defaultLtvForAssetType('Loại 3') / 100 },
+  cat4: { label: 'Bất động sản Loại 4 (Hạn chế giao dịch/ngoại thành)', assetType: 'Loại 4', ltv: defaultLtvForAssetType('Loại 4') / 100 },
+  vehicle: { label: 'Phương tiện vận tải / Ô tô / Xe cơ giới', assetType: 'Phương tiện', ltv: defaultLtvForAssetType('Phương tiện') / 100 },
+  stkInternal: { label: 'Sổ tiết kiệm / Tiền gửi cùng hệ thống', assetType: 'Sổ tiết kiệm', ltv: defaultLtvForAssetType('Sổ tiết kiệm') / 100 },
+  stkExternal: { label: 'Sổ tiết kiệm khác hệ thống / Ngoại tệ', assetType: 'Sổ tiết kiệm khác', ltv: defaultLtvForAssetType('Sổ tiết kiệm khác') / 100 },
+  other: { label: 'Tài sản bảo đảm khác', assetType: 'Quyền tài sản', ltv: defaultLtvForAssetType('Quyền tài sản') / 100 },
+};
 
 export function getEffectiveLtv(c?: Pick<Collateral, 'LtvPercent' | 'AssetType'> | null): number {
   if (!c) return 80;
@@ -92,8 +115,10 @@ export const CARD_STK_LTV_PERCENT = 90;
 
 export function isSavingsPassbook(assetType?: string | null): boolean {
   if (!assetType) return false;
-  const cleaned = assetType.replace(/^(BĐS|BDS)\s*-?\s*/i, '').trim();
-  return cleaned.startsWith('Sổ tiết kiệm') || cleaned.startsWith('STK');
+  const cleaned = assetType.replace(/^(BĐS|BDS)\s*-?\s*/i, '').trim().toLowerCase();
+  return cleaned.startsWith('sổ tiết kiệm')
+    || cleaned.startsWith('stk')
+    || cleaned.startsWith('tiền gửi');
 }
 
 export const APPRAISAL_TENOR_DEFAULT_MONTHS = 12;

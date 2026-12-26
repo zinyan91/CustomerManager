@@ -4,15 +4,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type { CreditContract, LoanContract, RepaymentSchedule } from '../../types';
 
-const deleteSchedulesByIds = vi.fn();
-const bulkSave = vi.fn();
-const saveContract = vi.fn();
+const rpc = vi.fn();
 const fetchSchedules = vi.fn();
 
+vi.mock('../../lib/supabase', () => ({
+  supabase: {
+    rpc: (...a: unknown[]) => rpc(...a),
+  },
+}));
 vi.mock('../../lib/api/loanContractApi', () => ({
-  deleteRepaymentSchedulesByIdsAPI: (...a: unknown[]) => deleteSchedulesByIds(...a),
-  bulkSaveRepaymentSchedulesAPI: (...a: unknown[]) => bulkSave(...a),
-  saveContractAPI: (...a: unknown[]) => saveContract(...a),
   fetchRepaymentSchedulesAPI: (...a: unknown[]) => fetchSchedules(...a),
 }));
 vi.mock('../../lib/api', async () => ({
@@ -84,9 +84,7 @@ const lichHanMuc = (): RepaymentSchedule[] => makeSchedules().map(s => ({ ...s, 
 const CCS = [{ Id: 5, LoanMethod: 'Hạn mức tín dụng' } as CreditContract];
 
 beforeEach(() => {
-  deleteSchedulesByIds.mockReset().mockResolvedValue(undefined);
-  bulkSave.mockReset().mockResolvedValue(undefined);
-  saveContract.mockReset().mockResolvedValue(undefined);
+  rpc.mockReset().mockResolvedValue({ data: null, error: null });
   fetchSchedules.mockReset().mockResolvedValue([]);
 });
 
@@ -125,10 +123,18 @@ describe('useMultiSettlement', () => {
 
     await act(async () => { await result.current.execute(); });
 
-    expect(deleteSchedulesByIds).toHaveBeenCalledWith([3, 4]);
-    expect(deleteSchedulesByIds).toHaveBeenCalledWith([103, 104]);
-    expect(saveContract).toHaveBeenCalledWith(expect.objectContaining({ Id: 99, IsSettled: true, SettledDate: '2026-02-15', CurrentBalance: 0 }));
-    expect(saveContract).toHaveBeenCalledWith(expect.objectContaining({ Id: 77, IsSettled: true, SettledDate: '2026-02-20', CurrentBalance: 0 }));
+    expect(rpc).toHaveBeenCalledWith('apply_early_settlement', expect.objectContaining({
+      p_contract_id: 99,
+      p_settled_date: '2026-02-15',
+      p_delete_schedule_ids: [3, 4],
+      p_settled_row: expect.objectContaining({ Id: 2, IsPaid: true }),
+    }));
+    expect(rpc).toHaveBeenCalledWith('apply_early_settlement', expect.objectContaining({
+      p_contract_id: 77,
+      p_settled_date: '2026-02-20',
+      p_delete_schedule_ids: [103, 104],
+      p_settled_row: expect.objectContaining({ Id: 102, IsPaid: true }),
+    }));
     expect(onSettled).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ contract: expect.objectContaining({ Id: 99 }) })]));
     expect(onNotify).toHaveBeenCalledWith('success', 'Đã tất toán 2 khoản vay.');
     expect(result.current.isOpen).toBe(false);
@@ -151,7 +157,11 @@ describe('useMultiSettlement', () => {
   });
 
   it('một khoản ghi lỗi: khoản kia vẫn tất toán, hộp thoại giữ khoản lỗi kèm lý do', async () => {
-    saveContract.mockImplementation(async (p: { Id: number }) => { if (p.Id === 77) throw new Error('mất kết nối'); });
+    rpc.mockImplementation(async (_fn: string, params: { p_contract_id: number }) => (
+      params.p_contract_id === 77
+        ? { data: null, error: { message: 'mất kết nối' } }
+        : { data: null, error: null }
+    ));
     const { result, onSettled, onNotify } = setup();
     act(() => result.current.open(99));
     act(() => {
@@ -173,7 +183,7 @@ describe('useMultiSettlement', () => {
     act(() => result.current.open(99));
     act(() => result.current.updateDraft(99, { settlementDate: '2026-02-15' }));
     await act(async () => { await result.current.execute(); });
-    expect(saveContract).toHaveBeenCalledWith(expect.objectContaining({ Id: 99, IsSettled: true }));
+    expect(rpc).toHaveBeenCalledWith('apply_early_settlement', expect.objectContaining({ p_contract_id: 99 }));
     expect(onSettled).toHaveBeenCalledWith([expect.objectContaining({ schedules: null, reloadError: 'Không nạp được lịch trả nợ: permission denied' })]);
     expect(result.current.failures).toEqual({});
     expect(onNotify).toHaveBeenCalledWith('error', 'Đã tất toán 1 khoản vay; chưa đọc lại được lịch trả nợ của KUNN-TT-01: Không nạp được lịch trả nợ: permission denied');
@@ -185,7 +195,7 @@ describe('useMultiSettlement', () => {
     act(() => result.current.open(99));
     expect(result.current.lines[0].blockReason).toContain('Chưa tải được lịch trả nợ');
     await act(async () => { await result.current.execute(); });
-    expect(saveContract).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
     expect(onNotify).toHaveBeenCalledWith('error', 'Chưa có khoản nào tất toán được trong các khoản đã chọn.');
   });
 });

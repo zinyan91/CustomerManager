@@ -52,10 +52,17 @@ export const MdsdvTableView: React.FC<MdsdvTableViewProps> = ({ items }) => {
                 </td>
 
                 {/* Quy ước FBE (bôi đen chọn nhanh để copy tay) */}
-                <td className="py-3 px-4 font-mono">
-                  <span className="inline-flex items-center gap-1 bg-surface px-2 py-0.5 rounded-lg border border-line/70 text-[11px] text-ink font-medium select-all">
-                    {item.fbeName}
-                  </span>
+                <td className="py-3 px-4">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 bg-surface px-2 py-0.5 rounded-lg border border-line/70 text-[11px] font-mono text-ink font-medium select-all">
+                      {item.fbeName}
+                    </span>
+                    {item.allowsOverdraft && (
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-pos-soft text-pos border border-pos/30 text-[10px] font-bold uppercase tracking-wide whitespace-nowrap">
+                        THẤU CHI
+                      </span>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

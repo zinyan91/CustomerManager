@@ -136,7 +136,9 @@ export const ConstructionEstimateView: React.FC = () => {
   const handlePrint = () => {
     try {
       const html = buildEstimateDocHtml(estimateData);
-      printHtmlDoc(html, sheetTitle);
+      if (!printHtmlDoc(html, sheetTitle)) {
+        show('error', 'Không mở được bản in. Kiểm tra cài đặt trình duyệt rồi thử lại.');
+      }
     } catch (e: any) {
       show('error', `Lỗi in ấn: ${e?.message || 'Không thể tạo bản in'}`);
     }

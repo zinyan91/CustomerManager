@@ -2,7 +2,7 @@ import { foldVi } from '../../textFold';
 import type { DebtReport, DebtTransition } from '../../../types/debtReport';
 import { listGroupedDebt, summarizeGroupedDebt } from '../../debtReport/groupedDebt';
 import { debtGroupShares } from '../../debtReport/groupShares';
-import { CHANGED_KINDS, compareDebtReports, debtReportTotals, effectiveGroup, periodLabel, summarizeTransitions, TRANSITION_LABELS } from '../../debtReport/transitions';
+import { CHANGED_KINDS, compareDebtReports, debtReportTotals, periodLabel, summarizeTransitions, TRANSITION_LABELS } from '../../debtReport/transitions';
 
 const MAX_LIST = 30;
 
@@ -16,9 +16,10 @@ function xuHuong(reports: DebtReport[]): string[] {
   const lines = ['| Kỳ | Số KH | Tổng dư nợ | Dư nợ nhóm 2 | Dư nợ nhóm 3–5 | Tỷ lệ nợ xấu | TLDP phải trích |', '| --- | --- | --- | --- | --- | --- | --- |'];
   for (const r of reports) {
     const t = debtReportTotals(r.rows);
-    const g2 = r.rows.filter(x => effectiveGroup(x) === 2).reduce((s, x) => s + x.totalDebt, 0);
-    const xau = r.rows.filter(x => (effectiveGroup(x) ?? 1) >= 3).reduce((s, x) => s + x.totalDebt, 0);
-    lines.push(`| ${periodLabel(r.period)} | ${r.rows.length} | ${so(t.totalDebt)} | ${so(g2)} | ${so(xau)} | ${tyLe(xau, t.totalDebt)} | ${so(t.provisionThisMonth)} |`);
+    const s = debtGroupShares(r.rows);
+    const g2 = s.groups.find(g => g.group === 2)?.debt ?? 0;
+    const xau = s.groups.filter(g => g.group >= 3).reduce((sum, g) => sum + g.debt, 0);
+    lines.push(`| ${periodLabel(r.period)} | ${s.count} | ${so(s.debt)} | ${so(g2)} | ${so(xau)} | ${tyLe(xau, s.debt)} | ${so(t.provisionThisMonth)} |`);
   }
   return lines;
 }
@@ -57,7 +58,7 @@ function traCuuKhachHang(reports: DebtReport[], tuKhoa: string): string[] {
   let count = 0;
   for (const r of reports) {
     for (const x of r.rows) {
-      if (!x.customerCode.includes(kw) && !fold(x.customerName).includes(kw)) continue;
+      if (!fold(x.customerCode).includes(kw) && !fold(x.customerName).includes(kw)) continue;
       if (++count > MAX_LIST) break;
       lines.push(`| ${periodLabel(r.period)} | ${x.customerCode} | ${x.customerName} | ${nhom(x.selfGroup)} | ${nhom(x.cicGroup)} | ${so(x.totalDebt)} | ${so(x.provisionThisMonth)} | ${so(x.provisionDelta)} | ${x.higherGroupLender || '—'} |`);
     }

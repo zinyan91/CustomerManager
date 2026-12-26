@@ -1,6 +1,6 @@
-import { depositCustomersPath, isPledgePath } from './depositRoutes';
 import { HUB_TASKS, type HubTaskItem } from './hubTasks';
-import { parseCustomerPath } from './customerRoutes';
+import { depositCustomersPath, isPledgePath } from './depositRoutes';
+import { customerScreenOfPath } from './customerRoutes';
 import type { TranslationKey } from './i18n';
 import { NAV_ITEMS, type NavGroup, type NavItem, type ScreenId } from './navigation';
 import { ROUTE_OF, screenIdOfPath } from './routes';
@@ -138,7 +138,7 @@ export function sameDisabledFeatures(a: readonly string[], b: readonly string[])
 }
 
 function normalizedPath(pathname: string) {
-  const path = pathname.split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase() || '/';
+  const path = pathname.split(/[?#]/)[0].replace(/\/{2,}/g, '/').replace(/\/+$/, '').toLowerCase() || '/';
   try { return decodeURI(path).toLowerCase(); } catch { return path; }
 }
 
@@ -152,8 +152,8 @@ export function featureIdOfPath(pathname: string): string | null {
   if (clean === '/hub/toi') return 'toi';
   const dedicated = CREDIT_WORKSPACES.find(feature => feature.path === clean);
   if (dedicated) return dedicated.id;
-  const customer = parseCustomerPath(clean);
-  if (customer) return customer.screen === 'profile' ? 'customers' : customer.screen;
+  const customerScreen = customerScreenOfPath(clean);
+  if (customerScreen) return customerScreen;
   return screenIdOfPath(clean);
 }
 
@@ -204,14 +204,15 @@ export function canOpenPath(allowed: readonly ModuleId[], pathname: string, disa
   const id = featureIdOfPath(clean);
   if (id && disabled.includes(id) && id !== 'settings' && id !== 'hub' && id !== 'admin') return false;
   if (clean === '/team-kpi' || clean === '/kpi-forecast' || clean === '/kpi-dot' || clean === '/loan-progress') return allowed.includes('credit');
-  if (clean === '/hub/dispatches') return canOpenScreen(allowed, 'dispatches');
-  if (clean === '/hub/storage') return canOpenScreen(allowed, 'storage');
+  if (clean === '/hub/dispatches') return canOpenScreen(allowed, 'dispatches', disabled);
+  if (clean === '/hub/storage') return canOpenScreen(allowed, 'storage', disabled);
   const task = HUB_TASKS.find((t) => t.path === clean);
   if (task) return canUseHubTask(allowed, task);
-  const customer = parseCustomerPath(clean);
-  if (customer) return canOpenScreen(allowed, customer.screen === 'profile' ? 'customers' : customer.screen);
+  const customerScreen = customerScreenOfPath(clean);
+  if (customerScreen) return canOpenScreen(allowed, customerScreen, disabled);
+  if (clean.startsWith('/customers/') || clean.startsWith('/loans/')) return false;
   const screen = screenIdOfPath(clean);
-  return screen ? canOpenScreen(allowed, screen) : true;
+  return screen ? canOpenScreen(allowed, screen, disabled) : true;
 }
 
 export function visibleHubTasks(allowed: readonly ModuleId[], disabled: readonly string[] = []): HubTaskItem[] {

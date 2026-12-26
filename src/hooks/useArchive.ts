@@ -39,7 +39,7 @@ export function useArchive(scope: StorageScope = 'storage', folderPath = '') {
       if (userId) writeCachedRepos(userId, repos);
       setMetaStatus({ kind: 'ready' });
     } catch (err) {
-      setMetaStatus((prev) => prev.kind === 'ready' ? prev : classifyArchiveError(err));
+      setMetaStatus(classifyArchiveError(err));
     }
   }, [userId]);
 

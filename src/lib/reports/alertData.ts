@@ -2,7 +2,8 @@ import type { LoanTrackingRow } from '../../types/loanTracking';
 import type { Collateral, CreditContract, Customer, LoanContract, PledgeBundle } from '../../types';
 import { contractDueState, type DuePeriodRow } from '../duePeriod';
 import { filterByDue, type DueFilter } from '../dueList';
-import { buildHdtdExpiryList } from '../hdtdExpiryAlerts';
+import { buildHdtdExpiryList, HDTD_EXPIRY_ALERT_DAYS } from '../hdtdExpiryAlerts';
+import { isKunnOfClosedHdtd } from '../creditContract';
 import { APPRAISAL_WARN_DAYS, appraisalExpiryDate } from '../collateralMath';
 import { buildCollateralUsage, isInAppraisalWorklist, type CollateralUsageSources } from '../collateralUsage';
 import { parseCollateralIds } from '../creditLimit';
@@ -24,6 +25,7 @@ export type AlertReportId = typeof ALERT_REPORTS[number]['id'];
 
 export interface AlertSnapshot {
   trackingRows?: LoanTrackingRow[];
+  trackingError?: string;
   customers: Customer[];
   contracts: LoanContract[];
   creditContracts: CreditContract[];
@@ -52,7 +54,7 @@ export function selectAlertRows(data: AlertSnapshot, filters: AlertFilters) {
     !archivedIds.has(item.CustomerId) && !isCustomerArchived(item.customer);
 
   const periodsMap = groupPeriodsByContract(data.periods);
-  const active = data.contracts.filter(c => !c.IsSettled && isActiveRecord(c));
+  const active = data.contracts.filter(c => !c.IsSettled && !isKunnOfClosedHdtd(c, data.creditContracts) && isActiveRecord(c));
   const activeCreditContracts = data.creditContracts.filter(isActiveRecord);
   const activeCollaterals = data.collaterals.filter(isActiveRecord);
   const eligible = active.filter(c =>
@@ -86,7 +88,7 @@ export function selectAlertRows(data: AlertSnapshot, filters: AlertFilters) {
     : [];
   const kunnDue = [...kunn, ...pledgeKunn].filter(item => item.daysLeft !== null && item.daysLeft <= 10)
     .sort((a,b) => (a.daysLeft ?? 0) - (b.daysLeft ?? 0));
-  const credit = buildHdtdExpiryList(outstandingEligible, activeCreditContracts, data.today)
+  const credit = buildHdtdExpiryList(outstandingEligible, activeCreditContracts, data.today, HDTD_EXPIRY_ALERT_DAYS, data.contracts)
     .map(item => ({ ...item, customer: customerMap.get(item.contract.CustomerId) }));
   const creditById = new Map(activeCreditContracts.map(cc => [cc.Id, cc]));
   const usedCollateralIds = new Set(
@@ -113,7 +115,7 @@ export function selectAlertRows(data: AlertSnapshot, filters: AlertFilters) {
     kunn: filterByDue(kunnDue, filters.due, r => r.daysLeft).filter(r => matches(r.customer,r.contract.ContractNumber)),
     credit: filterByDue(credit, filters.due, r => r.daysLeft).filter(r => matches(r.customer,r.masterNo)),
     collateral: filterByDue(collateral, filters.due, r => r.daysLeft)
-      .filter(r => matches(r.customer,r.collateral.AssetCode,r.collateral.Address)),
+      .filter(r => matches(r.customer,r.collateral.AssetCode,r.collateral.Address,r.collateral.NewAddress)),
   };
 }
 

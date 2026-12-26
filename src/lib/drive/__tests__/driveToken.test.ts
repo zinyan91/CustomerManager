@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../supabase', () => ({ supabase: { functions: { invoke: vi.fn() } } }));
 
+import { supabase } from '../../supabase';
 import { DriveApiError } from '../driveErrors';
 import { describeDriveError } from '../driveErrors';
-import { createAccessCache, isAccessFresh, parseDriveAccess } from '../driveToken';
+import { clearDriveAccess, createAccessCache, driveContext, isAccessFresh, parseDriveAccess, syncDriveAccessUser } from '../driveToken';
 import type { DriveAccess } from '../driveTypes';
 
 const access = (expiresAt: number, token = 't'): DriveAccess => ({ accessToken: token, expiresAt, access: 'write', rootFolderId: 'D' });
@@ -113,6 +114,93 @@ describe('createAccessCache', () => {
     cache2.invalidate();
     expect((await cache2.getAccess()).accessToken).toBe('new-tok');
     expect(fetcher2).toHaveBeenCalledTimes(1);
+  });
+
+  it('User B đăng nhập cùng tab sau Admin không nhận token write trong RAM hay sessionStorage của Admin', async () => {
+    const map = new Map<string, string>();
+    const store = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => void map.set(k, v),
+      removeItem: (k: string) => void map.delete(k),
+    };
+    let currentUser: string | null = 'admin-1';
+    const fetcher = vi.fn(async (): Promise<DriveAccess> => (
+      currentUser === 'admin-1'
+        ? { accessToken: 'admin-write-tok', expiresAt: 10_000_000, access: 'write', rootFolderId: 'D' }
+        : { accessToken: 'userb-read-tok', expiresAt: 10_000_000, access: 'read', rootFolderId: 'D' }
+    ));
+    const cache = createAccessCache(fetcher, () => 0, store, () => currentUser);
+
+    const adminAccess = await cache.getAccess();
+    expect(adminAccess).toMatchObject({ accessToken: 'admin-write-tok', access: 'write' });
+
+    // Đổi tài khoản sang User B dù chưa kịp gọi invalidate: cả RAM lẫn sessionStorage của Admin đều bị từ chối
+    currentUser = 'user-b';
+    const userBAccess = await cache.getAccess();
+    expect(userBAccess).toMatchObject({ accessToken: 'userb-read-tok', access: 'read' });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+
+    // Giả lập tải lại trang với sessionStorage đang chứa token cũ không có userId (bản cũ): phải bị xóa và xin lại
+    map.set('cm_drive_access', JSON.stringify({ accessToken: 'legacy-admin-tok', expiresAt: 10_000_000, access: 'write', rootFolderId: 'D' }));
+    const cacheReload = createAccessCache(fetcher, () => 1_000, store, () => currentUser);
+    expect((await cacheReload.getAccess()).accessToken).toBe('userb-read-tok');
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it('yêu cầu đang bay của Admin hoàn tất sau khi đăng xuất không được ghi đè vào cache của User B', async () => {
+    const map = new Map<string, string>();
+    const store = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => void map.set(k, v),
+      removeItem: (k: string) => void map.delete(k),
+    };
+    let currentUser: string | null = 'admin-1';
+    let releaseAdmin!: (a: DriveAccess) => void;
+    const fetcher = vi.fn()
+      .mockImplementationOnce(() => new Promise<DriveAccess>((r) => { releaseAdmin = r; }))
+      .mockResolvedValueOnce({ accessToken: 'userb-read-tok', expiresAt: 10_000_000, access: 'read', rootFolderId: 'D' });
+    const cache = createAccessCache(fetcher, () => 0, store, () => currentUser);
+
+    const adminReq = cache.getAccess();
+    cache.invalidate();
+    currentUser = 'user-b';
+
+    releaseAdmin({ accessToken: 'admin-write-tok', expiresAt: 10_000_000, access: 'write', rootFolderId: 'D' });
+    await adminReq;
+
+    const userBAccess = await cache.getAccess();
+    expect(userBAccess).toMatchObject({ accessToken: 'userb-read-tok', access: 'read' });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('clearDriveAccess và syncDriveAccessUser xóa sạch RAM cache của driveContext khi đăng xuất hoặc đổi user', async () => {
+    const invoke = vi.mocked(supabase.functions.invoke);
+    invoke.mockReset();
+    const future = Date.now() + 60 * 60 * 1000;
+    invoke
+      .mockResolvedValueOnce({ data: { ok: true, data: { accessToken: 'admin-tok', expiresAt: future, access: 'write', rootFolderId: 'D' } }, error: null })
+      .mockResolvedValueOnce({ data: { ok: true, data: { accessToken: 'userb-tok', expiresAt: future, access: 'read', rootFolderId: 'D' } }, error: null })
+      .mockResolvedValueOnce({ data: { ok: true, data: { accessToken: 'userc-tok', expiresAt: future, access: 'read', rootFolderId: 'D' } }, error: null });
+
+    try {
+      syncDriveAccessUser('admin-1');
+      expect((await driveContext.getAccess()).accessToken).toBe('admin-tok');
+      expect((await driveContext.getAccess()).accessToken).toBe('admin-tok');
+      expect(invoke).toHaveBeenCalledTimes(1);
+
+      clearDriveAccess();
+      syncDriveAccessUser('user-b');
+      const next = await driveContext.getAccess();
+      expect(next.accessToken).toBe('userb-tok');
+      expect(next.access).toBe('read');
+      expect(invoke).toHaveBeenCalledTimes(2);
+
+      syncDriveAccessUser('user-c');
+      expect((await driveContext.getAccess()).accessToken).toBe('userc-tok');
+      expect(invoke).toHaveBeenCalledTimes(3);
+    } finally {
+      clearDriveAccess();
+    }
   });
 });
 

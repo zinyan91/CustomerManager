@@ -1,7 +1,7 @@
 import type { CreditContract, LoanContract, RateAdjustmentHistoryItem } from '../types';
 import { getContractRateHistory, getMasterHdtdNumber, parseMoneyInput, formatMoneyInput, formatMoneyWith, stripLegacyNoteBlobs, todayIso } from './utils';
 import { buildContractRateTimeline, buildRateFields, resolveRateModeOf } from './rateResolution';
-import { findKunnCreditContract, loanMethodOfKunn, hdtdEffectiveDatesOf } from './creditContract';
+import { findKunnCreditContract, loanMethodOfKunn, hdtdEffectiveDatesOf, nextKunnNumber } from './creditContract';
 import { buildDueDateSequence, generateSchedule, isBulletPrincipal, maturityDateOf, parseKunnTenorMonths, roundPrincipalCore } from './loanMath';
 import { isPrincipalRepaymentLocked, usesHdtdTenor } from './kunnFormRules';
 
@@ -139,10 +139,7 @@ export function blankFormFields(customerId?: number): KunnFormFields {
 export function nextKunnNumberFor(hdtdNumber: string, contracts: LoanContract[]): string {
   const hdtd = hdtdNumber.trim();
   if (!hdtd) return 'HĐTD-01/GNN-01';
-  const existingCount = contracts.filter(
-    c => getMasterHdtdNumber(c).toLowerCase() === hdtd.toLowerCase()
-  ).length;
-  return `${hdtd}/GNN-${(existingCount + 1).toString().padStart(2, '0')}`;
+  return nextKunnNumber(hdtd, contracts.map(c => c.ContractNumber || ''));
 }
 
 export function inheritMissingKunnTenor<T extends Partial<LoanContract>>(

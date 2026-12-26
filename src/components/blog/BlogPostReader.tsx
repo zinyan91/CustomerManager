@@ -1,7 +1,9 @@
 import { ArrowLeft, Edit3, Pin, Printer, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
 import { extractToc, renderBlogMarkdown } from '../../lib/blog/markdown';
+import { buildBlogPostPrintHtml } from '../../lib/blog/printHtml';
 import type { BlogPost } from '../../lib/blog/types';
+import { printHtmlDoc } from '../../lib/printHtmlDoc';
 
 interface BlogPostReaderProps {
   post: BlogPost;
@@ -16,40 +18,9 @@ export function BlogPostReader({ post, canModify, onBack, onEdit, onDelete }: Bl
   const html = useMemo(() => renderBlogMarkdown(post.content), [post.content]);
 
   const handlePrint = () => {
-    const win = window.open('', '_blank', 'width=960,height=800');
-    if (!win) {
+    if (!printHtmlDoc(buildBlogPostPrintHtml(post), post.title)) {
       window.print();
-      return;
     }
-    win.document.write(`<!doctype html>
-<html lang="vi">
-<head>
-  <meta charset="utf-8" />
-  <title>${post.title}</title>
-  <style>
-    @page { size: A4 portrait; margin: 12mm 15mm; }
-    body { font-family: "Times New Roman", Arial, sans-serif; font-size: 11pt; line-height: 1.45; color: #0f172a; margin: 0; }
-    h1 { font-size: 15pt; margin: 0 0 8px; }
-    h2 { font-size: 13pt; margin: 16px 0 6px; color: #0b4a6f; page-break-after: avoid; }
-    h3 { font-size: 11.5pt; margin: 12px 0 4px; page-break-after: avoid; }
-    .meta { font-size: 9.5pt; color: #475569; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #cbd5e1; }
-    blockquote { margin: 10px 0; padding: 8px 12px; border-left: 3px solid #0284c7; background: #f8fafc; }
-    table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 9.5pt; }
-    th, td { border: 1px solid #94a3b8; padding: 5px 7px; text-align: left; vertical-align: top; }
-    th { background: #e2e8f0; font-weight: bold; }
-    tr { page-break-inside: avoid; }
-    ul, ol { margin: 6px 0; padding-left: 20px; }
-  </style>
-</head>
-<body>
-  <h1>${post.title}</h1>
-  <div class="meta">${post.category} · ${post.authorName} · Cập nhật ${new Date(post.updatedAt).toLocaleDateString('vi-VN')}</div>
-  ${html}
-</body>
-</html>`);
-    win.document.close();
-    win.focus();
-    win.print();
   };
 
   return (

@@ -76,15 +76,36 @@ function surchargePoints(input: RateTimelineInput): number {
   return v;
 }
 
-function applyRateFloor(ratePercent: number, input: RateTimelineInput): number {
-  const floor = toPercent(input.rateFloorAnnual);
+function parseOptionalNumber(raw?: string | number | null): number | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  if (raw.trim() === '') return null;
+  const parsed = parseFloat(raw);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function applyRateFloor(ratePercent: number, floorPercent?: number | null): number {
+  const floor = floorPercent !== undefined && floorPercent !== null && !Number.isNaN(floorPercent) && floorPercent > 0
+    ? floorPercent
+    : 0;
   return Math.max(floor, ratePercent, 0);
+}
+
+export function computeAdjustedRatePercent(
+  basePercent: number,
+  marginPercent: number,
+  penaltyPercent: number,
+  floorPercent?: number | null,
+): number {
+  const margin = Number.isFinite(marginPercent) ? marginPercent : 0;
+  const penalty = Number.isFinite(penaltyPercent) && penaltyPercent > 0 ? penaltyPercent : 0;
+  return applyRateFloor(basePercent + margin, floorPercent) + penalty;
 }
 
 function floatingRate(input: RateTimelineInput): { value: number; configured: boolean } {
   if (isConfiguredRate(input.baseRate)) {
     const base = toPercent(input.baseRate);
-    return { value: applyRateFloor(base + toPercentSigned(input.marginRate), input), configured: true };
+    return { value: applyRateFloor(base + toPercentSigned(input.marginRate), toPercent(input.rateFloorAnnual)), configured: true };
   }
 
   if (isConfiguredRate(input.postPreferentialRate)) {
@@ -164,7 +185,7 @@ export function buildRateTimeline(
     const composedBase = toPercent(item.baseRatePercent);
     const itemSurcharge = item.penaltyPercent && item.penaltyPercent > 0 ? item.penaltyPercent : 0;
     const composed = hasComposed
-      ? applyRateFloor(composedBase + toPercentSigned(item.marginPercent), input) + itemSurcharge
+      ? applyRateFloor(composedBase + toPercentSigned(item.marginPercent), toPercent(input.rateFloorAnnual)) + itemSurcharge
       : 0;
     const hasExplicitZero = isConfiguredRate(item.ratePercent) && explicit === 0;
     const rate = explicit > 0 ? explicit : (hasComposed ? composed : (hasExplicitZero ? 0 : null));
@@ -314,9 +335,126 @@ export function buildRateFields(mode: RateMode, input: RateFieldsInput): RateFie
     PostPreferentialRate: usePref ? (pref + margin) / 100 : null,
     BaseRate: usePref || prefPhang ? null : (hasBase ? base / 100 : null),
     MarginRate: prefPhang ? null : (margin !== 0 ? margin / 100 : null),
-    NormalRate: usePref || prefPhang ? null : (hasBase ? (base + margin) / 100 : null),
+    NormalRate: usePref || prefPhang ? null : (hasBase ? applyRateFloor(base + margin, floor) / 100 : null),
     RateFloorAnnual: floor > 0 ? floor / 100 : null,
   };
+}
+
+export interface RateAdjustmentDraftInput {
+  id: string;
+  effectiveDate: string;
+  baseRateInput: string;
+  marginInput: string;
+  penaltyInput: string;
+  fallbackMarginInput?: string;
+  fallbackPenaltyInput?: string;
+  floorInput?: string | number | null;
+  fallbackActiveRatePercent?: number;
+  reason?: string;
+  defaultReason?: string;
+}
+
+export type RateAdjustmentItemResult =
+  | { ok: true; item: RateAdjustmentHistoryItem }
+  | { ok: false; error: string };
+
+export function buildRateAdjustmentItem(input: RateAdjustmentDraftInput): RateAdjustmentItemResult {
+  if (!input.effectiveDate) {
+    return { ok: false, error: 'Vui lòng chọn Ngày áp dụng hiệu lực!' };
+  }
+
+  const parsedBase = parseOptionalNumber(input.baseRateInput);
+  if (parsedBase !== null && parsedBase < 0) {
+    return { ok: false, error: 'Lãi suất cơ sở không được nhỏ hơn 0.' };
+  }
+
+  const margin = parseOptionalNumber(input.marginInput) ?? parseOptionalNumber(input.fallbackMarginInput) ?? 0;
+  const rawPenalty = parseOptionalNumber(input.penaltyInput) ?? parseOptionalNumber(input.fallbackPenaltyInput) ?? 0;
+  const penalty = Math.max(0, rawPenalty);
+  const floor = parseOptionalNumber(input.floorInput);
+
+  let totalRate: number;
+  if (parsedBase !== null) {
+    totalRate = computeAdjustedRatePercent(parsedBase, margin, penalty, floor);
+  } else if ((input.fallbackActiveRatePercent ?? 0) > 0) {
+    totalRate = input.fallbackActiveRatePercent!;
+  } else {
+    return { ok: false, error: 'Vui lòng nhập Lãi suất cơ sở hoặc Lãi suất áp dụng!' };
+  }
+
+  return {
+    ok: true,
+    item: {
+      id: input.id,
+      effectiveDate: input.effectiveDate,
+      baseRatePercent: parsedBase !== null ? parsedBase : undefined,
+      marginPercent: margin !== 0 ? margin : undefined,
+      penaltyPercent: penalty > 0 ? penalty : undefined,
+      ratePercent: totalRate,
+      reason: (input.reason ?? '').trim() || (input.defaultReason ?? 'Điều chỉnh lãi suất kỳ hạn'),
+    },
+  };
+}
+
+export interface RateAdjustmentContractUpdateInput {
+  contract: LoanContract;
+  effectiveDate: string;
+  baseRateInput: string;
+  marginInput: string;
+  penaltyInput: string;
+  reason?: string;
+  id?: string;
+}
+
+export type RateAdjustmentContractUpdateResult =
+  | { ok: true; updatedContract: LoanContract; nextHistory: RateAdjustmentHistoryItem[]; item: RateAdjustmentHistoryItem }
+  | { ok: false; error: string };
+
+export function buildRateAdjustmentContractUpdate(
+  input: RateAdjustmentContractUpdateInput,
+): RateAdjustmentContractUpdateResult {
+  const base = parseOptionalNumber(input.baseRateInput);
+  const margin = parseOptionalNumber(input.marginInput);
+  if (base === null || base < 0 || margin === null) {
+    return { ok: false, error: 'Lãi suất cơ sở và Biên độ không hợp lệ.' };
+  }
+
+  const parsedPenalty = parseOptionalNumber(input.penaltyInput);
+  const penalty = parsedPenalty !== null
+    ? Math.max(0, parsedPenalty)
+    : Math.max(0, input.contract.PenaltySurcharge ?? 0);
+
+  const floorPercent = isConfiguredRate(input.contract.RateFloorAnnual) && input.contract.RateFloorAnnual > 0
+    ? toPercent(input.contract.RateFloorAnnual)
+    : null;
+
+  const ratePercent = computeAdjustedRatePercent(base, margin, penalty, floorPercent);
+  const item: RateAdjustmentHistoryItem = {
+    id: input.id ?? `adj-${Date.now()}`,
+    effectiveDate: input.effectiveDate,
+    ratePercent,
+    baseRatePercent: base,
+    marginPercent: margin,
+    penaltyPercent: penalty,
+    reason: (input.reason ?? '').trim() || 'Điều chỉnh định kỳ',
+  };
+
+  const nextHistory = [...getContractRateHistory(input.contract), item]
+    .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+
+  const updatedContract: LoanContract = {
+    ...input.contract,
+    ...buildRateFields('base', {
+      basePercent: base,
+      marginPercent: margin,
+      floorPercent,
+    }),
+    InterestRate: ratePercent / 100,
+    PenaltySurcharge: penalty,
+    RateHistory: nextHistory,
+  };
+
+  return { ok: true, updatedContract, nextHistory, item };
 }
 
 export function splitPeriodByRate(

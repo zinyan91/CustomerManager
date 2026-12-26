@@ -46,3 +46,26 @@ export function matchCollateralAssetType(input: string): string | undefined {
     foldSearch(option.value) === value || foldSearch(option.label.replace(/\s*\(LTV [\d.]+%\)$/, '')) === value
   )?.value;
 }
+
+export function resolveCollateralAssetType(assetType?: string | null): string {
+  const raw = (assetType ?? '').trim();
+  if (!raw) return 'Loại 1';
+
+  const exact = matchCollateralAssetType(raw);
+  if (exact) return exact;
+
+  const cleaned = raw
+    .replace(/^(BĐS|BDS)\s*-\s*/i, '')
+    .replace(/^(BĐS|BDS)\s+/i, '')
+    .replace(/\s*\(\s*(?:LTV\s*)?[\d.]+%\s*\)\s*$/i, '')
+    .trim();
+
+  if (/^hạn chế/i.test(cleaned) || foldSearch(cleaned).startsWith('han che')) {
+    return 'Hạn chế nhận TS';
+  }
+
+  const matchedCleaned = matchCollateralAssetType(cleaned);
+  if (matchedCleaned) return matchedCleaned;
+
+  return raw;
+}

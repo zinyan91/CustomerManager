@@ -56,12 +56,30 @@ const defaultSessionStore = (): TokenStore | null => {
   }
 };
 
-function readStoredAccess(store: TokenStore | null, now: number): DriveAccess | null {
+function readStoredAccess(
+  store: TokenStore | null,
+  now: number,
+  expectedUserId: string | null,
+  scoped: boolean,
+): DriveAccess | null {
   if (!store) return null;
+  if (scoped && !expectedUserId) return null;
   try {
     const raw = store.getItem(SESSION_KEY);
     if (!raw) return null;
-    const access = parseDriveAccess(JSON.parse(raw));
+    const parsed = JSON.parse(raw) as { userId?: unknown; access?: unknown } | null;
+    if (!parsed || typeof parsed !== 'object' || !('userId' in parsed) || !parsed.access || typeof parsed.access !== 'object') {
+      store.removeItem(SESSION_KEY);
+      return null;
+    }
+    const storedUserId = parsed.userId === null
+      ? null
+      : (typeof parsed.userId === 'string' && parsed.userId ? parsed.userId : undefined);
+    if (storedUserId === undefined || storedUserId !== expectedUserId) {
+      store.removeItem(SESSION_KEY);
+      return null;
+    }
+    const access = parseDriveAccess(parsed.access);
     if (isAccessFresh(access, now)) return access;
     store.removeItem(SESSION_KEY);
   } catch {
@@ -74,10 +92,10 @@ function readStoredAccess(store: TokenStore | null, now: number): DriveAccess | 
   return null;
 }
 
-function writeStoredAccess(store: TokenStore | null, access: DriveAccess): void {
+function writeStoredAccess(store: TokenStore | null, access: DriveAccess, userId: string | null): void {
   if (!store) return;
   try {
-    store.setItem(SESSION_KEY, JSON.stringify(access));
+    store.setItem(SESSION_KEY, JSON.stringify({ userId, access }));
   } catch {
     // Đầy hoặc khóa bộ nhớ phiên: vẫn giữ trong RAM
   }
@@ -92,38 +110,62 @@ export function clearStoredAccess(store: TokenStore | null = defaultSessionStore
   }
 }
 
-/** Giữ token trong bộ nhớ và sessionStorage, dùng chung một lần xin cho nhiều lời gọi cùng lúc, xin lại khi gần hết hạn hoặc sau `invalidate`. */
 export function createAccessCache(
   fetcher: Fetcher,
   now: () => number = Date.now,
   store: TokenStore | null = null,
+  getUserId?: () => string | null,
 ): Pick<DriveContext, 'getAccess' | 'invalidate'> {
-  let current: DriveAccess | null = null;
-  let inflight: Promise<DriveAccess> | null = null;
+  const scoped = getUserId !== undefined;
+  let current: { userId: string | null; access: DriveAccess } | null = null;
+  let inflight: { userId: string | null; promise: Promise<DriveAccess> } | null = null;
+  let generation = 0;
+
+  const invalidate = () => {
+    generation++;
+    current = null;
+    inflight = null;
+    clearStoredAccess(store);
+  };
+
   return {
     getAccess: async () => {
+      const uid = getUserId ? getUserId() : null;
       const t = now();
-      if (current && isAccessFresh(current, t)) return current;
-      const stored = readStoredAccess(store, t);
+
+      if (current && current.userId !== uid) current = null;
+      if (inflight && inflight.userId !== uid) inflight = null;
+
+      if (scoped && uid === null) {
+        clearStoredAccess(store);
+        return runWithTimeout(fetcher, 20_000, 'Máy chủ cấp quyền Google Drive phản hồi quá chậm. Thử tải lại kho.');
+      }
+
+      if (current && isAccessFresh(current.access, t)) return current.access;
+      const stored = readStoredAccess(store, t, uid, scoped);
       if (stored) {
-        current = stored;
+        current = { userId: uid, access: stored };
         return stored;
       }
-      inflight ??= runWithTimeout(fetcher, 20_000, 'Máy chủ cấp quyền Google Drive phản hồi quá chậm. Thử tải lại kho.')
-        .then((a) => {
-          current = a;
-          writeStoredAccess(store, a);
-          return a;
-        })
-        .finally(() => {
-          inflight = null;
-        });
-      return inflight;
+      if (!inflight) {
+        const reqGeneration = generation;
+        const reqUserId = uid;
+        const promise = runWithTimeout(fetcher, 20_000, 'Máy chủ cấp quyền Google Drive phản hồi quá chậm. Thử tải lại kho.')
+          .then((a) => {
+            if (generation === reqGeneration && (getUserId ? getUserId() : null) === reqUserId) {
+              current = { userId: reqUserId, access: a };
+              writeStoredAccess(store, a, reqUserId);
+            }
+            return a;
+          })
+          .finally(() => {
+            if (inflight?.promise === promise) inflight = null;
+          });
+        inflight = { userId: reqUserId, promise };
+      }
+      return inflight.promise;
     },
-    invalidate: () => {
-      current = null;
-      clearStoredAccess(store);
-    },
+    invalidate,
   };
 }
 
@@ -135,7 +177,25 @@ async function fetchAccessFromFunction(signal: AbortSignal): Promise<DriveAccess
   return parseDriveAccess(res.data);
 }
 
-const shared = createAccessCache(fetchAccessFromFunction, Date.now, defaultSessionStore());
+let activeUserId: string | null = null;
 
-/** Ngữ cảnh dùng chung cho cả ứng dụng: một token cho mọi lời gọi. */
+const shared = createAccessCache(fetchAccessFromFunction, Date.now, defaultSessionStore(), () => activeUserId);
+
 export const driveContext: DriveContext = { getAccess: shared.getAccess, invalidate: shared.invalidate };
+
+export function clearDriveAccess(): void {
+  activeUserId = null;
+  shared.invalidate();
+}
+
+export function syncDriveAccessUser(userId: string | null): void {
+  if (userId === null) {
+    activeUserId = null;
+    shared.invalidate();
+    return;
+  }
+  if (userId === activeUserId) return;
+  const previous = activeUserId;
+  activeUserId = userId;
+  if (previous !== null) shared.invalidate();
+}

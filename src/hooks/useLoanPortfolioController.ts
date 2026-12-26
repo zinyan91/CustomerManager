@@ -416,6 +416,7 @@ export function useLoanPortfolioController() {
     getOutstanding: (k) => computeOutstandingBalance(allSchedulesMap[k.Id], k),
     today: todayIso(),
     isClosed: (k) => isKunnOfClosedHdtd(k, creditContracts),
+    getContractDates: (k) => hdtdEffectiveDatesOf(k, creditContracts),
   }), [contracts, creditContracts, allSchedulesMap]);
 
   const activeGroupForForm = useMemo(
@@ -442,14 +443,17 @@ export function useLoanPortfolioController() {
   const isFormCapacityExceeded = kunnLoanAmountNum > 0 && currentMaxAllowedLoan > 0 && kunnLoanAmountNum > currentMaxAllowedLoan;
 
   const capacityIssues = useMemo(() => checkCollateralCapacity(
-    contracts,
+    contracts.filter(c => !isKunnSettled(c)).map(c => ({
+      ...c,
+      LoanMethod: loanMethodOfKunn(c, creditContracts),
+    })),
     collaterals,
     (k) => computeOutstandingBalance(allSchedulesMap[k.Id], k),
     todayIso(),
     cards
-  ), [contracts, collaterals, allSchedulesMap, cards]);
+  ), [contracts, creditContracts, collaterals, allSchedulesMap, cards]);
 
-  const applyCreditContractToForm = useCallback((cc: CreditContract) => {
+  const applyCreditContractToForm = useCallback((cc: CreditContract, keepKunnNumber = false) => {
     setFormHdtdNumber(cc.HdtdNumber);
     setFormCreditLimit(cc.ContractAmount ? cc.ContractAmount.toLocaleString('vi-VN') : '');
     setFormCreditLimitCode(cc.ApprovalCode || '');
@@ -457,9 +461,9 @@ export function useLoanPortfolioController() {
 
     setFormCollateralIds(parseCollateralIds(cc));
 
-    const generatedKunnNo = nextKunnNumberFor(cc.HdtdNumber, contracts);
-
-    setFormKunnNumber(generatedKunnNo);
+    if (!keepKunnNumber) {
+      setFormKunnNumber(nextKunnNumberFor(cc.HdtdNumber, contracts));
+    }
 
     const isRevolving = cc.LoanMethod === 'Hạn mức tín dụng';
     const rule = getLoanProductRule(cc.LoanMethod);

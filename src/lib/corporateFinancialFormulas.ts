@@ -210,6 +210,28 @@ export function checkB01aBalance(statement: B01aStatement): {
   };
 }
 
+export function checkB01bBalance(statement: B01bStatement): {
+  isBalancedCurrent: boolean;
+  diffCurrent: number;
+  isBalancedPrevious: boolean;
+  diffPrevious: number;
+} {
+  const tsCurrent = getItemVal(statement.items, '200', 'currentPeriod');
+  const nvCurrent = getItemVal(statement.items, '500', 'currentPeriod');
+  const diffCurrent = Math.round(tsCurrent - nvCurrent);
+
+  const tsPrevious = getItemVal(statement.items, '200', 'previousPeriod');
+  const nvPrevious = getItemVal(statement.items, '500', 'previousPeriod');
+  const diffPrevious = Math.round(tsPrevious - nvPrevious);
+
+  return {
+    isBalancedCurrent: diffCurrent === 0,
+    diffCurrent,
+    isBalancedPrevious: diffPrevious === 0,
+    diffPrevious,
+  };
+}
+
 export function computeFinancialRatios(
   b01a: B01aStatement,
   b02: B02Statement
@@ -236,25 +258,25 @@ export function computeFinancialRatios(
   const quickRatio = noNganHan > 0 ? (tsnh - htk) / noNganHan : 0;
   const cashRatio = noNganHan > 0 ? tien / noNganHan : 0;
   const debtToAssets = tongTS > 0 ? (tongNo / tongTS) * 100 : 0;
-  const debtToEquity = vcsh > 0 ? (tongNo / vcsh) * 100 : 0;
+  const debtToEquity = vcsh > 0 ? Number(((tongNo / vcsh) * 100).toFixed(1)) : null;
   const inventoryTurnover = htk > 0 ? giaVon / htk : 0;
   const grossMargin = dtThuan > 0 ? (lnGop / dtThuan) * 100 : 0;
   const operatingMargin = dtThuan > 0 ? (lnThuan / dtThuan) * 100 : 0;
   const netProfitMargin = dtThuan > 0 ? (lnst / dtThuan) * 100 : 0;
   const roa = tongTS > 0 ? (lnst / tongTS) * 100 : 0;
-  const roe = vcsh > 0 ? (lnst / vcsh) * 100 : 0;
+  const roe = vcsh > 0 ? Number(((lnst / vcsh) * 100).toFixed(1)) : null;
 
   return {
     currentRatio: Number(currentRatio.toFixed(2)),
     quickRatio: Number(quickRatio.toFixed(2)),
     cashRatio: Number(cashRatio.toFixed(2)),
     debtToAssets: Number(debtToAssets.toFixed(1)),
-    debtToEquity: Number(debtToEquity.toFixed(1)),
+    debtToEquity,
     inventoryTurnover: Number(inventoryTurnover.toFixed(1)),
     grossMargin: Number(grossMargin.toFixed(1)),
     operatingMargin: Number(operatingMargin.toFixed(1)),
     netProfitMargin: Number(netProfitMargin.toFixed(1)),
     roa: Number(roa.toFixed(1)),
-    roe: Number(roe.toFixed(1)),
+    roe,
   };
 }

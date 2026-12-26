@@ -88,7 +88,7 @@ describe('saveMortgageContractAPI', () => {
 
   it('sửa: chỉ ghi phần liên kết thay đổi', async () => {
     const [head] = enqueue('MortgageContracts', { data: { Id: 5 } });
-    const [colRemove, colAdd] = enqueue('MortgageContractCollaterals', {}, {});
+    const [colRemove, colAdd] = enqueue('MortgageContractCollaterals', { data: [{ CollateralId: 3 }] }, {});
 
     await saveMortgageContractAPI({ ...before, CollateralIds: [4, 6] }, before);
 
@@ -97,8 +97,21 @@ describe('saveMortgageContractAPI', () => {
     expect(colRemove.delete).toHaveBeenCalled();
     expect(colRemove.eq).toHaveBeenCalledWith('MortgageContractId', 5);
     expect(colRemove.in).toHaveBeenCalledWith('CollateralId', [3]);
+    expect(colRemove.select).toHaveBeenCalledWith('CollateralId');
     expect(colAdd.insert).toHaveBeenCalledWith([{ MortgageContractId: 5, CollateralId: 6 }]);
     expect(fromMock).not.toHaveBeenCalledWith('MortgageContractCreditContracts');
+  });
+
+  it('gỡ liên kết bị RLS chặn (trả 0 dòng): ném MortgageLinkSaveError', async () => {
+    enqueue('MortgageContracts', { data: { Id: 5 } });
+    const [colRemove] = enqueue('MortgageContractCollaterals', { data: [] });
+
+    const err = await saveMortgageContractAPI({ ...before, CollateralIds: [4] }, before).catch(e => e);
+
+    expect(colRemove.select).toHaveBeenCalledWith('CollateralId');
+    expect(err).toBeInstanceOf(MortgageLinkSaveError);
+    expect(err.mortgageId).toBe(5);
+    expect(err.message).toMatch(/không có quyền xoá/);
   });
 
   it('chưa giải chấp thì ngày giải chấp bị xoá trắng khi lưu', async () => {

@@ -2,8 +2,10 @@ import { generateKeyPairSync, createVerify } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   DRIVE_SCOPE_READ, DRIVE_SCOPE_WRITE, TOKEN_URL, base64UrlEncode, buildJwtClaims, cleanPrivateKey, decideDriveAccess,
-  isTokenFresh, jwtSigningInput, pemToPkcs8, refreshTokenBody, resolveDriveCredentials, scopeOf,
+  isMissingColumnError, isMissingTableError, isTokenFresh, isUserBanned, jwtSigningInput, pemToPkcs8, refreshTokenBody,
+  resolveDriveCredentials, resolveUserModulesRow, scopeOf,
 } from '../rules';
+import { buildCorsHeaders } from '../../_shared/cors';
 
 describe('decideDriveAccess', () => {
   it('hai vai trò quản trị luôn nhận token ghi, kể cả khi dòng module rỗng', () => {
@@ -37,6 +39,87 @@ describe('decideDriveAccess', () => {
   it('chưa phân quyền hoặc bị khóa thì bị từ chối, kể cả khi là vai trò quản trị', () => {
     expect(decideDriveAccess({ role: null, modules: null })).toMatchObject({ allowed: false, reason: expect.stringMatching(/chưa được phân quyền/) });
     expect(decideDriveAccess({ role: 'master_admin', modules: null, banned: true })).toMatchObject({ allowed: false, reason: expect.stringMatching(/bị khóa/) });
+  });
+
+  it('user bị tắt storage trong DisabledFeatures thì không nhận quyền write, còn dispatch thì hạ xuống read', () => {
+    expect(decideDriveAccess({ role: 'user', modules: null, disabledFeatures: ['storage'] })).toEqual({ allowed: true, access: 'read' });
+    expect(decideDriveAccess({ role: 'user', modules: ['storage', 'dispatch'], disabledFeatures: ['storage'] })).toEqual({ allowed: true, access: 'read' });
+    expect(decideDriveAccess({ role: 'user', modules: ['storage'], disabledFeatures: ['storage'] })).toMatchObject({ allowed: false });
+  });
+
+  it('user bị tắt dispatches hoặc dispatch trong DisabledFeatures thì không nhận quyền read qua Văn thư', () => {
+    expect(decideDriveAccess({ role: 'user', modules: ['dispatch'], disabledFeatures: ['dispatches'] })).toMatchObject({ allowed: false });
+    expect(decideDriveAccess({ role: 'user', modules: ['dispatch'], disabledFeatures: ['dispatch'] })).toMatchObject({ allowed: false });
+    expect(decideDriveAccess({ role: 'user', modules: null, disabledFeatures: ['storage', 'dispatches'] })).toMatchObject({ allowed: false });
+    expect(decideDriveAccess({ role: 'user', modules: ['storage', 'dispatch'], disabledFeatures: ['dispatches'] })).toEqual({ allowed: true, access: 'write' });
+  });
+
+  it('quản trị không bị chặn bởi DisabledFeatures', () => {
+    for (const role of ['master_admin', 'user_admin'] as const) {
+      expect(decideDriveAccess({ role, modules: [], disabledFeatures: ['storage', 'dispatches'] })).toEqual({ allowed: true, access: 'write' });
+    }
+  });
+});
+
+describe('resolveUserModulesRow (fail-closed)', () => {
+  it('chỉ fallback null khi bảng UserModules chưa tồn tại (42P01 hoặc PGRST205)', () => {
+    expect(resolveUserModulesRow({ data: null, error: { code: '42P01', message: 'relation does not exist' } })).toEqual({
+      ok: true,
+      modules: null,
+      disabledFeatures: [],
+    });
+    expect(resolveUserModulesRow({ data: null, error: { code: 'PGRST205', message: 'table not in schema cache' } })).toEqual({
+      ok: true,
+      modules: null,
+      disabledFeatures: [],
+    });
+    expect(isMissingTableError({ code: '42P01' })).toBe(true);
+    expect(isMissingTableError({ code: 'PGRST205' })).toBe(true);
+    expect(isMissingTableError({ code: '57014' })).toBe(false);
+  });
+
+  it('mọi lỗi DB hoặc mạng khác đều fail-closed thay vì fallback cấp quyền write', () => {
+    for (const error of [
+      { code: '08006', message: 'connection failure' },
+      { code: '57014', message: 'statement timeout' },
+      { code: '42501', message: 'permission denied' },
+      { message: 'network error' },
+    ]) {
+      const res = resolveUserModulesRow({ data: null, error });
+      expect(res.ok).toBe(false);
+    }
+  });
+
+  it('nhận diện lỗi thiếu cột DisabledFeatures (42703 / PGRST204)', () => {
+    expect(isMissingColumnError({ code: '42703' })).toBe(true);
+    expect(isMissingColumnError({ code: 'PGRST204' })).toBe(true);
+    expect(isMissingColumnError({ code: '42P01' })).toBe(false);
+  });
+
+  it('trích xuất đúng Modules và DisabledFeatures khi đọc thành công', () => {
+    expect(resolveUserModulesRow({ data: null, error: null })).toEqual({ ok: true, modules: null, disabledFeatures: [] });
+    expect(resolveUserModulesRow({ data: { Modules: ['dispatch'], DisabledFeatures: ['storage'] }, error: null })).toEqual({
+      ok: true,
+      modules: ['dispatch'],
+      disabledFeatures: ['storage'],
+    });
+    expect(resolveUserModulesRow({ data: { Modules: [] }, error: null })).toEqual({
+      ok: true,
+      modules: [],
+      disabledFeatures: [],
+    });
+  });
+});
+
+describe('isUserBanned', () => {
+  const now = Date.parse('2026-06-01T00:00:00Z');
+  it('trả true chỉ khi banned_until còn trong tương lai', () => {
+    expect(isUserBanned('2026-06-01T00:00:01Z', now)).toBe(true);
+    expect(isUserBanned('2026-06-01T00:00:00Z', now)).toBe(false);
+    expect(isUserBanned('2025-01-01T00:00:00Z', now)).toBe(false);
+    expect(isUserBanned(null, now)).toBe(false);
+    expect(isUserBanned(undefined, now)).toBe(false);
+    expect(isUserBanned('khong-hop-le', now)).toBe(false);
   });
 });
 
@@ -164,5 +247,31 @@ describe('refreshTokenBody', () => {
       grant_type: 'refresh_token', client_id: 'cid', client_secret: 'sec', refresh_token: 'rt', scope: DRIVE_SCOPE_WRITE,
     });
     expect(refreshTokenBody('cid', 'sec', 'rt', 'read').scope).toBe(DRIVE_SCOPE_READ);
+  });
+});
+
+describe('drive-token CORS & Cache-Control', () => {
+  it('chỉ cấp Access-Control-Allow-Origin cho miền cho phép, kèm Vary: Origin và Cache-Control: no-store', () => {
+    const allowed = buildCorsHeaders(
+      new Request('https://fixture.local/functions/v1/drive-token', {
+        method: 'POST',
+        headers: { Origin: 'https://office.felixhome.tech' },
+      }),
+      { methods: 'POST, OPTIONS', noStore: true },
+    );
+    expect(allowed['Access-Control-Allow-Origin']).toBe('https://office.felixhome.tech');
+    expect(allowed.Vary).toBe('Origin');
+    expect(allowed['Cache-Control']).toBe('no-store');
+
+    const denied = buildCorsHeaders(
+      new Request('https://fixture.local/functions/v1/drive-token', {
+        method: 'POST',
+        headers: { Origin: 'https://attacker.example' },
+      }),
+      { methods: 'POST, OPTIONS', noStore: true },
+    );
+    expect(denied['Access-Control-Allow-Origin']).toBeUndefined();
+    expect(denied.Vary).toBe('Origin');
+    expect(denied['Cache-Control']).toBe('no-store');
   });
 });

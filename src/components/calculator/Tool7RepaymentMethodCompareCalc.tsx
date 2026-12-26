@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Layers, CheckCircle2 } from 'lucide-react';
 import { fmtMoney, formatMoneyInput, parseMoneyInput } from '../../lib/utils';
-import { emiMonthlyPayment } from '../../lib/calcMath';
+import { compareRepaymentMethods } from '../../lib/calcMath';
 import type { UiClasses } from '../../lib/uiClasses';
 import { UI } from '../../lib/uiClasses';
 
@@ -15,38 +15,16 @@ export const Tool7RepaymentMethodCompareCalc: React.FC<Tool7Props> = () => {
   const [interestRateAnnualStr, setInterestRateAnnualStr] = useState('10.5');
 
   const loanAmt = parseMoneyInput(loanAmountStr);
-  const rateAnnual = (parseFloat(interestRateAnnualStr) || 0) / 100;
-  const rateMonthly = rateAnnual / 12;
+  const rateAnnualPercent = parseFloat(interestRateAnnualStr) || 0;
 
-  const option1Data = useMemo(() => {
-    if (!loanAmt || !tenorMonths) return { month1Payment: 0, lastMonthPayment: 0, totalInterest: 0 };
-    const monthlyPrincipal = loanAmt / tenorMonths;
-    let totalInterest = 0;
-    let month1Payment = 0;
-    let lastMonthPayment = 0;
-
-    let curBal = loanAmt;
-    for (let m = 1; m <= tenorMonths; m++) {
-      const interestM = Math.round(curBal * rateMonthly);
-      const paymentM = monthlyPrincipal + interestM;
-      if (m === 1) month1Payment = paymentM;
-      if (m === tenorMonths) lastMonthPayment = paymentM;
-      totalInterest += interestM;
-      curBal = Math.max(0, curBal - monthlyPrincipal);
-    }
-    return { month1Payment, lastMonthPayment, totalInterest };
-  }, [loanAmt, tenorMonths, rateMonthly]);
-
-  const option2Data = useMemo(() => {
-    if (!loanAmt || !tenorMonths || rateMonthly <= 0) return { fixedMonthlyPayment: 0, totalInterest: 0 };
-    const fixedMonthlyPayment = emiMonthlyPayment(loanAmt, rateMonthly, tenorMonths);
-    const totalPayment = fixedMonthlyPayment * tenorMonths;
-    const totalInterest = Math.max(0, totalPayment - loanAmt);
-
-    return { fixedMonthlyPayment, totalInterest };
-  }, [loanAmt, tenorMonths, rateMonthly]);
-
-  const interestDifference = option2Data.totalInterest - option1Data.totalInterest;
+  const {
+    equalPrincipal: option1Data,
+    emi: option2Data,
+    interestDifference,
+  } = useMemo(
+    () => compareRepaymentMethods(loanAmt, rateAnnualPercent, tenorMonths),
+    [loanAmt, rateAnnualPercent, tenorMonths]
+  );
 
   const cardBg = UI.containerCardBg;
 

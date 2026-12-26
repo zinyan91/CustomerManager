@@ -152,6 +152,11 @@ describe('tổng hợp', () => {
     expect(t.rows[1][10]).toBe('NGUYỄN CHÍ CƯỜNG');
     expect(buildDisbursementTable([{ ...rows()[1], officerCode: '009999999' }], NAMES).rows[0][10]).toBe('009999999');
     expect(filterDisbursementRows(rows(), { filter: 'all', query: 'chi cuong', officer: null, names: NAMES })).toHaveLength(3);
+    expect(filterDisbursementRows(rows(), { filter: 'all', query: '005331002', officer: null, names: NAMES })).toHaveLength(3);
+    expect(filterDisbursementRows(
+      [{ ...rows()[1], customerCode: 'CIF3047209' }],
+      { filter: 'all', query: 'cif3047209', officer: null, names: NAMES },
+    )).toHaveLength(1);
     expect(t.totals).toEqual([null, null, null, 2_715, 200, 315, 2_600, null, null, null, null]);
   });
 });

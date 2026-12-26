@@ -1,7 +1,7 @@
 import { indexDebtAssets } from '../lib/debtReport/debtAssets';
 import { buildActivePortfolioData } from '../lib/customerPortfolioExport';
 import type { AlertSnapshot } from '../lib/reports/alertData';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DebtReport, DebtTransitionKind } from '../types/debtReport';
 import {
   CHANGED_KINDS, compareDebtReports, DEBT_ROW_FILTER_LABELS, filterDebtRows, periodLabel, summarizeTransitions,
@@ -64,8 +64,16 @@ export function useDebtReport(source?: { snapshot: AlertSnapshot | null; loading
   const [actionError, setActionError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [customerNames, setCustomerNames] = useState<Map<string, string>>(() => new Map());
+  const reqSeqRef = useRef(0);
+  const reportsRef = useRef<StoredDebtReport[]>([]);
+  const customerNamesRef = useRef<Map<string, string>>(new Map());
+
+  useEffect(() => () => {
+    reqSeqRef.current++;
+  }, []);
 
   const load = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     setLoadError(null);
     try {
@@ -73,16 +81,22 @@ export function useDebtReport(source?: { snapshot: AlertSnapshot | null; loading
         fetchDebtReportsAPI(),
         fetchCustomerNamesByCifAPI().catch(() => new Map<string, string>()),
       ]);
+      if (seq !== reqSeqRef.current) return;
+      customerNamesRef.current = names;
       setCustomerNames(names);
+      reportsRef.current = list;
       setReports(list);
       const [latest, before] = latestPair(list);
       setPeriod(latest);
       setComparePeriod(before);
     } catch (err) {
+      if (seq !== reqSeqRef.current) return;
       setLoadError(`Không tải được báo cáo nợ đã lưu: ${reportErrorMessage(err)}`);
     } finally {
-      setLoaded(true);
-      setLoading(false);
+      if (seq === reqSeqRef.current) {
+        setLoaded(true);
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -93,12 +107,14 @@ export function useDebtReport(source?: { snapshot: AlertSnapshot | null; loading
     const saved: StoredDebtReport[] = [];
     const errors: string[] = [];
     try {
-      // Thư viện đọc Excel nặng: chỉ tải khi người dùng nạp file.
       const [{ parseDebtReportWorkbook }, names] = await Promise.all([
         import('../lib/debtReport/parseWorkbook'),
-        fetchCustomerNamesByCifAPI().catch(() => customerNames),
+        fetchCustomerNamesByCifAPI().catch(() => customerNamesRef.current),
       ]);
-      if (names.size > 0) setCustomerNames(names);
+      if (names.size > 0) {
+        customerNamesRef.current = names;
+        setCustomerNames(names);
+      }
       for (const file of files) {
         let parsed: DebtReport;
         try {
@@ -121,7 +137,11 @@ export function useDebtReport(source?: { snapshot: AlertSnapshot | null; loading
     }
     setImportErrors(errors);
     if (saved.length === 0) return;
-    const merged = mergeReports(reports, saved);
+    reqSeqRef.current++;
+    setLoaded(true);
+    setLoading(false);
+    const merged = mergeReports(reportsRef.current, saved);
+    reportsRef.current = merged;
     setReports(merged);
     const [latest, before] = latestPair(merged);
     setPeriod(latest);
@@ -137,12 +157,15 @@ export function useDebtReport(source?: { snapshot: AlertSnapshot | null; loading
       setActionError(`Không xóa được kỳ ${periodLabel(target)}: ${reportErrorMessage(err)}`);
       return;
     } finally {
-      setRemoving(null);
+      setRemoving(currentRemoving => (currentRemoving === target ? null : currentRemoving));
     }
-    const next = reports.filter(r => r.period !== target);
+    reqSeqRef.current++;
+    setLoading(false);
+    const next = reportsRef.current.filter(r => r.period !== target);
+    reportsRef.current = next;
     setReports(next);
-    if (period === target) setPeriod(next[next.length - 1]?.period ?? null);
-    if (comparePeriod === target) setComparePeriod(null);
+    setPeriod(curr => (curr === target ? next[next.length - 1]?.period ?? null : curr));
+    setComparePeriod(curr => (curr === target ? null : curr));
   };
 
   const resolvedReports = useMemo(

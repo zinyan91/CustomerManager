@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
-import { excelSerialToIso, normalizeHeader, parseDebtReportWorkbook } from '../parseWorkbook';
+import { excelSerialToIso, normalizeHeader, parseDebtReportWorkbook, toIsoDate } from '../parseWorkbook';
 import { compareDebtReports, debtReportTotals, filterDebtRows, summarizeTransitions } from '../transitions';
 import type { DebtReport, DebtReportRow } from '../../../types/debtReport';
 import { buildDebtReportTable } from '../tables';
@@ -26,9 +26,31 @@ describe('parseDebtReportWorkbook', () => {
     expect(normalizeHeader('TỔNG TLDP ĐÃ TRÍCH THÁNG TRƯỚC')).toBe('TONG TLDP DA TRICH THANG TRUOC');
   });
 
-  it('đổi số ngày Excel sang ngày ISO', () => {
+  it('đổi số ngày Excel sang ngày ISO và từ chối ngày lịch không tồn tại', () => {
     expect(excelSerialToIso(46326)).toBe('2026-10-31');
     expect(excelSerialToIso(46356)).toBe('2026-11-30');
+    expect(toIsoDate('30/11/2026')).toBe('2026-11-30');
+    expect(toIsoDate('29/02/2024')).toBe('2024-02-29');
+    expect(toIsoDate('31/02/2026')).toBeNull();
+    expect(toIsoDate('29/02/2025')).toBeNull();
+    expect(toIsoDate('2026-02-31')).toBeNull();
+    expect(toIsoDate('31/04/2026')).toBeNull();
+  });
+
+  it('bảo toàn số 0 đầu của MA KH khi ô Excel lưu kiểu số định dạng 000000000 hoặc chuỗi công thức', () => {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['', ''],
+      HEADER_T11,
+      [5430448, 'KH SO', 'CN', '2002', 'PGD', '1', '1', '1', 'KO', 100, '', 100, 0, 0, 0, '', 0, 46356, 46326],
+      ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+      ['="000123"', 'KH CHUOI', 'CN', '2002', 'PGD', '1', '1', '1', 'KO', 200, '', 200, 0, 0, 0, '', 0, 46356, 46326],
+    ]);
+    ws['A3'].z = '000000000';
+    XLSX.utils.book_append_sheet(wb, ws, 'TUNGNT12002_2002___0002_2026113');
+    const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+    const parsed = parseDebtReportWorkbook(buf, 'leading-zero.xlsx');
+    expect(parsed.rows.map(r => r.customerCode)).toEqual(['005430448', '000123']);
   });
 
   it('đọc đúng các cột vàng theo tên, giữ số 0 đầu mã KH, ô trống là 0', () => {
@@ -161,11 +183,13 @@ describe('filterDebtRows / debtReportTotals', () => {
     row('004', 'VO TAN LAP', 1, 200, { provisionDelta: -1 }),
   ];
 
-  it('lọc theo nhóm và tìm không dấu', () => {
+  it('lọc theo nhóm và tìm không dấu, không phân biệt hoa thường mã KH', () => {
     expect(filterDebtRows(rows, 'group2to5', '').map(r => r.customerCode)).toEqual(['003']);
     expect(filterDebtRows(rows, 'group1', '').map(r => r.customerCode)).toEqual(['004']);
     expect(filterDebtRows(rows, 'all', 'nguyen thi dep').map(r => r.customerCode)).toEqual(['003']);
     expect(filterDebtRows(rows, 'all', '004').map(r => r.customerCode)).toEqual(['004']);
+    const alpha = [row('CIF003', 'Nguyễn Thị Đẹp', 3, 100)];
+    expect(filterDebtRows(alpha, 'all', 'cif003').map(r => r.customerCode)).toEqual(['CIF003']);
   });
 
   it('cộng đúng các cột tiền, kể cả hoàn nhập âm', () => {

@@ -72,3 +72,22 @@ export function parseCustomerPath(pathname: string): ParsedCustomerPath | null {
 
   return null;
 }
+
+export function customerScreenOfPath(pathname: string): ScreenId | null {
+  if (!pathname) return null;
+  const parts = pathname.replace(/\/+$/, '').split('/').filter(Boolean);
+  if (parts[0] === 'loans' && parts.length === 3 && parts[2] === 'schedule') {
+    return 'loans';
+  }
+  if (parts[0] !== 'customers' || parts.length < 3) return null;
+
+  if (parts[2] === 'profile') {
+    return parts.length === 3 ? 'customers' : null;
+  }
+
+  const screen = SCREEN_OF_SEGMENT.get(parts[2]);
+  if (!screen) return null;
+  if (parts.length === 3) return screen;
+  if (screen === 'loans' && parts.length === 5 && parts[4] === 'schedule') return 'loans';
+  return null;
+}

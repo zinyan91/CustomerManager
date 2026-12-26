@@ -27,6 +27,7 @@ export const CardPolicyLookupView: React.FC = () => {
     modalOpen,
     setModalOpen,
     editingItem,
+    formError,
     formData,
     setFormData,
     editingNote,
@@ -133,6 +134,7 @@ export const CardPolicyLookupView: React.FC = () => {
         editingItem={editingItem}
         formData={formData}
         setFormData={setFormData}
+        error={formError}
         onSave={handleSaveModal}
         onClose={() => setModalOpen(false)}
       />

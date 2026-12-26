@@ -63,11 +63,11 @@ export interface FinancialRatios {
   quickRatio: number; // (TSNH - Hàng tồn kho) / Nợ ngắn hạn
   cashRatio: number; // Tiền và TĐT / Nợ ngắn hạn
   debtToAssets: number; // Tổng nợ / Tổng tài sản (%)
-  debtToEquity: number; // Tổng nợ / Vốn CSH (%)
+  debtToEquity: number | null; // Tổng nợ / Vốn CSH (%)
   inventoryTurnover: number; // Giá vốn / HTK bình quân (vòng)
   grossMargin: number; // LN gộp / Doanh thu thuần (%)
   operatingMargin: number; // LN thuần HĐKD / Doanh thu thuần (%)
   netProfitMargin: number; // LN sau thuế / Doanh thu thuần (%)
   roa: number; // LN sau thuế / Tổng tài sản (%)
-  roe: number; // LN sau thuế / Vốn CSH (%)
+  roe: number | null; // LN sau thuế / Vốn CSH (%)
 }

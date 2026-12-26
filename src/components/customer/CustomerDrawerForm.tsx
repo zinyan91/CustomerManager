@@ -1,7 +1,7 @@
 import { CustomerGenderField } from './CustomerGenderField';
 import type { IdentityDraft } from '../../lib/customerIdentity';
 import React, { memo, useState } from 'react';
-import { UserCheck, Trash2, Archive, ArchiveRestore, Sparkles, Plus, Check, Phone } from 'lucide-react';
+import { UserCheck, Trash2, Archive, ArchiveRestore, Sparkles, Plus, Check } from 'lucide-react';
 import type { Customer } from '../../types';
 import { UI, BTN_PRIMARY, BTN_SECONDARY, BTN_DANGER } from '../../lib/uiClasses';
 import { formatNationalId } from '../../lib/utils';
@@ -83,31 +83,19 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
   const isMarried = formState.inputMaritalStatus === 'Đã kết hôn';
   const { identity, setIdentity } = formState;
   const update = (patch: Partial<IdentityDraft>) => setIdentity(prev => ({ ...prev, ...patch }));
-  const field = 'w-full rounded-lg p-2.5 ' + UI.inputStyle;
-  const residence = (spouse: boolean) => {
-    const same = spouse ? identity.spouseSame : identity.same;
-    const permanent = spouse ? formState.inputKhlqAddress : formState.inputAddress;
-    return <>
-      {spouse && <div className="grid gap-3 sm:grid-cols-2">
-        <CustomerGenderField spouse identity={identity} update={update} field={field} />
-        <label>Ngày sinh<DateInput className={field} value={identity.spouseBirth} onChange={spouseBirth => update({ spouseBirth })} /></label>
-        <label>Ngày cấp CCCD<DateInput className={field} value={identity.issued} onChange={issued => update({ issued })} /></label>
-        <label>Nơi cấp CCCD<input className={field} value={identity.place} onChange={e => update({ place: e.target.value })} /></label>
-      </div>}
-      <label className="flex items-center gap-2">
-        <input type="checkbox" checked={same} onChange={e => update(spouse ? { spouseSame: e.target.checked } : { same: e.target.checked })} />
-        Tạm trú giống thường trú
-      </label>
-      <label className="block font-semibold">Địa chỉ tạm trú
-        <input className={field} disabled={same} value={same ? permanent : spouse ? identity.spouseTemporary : identity.temporary}
-          onChange={e => update(spouse ? { spouseTemporary: e.target.value } : { temporary: e.target.value })} />
-      </label>
-    </>;
-  };
+  const spouse = drawerTab === 'khlq';
+  const same = spouse ? identity.spouseSame : identity.same;
+  const permanent = spouse ? formState.inputKhlqAddress : formState.inputAddress;
+  const place = spouse ? identity.place : formState.inputIdCardIssuePlace;
+  const field = 'w-full min-w-0 h-10 border rounded-lg px-2.5 font-medium ' + UI.inputStyle;
+  const group = 'grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-line p-3 sm:p-4';
+  const label = 'flex min-w-0 flex-col gap-1 font-semibold text-ink';
+  const title = 'col-span-full text-sm font-bold text-ink';
+  const required = <span className="text-neg">*</span>;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent size="2xl" className="p-0 overflow-hidden max-h-[92vh]">
+      <DialogContent size="2xl" className="md:max-w-3xl p-0 overflow-hidden max-h-[92vh]">
         {/* Modal Header */}
         <DialogHeader className="p-4 sm:px-6 bg-surface/40 flex-row items-center justify-between space-y-0">
           <div className="flex items-center gap-3">
@@ -115,21 +103,21 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
               <UserCheck className="w-5 h-5" />
             </div>
             <div>
-              <DialogTitle className="text-sm font-bold text-ink uppercase tracking-tight flex items-center gap-2">
-                <span>{selectedCustomer ? `HỒ SƠ KHÁCH HÀNG: ${selectedCustomer.FullName}` : 'TẠO HỒ SƠ KHÁCH HÀNG MỚI'}</span>
+              <DialogTitle className="text-sm font-bold text-ink tracking-tight flex items-center gap-2">
+                <span>{selectedCustomer ? `HỒ SƠ KHÁCH HÀNG: ${selectedCustomer.FullName}` : 'Thêm khách hàng'}</span>
               </DialogTitle>
-              <DialogDescription className="text-[11px] text-ink-faint">
-                {selectedCustomer ? `Mã CIF: ${selectedCustomer.CifKh}` : 'Điền thông tin hoặc dùng tính năng Dán nhanh để tự động nhận diện'}
+              <DialogDescription className={selectedCustomer ? 'text-xs text-ink-muted' : 'sr-only'}>
+                {selectedCustomer ? `Mã CIF: ${selectedCustomer.CifKh}` : 'Thông tin khách hàng'}
               </DialogDescription>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 pr-6">
+          <div className="flex shrink-0 items-center gap-2 pr-6">
             {!selectedCustomer && onParseSnippet && (
               <button
                 type="button"
                 onClick={() => setSmartPasteOpen(prev => !prev)}
-                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                   smartPasteOpen
                     ? 'bg-accent text-accent-ink border-accent shadow-xs'
                     : 'bg-panel-muted text-accent border-accent/30 hover:bg-accent-soft'
@@ -163,7 +151,7 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
               value={smartPasteText}
               onChange={e => setSmartPasteText(e.target.value)}
               placeholder="Ví dụ: CIF: 005299617 - KH: NGUYEN VAN AN - CCCD: 079090001234 - SDT: 0909123456 - STK: 190333444555 - ĐC: 123 Lê Lợi, Q1, TPHCM"
-              className={`w-full p-2.5 rounded-lg text-xs font-mono border ${UI.inputStyle}`}
+              className={`w-full p-2.5 rounded-lg text-xs border ${UI.inputStyle}`}
             />
             <div className="flex justify-end gap-2">
               <button
@@ -188,9 +176,9 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
 
         <form
           onSubmit={event => readOnly ? event.preventDefault() : onSave(event)}
-          className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-xs custom-scrollbar"
+          className="flex-1 overflow-y-auto px-4 sm:px-6 space-y-4 text-xs custom-scrollbar"
         >
-          <div className="sticky top-0 z-10 flex gap-5 border-b border-line bg-panel pt-1">
+          <div className="sticky top-0 z-10 flex gap-5 border-b border-line bg-panel pt-3">
             {(['basic', 'khlq'] as const).map(tab => (
               <button type="button" key={tab} aria-pressed={drawerTab === tab} onClick={() => setDrawerTab(tab)}
                 className={drawerTab === tab ? 'border-b-2 border-accent pb-2 font-bold text-accent' : 'pb-2 text-ink-muted'}>
@@ -198,156 +186,94 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
               </button>
             ))}
           </div>
-          <fieldset disabled={readOnly} className="min-w-0 space-y-5">
-          {drawerTab === 'basic' ? <>
-          <div className="bg-panel-muted/30 border border-line rounded-xl p-4 space-y-3">
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block font-semibold mb-1 text-ink">
-                  Mã CIF Khách hàng <span className="text-neg">*</span>
-                </label>
-                <input
-                  type="text"
-
-                  autoFocus={!selectedCustomer}
-                  placeholder="005299617..."
-                  value={formState.inputCif}
-                  onChange={(e) => formState.setInputCif(e.target.value)}
-                  className={`w-full rounded-lg p-2.5 font-mono font-bold text-accent ${UI.inputStyle}`}
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="block font-semibold mb-1 text-ink">
-                  Họ và Tên Khách hàng <span className="text-neg">*</span>
-                </label>
-                <input
-                  type="text"
-
-                  placeholder="NGUYỄN VĂN AN..."
-                  value={formState.inputFullName}
-                  onChange={(e) => formState.setInputFullName(e.target.value)}
-                  className={`w-full rounded-lg p-2.5 font-bold text-sm text-ink ${UI.inputStyle}`}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block font-semibold mb-1 text-ink">Số CCCD</label>
-                <input
-                  type="text"
-                  placeholder="0790 9200 1234..."
-                  inputMode="numeric"
-                  value={formatNationalId(formState.inputNationalId)}
-                  onChange={(e) => formState.setInputNationalId(e.target.value)}
-                  className={`w-full rounded-lg p-2.5 font-mono font-semibold ${UI.inputStyle}`}
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1 text-ink">Ngày cấp CCCD</label>
-                <DateInput
-                  value={formState.inputIdCardIssueDate}
-                  onChange={formState.setInputIdCardIssueDate}
-                  placeholder="DD/MM/YYYY"
-                  className={`w-full rounded-lg p-2.5 font-semibold ${UI.inputStyle}`}
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1 text-ink">Nơi cấp CCCD</label>
-                <select
-                  value={formState.inputIdCardIssuePlace}
-                  onChange={(e) => formState.setInputIdCardIssuePlace(e.target.value)}
-                  className={`w-full rounded-lg p-2.5 font-semibold ${UI.inputStyle}`}
-                >
-                  <option value="">-- Chọn nơi cấp --</option>
-                  {CCCD_ISSUE_PLACES.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <CustomerGenderField spouse={false} identity={identity} update={update} field={field} />
-              <label className="block font-semibold">Ngày sinh
-                <DateInput value={identity.birth} onChange={birth => update({ birth })} className={field} />
+          <fieldset key={drawerTab} disabled={readOnly} className="min-w-0 space-y-3">
+            <section className={group}>
+              <h3 className={title}>Thông tin cá nhân</h3>
+              <label className={label}>
+                <span>Mã CIF {!spouse && required}</span>
+                <input className={field} autoFocus={!selectedCustomer && !spouse}
+                  value={spouse ? formState.inputCifKhlq : formState.inputCif}
+                  onChange={e => (spouse ? formState.setInputCifKhlq : formState.setInputCif)(e.target.value)} />
               </label>
-            </div>
-            <div>
-              <label className="block font-semibold mb-1 text-ink">Tình trạng hôn nhân</label>
-              <select
-                value={formState.inputMaritalStatus}
-                onChange={(e) => formState.setInputMaritalStatus(e.target.value)}
-                className={`w-full rounded-lg p-2.5 font-semibold ${UI.inputStyle}`}
-              >
-                <option value="Độc thân">Độc thân</option>
-                <option value="Đã kết hôn">Đã kết hôn (Kèm thông tin Vợ/Chồng)</option>
-                <option value="Ly hôn">Ly hôn</option>
-                <option value="Góa">Góa</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Section 2: Liên hệ & Tài khoản */}
-          <div className="bg-panel-muted/30 border border-line rounded-xl p-4 space-y-3">
-            <div className="flex items-center gap-2 text-accent font-bold uppercase tracking-wider text-[11px] border-b border-line pb-2">
-              <Phone className="w-4 h-4 text-accent" />
-              <span>Thông tin Liên lạc & Tài khoản Ngân hàng</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block font-semibold mb-1 text-ink">Số điện thoại</label>
-                <input
-                  type="text"
-                  placeholder="0909123456..."
-                  value={formState.inputPhone}
-                  onChange={(e) => formState.setInputPhone(e.target.value)}
-                  className={`w-full rounded-lg p-2.5 font-mono ${UI.inputStyle}`}
-                />
+              <label className={label + ' sm:col-span-2'}>
+                <span>Họ và tên {(!spouse || isMarried) && required}</span>
+                <input className={field} value={spouse ? formState.inputSpouseName : formState.inputFullName}
+                  onChange={e => (spouse ? formState.setInputSpouseName : formState.setInputFullName)(e.target.value)} />
+              </label>
+              <div className={label}>
+                <label htmlFor="customer-birth">Ngày sinh</label>
+                <DateInput id="customer-birth" className={field} value={spouse ? identity.spouseBirth : identity.birth}
+                  onChange={birth => update(spouse ? { spouseBirth: birth } : { birth })} />
               </div>
-
-              <div>
-                <label className="block font-semibold mb-1 text-ink">Số tài khoản (STK)</label>
-                <input
-                  type="text"
-                  placeholder="190333444555..."
-                  value={formState.inputAccountNumber}
-                  onChange={(e) => formState.setInputAccountNumber(e.target.value)}
-                  className={`w-full rounded-lg p-2.5 font-mono font-bold text-ink ${UI.inputStyle}`}
-                />
+              <CustomerGenderField spouse={spouse} identity={identity} update={update} field={field} />
+              <label className={label}>
+                {spouse ? 'Quan hệ với khách hàng' : 'Tình trạng hôn nhân'}
+                {spouse ? (
+                  <select className={field} value={formState.inputKhlqRelationship} onChange={e => {
+                    if (e.target.value === 'Vợ / Chồng') formState.setInputMaritalStatus('Đã kết hôn');
+                    formState.setInputKhlqRelationship(e.target.value);
+                  }}>
+                      <option value="Vợ / Chồng">Vợ / Chồng</option>
+                      <option value="Người bảo lãnh">Người bảo lãnh thanh toán</option>
+                      <option value="Bên bảo đảm (Chủ TSĐB)">Bên bảo đảm (Chủ TSĐB)</option>
+                      <option value="Bố / Mẹ">Bố / Mẹ</option>
+                      <option value="Con cái">Con cái</option>
+                      <option value="Đại diện pháp luật">Đại diện pháp luật / Chủ DN</option>
+                      <option value="Khác">Khác / Người liên quan</option>
+                      <option value="Không có KHLQ">Không có KHLQ</option>
+                  </select>
+                ) : (
+                  <select className={field} value={formState.inputMaritalStatus} onChange={e => formState.setInputMaritalStatus(e.target.value)}>
+                    {['Độc thân', 'Đã kết hôn', 'Ly hôn', 'Góa'].map(status => <option key={status}>{status}</option>)}
+                  </select>
+                )}
+              </label>
+              <label className={label}>Số CCCD
+                <input className={field} inputMode="numeric" value={formatNationalId(spouse ? formState.inputSpouseNationalId : formState.inputNationalId)}
+                  onChange={e => (spouse ? formState.setInputSpouseNationalId : formState.setInputNationalId)(e.target.value)} />
+              </label>
+              <div className={label}>
+                <label htmlFor="customer-issued">Ngày cấp CCCD</label>
+                <DateInput id="customer-issued" className={field} value={spouse ? identity.issued : formState.inputIdCardIssueDate}
+                  onChange={issued => spouse ? update({ issued }) : formState.setInputIdCardIssueDate(issued)} />
               </div>
-
-              <div>
-                <label className="block font-semibold mb-1 text-ink">Địa chỉ Email</label>
-                <input
-                  type="email"
-                  placeholder="khachhang@gmail.com..."
-                  value={formState.inputEmail}
-                  onChange={(e) => formState.setInputEmail(e.target.value)}
-                  className={`w-full rounded-lg p-2.5 ${UI.inputStyle}`}
-                />
+              <label className={label}>Nơi cấp CCCD
+                <input list="customer-places" className={field} value={place}
+                  onChange={e => spouse ? update({ place: e.target.value }) : formState.setInputIdCardIssuePlace(e.target.value)} />
+                <datalist id="customer-places">
+                  {CCCD_ISSUE_PLACES.map(p => <option key={p} value={p} />)}
+                </datalist>
+              </label>
+            </section>
+            <section className={group}>
+              <h3 className={title}>Liên hệ và tài khoản</h3>
+              <label className={label}>Số điện thoại
+                <input type="tel" className={field} value={spouse ? formState.inputSpousePhone : formState.inputPhone}
+                  onChange={e => (spouse ? formState.setInputSpousePhone : formState.setInputPhone)(e.target.value)} />
+              </label>
+              <label className={label + (spouse ? ' sm:col-span-2' : '')}>Số tài khoản
+                <input className={field} value={spouse ? formState.inputSpouseAccountNumber : formState.inputAccountNumber}
+                  onChange={e => (spouse ? formState.setInputSpouseAccountNumber : formState.setInputAccountNumber)(e.target.value)} />
+              </label>
+              {!spouse && <label className={label}>Email
+                <input type="email" className={field} value={formState.inputEmail} onChange={e => formState.setInputEmail(e.target.value)} />
+              </label>}
+              <label className={label + ' col-span-full'}>Địa chỉ thường trú
+                <input className={field} value={permanent} onChange={e => (spouse ? formState.setInputKhlqAddress : formState.setInputAddress)(e.target.value)} />
+              </label>
+              <div className="col-span-full flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="customer-temporary" className="font-semibold">Địa chỉ tạm trú</label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={same} onChange={e => update(spouse ? { spouseSame: e.target.checked } : { same: e.target.checked })} />
+                  Tạm trú giống thường trú
+                </label>
               </div>
-            </div>
-
-            <div>
-              <label className="block font-semibold mb-1 text-ink">Địa chỉ thường trú</label>
-              <input
-                type="text"
-
-                value={formState.inputAddress}
-                onChange={(e) => formState.setInputAddress(e.target.value)}
-                className={`w-full rounded-lg p-2.5 ${UI.inputStyle}`}
-              />
-            </div>
-            {residence(false)}
-            {formState.canAssignOwner && (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <input id="customer-temporary" className={field + ' col-span-full -mt-2'} disabled={same}
+                value={same ? permanent : spouse ? identity.spouseTemporary : identity.temporary}
+                onChange={e => update(spouse ? { spouseTemporary: e.target.value } : { temporary: e.target.value })} />
+            </section>
+            {!spouse && formState.canAssignOwner && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 rounded-xl border border-line p-4">
                 <div>
                   <label htmlFor="customer-owner" className="block font-semibold mb-1 text-ink">Người phụ trách (tài khoản)</label>
                   <select
@@ -373,114 +299,10 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
                 </label>
               </div>
             )}
-          </div>
-
-          </> : <div className="space-y-3">
-
-              <div className="space-y-3 animate-in fade-in-50 duration-150">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-semibold mb-1 text-ink">Quan hệ với khách vay</label>
-                    <select
-                      value={formState.inputKhlqRelationship}
-                      onChange={e => {
-                        if (e.target.value === 'Vợ / Chồng') formState.setInputMaritalStatus('Đã kết hôn');
-                        formState.setInputKhlqRelationship(e.target.value);
-                      }}
-                      className={`w-full rounded-lg p-2.5 font-bold text-accent ${UI.inputStyle}`}
-                    >
-                      <option value="Vợ / Chồng">Vợ / Chồng</option>
-                      <option value="Người bảo lãnh">Người bảo lãnh thanh toán</option>
-                      <option value="Bên bảo đảm (Chủ TSĐB)">Bên bảo đảm (Chủ TSĐB)</option>
-                      <option value="Bố / Mẹ">Bố / Mẹ</option>
-                      <option value="Con cái">Con cái</option>
-                      <option value="Đại diện pháp luật">Đại diện pháp luật / Chủ DN</option>
-                      <option value="Khác">Khác / Người liên quan</option>
-                      <option value="Không có KHLQ">Không có KHLQ</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold mb-1 text-ink">
-                      Họ tên {isMarried && <span className="text-neg">*</span>}
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="NGUYỄN THỊ MAI..."
-                      value={formState.inputSpouseName}
-                      onChange={(e) => formState.setInputSpouseName(e.target.value)}
-                      className={`w-full rounded-lg p-2.5 font-bold text-ink ${UI.inputStyle}`}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block font-semibold mb-1 text-ink">Mã CIF</label>
-                    <input
-                      type="text"
-                      placeholder="005236684..."
-                      value={formState.inputCifKhlq}
-                      onChange={(e) => formState.setInputCifKhlq(e.target.value)}
-                      className={`w-full rounded-lg p-2.5 font-mono font-bold text-accent ${UI.inputStyle}`}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold mb-1 text-ink">Số CCCD</label>
-                    <input
-                      type="text"
-                      placeholder="Số CCCD..."
-                      inputMode="numeric"
-                      value={formatNationalId(formState.inputSpouseNationalId)}
-                      onChange={(e) => formState.setInputSpouseNationalId(e.target.value)}
-                      className={`w-full rounded-lg p-2.5 font-mono ${UI.inputStyle}`}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold mb-1 text-ink">Số điện thoại</label>
-                    <input
-                      type="text"
-                      placeholder="0912345678..."
-                      value={formState.inputSpousePhone}
-                      onChange={(e) => formState.setInputSpousePhone(e.target.value)}
-                      className={`w-full rounded-lg p-2.5 font-mono ${UI.inputStyle}`}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-semibold mb-1 text-ink">Số tài khoản</label>
-                    <input
-                      type="text"
-                      placeholder="Số tài khoản..."
-                      value={formState.inputSpouseAccountNumber}
-                      onChange={(e) => formState.setInputSpouseAccountNumber(e.target.value)}
-                      className={`w-full rounded-lg p-2.5 font-mono font-bold text-ink ${UI.inputStyle}`}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold mb-1 text-ink">Địa chỉ thường trú</label>
-                    <input
-                      type="text"
-                      placeholder="Địa chỉ..."
-                      value={formState.inputKhlqAddress}
-                      onChange={(e) => formState.setInputKhlqAddress(e.target.value)}
-                      className={`w-full rounded-lg p-2.5 ${UI.inputStyle}`}
-                    />
-                  </div>
-                </div>
-                {residence(true)}
-              </div>
-
-          </div>}
           </fieldset>
 
           {/* Sticky Modal Footer Actions */}
-          <div className="border-t border-line pt-4 flex flex-wrap items-center justify-between gap-3 sticky bottom-0 bg-panel -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 p-4 sm:px-6 z-10 shadow-lg">
+          <div className="border-t border-line pt-4 flex flex-wrap items-center justify-between gap-3 sticky bottom-0 bg-panel -mx-4 sm:-mx-6 p-4 sm:px-6 z-10 shadow-lg">
             {selectedCustomer && onArchive && (
               <button
                 type="button"
@@ -501,7 +323,7 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
                 className={`${BTN_DANGER} text-xs py-2 px-3.5 rounded-lg flex items-center space-x-1.5`}
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>XOÁ KHÁCH HÀNG</span>
+                <span>Xóa khách hàng</span>
               </button>
             ) : !readOnly && (
               <div className="text-[11px] text-ink-faint hidden sm:block">
@@ -509,13 +331,13 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
               </div>
             )}
 
-            <div className="flex items-center gap-2 ml-auto">
+            <div className="flex flex-wrap justify-end items-center gap-2 ml-auto">
               <button
                 type="button"
                 onClick={onClose}
                 className="px-4 py-2 rounded-lg border border-line bg-panel-muted text-ink-muted hover:text-ink font-semibold text-xs transition-colors"
               >
-                {readOnly ? 'ĐÓNG' : 'HỦY BỎ'}
+                {readOnly ? 'Đóng' : 'Hủy'}
               </button>
 
               {!readOnly && !selectedCustomer && (
@@ -525,15 +347,15 @@ export const CustomerDrawerForm = memo<CustomerDrawerFormProps>(({
                   className={`${BTN_SECONDARY} px-4 py-2 text-xs flex items-center gap-1.5`}
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>LƯU & TIẾP TỤC THÊM</span>
+                  <span>Lưu và thêm</span>
                 </button>
               )}
 
               {!readOnly && <button
                 type="submit"
-                className="bg-accent hover:opacity-90 text-accent-ink font-bold text-xs py-2 px-5 rounded-lg transition-all shadow-xs cursor-pointer"
+                className="bg-accent hover:opacity-90 text-accent-ink font-bold text-xs py-2 px-5 rounded-lg transition-colors shadow-xs cursor-pointer"
               >
-                {selectedCustomer ? 'CẬP NHẬT HỒ SƠ' : 'LƯU HỒ SƠ KH'}
+                {selectedCustomer ? 'Cập nhật hồ sơ' : 'Lưu hồ sơ'}
               </button>}
             </div>
           </div>

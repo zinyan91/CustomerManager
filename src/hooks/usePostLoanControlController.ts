@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSelectedCustomerId, useCustomerNavigate } from './useSelectedCustomerId';
 import {
-  fetchContractsAPI, fetchCollateralsAPI, fetchCustomersAPI,
+  fetchContractsStrictAPI, fetchCollateralsStrictAPI, fetchCustomersStrictAPI,
   fetchPostLoanControlRecordsAPI, savePostLoanControlRecordAPI,
   saveCollateralAppraisalAPI,
 } from '../lib/api';
@@ -12,7 +12,8 @@ import {
   type ControlItemWithRecord, type ControlType,
 } from '../lib/postLoanControl';
 import { parseMoneyInput, todayIso } from '../lib/utils';
-import { assetClassLabel, defaultLtvForAssetType } from '../lib/collateralMath';
+import { defaultLtvForAssetType } from '../lib/collateralMath';
+import { resolveCollateralAssetType } from '../lib/collateralAssetOptions';
 
 export type FilterType = 'ALL' | ControlType;
 export type FilterStatus = 'pending' | 'overdue' | 'done' | 'ALL';
@@ -25,6 +26,7 @@ export function usePostLoanControlController() {
   const [collaterals, setCollaterals] = useState<Collateral[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [records, setRecords] = useState<PostLoanControlRecord[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -51,11 +53,12 @@ export function usePostLoanControlController() {
 
   const loadAll = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [cons, cols, custs, recs] = await Promise.all([
-        fetchContractsAPI(),
-        fetchCollateralsAPI(),
-        fetchCustomersAPI({ includeArchived: true }),
+        fetchContractsStrictAPI(),
+        fetchCollateralsStrictAPI(),
+        fetchCustomersStrictAPI({ includeArchived: true }),
         fetchPostLoanControlRecordsAPI(),
       ]);
       const archivedIds = archivedCustomerIdSet(custs);
@@ -64,7 +67,9 @@ export function usePostLoanControlController() {
       setCustomers(filterActiveCustomers(custs));
       setRecords(recs);
     } catch (err: any) {
-      showNotify('error', `Lỗi tải dữ liệu kiểm soát sau vay: ${err.message}`);
+      const message = `Lỗi tải dữ liệu kiểm soát sau vay: ${err instanceof Error ? err.message : String(err)}`;
+      setLoadError(message);
+      showNotify('error', message);
     } finally {
       setLoading(false);
     }
@@ -124,7 +129,7 @@ export function usePostLoanControlController() {
     setModalReappraise(false);
     const col = it.collateralId ? collaterals.find(c => c.Id === it.collateralId) : undefined;
     setModalValue(col?.AppraisedValue ? col.AppraisedValue.toLocaleString('vi-VN') : '');
-    setModalAssetType(assetClassLabel(col?.AssetType) || 'Loại 1');
+    setModalAssetType(resolveCollateralAssetType(col?.AssetType));
     setModalTenor((col?.AppraisalTenorMonths as 6 | 12 | 24) || 12);
   }, [today, collaterals]);
 
@@ -191,6 +196,7 @@ export function usePostLoanControlController() {
     collaterals,
     customers,
     records,
+    loadError,
     loading,
     notification,
     setNotification,

@@ -1,10 +1,15 @@
 import {
   loadFormatSettings, formatMoneyWith, formatNumberWith, formatPercentWith,
+  formatPercentPointsWith, formatDecimalMoneyWith,
   parseNumberWith, parseMoneyWith,
   groupInteger, NUMBER_SEPARATORS,
 } from './formatSettings';
 
-export { formatMoneyWith, formatNumberWith, formatPercentWith, parseNumberWith, parseMoneyWith } from './formatSettings';
+export {
+  formatMoneyWith, formatNumberWith, formatPercentWith,
+  formatPercentPointsWith, formatDecimalMoneyWith,
+  parseNumberWith, parseMoneyWith,
+} from './formatSettings';
 
 export function formatNationalId(v?: string | null): string {
   if (v === null || v === undefined) return '';
@@ -45,6 +50,14 @@ export function formatMoneyInput(value: string): string {
   return groupInteger(digits, NUMBER_SEPARATORS[settings.numberStyle].group);
 }
 
+export function formatDecimalMoneyInput(
+  value: number | null | undefined,
+  maxDecimals: number = 4
+): string {
+  if (value === null || value === undefined || !Number.isFinite(value) || value === 0) return '';
+  return formatDecimalMoneyWith(value, loadFormatSettings(), maxDecimals);
+}
+
 export function parseMoneyInput(value: string): number {
   return parseMoneyWith(value, loadFormatSettings());
 }
@@ -76,6 +89,11 @@ export function fmtRate(v?: number | null): string {
 export function fmtPercent(v?: number | null, fallback: string = '—'): string {
   if (v === undefined || v === null || isNaN(v)) return fallback;
   return formatPercentWith(v);
+}
+
+export function fmtPercentPoints(v?: number | null, fallback: string = '—'): string {
+  if (v === undefined || v === null || isNaN(v)) return fallback;
+  return formatPercentPointsWith(v);
 }
 
 export function todayIso(): string {
@@ -112,6 +130,13 @@ export interface ParsedDate {
   day: number;
 }
 
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (!Number.isInteger(year) || year < 1 || month < 1 || month > 12 || day < 1) return false;
+  const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const maxDay = month === 2 ? (isLeap ? 29 : 28) : [4, 6, 9, 11].includes(month) ? 30 : 31;
+  return day <= maxDay;
+}
+
 export function parseAnyDate(v?: string | null): ParsedDate | null {
   if (!v) return null;
   const str = String(v).trim().split('T')[0].split(' ')[0];
@@ -122,9 +147,7 @@ export function parseAnyDate(v?: string | null): ParsedDate | null {
     const year = parseInt(match[1], 10);
     const month = parseInt(match[2], 10);
     const day = parseInt(match[3], 10);
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      return { year, month, day };
-    }
+    return isValidCalendarDate(year, month, day) ? { year, month, day } : null;
   }
 
   match = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
@@ -134,14 +157,15 @@ export function parseAnyDate(v?: string | null): ParsedDate | null {
     const year = parseInt(match[3], 10);
 
     if (n1 > 12 && n2 <= 12) {
-      return { year, month: n2, day: n1 };
+      return isValidCalendarDate(year, n2, n1) ? { year, month: n2, day: n1 } : null;
     }
     if (n2 > 12 && n1 <= 12) {
-      return { year, month: n1, day: n2 };
+      return isValidCalendarDate(year, n1, n2) ? { year, month: n1, day: n2 } : null;
     }
     if (n1 <= 12 && n2 <= 12) {
-      return { year, month: n2, day: n1 };
+      return isValidCalendarDate(year, n2, n1) ? { year, month: n2, day: n1 } : null;
     }
+    return null;
   }
 
   const d = new Date(str);
@@ -167,7 +191,12 @@ export function fmtDate(
   const parsed = parseAnyDate(str);
   if (!parsed) return String(v);
 
-  const savedFmt = (typeof localStorage !== 'undefined' ? localStorage.getItem('app_date_format') : null) as any;
+  let savedFmt: 'dd/mm/yyyy' | 'mm/dd/yyyy' | 'yyyy-mm-dd' | null = null;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      savedFmt = localStorage.getItem('app_date_format') as 'dd/mm/yyyy' | 'mm/dd/yyyy' | 'yyyy-mm-dd' | null;
+    }
+  } catch {}
   const activeFmt = format || savedFmt || 'dd/mm/yyyy';
 
   const dd = String(parsed.day).padStart(2, '0');

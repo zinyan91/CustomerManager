@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
-  defaultLtvForAssetType, getEffectiveLtv, maxLoanFromCollateral,
-  isRestrictedAsset, isLtvException,
+  CREDIT_CAPACITY_ASSET_OPTIONS, defaultLtvForAssetType, getEffectiveLtv, maxLoanFromCollateral,
+  isRestrictedAsset, isLtvException, isSavingsPassbook, cardProductCap,
   appraisalExpiryDate, appraisalStatus, usableCapacity, totalUsableCapacity, assetClassLabel,
 } from '../collateralMath';
+import { collateralAssetTypeValues, resolveCollateralAssetType } from '../collateralAssetOptions';
 import type { Collateral } from '../../types';
 
 describe('defaultLtvForAssetType', () => {
@@ -17,6 +18,7 @@ describe('defaultLtvForAssetType', () => {
   it('TÀI SẢN HẠN CHẾ NHẬN phải là 0%', () => {
     expect(defaultLtvForAssetType('Hạn chế nhận TS')).toBe(0);
     expect(defaultLtvForAssetType('BĐS - Hạn chế nhận TS')).toBe(0);
+    expect(defaultLtvForAssetType('Hạn chế')).toBe(0);
   });
 
   it('bỏ tiền tố BĐS trước khi tra bảng', () => {
@@ -43,6 +45,17 @@ describe('defaultLtvForAssetType', () => {
     expect(defaultLtvForAssetType(null)).toBe(80);
     expect(defaultLtvForAssetType('')).toBe(80);
     expect(defaultLtvForAssetType('Loại lạ')).toBe(80);
+  });
+
+  it('CREDIT_CAPACITY_ASSET_OPTIONS khớp chuẩn ASSET_TYPE_LTV (xe 70%, STK nội bộ 100%, STK khác 90%)', () => {
+    expect(CREDIT_CAPACITY_ASSET_OPTIONS.cat1.ltv).toBe(0.8);
+    expect(CREDIT_CAPACITY_ASSET_OPTIONS.cat2.ltv).toBe(0.7);
+    expect(CREDIT_CAPACITY_ASSET_OPTIONS.cat3.ltv).toBe(0.6);
+    expect(CREDIT_CAPACITY_ASSET_OPTIONS.cat4.ltv).toBe(0.55);
+    expect(CREDIT_CAPACITY_ASSET_OPTIONS.vehicle.ltv).toBe(0.7);
+    expect(CREDIT_CAPACITY_ASSET_OPTIONS.stkInternal.ltv).toBe(1);
+    expect(CREDIT_CAPACITY_ASSET_OPTIONS.stkExternal.ltv).toBe(0.9);
+    expect(CREDIT_CAPACITY_ASSET_OPTIONS.other.ltv).toBe(0.5);
   });
 });
 
@@ -240,5 +253,81 @@ describe('assetClassLabel — nhãn xếp loại đồng bộ', () => {
   it('cho ra đúng năm nhãn chuẩn', () => {
     const nhan = ['Loại 1', 'Loại 2', 'Loại 3', 'Loại 4', 'Hạn chế nhận TS'].map(assetClassLabel);
     expect(nhan).toEqual(['Loại 1', 'Loại 2', 'Loại 3', 'Loại 4', 'Hạn chế']);
+  });
+});
+
+describe('resolveCollateralAssetType — khớp đúng option chuẩn khi định giá lại', () => {
+  it.each([
+    'Hạn chế nhận TS',
+    'BĐS - Hạn chế nhận TS',
+    'BĐS - Hạn chế nhận TS (LTV 0%)',
+    'Hạn chế',
+  ])('giữ nguyên loại hạn chế nhận và LTV 0% cho "%s"', raw => {
+    const resolved = resolveCollateralAssetType(raw);
+    expect(resolved).toBe('Hạn chế nhận TS');
+    expect(collateralAssetTypeValues).toContain(resolved);
+    expect(defaultLtvForAssetType(resolved)).toBe(0);
+    expect(isRestrictedAsset(resolved)).toBe(true);
+    expect(isLtvException({ AssetType: resolved, LtvPercent: 50 } as Collateral)).toBe(true);
+  });
+
+  it('chuẩn hóa loại BĐS có tiền tố và giữ đúng tài sản phi BĐS', () => {
+    expect(resolveCollateralAssetType('BĐS - Loại 2')).toBe('Loại 2');
+    expect(resolveCollateralAssetType('BDS - Loại 3 (60%)')).toBe('Loại 3');
+    expect(resolveCollateralAssetType('Sổ tiết kiệm / Tiền gửi nội bộ')).toBe('Sổ tiết kiệm / Tiền gửi nội bộ');
+    expect(defaultLtvForAssetType(resolveCollateralAssetType('Sổ tiết kiệm / Tiền gửi nội bộ'))).toBe(100);
+    expect(resolveCollateralAssetType('Phương tiện vận tải')).toBe('Phương tiện vận tải (Ô tô, Xe nâng...)');
+    expect(defaultLtvForAssetType(resolveCollateralAssetType('Phương tiện vận tải'))).toBe(70);
+    expect(resolveCollateralAssetType('Máy móc thiết bị')).toBe('Máy móc thiết bị, Dây chuyền sản xuất');
+    expect(defaultLtvForAssetType(resolveCollateralAssetType('Máy móc thiết bị'))).toBe(60);
+    expect(resolveCollateralAssetType(null)).toBe('Loại 1');
+  });
+});
+
+describe('Tiền gửi / STK — khớp LTV và trần thẻ tín dụng 90%', () => {
+  const HOM_NAY = '2026-08-03';
+
+  it('khớp chính xác "Tiền gửi / STK" và các biến thể nội tệ/ngoại tệ mà không rơi về 80%', () => {
+    expect(defaultLtvForAssetType('Tiền gửi / STK')).toBe(100);
+    expect(defaultLtvForAssetType('Tiền gửi / Sổ tiết kiệm')).toBe(100);
+    expect(defaultLtvForAssetType('Tiền gửi nội tệ')).toBe(100);
+    expect(defaultLtvForAssetType('Tiền gửi (TG) VND')).toBe(100);
+    expect(defaultLtvForAssetType('Tiền gửi Ngoại tệ')).toBe(90);
+    expect(defaultLtvForAssetType('Tiền gửi ngoại tệ')).toBe(90);
+    expect(defaultLtvForAssetType('Tiền gửi / STK ngoại tệ')).toBe(90);
+    expect(defaultLtvForAssetType('Tiền gửi khác ngân hàng')).toBe(90);
+    expect(defaultLtvForAssetType('Sổ tiết kiệm ngoại tệ')).toBe(90);
+    expect(defaultLtvForAssetType('STK ngoại tệ')).toBe(90);
+  });
+
+  it('isSavingsPassbook nhận diện đủ "Tiền gửi / STK" và biến thể tiền gửi/STK', () => {
+    expect(isSavingsPassbook('Tiền gửi / STK')).toBe(true);
+    expect(isSavingsPassbook('Tiền gửi / Sổ tiết kiệm')).toBe(true);
+    expect(isSavingsPassbook('Tiền gửi Ngoại tệ')).toBe(true);
+    expect(isSavingsPassbook('Sổ tiết kiệm / Tiền gửi nội bộ')).toBe(true);
+    expect(isSavingsPassbook('STK khác ngân hàng / Trái phiếu CP')).toBe(true);
+    expect(isSavingsPassbook('Bất động sản đất ở')).toBe(false);
+    expect(isSavingsPassbook('Phương tiện vận tải')).toBe(false);
+    expect(isSavingsPassbook(null)).toBe(false);
+  });
+
+  it('cardProductCap áp đúng trần 90% cho "Tiền gửi / STK" và trả 0 khi định giá hết hạn', () => {
+    const validDeposit = {
+      Id: 10,
+      AssetType: 'Tiền gửi / STK',
+      AppraisedValue: 1_000_000_000,
+      AppraisalDate: '2026-07-01',
+      AppraisalTenorMonths: 12,
+    } as Collateral;
+    expect(cardProductCap(validDeposit, HOM_NAY)).toBe(900_000_000);
+
+    const expiredDeposit = {
+      ...validDeposit,
+      AppraisalDate: '2024-01-01',
+    } as Collateral;
+    expect(cardProductCap(expiredDeposit, HOM_NAY)).toBe(0);
+
+    const bds = { ...validDeposit, AssetType: 'Bất động sản đất ở' } as Collateral;
+    expect(cardProductCap(bds, HOM_NAY)).toBeNull();
   });
 });

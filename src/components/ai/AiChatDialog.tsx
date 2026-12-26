@@ -8,7 +8,7 @@ import { AiKpiImportCard } from './AiKpiImportCard';
 import { useFelixFiles } from '../../hooks/useFelixFiles';
 import { AiExportFiles } from './AiExportFiles';
 import { AiInventoryImportCard } from './AiInventoryImportCard';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import {
   X, Plus, Trash2, MessageSquare, Sparkles, Brain,
@@ -168,10 +168,18 @@ export function AiChatDialog({
   const resize = useResizableWidth({ storageKey: 'cm_ai_chat_width', defaultWidth: 480, minWidth: 380, wideWidth: 800 });
   const isMaximized = resize.isWide;
 
-  // Gắn doc ban đầu nếu được truyền vào
-  if (initialAttachedDoc && assistant.attachedDoc?.id !== initialAttachedDoc.id) {
-    assistant.setAttachedDoc(initialAttachedDoc);
-  }
+  const { setAttachedDoc } = assistant;
+  const appliedInitialDocIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isOpen) {
+      appliedInitialDocIdRef.current = null;
+      return;
+    }
+    const nextId = initialAttachedDoc?.id ?? null;
+    if (nextId === appliedInitialDocIdRef.current) return;
+    appliedInitialDocIdRef.current = nextId;
+    if (initialAttachedDoc) setAttachedDoc(initialAttachedDoc);
+  }, [isOpen, initialAttachedDoc, setAttachedDoc]);
 
   function resetChatDraft() {
     draftRevision.current += 1;

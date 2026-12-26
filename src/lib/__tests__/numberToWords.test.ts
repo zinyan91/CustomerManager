@@ -52,6 +52,15 @@ describe('numberToVietnameseWords', () => {
     expect(numberToVietnameseWords(1999.6)).toBe('hai nghìn');
   });
 
+  it('không lặp chữ tỷ ở hàng nghìn tỷ và triệu tỷ', () => {
+    expect(numberToVietnameseWords(1_000_000_000_000)).toBe('một nghìn tỷ');
+    expect(numberToVietnameseWords(1_001_000_000_000)).toBe('một nghìn không trăm lẻ một tỷ');
+    expect(moneyToVietnameseWords(1_001_000_000_000)).toBe('Một nghìn không trăm lẻ một tỷ đồng');
+    expect(numberToVietnameseWords(1_000_000_000_000_000)).toBe('một triệu tỷ');
+    expect(numberToVietnameseWords(1_002_003_000_000_000))
+      .toBe('một triệu không trăm lẻ hai nghìn không trăm lẻ ba tỷ');
+  });
+
   it('returns empty for missing or unusable input', () => {
     expect(numberToVietnameseWords(null)).toBe('');
     expect(numberToVietnameseWords(undefined)).toBe('');
@@ -103,6 +112,18 @@ describe('parseMoneyText', () => {
     expect(parseMoneyText('')).toBeNull();
     expect(parseMoneyText('abc')).toBeNull();
     expect(parseMoneyText(null)).toBeNull();
+  });
+
+  it('xử lý nhất quán số âm và số thập phân', () => {
+    expect(parseMoneyText('-2.350.000.000')).toBe(-2_350_000_000);
+    expect(parseMoneyText('-500.000')).toBe(-500_000);
+    expect(parseMoneyText('-0')).toBe(0);
+    expect(parseMoneyText('1.234,56')).toBe(1234.56);
+    expect(parseMoneyText('1,234.56')).toBe(1234.56);
+    expect(parseMoneyText('-1.234,56')).toBe(-1234.56);
+    expect(parseMoneyText('1.999,6')).toBe(1999.6);
+    expect(moneyTextToWords('-1.000.000')).toBe('Âm một triệu đồng');
+    expect(moneyTextToWords('1.999,6')).toBe('Hai nghìn đồng');
   });
 });
 

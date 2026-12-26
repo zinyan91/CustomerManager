@@ -29,12 +29,14 @@ describe('buildContents', () => {
     );
     expect(out.map((c) => c.role)).toEqual(['user', 'model', 'user']);
     expect(out[0].parts).toEqual([{ text: 'câu 1' }]);
-    expect(out[2].parts).toEqual([{ text: 'câu 2' }, { inline_data: { mime_type: 'application/pdf', data: 'QQ==' } }]);
+    expect(out[2].parts).toEqual([{ text: 'câu 2' }, { text: 'Tệp PDF "van-ban.pdf"' }, { inline_data: { mime_type: 'application/pdf', data: 'QQ==' } }]);
   });
 
   it('giữ tệp người dùng tự đính kèm và thêm tệp văn bản phía sau', () => {
     const out = buildContents([msg('1', 'user', 'hỏi', [att('tu-tai-len.pdf')])], [att('van-ban.pdf')]);
-    expect(out[0].parts).toHaveLength(3);
+    expect(out[0].parts).toHaveLength(5);
+    expect(out[0].parts[1]).toEqual({ text: 'Tệp PDF "tu-tai-len.pdf"' });
+    expect(out[0].parts[3]).toEqual({ text: 'Tệp PDF "van-ban.pdf"' });
   });
 
   it('không có tệp bổ sung thì giữ nguyên như cũ; tin rỗng có chữ đệm', () => {
@@ -386,6 +388,7 @@ describe('lời dặn hệ thống', () => {
     expect(SYSTEM_INSTRUCTION).not.toContain('CHỈ TRẢ LỜI VỀ VĂN THƯ');
     expect(SYSTEM_INSTRUCTION).not.toContain('Trả lời đúng một câu');
     expect(SYSTEM_INSTRUCTION).not.toContain('BẮT BUỘC TUÂN THỦ TUYỆT ĐỐI');
+    expect(SYSTEM_INSTRUCTION).toContain('Báo cáo huy động');
   });
 });
 

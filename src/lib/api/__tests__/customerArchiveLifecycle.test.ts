@@ -1,13 +1,33 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { from, query } = vi.hoisted(() => {
+const { from, query, state } = vi.hoisted(() => {
+  const state = {
+    op: 'select' as 'select' | 'update' | 'insert',
+    updateData: [{ Id: 55 }] as unknown[],
+  };
   const query: Record<string, any> = {};
-  for (const method of ['select', 'update', 'insert', 'eq', 'not', 'ilike']) {
+  for (const method of ['select', 'eq', 'not', 'ilike']) {
     query[method] = vi.fn(() => query);
   }
+  query.update = vi.fn(() => {
+    state.op = 'update';
+    return query;
+  });
+  query.insert = vi.fn(() => {
+    state.op = 'insert';
+    return query;
+  });
   query.single = vi.fn();
+  query.maybeSingle = vi.fn();
   query.then = vi.fn();
-  return { from: vi.fn(() => query), query };
+  return {
+    from: vi.fn(() => {
+      state.op = 'select';
+      return query;
+    }),
+    query,
+    state,
+  };
 });
 
 vi.mock('../../supabase', () => ({ supabase: { from } }));
@@ -19,8 +39,11 @@ import { setCustomerArchivedAPI, unarchiveCustomer } from '../customerApi';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.op = 'select';
+  state.updateData = [{ Id: 55 }];
+  query.maybeSingle.mockResolvedValue({ data: { Id: 55, ArchivedAt: null }, error: null });
   query.then.mockImplementation((resolve: (value: unknown) => unknown) =>
-    Promise.resolve({ data: [], error: null }).then(resolve));
+    Promise.resolve({ data: state.op === 'update' ? state.updateData : [], error: null }).then(resolve));
 });
 
 const cases = [
@@ -32,6 +55,7 @@ const cases = [
 describe.each(cases)('Lưu trữ khách hàng khi lưu $name', ({ save, payload, closed }) => {
   it.each([{}, closed])('sửa chứng từ không tự mở lại hồ sơ khách hàng (%j)', async (status) => {
     const record = { Id: 7, CustomerId: 55, ...payload, ...status };
+    state.updateData = [record];
     query.single.mockResolvedValue({ data: record, error: null });
     await save(record);
     expect(from).not.toHaveBeenCalledWith('Customers');

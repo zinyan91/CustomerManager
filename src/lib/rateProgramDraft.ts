@@ -18,10 +18,10 @@ export interface DraftSection {
   id: DraftSectionId;
   table: string;
   label: string;
-  /** Loại chương trình có phần này. */
   kinds: readonly RateProgramKind[];
-  /** Các cột xác định một dòng khi so với kỳ trước. */
   keyFields: readonly string[];
+  hasSortOrder: boolean;
+  orderBy: readonly string[];
   fields: readonly DraftField[];
 }
 
@@ -45,6 +45,7 @@ export const DRAFT_SECTIONS: readonly DraftSection[] = [
   {
     id: 'loanTiers', table: 'RateProgramTiers', label: 'Bảng lãi suất cho vay', kinds: LOAN,
     keyFields: ['PackageCode', 'Label'],
+    hasSortOrder: true, orderBy: ['SortOrder', 'Id'],
     fields: [
       { key: 'PackageCode', label: 'Mã gói', kind: 'text' },
       { key: 'Label', label: 'Gói / thời gian cố định', kind: 'text', required: true },
@@ -58,6 +59,7 @@ export const DRAFT_SECTIONS: readonly DraftSection[] = [
   {
     id: 'depositTiers', table: 'RateProgramTiers', label: 'Bảng lãi suất tiền gửi', kinds: DEPOSIT,
     keyFields: ['Channel', 'BalanceTierLabel', 'PayoutMode', 'TenorMonths', 'Label'],
+    hasSortOrder: true, orderBy: ['SortOrder', 'Id'],
     fields: [
       { key: 'Label', label: 'Kỳ hạn', kind: 'text', required: true },
       { key: 'TenorMonths', label: 'Số tháng', kind: 'int' },
@@ -71,6 +73,7 @@ export const DRAFT_SECTIONS: readonly DraftSection[] = [
   {
     id: 'prepaymentFees', table: 'RateProgramPrepaymentFees', label: 'Phí trả nợ trước hạn', kinds: LOAN,
     keyFields: ['AppliesTo', 'YearFrom'],
+    hasSortOrder: false, orderBy: ['AppliesTo', 'YearFrom', 'Id'],
     fields: [
       { key: 'AppliesTo', label: 'Áp dụng cho', kind: 'text' },
       { key: 'YearFrom', label: 'Từ năm', kind: 'int', required: true },
@@ -82,6 +85,7 @@ export const DRAFT_SECTIONS: readonly DraftSection[] = [
   {
     id: 'feeOptions', table: 'RateProgramFeeOptions', label: 'Phương án phí', kinds: LOAN,
     keyFields: ['PackageGroup', 'OptionLabel'],
+    hasSortOrder: true, orderBy: ['SortOrder', 'Id'],
     fields: [
       { key: 'PackageGroup', label: 'Nhóm gói', kind: 'text', required: true },
       { key: 'OptionLabel', label: 'Phương án', kind: 'text', required: true },
@@ -93,6 +97,7 @@ export const DRAFT_SECTIONS: readonly DraftSection[] = [
   {
     id: 'authorities', table: 'DepositRateAuthorities', label: 'Thẩm quyền điều chỉnh lãi suất', kinds: DEPOSIT,
     keyFields: ['TenorLabel', 'AuthorityLevel'],
+    hasSortOrder: true, orderBy: ['SortOrder', 'Id'],
     fields: [
       { key: 'TenorLabel', label: 'Kỳ hạn', kind: 'text', required: true },
       { key: 'AuthorityLevel', label: 'Cấp thẩm quyền', kind: 'text', required: true },
@@ -103,6 +108,7 @@ export const DRAFT_SECTIONS: readonly DraftSection[] = [
   {
     id: 'conditions', table: 'RateProgramConditions', label: 'Điều kiện áp dụng', kinds: [...LOAN, ...DEPOSIT],
     keyFields: ['Heading'],
+    hasSortOrder: true, orderBy: ['SortOrder', 'Id'],
     fields: [
       { key: 'Heading', label: 'Mục', kind: 'text' },
       { key: 'Content', label: 'Nội dung', kind: 'longtext', required: true },
@@ -120,7 +126,6 @@ export const PROGRAM_FIELDS: readonly DraftField[] = [
   { key: 'QuotaVnd', label: 'Hạn mức chương trình (đồng)', kind: 'money' },
   { key: 'FloatingBaseLabel', label: 'Lãi suất cơ sở sau thời gian cố định', kind: 'text' },
   { key: 'FloatingSpreadAnnual', label: 'Biên độ tối thiểu (%/năm)', kind: 'percent' },
-  { key: 'RateFloorAnnual', label: 'Lãi suất sàn (%/năm)', kind: 'percent' },
   { key: 'RateResetMonths', label: 'Điều chỉnh lãi suất mỗi (tháng)', kind: 'int' },
   { key: 'MinFeeAmountVnd', label: 'Phí tối thiểu (đồng)', kind: 'money' },
   { key: 'ScopeText', label: 'Phạm vi áp dụng', kind: 'longtext' },

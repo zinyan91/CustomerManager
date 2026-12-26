@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { receiveCrmAppraisal } from '../lib/archiveAppraisalTransfer';
 import { appraisalGradeOf, matchAppraisalAsset, type ArchiveAppraisalDraft } from '../lib/appraisalArchive';
-import { fetchCollateralsAPI, fetchCustomersAPI, saveCollateralAPI, deleteCollateralAPI, fetchMortgageContractsAPI, fetchContractsAPI, fetchAllCreditContractsAPI } from '../lib/api';
+import { fetchCollateralsStrictAPI, fetchCustomersStrictAPI, saveCollateralAPI, deleteCollateralAPI, fetchMortgageContractsAPI, fetchContractsStrictAPI, fetchAllCreditContractsAPI } from '../lib/api';
 import { archivedCustomerIdSet, filterActiveCustomers, isCustomerArchived } from '../lib/customerStatus';
 import { buildCollateralUsage, displayAppraisalStatus, isInAppraisalWorklist } from '../lib/collateralUsage';
 import { fmtDate, parseMoneyInput, formatMoneyInput, todayIso } from '../lib/utils';
@@ -68,15 +68,15 @@ export function useCollateralController() {
     setLoadError(null);
     try {
       const [colList, custList, mcs, loans, ccs] = await Promise.all([
-        fetchCollateralsAPI(),
-        fetchCustomersAPI({ includeArchived: true }),
+        fetchCollateralsStrictAPI(),
+        fetchCustomersStrictAPI({ includeArchived: true }),
         // Cột HĐTC chỉ để tham khảo: nạp lỗi thì bảng TSBĐ vẫn hiện, kèm thông báo cột có thể thiếu.
         fetchMortgageContractsAPI().catch(() => {
           showNotify('error', 'Không nạp được danh sách HĐTC; cột HĐTC có thể thiếu.');
-          return [] as MortgageContract[];
+          return null;
         }),
         // Thiếu KUNN/HĐTD thì không biết tài sản nào đã tất toán: giữ cảnh báo định giá như cũ và báo rõ
-        fetchContractsAPI().catch((err: Error) => {
+        fetchContractsStrictAPI().catch((err: Error) => {
           showNotify('error', `Không nạp được khoản vay nên chưa lọc được tài sản đã tất toán: ${err.message}`);
           return null;
         }),
@@ -95,8 +95,8 @@ export function useCollateralController() {
       setCollaterals(colList.filter(col => !archivedIds.has(col.CustomerId) && !isCustomerArchived(col.customer)));
       setCustomers(activeCustomers);
       setDepositOnlyIds(depositOnly);
-      setMortgages(mcs);
-      setUsageSources(loans && ccs ? { loans, creditContracts: ccs } : null);
+      setMortgages(mcs ?? []);
+      setUsageSources(loans && ccs && mcs ? { loans, creditContracts: ccs } : null);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -141,7 +141,8 @@ export function useCollateralController() {
     setInputLtvPercent(String(getEffectiveLtv(c)));
     setInputAppraisalDate(c.AppraisalDate || '');
     setInputAppraisalTenorMonths(c.AppraisalTenorMonths || 12);
-    setInputAppraisalExpiryDate(c.AppraisalExpiryDate ? fmtDate(c.AppraisalExpiryDate) : '');
+    const exp = appraisalExpiryDate(c) || c.AppraisalExpiryDate;
+    setInputAppraisalExpiryDate(exp ? fmtDate(exp) : '');
   }, []);
 
   const handleResetForm = useCallback(() => {
@@ -307,7 +308,8 @@ export function useCollateralController() {
       const name = (cust?.FullName || '').toLowerCase();
       const code = (col.AssetCode || '').toLowerCase();
       const addr = (col.Address || '').toLowerCase();
-      if (!cif.includes(q) && !name.includes(q) && !code.includes(q) && !addr.includes(q)) return false;
+      const newAddr = (col.NewAddress || '').toLowerCase();
+      if (!cif.includes(q) && !name.includes(q) && !code.includes(q) && !addr.includes(q) && !newAddr.includes(q)) return false;
     }
     if (statusFilter !== 'all') {
       const st = statusOf(col);

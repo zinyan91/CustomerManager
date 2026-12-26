@@ -55,7 +55,8 @@ export function useRepaymentSchedule(options: Options) {
         maturityDateOf(selectedContract)
       );
       const recalculated = recalculateSchedules(redated, selectedContract);
-      const { debtGroup } = getAutoDebtGroupInfo(recalculated, todayIso());
+      const { debtGroup: autoDebt } = getAutoDebtGroupInfo(recalculated, todayIso());
+      const debtGroup = Math.max(selectedContract.DebtGroup ?? 1, autoDebt);
       await persistSchedule({
         previous: selectedContract, contract: { Id: selectedContract.Id, DebtGroup: debtGroup },
         before: schedules, changes: recalculated, remove: [],

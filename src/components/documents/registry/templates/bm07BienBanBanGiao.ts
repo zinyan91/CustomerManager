@@ -13,6 +13,7 @@ export interface Bm07DocItem {
 
 export interface Bm07Specific {
   // 1. Bên giao (Khách hàng / Doanh nghiệp)
+  cif?: string;
   repName?: string;
   repPosition?: string;
   repCccd?: string;

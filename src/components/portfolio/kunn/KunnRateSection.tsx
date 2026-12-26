@@ -1,6 +1,7 @@
 import React from 'react';
 import { Trash2 } from 'lucide-react';
 import { DateInput } from '../../DateInput';
+import { buildRateAdjustmentItem } from '../../../lib/rateResolution';
 import { fmtDate } from '../../../lib/utils';
 import type { RateAdjustmentHistoryItem } from '../../../types';
 import { UI } from '../../../lib/uiClasses';
@@ -237,7 +238,7 @@ export const KunnRateSection: React.FC<KunnRateSectionProps> = ({
                 <tr key={item.id} className="hover:bg-panel-muted ">
                   <td className="px-[var(--row-px)] py-[var(--row-py)] font-bold text-center">{idx + 1}</td>
                   <td className="px-[var(--row-px)] py-[var(--row-py)] font-mono font-bold text-accent">{fmtDate(item.effectiveDate)}</td>
-                  <td className="px-[var(--row-px)] py-[var(--row-py)] text-right font-mono">{item.baseRatePercent ? `${item.baseRatePercent}%` : '—'}</td>
+                  <td className="px-[var(--row-px)] py-[var(--row-py)] text-right font-mono">{item.baseRatePercent != null ? `${item.baseRatePercent}%` : '—'}</td>
                   <td className="px-[var(--row-px)] py-[var(--row-py)] text-right font-mono">{item.marginPercent != null && item.marginPercent !== 0 ? `${item.marginPercent > 0 ? '+' : ''}${item.marginPercent}%` : '—'}</td>
                   <td className="px-[var(--row-px)] py-[var(--row-py)] text-right font-mono text-neg font-bold">{item.penaltyPercent ? `+${item.penaltyPercent}%` : '0%'}</td>
                   <td className="px-[var(--row-px)] py-[var(--row-py)] text-right font-mono font-extrabold text-neg text-sm">
@@ -285,41 +286,31 @@ export const KunnRateSection: React.FC<KunnRateSectionProps> = ({
         </div>
         <div className="flex justify-end">
           <button type="button" onClick={() => {
-            if (!newAdjDate) {
-              showNotify('error', 'Vui lòng chọn Ngày áp dụng hiệu lực!');
-              return;
-            }
-            const b = parseFloat(newAdjBaseRate) || 0;
-            const numOr = (a: string, b: string) => {
-              const x = parseFloat(a);
-              if (!Number.isNaN(x)) return x;
-              const y = parseFloat(b);
-              return Number.isNaN(y) ? 0 : y;
-            };
-            const m = numOr(newAdjMargin, rateMargin);
-            const p = numOr(newAdjPenalty, rateConditionSurcharge);
-            const totalRate = b > 0 ? (b + m + p) : (parseFloat(newAdjBaseRate) || currentActiveRateDisplay);
-            if (totalRate <= 0) {
-              showNotify('error', 'Vui lòng nhập Lãi suất cơ sở hoặc Lãi suất áp dụng!');
-              return;
-            }
-            const newRecord: RateAdjustmentHistoryItem = {
+            const result = buildRateAdjustmentItem({
               id: Date.now().toString(),
               effectiveDate: newAdjDate,
-              baseRatePercent: b > 0 ? b : undefined,
-              marginPercent: m !== 0 ? m : undefined,
-              penaltyPercent: p > 0 ? p : undefined,
-              ratePercent: totalRate,
-              reason: newAdjReason.trim() || 'Điều chỉnh lãi suất kỳ hạn'
-            };
-            const next = [...rateHistory, newRecord].sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+              baseRateInput: newAdjBaseRate,
+              marginInput: newAdjMargin,
+              penaltyInput: newAdjPenalty,
+              fallbackMarginInput: rateMargin,
+              fallbackPenaltyInput: rateConditionSurcharge,
+              floorInput: rateFloor,
+              fallbackActiveRatePercent: currentActiveRateDisplay,
+              reason: newAdjReason,
+              defaultReason: 'Điều chỉnh lãi suất kỳ hạn',
+            });
+            if (!result.ok) {
+              showNotify('error', result.error);
+              return;
+            }
+            const next = [...rateHistory, result.item].sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
             setRateHistory(next);
             setNewAdjDate('');
             setNewAdjBaseRate('');
             setNewAdjMargin('');
             setNewAdjPenalty('');
             setNewAdjReason('');
-            showNotify('success', `Đã thêm đợt điều chỉnh LS ${totalRate.toFixed(2)}%/năm từ ngày ${fmtDate(newAdjDate)}`);
+            showNotify('success', `Đã thêm đợt điều chỉnh LS ${result.item.ratePercent.toFixed(2)}%/năm từ ngày ${fmtDate(newAdjDate)}`);
           }} className="bg-accent hover:opacity-90 text-accent-ink font-bold px-3.5 py-1.5 rounded-md text-xs flex items-center space-x-1.5">
             <span>+ Thêm đợt điều chỉnh LS này</span>
           </button>

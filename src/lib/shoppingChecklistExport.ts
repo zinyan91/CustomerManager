@@ -1,5 +1,6 @@
 import { buildMultiSheetXlsx, type XlsxCell, type XlsxSheet } from './xlsxWriter';
 import { downloadBytes } from './xlsExport';
+import { escapeHtml } from './escapeHtml';
 import { printHtmlDoc } from './printHtmlDoc';
 
 const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -13,13 +14,13 @@ import {
 } from './shoppingChecklist';
 import { fmtDate, todayIso } from './utils';
 
-const BRAND_FILL = '1E3A8A'; // Dark navy
-const FLOOR_FILL = 'E2E8F0'; // Slate 200
-const ROOM_FILL = 'F1F5F9'; // Slate 100
-const SUMMARY_FILL = 'FEF3C7'; // Amber 100
-const HEADER_FILL = '3B82F6'; // Blue 500
+const BRAND_FILL = 'DBEAFE';
+const FLOOR_FILL = 'E2E8F0';
+const ROOM_FILL = 'F1F5F9';
+const SUMMARY_FILL = 'FEF3C7';
+const HEADER_FILL = 'DCE6F1';
 
-export function exportShoppingChecklistToExcel(preset: ShoppingPreset, filename?: string): void {
+export function buildShoppingChecklistXlsx(preset: ShoppingPreset): Uint8Array {
   const grandTotal = computePresetTotal(preset);
   const totalItems = countPresetItems(preset);
 
@@ -30,13 +31,13 @@ export function exportShoppingChecklistToExcel(preset: ShoppingPreset, filename?
   detailRows.push([
     {
       value: 'DANH SÁCH CHI TIẾT CÁC VẬT DỤNG CẦN MUA',
-      style: { bold: true, align: 'center', fill: BRAND_FILL },
+      style: { bold: true, align: 'center', vAlign: 'center', fill: BRAND_FILL, border: false },
     },
   ]);
   detailRows.push([
     {
       value: `Bản dựng: ${preset.name} | Ngày xuất: ${fmtDate(todayIso())} | Tổng số lượng: ${totalItems} món`,
-      style: { italic: true, align: 'center' },
+      style: { italic: true, align: 'center', border: false },
     },
   ]);
   detailRows.push([]);
@@ -127,13 +128,13 @@ export function exportShoppingChecklistToExcel(preset: ShoppingPreset, filename?
   summaryRows.push([
     {
       value: 'BẢNG TỔNG HỢP CHI PHÍ THEO TẦNG',
-      style: { bold: true, align: 'center', fill: BRAND_FILL },
+      style: { bold: true, align: 'center', vAlign: 'center', fill: BRAND_FILL, border: false },
     },
   ]);
   summaryRows.push([
     {
       value: `Bản dựng: ${preset.name} | Ngày xuất: ${fmtDate(todayIso())}`,
-      style: { italic: true, align: 'center' },
+      style: { italic: true, align: 'center', border: false },
     },
   ]);
   summaryRows.push([]);
@@ -184,20 +185,26 @@ export function exportShoppingChecklistToExcel(preset: ShoppingPreset, filename?
       name: 'Chi Tiết Vật Dụng',
       rows: detailRows,
       colWidths: [8, 42, 12, 12, 18, 20, 25],
+      merges: ['A1:G1', 'A2:G2'],
     },
     {
       name: 'Tổng Hợp Chi Phí',
       rows: summaryRows,
       colWidths: [8, 38, 16, 16, 22, 14],
+      merges: ['A1:F1', 'A2:F2'],
     },
   ];
 
-  const bytes = buildMultiSheetXlsx(sheets);
+  return buildMultiSheetXlsx(sheets);
+}
+
+export function exportShoppingChecklistToExcel(preset: ShoppingPreset, filename?: string): void {
+  const bytes = buildShoppingChecklistXlsx(preset);
   const outName = filename || `DANH_SACH_VAT_DUNG_${todayIso().replace(/-/g, '')}.xlsx`;
   downloadBytes(bytes, outName, MIME_XLSX);
 }
 
-export function exportShoppingChecklistToPdf(preset: ShoppingPreset): boolean {
+export function buildShoppingChecklistPdfHtml(preset: ShoppingPreset): string {
   const grandTotal = computePresetTotal(preset);
 
   // Flatten all items with floor and room metadata
@@ -265,8 +272,8 @@ export function exportShoppingChecklistToPdf(preset: ShoppingPreset): boolean {
             return `
               <tr>
                 <td class="td-stt">${runningIdx++}</td>
-                <td class="td-name">${it.name}</td>
-                <td class="td-unit">${it.unit || 'Bộ/Cái'}</td>
+                <td class="td-name">${escapeHtml(it.name)}</td>
+                <td class="td-unit">${escapeHtml(it.unit || 'Bộ/Cái')}</td>
                 <td class="td-qty">${Number(it.quantity || 0).toLocaleString('vi-VN')}</td>
                 <td class="td-price">${Number(it.unitPrice || 0).toLocaleString('vi-VN')}</td>
                 <td class="td-amt">${Number(amt || 0).toLocaleString('vi-VN')}</td>
@@ -306,7 +313,7 @@ export function exportShoppingChecklistToPdf(preset: ShoppingPreset): boolean {
                 <tr class="room-title-row">
                   <th colspan="6">
                     <div class="room-title-flex">
-                      <span>${shortFloor} – ${g.roomName.toUpperCase()}</span>
+                      <span>${escapeHtml(shortFloor)} – ${escapeHtml(g.roomName.toUpperCase())}</span>
                       <span class="room-sum">Cộng: ${groupSubtotal.toLocaleString('vi-VN')} đ</span>
                     </div>
                   </th>
@@ -467,7 +474,7 @@ export function exportShoppingChecklistToPdf(preset: ShoppingPreset): boolean {
     })
     .join('');
 
-  const html = `
+  return `
     <!DOCTYPE html>
     <html lang="vi">
     <head>
@@ -647,6 +654,11 @@ export function exportShoppingChecklistToPdf(preset: ShoppingPreset): boolean {
     </body>
     </html>
   `;
+}
 
-  return printHtmlDoc(html, `Du_Toan_Vat_Dung_${preset.name.replace(/\s+/g, '_')}`);
+export function exportShoppingChecklistToPdf(preset: ShoppingPreset): boolean {
+  return printHtmlDoc(
+    buildShoppingChecklistPdfHtml(preset),
+    `Du_Toan_Vat_Dung_${preset.name.replace(/\s+/g, '_')}`
+  );
 }

@@ -148,7 +148,7 @@ export function filterDebtRows(rows: DebtReportRow[], filter: DebtRowFilter, que
     if (filter === 'group1' && g > 1) return false;
     if (filter === 'group2to5' && g < 2) return false;
     if (!q) return true;
-    return r.customerCode.includes(q) || foldText(r.customerName).includes(q);
+    return foldText(r.customerCode).includes(q) || foldText(r.customerName).includes(q);
   });
 }
 

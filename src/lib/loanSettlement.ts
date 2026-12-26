@@ -2,6 +2,7 @@ import type { LoanContract, RepaymentSchedule } from '../types';
 import { diffDays } from './calcMath';
 import { isScheduleFullySettled, kunnPrincipal, paidPrincipalOf } from './loanMath';
 import { buildContractRateTimeline, getEffectiveActiveRate, splitPeriodByRate, weightedRatePercent } from './rateResolution';
+import { hasPaymentRecord } from './scheduleSync';
 import { fmtDate, fmtNumber } from './utils';
 
 export interface EarlySettlementQuote {
@@ -107,7 +108,11 @@ export function calculateEarlySettlementQuote({
     basisStartDate = targetIdx === 0
       ? disburseOrStart
       : (sorted[targetIdx - 1]?.DueDate || disburseOrStart);
-    futureScheduleIds = sorted.slice(targetIdx + 1).map(s => s.Id).filter(id => Boolean(id) && id > 0);
+    futureScheduleIds = sorted
+      .slice(targetIdx + 1)
+      .filter(s => !hasPaymentRecord(s))
+      .map(s => s.Id)
+      .filter(id => Boolean(id) && id > 0);
   }
 
   // Kiểm tra tính hợp lệ của ngày tất toán
@@ -131,14 +136,8 @@ export function calculateEarlySettlementQuote({
     };
   }
 
-  // Tính dư nợ gốc còn lại
   const totalLoan = kunnPrincipal(contract);
-  let repaidPrior = 0;
-  if (sorted.length > 0 && targetIdx > 0) {
-    for (let i = 0; i < targetIdx; i++) {
-      repaidPrior += paidPrincipalOf(sorted[i]);
-    }
-  }
+  const repaidPrior = sorted.reduce((sum, s) => sum + paidPrincipalOf(s), 0);
   const remainingPrincipal = Math.max(0, totalLoan - repaidPrior);
 
   if (remainingPrincipal <= 0) {
@@ -199,14 +198,22 @@ export function calculateEarlySettlementQuote({
     noteParts.push(`Lãi dồn tích ${accruedDays} ngày: ${fmtNumber(accruedInterest)} đ`);
   }
 
+  const priorPaidPrincipal = Math.max(0, targetSchedule?.ActualPaidPrincipal ?? 0);
+  const priorPrepaidPrincipal = Math.max(0, targetSchedule?.PrepaidPrincipalAmount ?? 0);
+  const priorPaidInterest = Math.max(0, targetSchedule?.ActualPaidInterest ?? 0);
+  const nextActualPaidPrincipal = priorPaidPrincipal + remainingPrincipal;
+  const nextPrincipalAmount = nextActualPaidPrincipal + priorPrepaidPrincipal;
+  const nextInterestAmount = priorPaidInterest + accruedInterest;
+  const nextTotalAmount = nextPrincipalAmount + nextInterestAmount + penaltyFee;
+
   const baseRow = targetSchedule || {
     Id: 0,
     ContractId: contractId,
     PeriodNumber: settlingPeriodNumber,
     DueDate: settlementDate,
-    PrincipalAmount: remainingPrincipal,
-    InterestAmount: accruedInterest,
-    TotalAmount: totalSettlementAmount,
+    PrincipalAmount: nextPrincipalAmount,
+    InterestAmount: nextInterestAmount,
+    TotalAmount: nextTotalAmount,
     IsPaid: true,
   };
 
@@ -215,15 +222,15 @@ export function calculateEarlySettlementQuote({
     PeriodNumber: settlingPeriodNumber,
     DueDate: settlementDate,
     PaymentDate: settlementDate,
-    PrincipalAmount: remainingPrincipal,
-    ActualPaidPrincipal: remainingPrincipal,
-    InterestAmount: accruedInterest,
-    ActualPaidInterest: accruedInterest,
+    PrincipalAmount: nextPrincipalAmount,
+    ActualPaidPrincipal: nextActualPaidPrincipal,
+    InterestAmount: nextInterestAmount,
+    ActualPaidInterest: nextInterestAmount,
     OverdueDays: 0,
     OverdueInterestAmount: 0,
-    PrepaidPrincipalAmount: 0,
-    TotalAmount: totalSettlementAmount,
-    ActualPaidAmount: totalSettlementAmount,
+    PrepaidPrincipalAmount: priorPrepaidPrincipal,
+    TotalAmount: nextTotalAmount,
+    ActualPaidAmount: nextTotalAmount,
     IsPaid: true,
     Note: noteParts.join(' · '),
   };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReceivableItem } from '../lib/debt';
 import {
   deleteInventoryDebtDb, fetchInventoryDebtsDb, saveInventoryDebtDb, type InventoryDebtKind,
@@ -11,6 +11,8 @@ export function useInventoryDebts(categoryName: string, showNotify: Notify) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const categoryRef = useRef(categoryName);
+  categoryRef.current = categoryName;
 
   useEffect(() => {
     let active = true;
@@ -29,28 +31,49 @@ export function useInventoryDebts(categoryName: string, showNotify: Notify) {
 
   const reload = useCallback(() => setRevision(r => r + 1), []);
 
-  const persist = useCallback((kind: InventoryDebtKind, item: ReceivableItem) => {
-    saveInventoryDebtDb(item, kind, categoryName)
-      .catch((err: Error) => showNotify('error', `Chưa lưu được "${item.name}": ${err.message}`));
-  }, [categoryName, showNotify]);
-
   const addDebt = useCallback((kind: InventoryDebtKind, item: ReceivableItem) => {
+    const targetCategory = categoryName;
     setLists(prev => ({ ...prev, [kind]: [item, ...prev[kind]] }));
-    persist(kind, item);
-  }, [persist]);
+    saveInventoryDebtDb(item, kind, targetCategory).catch((err: Error) => {
+      if (categoryRef.current === targetCategory) {
+        setLists(prev => ({ ...prev, [kind]: prev[kind].filter(it => it.id !== item.id) }));
+      }
+      showNotify('error', `Chưa lưu được "${item.name}": ${err.message}`);
+    });
+  }, [categoryName, showNotify]);
 
   const updateDebt = useCallback((kind: InventoryDebtKind, id: string, patch: Partial<ReceivableItem>) => {
     const current = lists[kind].find(it => it.id === id);
     if (!current) return;
+    const targetCategory = categoryName;
     const updated = { ...current, ...patch };
     setLists(prev => ({ ...prev, [kind]: prev[kind].map(it => (it.id === id ? updated : it)) }));
-    persist(kind, updated);
-  }, [lists, persist]);
+    saveInventoryDebtDb(updated, kind, targetCategory).catch((err: Error) => {
+      if (categoryRef.current === targetCategory) {
+        setLists(prev => ({ ...prev, [kind]: prev[kind].map(it => (it.id === id ? current : it)) }));
+      }
+      showNotify('error', `Chưa lưu được "${updated.name}": ${err.message}`);
+    });
+  }, [categoryName, lists, showNotify]);
 
   const removeDebt = useCallback((kind: InventoryDebtKind, id: string) => {
+    const index = lists[kind].findIndex(it => it.id === id);
+    if (index === -1) return;
+    const removed = lists[kind][index];
+    const targetCategory = categoryName;
     setLists(prev => ({ ...prev, [kind]: prev[kind].filter(it => it.id !== id) }));
-    deleteInventoryDebtDb(id).catch((err: Error) => showNotify('error', `Chưa xóa được trên CSDL: ${err.message}`));
-  }, [showNotify]);
+    deleteInventoryDebtDb(id).catch((err: Error) => {
+      if (categoryRef.current === targetCategory) {
+        setLists(prev => {
+          if (prev[kind].some(it => it.id === id)) return prev;
+          const next = [...prev[kind]];
+          next.splice(Math.min(index, next.length), 0, removed);
+          return { ...prev, [kind]: next };
+        });
+      }
+      showNotify('error', `Chưa xóa được trên CSDL: ${err.message}`);
+    });
+  }, [categoryName, lists, showNotify]);
 
   return {
     receivables: lists.receivable,

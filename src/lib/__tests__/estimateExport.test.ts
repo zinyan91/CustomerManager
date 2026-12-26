@@ -76,6 +76,12 @@ describe('buildEstimateDocHtml — phan tinh tien cua du toan', () => {
     const html = buildEstimateDocHtml({ items: [muc('Cửa & khung nhôm', 1, 100)] });
     expect(html).toContain('Cửa');
   });
+
+  it('giữ màu nền khi in PDF với print-color-adjust: exact', () => {
+    const html = buildEstimateDocHtml({ items: [muc('Hạng mục', 1, 100)] });
+    expect(html).toContain('print-color-adjust: exact');
+    expect(html).toContain('-webkit-print-color-adjust: exact');
+  });
 });
 
 describe('buildEstimateXlsx — goi tep Excel', () => {
@@ -88,8 +94,17 @@ describe('buildEstimateXlsx — goi tep Excel', () => {
     expect(bytes.length).toBeGreaterThan(22);
   });
 
-  it('bang rong van xuat duoc tep, khong nem loi', () => {
-    expect(() => buildEstimateXlsx({ items: [] })).not.toThrow();
+  it('bang rong van xuat duoc tep, khong nem loi va tranh #DIV/0!', () => {
+    const bytes = buildEstimateXlsx({ items: [], creatorTitle: 'Người lập', creatorName: 'Nguyễn Văn A' });
+    const text = new TextDecoder().decode(bytes);
+    expect(text).toContain('IF(F4=0,0,F5/F4)');
+    expect(text).toContain('IF(F4=0,0,F6/F4)');
+    expect(text).toContain('MAX(0,F4-F5)');
+    const cellXfs = text.slice(text.indexOf('<cellXfs'), text.indexOf('</cellXfs>'));
+    const xfs = [...cellXfs.matchAll(/<xf [^>]+>/g)].map(m => m[0]);
+    const titleCell = text.match(/<c r="A1" s="(\d+)"/);
+    expect(titleCell).not.toBeNull();
+    expect(xfs[Number(titleCell![1])]).toContain('borderId="0"');
   });
 });
 

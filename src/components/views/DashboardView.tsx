@@ -22,7 +22,7 @@ import { DashboardPortfolioStructure } from '../dashboard/DashboardPortfolioStru
 import type { ColumnDef } from '../ui/DataTable';
 import { appraisalTone, hdtdEndTone, type PortfolioTone } from '../../lib/reports/portfolioTone';
 import { useDashboardData } from '../../hooks/useDashboardData';
-import { dashboardSummary } from '../../lib/dashboard/summary';
+import { computeDashboardHotspots, dashboardSummary } from '../../lib/dashboard/summary';
 
 const STATUS_TONE_CLASS: Record<PortfolioTone, string> = {
   pos: 'bg-pos-soft text-pos border border-pos/30',
@@ -37,7 +37,6 @@ export const DashboardView: React.FC = () => {
     paidPrincipalMap, pledge, scheduleError, loadError, loading, fetchDashboardData } = useDashboardData(show);
   const today = todayIso();
   const {
-    chuaTatToan,
     totalCustomersCount,
     customersWithDebtCount,
     totalDebt,
@@ -67,10 +66,10 @@ export const DashboardView: React.FC = () => {
     credit: dueHmtdList,
     collateral: dueCollateralList,
   } = useMemo(() => selectAlertRows({
-    customers, contracts: chuaTatToan, creditContracts, collaterals,
+    customers, contracts, creditContracts, collaterals,
     periods: duePeriods, paidPrincipalMap, today: todayIso(), pledge,
   }, { onlyGroup1, due: 'all', search: '' }),
-  [customers, chuaTatToan, creditContracts, collaterals, duePeriods, paidPrincipalMap, onlyGroup1, pledge]);
+  [customers, contracts, creditContracts, collaterals, duePeriods, paidPrincipalMap, onlyGroup1, pledge]);
 
   const soNgay = <T extends { daysLeft?: number | null }>(x: T) => x.daysLeft;
 
@@ -129,7 +128,8 @@ export const DashboardView: React.FC = () => {
       (r.customer?.FullName || '').toLowerCase().includes(q) ||
       (r.customer?.CifKh || '').toLowerCase().includes(q) ||
       (r.collateral.AssetCode || '').toLowerCase().includes(q) ||
-      (r.collateral.Address || '').toLowerCase().includes(q)
+      (r.collateral.Address || '').toLowerCase().includes(q) ||
+      (r.collateral.NewAddress || '').toLowerCase().includes(q)
     );
   }, [tsbdRows, q]);
 
@@ -275,35 +275,20 @@ export const DashboardView: React.FC = () => {
     else setTsbdFilter(f);
   };
 
-  // HĐTD hết hạn chỉ là hết hạn giải ngân, không phải nợ quá hạn nên không cộng vào đây.
-  // Khi kỳ trả nợ cuối của KUNN trùng ngày đáo hạn KUNN, khử trùng theo Contract.Id để không đếm đôi.
-  const overdueDueMonth = dueInMonthList.filter(item => (item.state.daysLeft ?? 0) < 0);
-  const overdueDueContractIds = new Set(overdueDueMonth.map(item => item.contract.Id));
-  const overdueKunnExtra = dueKunnList.filter(
-    item => (item.daysLeft ?? 0) < 0 && !overdueDueContractIds.has(item.contract.Id)
-  );
-  const urgentOverdueCount = overdueDueMonth.length + overdueKunnExtra.length;
-  const urgentOverdueAmount =
-    overdueDueMonth.reduce((s, i) => s + (i.state.period?.TotalAmount ?? 0), 0) +
-    overdueKunnExtra.reduce((s, i) => s + duNoKhoanVay(i.contract), 0);
-
-  const upcomingDueMonth = dueInMonthList.filter(
-    item => (item.state.daysLeft ?? 0) >= 0 && (item.state.daysLeft ?? 0) <= UPCOMING_DAYS
-  );
-  const upcomingDueContractIds = new Set(upcomingDueMonth.map(item => item.contract.Id));
-  const upcomingKunnExtra = dueKunnList.filter(
-    item => (item.daysLeft ?? 0) >= 0 && (item.daysLeft ?? 0) <= UPCOMING_DAYS && !upcomingDueContractIds.has(item.contract.Id)
-  );
-  const upcoming7DaysCount = upcomingDueMonth.length + upcomingKunnExtra.length;
-  const upcoming7DaysAmount =
-    upcomingDueMonth.reduce((s, i) => s + (i.state.period?.TotalAmount ?? 0), 0) +
-    upcomingKunnExtra.reduce((s, i) => s + duNoKhoanVay(i.contract), 0);
-
-  const expiringCollateralCount =
-    dueCollateralList.filter(item => (item.daysLeft ?? 0) <= 30).length;
-
-  const expiringCollateralVal =
-    dueCollateralList.filter(item => (item.daysLeft ?? 0) <= 30).reduce((s, i) => s + collateralValue(i.collateral), 0);
+  const {
+    overdueDueCount,
+    overdueKunnExtraCount,
+    urgentOverdueCount,
+    urgentOverdueAmount,
+    upcomingDueCount,
+    upcomingKunnExtraCount,
+    upcomingCount: upcoming7DaysCount,
+    upcomingAmount: upcoming7DaysAmount,
+    expiringCollateralCount,
+    expiringCollateralVal,
+  } = useMemo(() => computeDashboardHotspots({
+    dueInMonthList, dueKunnList, dueCollateralList, paidPrincipalMap,
+  }), [dueInMonthList, dueKunnList, dueCollateralList, paidPrincipalMap]);
 
   if (loading) {
     return (
@@ -404,7 +389,7 @@ export const DashboardView: React.FC = () => {
           {/* Hotspot 1: Quá hạn thu nợ */}
           <div
             onClick={() => {
-              if (overdueDueMonth.length === 0 && overdueKunnExtra.length > 0) {
+              if (overdueDueCount === 0 && overdueKunnExtraCount > 0) {
                 setAlertConsoleTab('kunn');
                 setKunnFilter('expired');
               } else {
@@ -440,7 +425,7 @@ export const DashboardView: React.FC = () => {
           {/* Hotspot 2: Đến hạn 5 ngày tới */}
           <div
             onClick={() => {
-              if (upcomingDueMonth.length === 0 && upcomingKunnExtra.length > 0) {
+              if (upcomingDueCount === 0 && upcomingKunnExtraCount > 0) {
                 setAlertConsoleTab('kunn');
                 setKunnFilter('upcoming');
               } else {

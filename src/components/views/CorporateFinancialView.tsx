@@ -28,6 +28,7 @@ import {
 } from '../../lib/corporateFinancialFormulas';
 import { exportCorporateFinancialToExcel } from '../../lib/corporateFinancialExport';
 import { setActiveLiveFinancialProfile } from '../../lib/ai/financialContext';
+import { safeLocalStorage, scopedCacheKey } from '../../lib/localCacheScope';
 import { B01aFinancialPositionTab } from '../corporateFinancial/B01aFinancialPositionTab';
 import { B02IncomeStatementTab } from '../corporateFinancial/B02IncomeStatementTab';
 import { B01bBalanceSheetTab } from '../corporateFinancial/B01bBalanceSheetTab';
@@ -40,7 +41,7 @@ import { UI } from '../../lib/uiClasses';
 export const CorporateFinancialView: React.FC = () => {
   const [profile, setProfile] = useState<CorporateFinancialProfile>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = safeLocalStorage()?.getItem(scopedCacheKey(STORAGE_KEY));
       if (saved) {
         return JSON.parse(saved);
       }
@@ -133,7 +134,9 @@ export const CorporateFinancialView: React.FC = () => {
 
   const handleSaveDraft = () => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+      const storage = safeLocalStorage();
+      if (!storage) throw new Error('Bộ nhớ trình duyệt không khả dụng.');
+      storage.setItem(scopedCacheKey(STORAGE_KEY), JSON.stringify(profile));
       showToast('success', 'Đã lưu bản nháp Báo cáo tài chính doanh nghiệp thành công!');
     } catch {
       showToast('error', 'Lỗi khi lưu vào bộ nhớ trình duyệt.');

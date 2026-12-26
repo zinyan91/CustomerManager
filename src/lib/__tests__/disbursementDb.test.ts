@@ -5,26 +5,51 @@ import {
   deleteDisbursementPayeeDb,
   type DisbursementPayee,
 } from '../disbursementDb';
+import { scopedCacheKey, setActiveCacheUserId } from '../localCacheScope';
 
-const dbState = vi.hoisted(() => ({ shouldFail: true }));
+const dbState = vi.hoisted(() => ({
+  shouldFail: true,
+  rows: [] as Record<string, unknown>[],
+  deletedRows: [{ Id: 'payee_sync' }] as Record<string, unknown>[],
+}));
 
 vi.mock('../supabase', () => {
   const dbError = { message: 'CSDL khong kha dung trong moi truong test' };
-  const result = () => (dbState.shouldFail
-    ? { data: null, error: dbError }
-    : { data: null, error: null });
-  const chain: any = {
-    select: () => chain,
-    order: () => Promise.resolve(result()),
-    delete: () => chain,
-    eq: () => Promise.resolve(result()),
-    upsert: () => Promise.resolve(result()),
-    then: (onFulfilled: any, onRejected?: any) =>
-      Promise.resolve(result()).then(onFulfilled, onRejected),
+  const makeFrom = () => {
+    let op: 'select' | 'delete' = 'select';
+    const chain: any = {
+      select: () => {
+        if (op === 'delete') {
+          return Promise.resolve(
+            dbState.shouldFail
+              ? { data: null, error: dbError }
+              : { data: dbState.deletedRows, error: null },
+          );
+        }
+        return chain;
+      },
+      order: () => chain,
+      range: () => Promise.resolve(
+        dbState.shouldFail
+          ? { data: null, error: dbError }
+          : { data: dbState.rows, error: null },
+      ),
+      delete: () => {
+        op = 'delete';
+        return chain;
+      },
+      eq: () => chain,
+      upsert: () => Promise.resolve(
+        dbState.shouldFail
+          ? { data: null, error: dbError }
+          : { data: null, error: null },
+      ),
+    };
+    return chain;
   };
   return {
     supabase: {
-      from: () => chain,
+      from: () => makeFrom(),
     },
   };
 });
@@ -34,17 +59,27 @@ describe('disbursementDb store and offline fallback', () => {
 
   beforeEach(() => {
     for (const k in store) delete store[k];
+    dbState.shouldFail = true;
+    dbState.rows = [];
+    dbState.deletedRows = [{ Id: 'payee_sync' }];
+    setActiveCacheUserId(null);
     globalThis.localStorage = {
       getItem: (k: string) => store[k] ?? null,
       setItem: (k: string, v: string) => { store[k] = String(v); },
       removeItem: (k: string) => { delete store[k]; },
       clear: () => { for (const k in store) delete store[k]; },
-      length: 0,
-      key: () => null,
+      get length() { return Object.keys(store).length; },
+      key: (i: number) => Object.keys(store)[i] ?? null,
     };
   });
 
+  afterEach(() => {
+    setActiveCacheUserId(null);
+    vi.restoreAllMocks();
+  });
+
   it('saves and retrieves payees through fallback storage when DB is offline', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const newPayee: DisbursementPayee = {
       Id: '',
       FullName: 'NGUYỄN VĂN AN',
@@ -68,6 +103,7 @@ describe('disbursementDb store and offline fallback', () => {
   });
 
   it('updates existing payee', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const initial: DisbursementPayee = {
       Id: 'payee_1',
       FullName: 'TRẦN THỊ MAI',
@@ -91,6 +127,7 @@ describe('disbursementDb store and offline fallback', () => {
   });
 
   it('deletes payee by id', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const p1: DisbursementPayee = {
       Id: 'payee_del_1',
       FullName: 'LÊ VĂN TÁM',
@@ -109,6 +146,7 @@ describe('disbursementDb store and offline fallback', () => {
   });
 
   it('returns payees sorted alphabetically A-Z by FullName in Vietnamese', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     await upsertDisbursementPayeeDb({ Id: '1', FullName: 'VŨ THỊ YẾN', NationalId: '1', AccountNumber: '1', BankName: 'A' });
     await upsertDisbursementPayeeDb({ Id: '2', FullName: 'AN VĂN HÙNG', NationalId: '2', AccountNumber: '2', BankName: 'B' });
     await upsertDisbursementPayeeDb({ Id: '3', FullName: 'ĐẶNG VĂN LÂM', NationalId: '3', AccountNumber: '3', BankName: 'C' });
@@ -118,6 +156,7 @@ describe('disbursementDb store and offline fallback', () => {
   });
 
   it('handles multiple bank accounts and backward compatibility with single AccountNumber', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const multiAccountPayee: DisbursementPayee = {
       Id: 'payee_multi',
       FullName: 'LÊ VĂN LONG',
@@ -146,19 +185,23 @@ describe('disbursementDb bao loi thay vi nuot loi', () => {
 
   beforeEach(() => {
     for (const k in store) delete store[k];
+    setActiveCacheUserId(null);
     globalThis.localStorage = {
       getItem: (k: string) => store[k] ?? null,
       setItem: (k: string, v: string) => { store[k] = String(v); },
       removeItem: (k: string) => { delete store[k]; },
       clear: () => { for (const k in store) delete store[k]; },
-      length: 0,
-      key: () => null,
+      get length() { return Object.keys(store).length; },
+      key: (i: number) => Object.keys(store)[i] ?? null,
     };
     dbState.shouldFail = true;
+    dbState.rows = [];
+    dbState.deletedRows = [{ Id: 'payee_sync' }];
   });
 
   afterEach(() => {
     dbState.shouldFail = true;
+    setActiveCacheUserId(null);
     vi.restoreAllMocks();
   });
 
@@ -208,10 +251,37 @@ describe('disbursementDb bao loi thay vi nuot loi', () => {
   it('xoa: bao syncedToServer=true khi CSDL xoa thanh cong', async () => {
     await upsertDisbursementPayeeDb(mau);
     dbState.shouldFail = false;
+    dbState.deletedRows = [{ Id: 'payee_sync' }];
 
     const res = await deleteDisbursementPayeeDb('payee_sync');
 
     expect(res.syncedToServer).toBe(true);
+  });
+
+  it('xoa: phat hien RLS chan 0 dong (syncedToServer=false) va giu nguyen cache local', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await upsertDisbursementPayeeDb(mau);
+    dbState.shouldFail = false;
+    dbState.deletedRows = [];
+
+    const res = await deleteDisbursementPayeeDb('payee_sync');
+
+    expect(res.syncedToServer).toBe(false);
+    expect(res.error).toBeTruthy();
+    expect(spy).toHaveBeenCalled();
+    expect(JSON.parse(store['customer_manager_disbursement_payees_db'])).toHaveLength(1);
+  });
+
+  it('doc: DB tra thanh cong [] khong lam song lai cache cu', async () => {
+    setActiveCacheUserId('user-a');
+    store[scopedCacheKey('customer_manager_disbursement_payees_db')] = JSON.stringify([mau]);
+    dbState.shouldFail = false;
+    dbState.rows = [];
+
+    const list = await fetchDisbursementPayeesDb();
+
+    expect(list).toEqual([]);
+    expect(JSON.parse(store[scopedCacheKey('customer_manager_disbursement_payees_db')])).toEqual([]);
   });
 
   it('doc: ghi console.error khi CSDL loi thay vi im lang', async () => {

@@ -25,6 +25,7 @@ vi.mock('../../lib/api', () => ({
   fetchCustomersAPI: (...a: unknown[]) => fetchCustomers(...a),
   fetchCreditContractsByCustomerAPI: (...a: unknown[]) => fetchCreditContracts(...a),
   fetchPledgeLoanBundleByCustomerAPI: async () => ({ loans: [], links: [], repayments: [] }),
+  fetchSavingsBooksByCustomerAPI: async () => [],
   fetchContractsByCustomerAPI: (...a: unknown[]) => fetchContracts(...a),
   fetchCollateralsByCustomerAPI: (...a: unknown[]) => fetchCollaterals(...a),
   fetchMortgageContractsAPI: async () => [],
@@ -103,6 +104,7 @@ describe('I5: phản hồi cũ không được đè lên khách mới', () => {
 
   it('useCardContractController: đổi khách khi đang nạp thì thẻ của khách cũ không đè lên', async () => {
     fetchCustomers.mockResolvedValue([KH55, KH77]);
+    fetchContracts.mockResolvedValue([]);
 
     const cards55 = taoTriHoan<Array<Record<string, unknown>>>();
     const cols55 = taoTriHoan<Array<Record<string, unknown>>>();

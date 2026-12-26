@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const singleMock = vi.fn();
 const selectMock = vi.fn();
 const eqMock = vi.fn();
 const updateMock = vi.fn();
@@ -55,8 +54,7 @@ it('dừng trước khi ghi nếu không thể kiểm tra trùng số KUNN', asy
 describe('saveContractAPI — #13 partial update không ghi đè ContractNumber rỗng', () => {
   it('khi cập nhật không truyền ContractNumber, giữ nguyên không gán "" và không gọi assertKunnNumberFree', async () => {
     const updatedRow = { Id: 1047, ContractNumber: 'GNN-01', DebtGroup: 2 };
-    singleMock.mockResolvedValue({ data: updatedRow, error: null });
-    selectMock.mockReturnValue({ single: singleMock });
+    selectMock.mockResolvedValue({ data: [updatedRow], error: null });
     eqMock.mockReturnValue({ select: selectMock });
     updateMock.mockReturnValue({ eq: eqMock });
 

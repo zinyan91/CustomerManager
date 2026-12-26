@@ -10,19 +10,11 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import {
-  TOKEN_URL, base64UrlEncode, buildJwtClaims, decideDriveAccess, isRole, isTokenFresh, jwtSigningInput, pemToPkcs8,
-  refreshTokenBody, resolveDriveCredentials, type DriveAccess, type DriveCredentials,
+  TOKEN_URL, base64UrlEncode, buildJwtClaims, decideDriveAccess, isMissingColumnError, isRole, isTokenFresh,
+  isUserBanned, jwtSigningInput, pemToPkcs8, refreshTokenBody, resolveDriveCredentials, resolveUserModulesRow,
+  type DriveAccess, type DriveCredentials, type QueryErrorLike,
 } from './rules.ts';
-
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
-const fail = (error: string, status = 200) => json({ ok: false, error }, status);
+import { buildCorsHeaders } from '../_shared/cors.ts';
 
 interface CachedToken {
   accessToken: string;
@@ -77,14 +69,22 @@ async function tokenFor(creds: DriveCredentials, access: DriveAccess): Promise<C
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  const cors = buildCorsHeaders(req, { methods: 'POST, OPTIONS', noStore: true });
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+  const fail = (error: string, status = 200) => json({ ok: false, error }, status);
+
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return fail('Chỉ hỗ trợ phương thức POST.', 405);
 
   const url = Deno.env.get('SUPABASE_URL');
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !serviceKey) return fail('Edge Function chưa có cấu hình Supabase.', 500);
   const resolved = resolveDriveCredentials((name) => Deno.env.get(name));
-  if (!resolved.ok) return fail(`Chưa đặt secret ${resolved.missing.join(', ')} cho Edge Function drive-token.`, 500);
+  if (!resolved.ok) {
+    console.error('[drive-token] missing secrets:', resolved.missing);
+    return fail('Chưa cấu hình đầy đủ kết nối Google Drive trên máy chủ.', 500);
+  }
   const creds = resolved.credentials;
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -95,17 +95,35 @@ Deno.serve(async (req: Request) => {
     const { data: auth, error: authErr } = await admin.auth.getUser(jwt);
     if (authErr || !auth.user) return fail('Phiên đăng nhập không hợp lệ hoặc đã hết hạn.', 401);
 
-    const [roleRes, modulesRes] = await Promise.all([
+    const banned = isUserBanned((auth.user as { banned_until?: string | null }).banned_until);
+    if (banned) return fail('Tài khoản đã bị khóa.', 403);
+
+    const [roleRes, initialModulesRes] = await Promise.all([
       admin.from('UserRoles').select('Role').eq('UserId', auth.user.id).maybeSingle(),
-      admin.from('UserModules').select('Modules').eq('UserId', auth.user.id).maybeSingle(),
+      admin.from('UserModules').select('Modules, DisabledFeatures').eq('UserId', auth.user.id).maybeSingle(),
     ]);
-    if (roleRes.error) return fail(`Không đọc được vai trò: ${roleRes.error.message}`, 500);
-    // Bảng UserModules chưa có (chưa áp migration 65) thì không chặn theo module
-    const modules = modulesRes.error ? null : (modulesRes.data?.Modules as string[] | null | undefined) ?? null;
+    if (roleRes.error) {
+      console.error('[drive-token] role lookup failed:', roleRes.error);
+      return fail('Không đọc được vai trò người dùng. Vui lòng thử lại.', 500);
+    }
+
+    let modulesRes: { data: { Modules?: unknown; DisabledFeatures?: unknown } | null; error: QueryErrorLike | null } = initialModulesRes;
+    if (modulesRes.error && isMissingColumnError(modulesRes.error)) {
+      modulesRes = await admin.from('UserModules').select('Modules').eq('UserId', auth.user.id).maybeSingle();
+    }
+    const resolvedModules = resolveUserModulesRow(modulesRes);
+    if (!resolvedModules.ok) {
+      console.error('[drive-token] modules lookup failed:', resolvedModules.error);
+      return fail('Không đọc được quyền module. Vui lòng thử lại.', 500);
+    }
 
     const role = isRole(roleRes.data?.Role) ? roleRes.data.Role : null;
-    const banned = Boolean((auth.user as { banned_until?: string | null }).banned_until && new Date((auth.user as { banned_until: string }).banned_until) > new Date());
-    const decision = decideDriveAccess({ role, modules, banned });
+    const decision = decideDriveAccess({
+      role,
+      modules: resolvedModules.modules,
+      disabledFeatures: resolvedModules.disabledFeatures,
+      banned,
+    });
     if (!decision.allowed) return fail(decision.reason, 403);
 
     const token = await tokenFor(creds, decision.access);
@@ -113,6 +131,7 @@ Deno.serve(async (req: Request) => {
     // driveId giữ cho bản web cũ còn đang mở trong trình duyệt
     return json({ ok: true, data: { accessToken: token.accessToken, expiresAt: token.expiresAt * 1000, access: decision.access, rootFolderId, driveId: rootFolderId } });
   } catch (err) {
-    return fail(err instanceof Error ? err.message : 'Lỗi không xác định.', 500);
+    console.error('[drive-token] unhandled error:', err);
+    return fail('Không thể cấp quyền truy cập Google Drive lúc này. Vui lòng thử lại.', 500);
   }
 });

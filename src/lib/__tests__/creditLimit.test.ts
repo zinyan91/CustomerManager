@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   computeCreditLimit,
   checkCollateralCapacity,
+  clusterExposure,
   parseCollateralIds,
   computeLimitGroups,
   findLimitGroupFor,
@@ -763,5 +764,45 @@ describe('ngày hiệu lực HĐTD đọc từ HĐTD cha, không đọc bản sa
     });
     expect(moi[0].lockedOutstanding).toBe(0);
     expect(moi[0].redeployableOutstanding).toBe(800_000_000);
+  });
+});
+
+describe('Med 3 — loại KUNN IsSettled khỏi clusterExposure và checkCollateralCapacity', () => {
+  const ts = { Id: 50, CustomerId: 1, AppraisalDate: DINH_GIA, AppraisalTenorMonths: 24, AppraisedValue: 1_000_000_000, LtvPercent: 80 } as Collateral;
+
+  it('clusterExposure không tính KUNN hạn mức đã tất toán vào dư nợ cụm', () => {
+    const settledRevolving = hd({
+      Id: 1, ContractNumber: 'HM-OLD/GNN-01', LoanMethod: 'Hạn mức tín dụng',
+      ContractAmount: 3_000_000_000, LoanAmount: 1_000_000_000, CurrentBalance: 0,
+      IsSettled: true, CollateralIds: '50',
+    });
+    const activeRevolving = hd({
+      Id: 2, ContractNumber: 'HM-NEW/GNN-01', LoanMethod: 'Hạn mức tín dụng',
+      ContractAmount: 500_000_000, LoanAmount: 300_000_000, CurrentBalance: 300_000_000,
+      IsSettled: false, CollateralIds: '50',
+    });
+
+    expect(clusterExposure([settledRevolving])).toBe(0);
+    expect(clusterExposure([settledRevolving, activeRevolving])).toBe(500_000_000);
+  });
+
+  it('checkCollateralCapacity bỏ qua KUNN hạn mức đã tất toán nên không báo vượt giả', () => {
+    const settledRevolving = hd({
+      Id: 1, ContractNumber: 'HM-OLD/GNN-01', LoanMethod: 'Hạn mức tín dụng',
+      ContractAmount: 3_000_000_000, LoanAmount: 1_000_000_000, CurrentBalance: 0,
+      IsSettled: true, CollateralIds: '50',
+    });
+    const activeRevolving = hd({
+      Id: 2, ContractNumber: 'HM-NEW/GNN-01', LoanMethod: 'Hạn mức tín dụng',
+      ContractAmount: 500_000_000, LoanAmount: 300_000_000, CurrentBalance: 300_000_000,
+      IsSettled: false, CollateralIds: '50',
+    });
+
+    expect(kiemTra([settledRevolving], [ts])).toEqual([]);
+    const checks = kiemTra([settledRevolving, activeRevolving], [ts]);
+    expect(checks).toHaveLength(1);
+    expect(checks[0].granted).toBe(500_000_000);
+    expect(checks[0].exceeded).toBe(false);
+    expect(checks[0].contractNumbers).toEqual(['HM-NEW/GNN-01']);
   });
 });

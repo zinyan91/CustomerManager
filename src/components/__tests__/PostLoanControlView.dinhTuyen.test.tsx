@@ -4,20 +4,28 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 
-vi.mock('../../lib/api', () => ({
-  fetchContractsAPI: async () => ([
+vi.mock('../../lib/api', () => {
+  const fetchContracts = async () => ([
     { Id: 100, CustomerId: 55, ContractNumber: 'KUNN-55', IsSettled: false, DisbursementDate: '2026-01-05', KunnTenor: '12 tháng' },
     { Id: 200, CustomerId: 77, ContractNumber: 'KUNN-77', IsSettled: false, DisbursementDate: '2026-01-05', KunnTenor: '12 tháng' },
-  ]),
-  fetchCollateralsAPI: async () => [],
-  fetchCustomersAPI: async () => ([
+  ]);
+  const fetchCollaterals = async () => [];
+  const fetchCustomers = async () => ([
     { Id: 55, FullName: 'Trần Thị B', CifKh: '900055' },
     { Id: 77, FullName: 'Lê Văn C', CifKh: '900077' },
-  ]),
-  fetchPostLoanControlRecordsAPI: async () => [],
-  savePostLoanControlRecordAPI: async () => ({}),
-  saveCollateralAppraisalAPI: async () => ({ Id: 1 }),
-}));
+  ]);
+  return {
+    fetchContractsAPI: fetchContracts,
+    fetchContractsStrictAPI: fetchContracts,
+    fetchCollateralsAPI: fetchCollaterals,
+    fetchCollateralsStrictAPI: fetchCollaterals,
+    fetchCustomersAPI: fetchCustomers,
+    fetchCustomersStrictAPI: fetchCustomers,
+    fetchPostLoanControlRecordsAPI: async () => [],
+    savePostLoanControlRecordAPI: async () => ({}),
+    saveCollateralAppraisalAPI: async () => ({ Id: 1 }),
+  };
+});
 
 import { usePostLoanControlController } from '../../hooks/usePostLoanControlController';
 

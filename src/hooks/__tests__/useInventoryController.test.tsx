@@ -1,20 +1,46 @@
 // @vitest-environment jsdom
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as XLSX from 'xlsx';
 import { INVENTORY_TEMPLATES } from '../../data/inventoryTemplates';
 import { useInventoryController } from '../useInventoryController';
 
-const h = vi.hoisted(() => ({ fetch: vi.fn(), save: vi.fn(), download: vi.fn() }));
-vi.mock('../../context/ConfirmContext', () => ({ useConfirm: () => vi.fn() }));
+const h = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  save: vi.fn(),
+  saveOne: vi.fn(),
+  deleteOne: vi.fn(),
+  deleteMany: vi.fn(),
+  confirm: vi.fn(),
+  download: vi.fn(),
+}));
+vi.mock('../../context/ConfirmContext', () => ({ useConfirm: () => h.confirm }));
 vi.mock('../useInventoryDebts', () => ({ useInventoryDebts: () => ({ receivables: [], payables: [] }) }));
 vi.mock('../../lib/xlsExport', () => ({ downloadBytes: h.download }));
-vi.mock('../../lib/inventoryDb', () => ({ fetchInventoryCategoryCounts: async () => new Map([['Kho phụ', 2]]),
-  fetchInventoryItemsDb: h.fetch, saveAllInventoryItemsDb: h.save }));
+vi.mock('../../lib/inventoryDb', () => ({
+  fetchInventoryCategoryCounts: async () => new Map([['Kho phụ', 2]]),
+  fetchInventoryItemsDb: h.fetch,
+  saveInventoryItemDb: h.saveOne,
+  saveAllInventoryItemsDb: h.save,
+  deleteInventoryItemDb: h.deleteOne,
+  deleteInventoryItemsDb: h.deleteMany,
+}));
 vi.mock('../../lib/templateStore', () => ({
   loadInventoryTemplates: () => INVENTORY_TEMPLATES,
   fetchInventoryTemplatesFromCloud: async () => INVENTORY_TEMPLATES,
 }));
+
+afterEach(cleanup);
+
+beforeEach(() => {
+  h.fetch.mockReset();
+  h.save.mockReset().mockResolvedValue(undefined);
+  h.saveOne.mockReset().mockResolvedValue({ syncedToServer: true });
+  h.deleteOne.mockReset().mockResolvedValue({ syncedToServer: true });
+  h.deleteMany.mockReset().mockResolvedValue({ syncedToServer: true, deletedCount: 0 });
+  h.confirm.mockReset().mockResolvedValue(true);
+  h.download.mockReset();
+});
 
 it('bỏ phản hồi cũ và xuất đúng hàng đã lưu sau khi đổi nhóm nhanh', async () => {
   const [, spa, , , , , , laptop] = INVENTORY_TEMPLATES;
@@ -60,4 +86,46 @@ it('nạp lại số liệu khi Felix lưu vào nhóm đang mở', async () => {
   await waitFor(() => expect(result.current.inventoryReady).toBe(true));
   act(() => { window.dispatchEvent(new CustomEvent('inventory-saved', { detail: group.name })); });
   await waitFor(() => expect(result.current.items[0]?.importQty).toBe(321));
+});
+
+it('xóa hết mặt hàng bằng deleteInventoryItemsDb và không tự bơm lại dữ liệu mẫu khi DB trả []', async () => {
+  const group = INVENTORY_TEMPLATES[0];
+  const row1 = { ...group.items[0], id: 'id-1' };
+  const row2 = { ...group.items[1], id: 'id-2' };
+  h.fetch.mockResolvedValueOnce([row1, row2]).mockResolvedValue([]);
+  h.deleteMany.mockResolvedValue({ syncedToServer: true, deletedCount: 2 });
+
+  const { result } = renderHook(useInventoryController);
+  await waitFor(() => expect(result.current.inventoryReady).toBe(true));
+  expect(result.current.items).toHaveLength(2);
+
+  await act(async () => {
+    await result.current.clearAllItems();
+  });
+
+  expect(h.deleteMany).toHaveBeenCalledWith(['id-1', 'id-2']);
+  expect(result.current.items).toEqual([]);
+
+  act(() => { window.dispatchEvent(new CustomEvent('inventory-saved', { detail: group.name })); });
+  await waitFor(() => expect(h.fetch).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(result.current.inventoryReady).toBe(true));
+  expect(result.current.items).toEqual([]);
+  expect(h.save).not.toHaveBeenCalled();
+});
+
+it('khi xóa hết trên DB thất bại thì báo lỗi và không giả báo thành công', async () => {
+  const group = INVENTORY_TEMPLATES[0];
+  const row1 = { ...group.items[0], id: 'id-1' };
+  h.fetch.mockResolvedValue([row1]);
+  h.deleteMany.mockResolvedValue({ syncedToServer: false, deletedCount: 0, error: 'RLS chặn xóa' });
+
+  const { result } = renderHook(useInventoryController);
+  await waitFor(() => expect(result.current.inventoryReady).toBe(true));
+
+  await act(async () => {
+    await result.current.clearAllItems();
+  });
+
+  expect(result.current.notification?.type).toBe('error');
+  expect(result.current.notification?.message).toContain('RLS chặn xóa');
 });

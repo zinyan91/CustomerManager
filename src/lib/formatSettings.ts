@@ -48,28 +48,32 @@ let cached: FormatSettings | null = null;
 
 export function loadFormatSettings(): FormatSettings {
   if (cached) return cached;
-  if (typeof localStorage === 'undefined') return DEFAULT_FORMAT_SETTINGS;
+  try {
+    if (typeof localStorage === 'undefined') return DEFAULT_FORMAT_SETTINGS;
 
-  const style = localStorage.getItem(STORAGE_KEYS.numberStyle);
-  const time = localStorage.getItem(STORAGE_KEYS.timeFormat);
-  const dec = clampDigits(localStorage.getItem(STORAGE_KEYS.decimalDigits));
-  const pct = clampDigits(localStorage.getItem(STORAGE_KEYS.percentDigits));
-  const auto = localStorage.getItem(STORAGE_KEYS.autoGroupMoneyInput);
+    const style = localStorage.getItem(STORAGE_KEYS.numberStyle);
+    const time = localStorage.getItem(STORAGE_KEYS.timeFormat);
+    const dec = clampDigits(localStorage.getItem(STORAGE_KEYS.decimalDigits));
+    const pct = clampDigits(localStorage.getItem(STORAGE_KEYS.percentDigits));
+    const auto = localStorage.getItem(STORAGE_KEYS.autoGroupMoneyInput);
 
-  cached = {
-    numberStyle: style === 'en' || style === 'space' || style === 'vi'
-      ? style
-      : DEFAULT_FORMAT_SETTINGS.numberStyle,
-    decimalDigits: dec === null ? DEFAULT_FORMAT_SETTINGS.decimalDigits : dec,
-    percentDigits: pct === null ? DEFAULT_FORMAT_SETTINGS.percentDigits : pct,
-    timeFormat: time === '12h' || time === '24h'
-      ? time
-      : DEFAULT_FORMAT_SETTINGS.timeFormat,
-    autoGroupMoneyInput: auto === null
-      ? DEFAULT_FORMAT_SETTINGS.autoGroupMoneyInput
-      : auto !== 'false',
-  };
-  return cached;
+    cached = {
+      numberStyle: style === 'en' || style === 'space' || style === 'vi'
+        ? style
+        : DEFAULT_FORMAT_SETTINGS.numberStyle,
+      decimalDigits: dec === null ? DEFAULT_FORMAT_SETTINGS.decimalDigits : dec,
+      percentDigits: pct === null ? DEFAULT_FORMAT_SETTINGS.percentDigits : pct,
+      timeFormat: time === '12h' || time === '24h'
+        ? time
+        : DEFAULT_FORMAT_SETTINGS.timeFormat,
+      autoGroupMoneyInput: auto === null
+        ? DEFAULT_FORMAT_SETTINGS.autoGroupMoneyInput
+        : auto !== 'false',
+    };
+    return cached;
+  } catch {
+    return DEFAULT_FORMAT_SETTINGS;
+  }
 }
 
 export function saveFormatSettings(patch: Partial<FormatSettings>): FormatSettings {
@@ -81,13 +85,15 @@ export function saveFormatSettings(patch: Partial<FormatSettings>): FormatSettin
     next.percentDigits = clampDigits(patch.percentDigits) ?? DEFAULT_FORMAT_SETTINGS.percentDigits;
   }
 
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem(STORAGE_KEYS.numberStyle, next.numberStyle);
-    localStorage.setItem(STORAGE_KEYS.decimalDigits, String(next.decimalDigits));
-    localStorage.setItem(STORAGE_KEYS.percentDigits, String(next.percentDigits));
-    localStorage.setItem(STORAGE_KEYS.timeFormat, next.timeFormat);
-    localStorage.setItem(STORAGE_KEYS.autoGroupMoneyInput, String(next.autoGroupMoneyInput));
-  }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(STORAGE_KEYS.numberStyle, next.numberStyle);
+      localStorage.setItem(STORAGE_KEYS.decimalDigits, String(next.decimalDigits));
+      localStorage.setItem(STORAGE_KEYS.percentDigits, String(next.percentDigits));
+      localStorage.setItem(STORAGE_KEYS.timeFormat, next.timeFormat);
+      localStorage.setItem(STORAGE_KEYS.autoGroupMoneyInput, String(next.autoGroupMoneyInput));
+    }
+  } catch {}
   cached = next;
   return next;
 }
@@ -167,6 +173,35 @@ export function formatPercentWith(
   return `${formatNumberWith(ratio * 100, settings.percentDigits, settings.numberStyle)}%`;
 }
 
+export function formatPercentPointsWith(
+  points: number | null | undefined,
+  settings: FormatSettings = loadFormatSettings()
+): string {
+  if (points === null || points === undefined || isNaN(points)) return '';
+  return formatPercentWith(points / 100, settings);
+}
+
+export function formatDecimalMoneyWith(
+  value: number | null | undefined,
+  settings: FormatSettings = loadFormatSettings(),
+  maxDecimals: number = 4
+): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '';
+  const safeDecimals = clampDigits(maxDecimals) ?? 4;
+  const factor = Math.pow(10, safeDecimals);
+  const rounded = Math.round(value * factor) / factor;
+  const normalized = Object.is(rounded, -0) ? 0 : rounded;
+  const fixed = Math.abs(normalized).toFixed(safeDecimals);
+  const trimmed = safeDecimals > 0
+    ? fixed.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '')
+    : fixed;
+  const [intPart, fracPart] = trimmed.split('.');
+  const sep = NUMBER_SEPARATORS[settings.numberStyle] ?? NUMBER_SEPARATORS.vi;
+  const grouped = settings.autoGroupMoneyInput ? groupInteger(intPart, sep.group) : intPart;
+  const body = fracPart ? `${grouped}${sep.decimal}${fracPart}` : grouped;
+  return normalized < 0 ? `-${body}` : body;
+}
+
 export function formatTimeWith(
   value: Date | string | null | undefined,
   settings: FormatSettings = loadFormatSettings()
@@ -234,16 +269,20 @@ export function parseNumberWith(
     if (dotCount > 1) {
       cleaned = cleaned.replace(/\./g, '');
     } else {
-      const afterDot = cleaned.split('.')[1] || '';
-      if (style !== 'en' && afterDot.length === 3) cleaned = cleaned.replace(/\./g, '');
+      const [beforeDot = '', afterDot = ''] = cleaned.split('.');
+      const intDigits = beforeDot.replace(/^-/, '');
+      if (style !== 'en' && afterDot.length === 3 && intDigits !== '0' && intDigits !== '') {
+        cleaned = cleaned.replace(/\./g, '');
+      }
     }
   } else if (hasComma) {
     const commaCount = (cleaned.match(/,/g) || []).length;
     if (commaCount > 1) {
       cleaned = cleaned.replace(/,/g, '');
     } else {
-      const afterComma = cleaned.split(',')[1] || '';
-      if (style === 'en' && afterComma.length === 3) {
+      const [beforeComma = '', afterComma = ''] = cleaned.split(',');
+      const intDigits = beforeComma.replace(/^-/, '');
+      if (style === 'en' && afterComma.length === 3 && intDigits !== '0' && intDigits !== '') {
         cleaned = cleaned.replace(/,/g, '');
       } else {
         cleaned = cleaned.replace(',', '.');

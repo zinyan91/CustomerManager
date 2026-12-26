@@ -5,7 +5,13 @@ import { preparePdf, startPdfIndex } from '../pdfAttachments';
 import { relevantPages, requestedPages } from '../pdfSelection';
 
 const indexPdf = vi.hoisted(() => vi.fn());
+const scanForSearch = vi.hoisted(() => vi.fn());
+vi.mock('../pdfOcr', () => ({ scanForSearch }));
 vi.mock('../pdfIndex', () => ({ indexPdf }));
+
+function indexed(text: string) {
+  return { text, needsOriginal: !text };
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -42,9 +48,39 @@ async function fixture() {
 }
 
 describe('Chuẩn bị PDF cho trợ lý', () => {
+  it('giữ bản gốc sau 15 giây và dùng chỉ mục nền ở lượt sau', async () => {
+    const file = await fixture();
+    const pages = Array.from({ length: 6 }, () => ({ text: '', scan: true, needsOriginal: true }));
+    indexPdf.mockResolvedValueOnce(pages);
+    let finishScan!: (items: typeof pages) => void;
+    let signalStart!: () => void;
+    const pending = new Promise<typeof pages>(resolve => { finishScan = resolve; });
+    const started = new Promise<void>(resolve => { signalStart = resolve; });
+    scanForSearch.mockImplementationOnce(() => {
+      signalStart();
+      return pending;
+    });
+    vi.stubGlobal('document', {});
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const first = preparePdf(file, 'Tìm “nguồn trả nợ”');
+      await started;
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(await first).toEqual([file]);
+      finishScan(pages.map((page, i) => ({ ...page, searchable: i !== 5, text: i === 1 ? 'Nguồn trả nợ' : 'Khác' })));
+      await vi.advanceTimersByTimeAsync(0);
+      vi.useRealTimers();
+      const [label] = await preparePdf(file, 'Tìm “nguồn trả nợ”');
+      expect(label.textData).toContain('trang 1, 2, 3, 6 của bản gốc');
+      expect(scanForSearch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('dùng lại chỉ mục, đổi trang theo câu hỏi, tách biệt hai tệp cùng tên', async () => {
     const file = await fixture();
-    indexPdf.mockResolvedValue(['a','b','c','d','e','f']);
+    indexPdf.mockResolvedValue(['a','b','c','d','e','f'].map(indexed));
     startPdfIndex(file);
     const first = await preparePdf(file, 'Trang 1');
     const second = await preparePdf(file, 'Trang 2');
@@ -58,7 +94,7 @@ describe('Chuẩn bị PDF cho trợ lý', () => {
 
   it('tách đúng trang ảnh và đánh số theo bản gốc', async () => {
     const file = await fixture();
-    indexPdf.mockResolvedValue(['a','','c','d','','f']);
+    indexPdf.mockResolvedValue(['a','','c','d','','f'].map(indexed));
     const [text, image] = await preparePdf(file, 'Tóm tắt toàn bộ');
     expect(text.textData).toContain('2, 5');
     expect(text.textData).toContain('[Trang 6]');
@@ -68,7 +104,7 @@ describe('Chuẩn bị PDF cho trợ lý', () => {
   });
 
   it('giữ bản gốc khi không đọc được hoặc toàn bộ là ảnh', async () => {
-    indexPdf.mockRejectedValueOnce(new Error('invalid')).mockResolvedValueOnce(['', '']);
+    indexPdf.mockRejectedValueOnce(new Error('invalid')).mockResolvedValueOnce(['', ''].map(indexed));
     for (const file of [await fixture(), await fixture()]) {
       expect(await preparePdf(file, 'Tóm tắt')).toEqual([file]);
     }
@@ -79,7 +115,7 @@ it('nhận tờ trình theo tiêu đề PDF có logo và giữ ảnh để đọ
   const file = await fixture();
   indexPdf.mockImplementationOnce(async (_, heading) => {
     heading('TỜ TRÌNH THẨM ĐỊNH VÀ PHÊ DUYỆT CẤP TÍN DỤNG');
-    return [''];
+    return [indexed('')];
   });
   expect(await routeCreditFiles('', [file])).toBe(true);
   expect(await preparePdf(file, '')).toEqual([file]);

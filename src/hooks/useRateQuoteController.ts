@@ -63,9 +63,9 @@ export function useRateQuoteController() {
 
   const lendingTiers = programTiers;
   const amount = parseMoneyInput(amountStr);
-  const participation = hasCasaAlternative(program)
+  const participation = hasCasaAlternative(program, programConditions)
     ? participationQuote(programTiers, programConditions, amount) : null;
-  const sheetHasChoice = hasCasaAlternative(sheetData?.program);
+  const sheetHasChoice = hasCasaAlternative(sheetData?.program, sheetData?.conditions);
   const previewParticipation = sheetData && sheetHasChoice && sheetData.program.Id !== program?.Id
     ? participationQuote(sheetData.tiers, sheetData.conditions, parseMoneyInput(previewAmountStr ?? amountStr)) : null;
 
@@ -142,8 +142,13 @@ export function useRateQuoteController() {
   const depositDays = parseInt(depositDaysStr, 10) || 0;
 
   const warnings = useMemo(
-    () => collectQuoteWarnings({ program, tier: selectedTier, onDate, loanTenorMonths: hasCasaAlternative(program) ? null : tenorMonths }),
-    [program, selectedTier, onDate, tenorMonths]
+    () => collectQuoteWarnings({
+      program,
+      tier: selectedTier,
+      onDate,
+      loanTenorMonths: hasCasaAlternative(program, programConditions) ? null : tenorMonths,
+    }),
+    [program, programConditions, selectedTier, onDate, tenorMonths]
   );
   const blocked = hasBlockingWarning(warnings);
 

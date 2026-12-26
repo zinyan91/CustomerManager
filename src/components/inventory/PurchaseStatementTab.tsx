@@ -34,12 +34,12 @@ export const PurchaseStatementTab: React.FC<PurchaseStatementTabProps> = ({ show
   const [isInventoryPickerOpen, setIsInventoryPickerOpen] = useState(false);
 
   const [sellerInfo, setSellerInfo] = useState<StatementSellerInfo>({
-    sellerName: 'LÊ THỊ HOÀNG ÂN',
+    sellerName: 'NGUYỄN VĂN A',
     sellerAddress: 'TP.HCM',
-    sellerBankAcc: 'STK: 9975639612 - Ngân hàng Techcombank CN HCM',
-    sellerIdCard: '080166012861',
-    buyerName: 'NGUYỄN THÙY DUNG',
-    buyerIdCard: '051188004003',
+    sellerBankAcc: 'STK: 0000000000 - Ngân hàng Mẫu CN TP.HCM',
+    sellerIdCard: '000000000000',
+    buyerName: 'TRẦN THỊ B',
+    buyerIdCard: '000000000001',
     buyerAddress: 'TP.HCM',
     statementDateStr: todayIso(),
   });
@@ -57,13 +57,8 @@ export const PurchaseStatementTab: React.FC<PurchaseStatementTabProps> = ({ show
     fetchInventoryItemsDb().then(setInventoryItems);
   }, []);
 
-  // Fetch saved statements from Database on mount
   useEffect(() => {
-    fetchPurchaseStatementsDb().then(dbStmts => {
-      if (dbStmts && dbStmts.length > 0) {
-        setSavedStatements(dbStmts);
-      }
-    });
+    fetchPurchaseStatementsDb().then(setSavedStatements);
   }, []);
 
   const handleSaveToDb = async () => {
@@ -77,9 +72,13 @@ export const PurchaseStatementTab: React.FC<PurchaseStatementTabProps> = ({ show
       items,
       statementDate: sellerInfo.statementDateStr || todayIso(),
     };
-    await savePurchaseStatementDb(stmtToSave);
+    const res = await savePurchaseStatementDb(stmtToSave);
     const updatedList = await fetchPurchaseStatementsDb();
     setSavedStatements(updatedList);
+    if (res && !res.syncedToServer) {
+      showNotify('error', `Đã lưu tạm trên máy nhưng chưa đồng bộ được lên CSDL: ${res.error || 'lỗi kết nối'}`);
+      return;
+    }
     showNotify('success', `Đã lưu Bảng kê mua bán của "${sellerInfo.sellerName}" vào CSDL thành công!`);
   };
 
@@ -100,9 +99,13 @@ export const PurchaseStatementTab: React.FC<PurchaseStatementTabProps> = ({ show
       tone: 'danger',
     });
     if (ok) {
-      await deletePurchaseStatementDb(id);
+      const res = await deletePurchaseStatementDb(id);
       const updatedList = await fetchPurchaseStatementsDb();
       setSavedStatements(updatedList);
+      if (res && !res.syncedToServer) {
+        showNotify('error', res.error || 'Chưa xóa được Bảng kê trên CSDL.');
+        return;
+      }
       showNotify('success', 'Đã xóa Bảng kê khỏi CSDL.');
     }
   };
@@ -172,7 +175,9 @@ export const PurchaseStatementTab: React.FC<PurchaseStatementTabProps> = ({ show
       return;
     }
     const html = buildPurchaseStatementDocHtml(items, sellerInfo);
-    printHtmlDoc(html, `Bang_Ke_${sellerInfo.sellerName}`);
+    if (!printHtmlDoc(html, `Bang_Ke_${sellerInfo.sellerName}`)) {
+      showNotify('error', 'Không mở được bản in. Kiểm tra cài đặt trình duyệt rồi thử lại.');
+    }
   };
 
   return (

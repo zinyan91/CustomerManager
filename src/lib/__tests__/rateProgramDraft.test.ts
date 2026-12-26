@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  diffRateProgram, draftErrors, draftInputText, parseDraftInput, previousVerifiedProgram, type RateProgramData,
+  DRAFT_SECTIONS, PROGRAM_FIELDS, diffRateProgram, draftErrors, draftInputText, draftSection,
+  parseDraftInput, previousVerifiedProgram, type RateProgramData,
 } from '../rateProgramDraft';
 import type { RateProgram } from '../rateQuote';
 
@@ -77,5 +78,23 @@ describe('previousVerifiedProgram', () => {
     const list = [p(1, '2026-06-01', true), p(2, '2026-10-01', true), p(3, '2026-11-01', false), p(4, '2026-11-15', true, 'huy_dong'), p(5, '2026-12-01', false)];
     expect(previousVerifiedProgram(list, list[4])?.Id).toBe(2);
     expect(previousVerifiedProgram(list, p(6, '2026-01-01', false))).toBeNull();
+  });
+});
+
+describe('lược đồ bảng nháp khớp với CSDL', () => {
+  it('PROGRAM_FIELDS không chứa RateFloorAnnual vì cột này chỉ thuộc LoanContracts', () => {
+    expect(PROGRAM_FIELDS.map(f => f.key)).not.toContain('RateFloorAnnual');
+  });
+
+  it('prepaymentFees không dùng SortOrder và sắp theo cột thật của bảng; các phần còn lại giữ SortOrder', () => {
+    const prepay = draftSection('prepaymentFees');
+    expect(prepay.hasSortOrder).toBe(false);
+    expect(prepay.orderBy).toEqual(['AppliesTo', 'YearFrom', 'Id']);
+    expect(prepay.orderBy).not.toContain('SortOrder');
+
+    for (const s of DRAFT_SECTIONS.filter(x => x.id !== 'prepaymentFees')) {
+      expect(s.hasSortOrder).toBe(true);
+      expect(s.orderBy).toEqual(['SortOrder', 'Id']);
+    }
   });
 });

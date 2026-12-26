@@ -74,16 +74,28 @@ function failed(error: string): RepaymentQuote {
   };
 }
 
-function offsetOf(book: SavingsBook, date: string): RepaymentOffset {
+function offsetOf(
+  book: SavingsBook,
+  date: string
+): { ok: true; value: RepaymentOffset } | { ok: false; error: string } {
   const maturity = savingsMaturityDate(book);
   const early = !maturity || date < maturity;
-  const savingsRatePercent = early ? NON_TERM_RATE_PERCENT : book.InterestRate ?? 0;
+  const missing: string[] = [];
+  if (!book.OpenDate?.trim()) missing.push('ngày gửi');
+  if (!early && (book.InterestRate === null || book.InterestRate === undefined || !Number.isFinite(book.InterestRate))) {
+    missing.push('lãi suất sổ');
+  }
+  if (missing.length > 0) {
+    return {
+      ok: false,
+      error: `Sổ ${book.BookNumber} thiếu ${missing.join(' và ')}. Cập nhật đủ thông tin sổ trước khi tất toán cấn trừ.`,
+    };
+  }
+  const savingsRatePercent = early ? NON_TERM_RATE_PERCENT : book.InterestRate!;
   const principal = savingsPrincipalVnd(book);
-  const savingsInterest = book.OpenDate
-    ? interestBetween(principal, savingsRatePercent, book.OpenDate, early ? date : maturity)
-    : 0;
+  const savingsInterest = interestBetween(principal, savingsRatePercent, book.OpenDate!, early ? date : maturity!);
   const savingsTotal = principal + savingsInterest - book.PaidInterest;
-  return { early, savingsRatePercent, savingsInterest, savingsTotal, balance: 0 };
+  return { ok: true, value: { early, savingsRatePercent, savingsInterest, savingsTotal, balance: 0 } };
 }
 
 export function quoteRepayment(input: RepaymentQuoteInput): RepaymentQuote {
@@ -121,7 +133,9 @@ export function quoteRepayment(input: RepaymentQuoteInput): RepaymentQuote {
   let offset: RepaymentOffset | undefined;
   if (kind === 'offset' && input.offsetBook) {
     const book = input.offsetBook;
-    offset = offsetOf(book, date);
+    const offsetResult = offsetOf(book, date);
+    if (!offsetResult.ok) return failed(offsetResult.error);
+    offset = offsetResult.value;
     offset.balance = offset.savingsTotal - total;
     const others = input.offsetBookOtherLoans ?? [];
     if (others.length > 0) {

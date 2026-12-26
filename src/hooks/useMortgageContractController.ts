@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   fetchMortgageContractsAPI, fetchCollateralsByCustomerAPI, fetchCreditContractsByCustomerAPI,
-  saveMortgageContractAPI, deleteMortgageContractAPI, MortgageLinkSaveError, fetchCustomersAPI,
+  saveMortgageContractAPI, deleteMortgageContractAPI, MortgageLinkSaveError, fetchCustomersStrictAPI,
 } from '../lib/api';
 import { creditCustomerOptions } from '../lib/api/creditCustomers';
 import {
@@ -39,7 +39,7 @@ export function useMortgageContractController() {
 
   // Thanh khách hàng đầu trang chỉ hiện khi đã có khách, nên màn này phải tự có ô chọn khách.
   useEffect(() => {
-    fetchCustomersAPI().then(creditCustomerOptions).then(setAllCustomers).catch((err: Error) =>
+    fetchCustomersStrictAPI({ includeArchived: false }).then(creditCustomerOptions).then(setAllCustomers).catch((err: Error) =>
       setNotification({ type: 'error', message: `Không nạp được danh sách khách hàng: ${err.message}` }));
   }, []);
 
@@ -53,14 +53,17 @@ export function useMortgageContractController() {
     try {
       const [list, cols, ccs] = await Promise.all([
         fetchMortgageContractsAPI(id),
-        fetchCollateralsByCustomerAPI(id),
+        fetchCollateralsByCustomerAPI(id, true),
         fetchCreditContractsByCustomerAPI(id),
       ]);
       if (tokenRef.current !== token) return [];
       setMortgages(list); setCollaterals(cols); setCreditContracts(ccs);
       return list;
     } catch (err) {
-      if (tokenRef.current === token) setNotification({ type: 'error', message: (err as Error).message });
+      if (tokenRef.current === token) {
+        setMortgages([]); setCollaterals([]); setCreditContracts([]);
+        setNotification({ type: 'error', message: (err as Error).message });
+      }
       return [];
     } finally {
       if (tokenRef.current === token) setLoading(false);

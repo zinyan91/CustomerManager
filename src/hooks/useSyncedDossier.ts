@@ -1,3 +1,4 @@
+import { vhttParty } from '../lib/vhttParty';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { emptyCommon } from '../lib/dossier';
 import { cardParts, leaseParts, repairParts, dossierStore, type DossierKind, type SyncedDossier } from '../lib/dossierStore';
@@ -7,7 +8,8 @@ import { errorText } from './useDisbursement';
 
 export function useSyncedDossier(kind: DossierKind, owner: string, home: boolean, navigate: (screen: DossierKind) => boolean,
   dirty: (value: boolean) => void) {
-  const parts = {card: cardParts, repair: repairParts, lease: leaseParts}[kind];
+  const parts = {vhtt: ['Thông tin biểu mẫu'], card: cardParts, repair: repairParts, lease: leaseParts}[kind];
+  const party = (row: SyncedDossier) => kind === 'vhtt' ? vhttParty(row.specific) : row.common.partyA;
   const title = (row: SyncedDossier) => {
     if (kind === 'card') return 'Hồ sơ thẻ tín dụng';
     if (kind === 'repair') return 'Hồ sơ sửa chữa nhà';
@@ -51,7 +53,7 @@ export function useSyncedDossier(kind: DossierKind, owner: string, home: boolean
   async function persist(row: SyncedDossier, remove = false) {
     if (lock.current) return;
     if (remove && !window.confirm('Xóa ' + title(row) + ' của ' +
-        (row.common.partyA.name || 'khách hàng mới') + '?')) return;
+        (party(row).name || 'khách hàng mới') + '?')) return;
     lock.current = true;
     setBusy(true);
     try {
@@ -63,10 +65,13 @@ export function useSyncedDossier(kind: DossierKind, owner: string, home: boolean
     finally { lock.current = false; setBusy(false); }
   }
   return {
-    kind, parts, title, busy, loading, retry: () => setAttempt(n => n + 1),
+    kind, parts, title, party, busy, loading, retry: () => setAttempt(n => n + 1),
     rows, draft, view, setView, error, open,
     start: (template: string) => open({id: crypto.randomUUID(), template, common: emptyCommon(),
-      specific: kind === 'card' ? {} : structuredClone(TEMPLATE_BY_ID[template].specificDefaults), part: 0, saved: 0, revision: 0}),
+      specific: kind === 'card' ? {} : {
+        ...structuredClone(TEMPLATE_BY_ID[template].specificDefaults),
+        ...(template === 'bm02_to_trinh_giai_ngan' ? {sections: []} : {}),
+      }, part: 0, saved: 0, revision: 0}),
     patch(change: {common?: Partial<SyncedDossier['common']>, specific?: SyncedDossier['specific'], part?: number}) {
       if (view || lock.current) return;
       setDraft(old => old && {...old, ...change,

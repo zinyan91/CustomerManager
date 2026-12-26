@@ -3,12 +3,18 @@ import { ThemeContext, type Theme, type ThemeContextType } from './ThemeContext'
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>(() => {
-    const saved = localStorage.getItem('app_theme');
-    return saved === 'dark' ? 'dark' : 'light';
+    try {
+      const saved = localStorage.getItem('app_theme');
+      return saved === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
   });
 
   useEffect(() => {
-    localStorage.setItem('app_theme', theme);
+    try {
+      localStorage.setItem('app_theme', theme);
+    } catch {}
     const root = document.documentElement;
     if (theme === 'dark') {
       root.classList.add('dark');

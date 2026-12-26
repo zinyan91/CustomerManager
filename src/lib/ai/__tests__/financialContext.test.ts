@@ -86,6 +86,19 @@ describe('formatFinancialProfile', () => {
     expect(formatFinancialProfile(broken)).toMatch(/LỆCH 5000000/);
   });
 
+  it('hien thi dau gach ngang thay vi null% khi VCSH am', () => {
+    const negativeEquity = createSampleCorporateProfile();
+    const cap = negativeEquity.b01a.items.find((i) => i.code === '411');
+    const retained = negativeEquity.b01a.items.find((i) => i.code === '417');
+    if (cap) cap.currentPeriod = 100_000_000;
+    if (retained) retained.currentPeriod = -500_000_000;
+
+    const output = formatFinancialProfile(negativeEquity);
+    expect(output).toContain('Nợ/Vốn chủ sở hữu: —');
+    expect(output).toContain('ROE: —');
+    expect(output).not.toContain('null%');
+  });
+
   it('lược bỏ dòng bằng 0 ở cả hai kỳ', () => {
     const empty = createSampleCorporateProfile();
     for (const i of [...empty.b01a.items, ...empty.b02.items, ...empty.b01b.items]) {

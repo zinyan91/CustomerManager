@@ -6,11 +6,22 @@ import {readFileSync} from 'node:fs';
 import template from '../../../../apps/standalone/appraisal/BM11.json';
 import DocsWorkspace from './DocsWorkspace';
 import type {SyncedDossier} from '../../../lib/dossierStore';
+const completed:import('../../../lib/completedDocuments').CompletedDocument[]=[];
+vi.mock('../../../lib/completedDocuments',()=>({
+  listCompleted:async()=>[...completed],
+  saveCompleted:vi.fn(async info=>{
+    const row={...info,completed_at:new Date().toISOString()};
+    completed.push(row);
+    return row;
+  }),
+  readCompleted:async()=>new Uint8Array([1])
+}));
+vi.mock('../../../lib/completionPdf',()=>({disbursementPdf:async()=>new Uint8Array([1]),dossierPdf:async()=>new Uint8Array([1])}));
 const leases = new Map<string, SyncedDossier>();
 vi.mock('../../../lib/dossierStore', async importOriginal => ({
   ...await importOriginal<typeof import('../../../lib/dossierStore')>(),
   dossierStore: (_owner: string, kind: string) => ({
-    list: async () => [...leases.values()].filter(r => (r.template === 'construction' ? 'repair' : r.template === 'cc_danh_muc' ? 'card' : 'lease') === kind),
+    list: async () => [...leases.values()].filter(r => (r.template.startsWith('bm') ? 'vhtt' : r.template === 'construction' ? 'repair' : r.template === 'cc_danh_muc' ? 'card' : 'lease') === kind),
     write: async (row: SyncedDossier, remove: boolean) => {
       if (remove) { leases.delete(row.id); return; }
       const saved = {...row, saved: Date.now(), revision: row.revision + 1};
@@ -38,7 +49,7 @@ vi.mock('../../ui/CustomerPicker',()=>({CustomerPicker:({onSelectCustomer,custom
 function Harness(){
   return <DocsWorkspace ctrl={useDocumentDossierController()}/>;
 }
-afterEach(()=>{leases.clear();cleanup();localStorage.clear();vi.restoreAllMocks();vi.unstubAllGlobals();});
+afterEach(()=>{completed.length=0;leases.clear();cleanup();localStorage.clear();vi.restoreAllMocks();vi.unstubAllGlobals();});
 beforeEach(()=>{
   const data:Record<string,string>={};
   vi.stubGlobal('localStorage',Object.assign(data,{getItem:(k:string)=>data[k]??null,setItem:(k:string,v:string)=>{data[k]=v;},removeItem:(k:string)=>{delete data[k];},clear:vi.fn()}));
@@ -48,13 +59,30 @@ beforeEach(()=>{
   URL.createObjectURL=()=> 'blob:test';
   URL.revokeObjectURL=vi.fn();
 });
+function chooseAppraisal() {
+  fireEvent.click(screen.getByText('Tạo mới'));
+  fireEvent.click(within(screen.getByRole('dialog')).getByText('Thẩm định và phê duyệt'));
+}
+function chooseBM11() {
+  chooseAppraisal();
+  fireEvent.click(within(screen.getByRole("dialog")).getByText(/^BM11 ·/));
+}
+
 it('tạo, lưu đúng phần, mở lại sau tải trang, xem và xóa riêng từng BM11',async()=>{
   const click=(name:string)=>fireEvent.click(screen.getByText(name));
   const view=render(<Harness/>);
   await screen.findByText('Chưa có biểu mẫu đang soạn');
-  click('Hồ sơ giải ngân');
+  click('Tạo mới');
+  const picker=within(screen.getByRole('dialog'));
+  fireEvent.click(picker.getByText('Hồ sơ giải ngân'));
+  expect(picker.getByText('Hợp đồng mua bán')).toBeTruthy();
+  fireEvent.click(picker.getByLabelText('Đóng'));
   expect(screen.queryByText(/BM11 · Giấy đề nghị/)).toBeNull();
-  click('Tạo mới');expect((await screen.findByText('Chọn An')).getAttribute('data-ids')).toBe('1');click('Chọn An');
+  chooseBM11();expect((await screen.findByText('Chọn An')).getAttribute('data-ids')).toBe('1');click('Chọn An');
+  const leave = vi.spyOn(window,'confirm').mockReturnValueOnce(false);
+  click('Tổng quan');
+  expect(leave).toHaveBeenCalledWith('Rời biểu mẫu và bỏ thay đổi chưa lưu?');
+  leave.mockRestore();
   expect(screen.getAllByLabelText('Họ và tên').map(e=>(e as HTMLInputElement).value)).toEqual(['Lê An','Lê Bình']);
   expect(screen.getByDisplayValue('012345')).toBeTruthy();
   expect(screen.getByDisplayValue('0')).toBeTruthy();
@@ -121,7 +149,8 @@ it('tạo, lưu đúng phần, mở lại sau tải trang, xem và xóa riêng t
   await screen.findByText('Nhu cầu tín dụng');
   fireEvent.click(screen.getByLabelText('Sửa'));
   expect(screen.getByDisplayValue('500')).toBeTruthy();
-  click('Tổng quan');click('Tạo mới');expect((await screen.findByText('Chọn An')).getAttribute('data-ids')).toBe('1');click('Chọn An');click('Lưu');click('Tổng quan');
+  click('Tổng quan');chooseBM11();expect((await screen.findByText('Chọn An')).getAttribute('data-ids')).toBe('1');click('Chọn An');click('Lưu');click('Tổng quan');
+  await screen.findAllByLabelText('Sửa');
   const rows=screen.getAllByRole('row');
   expect(rows).toHaveLength(3);
   fireEvent.click(within(rows[1]).getByLabelText('Xóa'));
@@ -140,7 +169,7 @@ it.each(['solo','manual','linked'])('lưu và mở lại khách hàng chưa có 
   const view=render(<Harness/>);
   const click=(text:string)=>fireEvent.click(screen.getByText(text));
   await screen.findByText('Chưa có biểu mẫu đang soạn');
-  click('Tạo mới');click('Khách hàng mới');
+  chooseBM11();click('Khách hàng mới');
   fireEvent.change(screen.getByLabelText('Họ và tên người vay'),{target:{value:'Minh Anh'}});
   if(mode!=='solo'){
     click('Có người hôn phối');
@@ -169,7 +198,7 @@ it('lưu người vay kèm hôn phối, báo lỗi trùng và liên kết bản 
   const click=(label:string)=>fireEvent.click(screen.getByText(label));
   const fill=(label:string,value:string)=>fireEvent.change(screen.getByLabelText(label),{target:{value}});
   await screen.findByText('Chưa có biểu mẫu đang soạn');
-  click('Tạo mới');click('Khách hàng mới');
+  chooseBM11();click('Khách hàng mới');
   fill('Họ và tên người vay','Minh');
   click('Có người hôn phối');
   fill('Họ và tên người hôn phối','Kim');
@@ -193,6 +222,7 @@ it('lưu người vay kèm hôn phối, báo lỗi trùng và liên kết bản 
 it.each(['BM06','BM07','BM08','BM09'])('%s dùng trình soạn theo khách hàng và lưu đúng tab',async id=>{
   const view=render(<Harness/>);
   await screen.findByText('Chưa có biểu mẫu đang soạn');
+  chooseAppraisal();
   fireEvent.click(screen.getByText(new RegExp('^'+id+' ·')));
   fireEvent.click(await screen.findByText('Chọn An'));
   expect(screen.getAllByDisplayValue('Lê An').length).toBeGreaterThan(0);
@@ -214,6 +244,7 @@ it.each(['BM06','BM07','BM08','BM09'])('%s dùng trình soạn theo khách hàng
 it('BM06 gộp quan hệ vào khách hàng, nhập quá hạn theo dòng và chọn TCTD riêng từng người',async()=>{
   render(<Harness/>);
   await screen.findByText('Chưa có biểu mẫu đang soạn');
+  chooseAppraisal();
   fireEvent.click(screen.getByText(/^BM06 ·/));
   fireEvent.click(await screen.findByText('Chọn An'));
   expect(screen.queryByRole('tab',{name:'Quan hệ ngân hàng'})).toBeNull();
@@ -267,8 +298,8 @@ it('tạo và lưu cả bộ giải ngân, mở lại đúng tab, nhân bản đ
   const view=render(<Harness/>);
   const click=(name:string)=>fireEvent.click(screen.getByText(name));
   await screen.findByText('Chưa có biểu mẫu đang soạn');
-  click('Hồ sơ giải ngân');click('Tạo hồ sơ giải ngân');
-  click('Bảng kê bán hàng');click('Kèm giấy cam kết');click('Tạo hồ sơ');
+  click('Tạo mới');click('Hồ sơ giải ngân');click('Hợp đồng mua bán');
+  click('Kèm đề nghị thanh toán');click('Kèm giấy cam kết không có tài khoản');
   fireEvent.click(await screen.findByText('Chọn An'));
   expect(screen.getByDisplayValue('Lê An')).toBeTruthy();
   click('Hàng hóa');click('Thêm mặt hàng');
@@ -278,14 +309,15 @@ it('tạo và lưu cả bộ giải ngân, mở lại đúng tab, nhân bản đ
   click('Thanh toán');
   fireEvent.change(screen.getByLabelText('Số tiền giải ngân (VNĐ)'),{target:{value:'400000'}});
   expect((screen.getByLabelText('Số tiền 1') as HTMLInputElement).value.replace(/\D/g,'')).toBe('25000');
-  click('Chứng từ');
-  expect(screen.getAllByRole('checkbox',{checked:true})).toHaveLength(5);
+  expect(screen.queryByText('Chứng từ')).toBeNull();
+  expect(screen.queryByLabelText('Ngày thanh toán 1')).toBeNull();
+  expect(screen.queryByLabelText('Nội dung 1')).toBeNull();
   click('Lưu');
   await screen.findByText(/Đã lưu/);
   view.unmount();
   render(<Harness/>);
   fireEvent.click(await screen.findByLabelText('Sửa'));
-  expect(screen.getByRole('tab',{selected:true}).textContent).toContain('Chứng từ');
+  expect(screen.getByRole('tab',{selected:true}).textContent).toContain('Thanh toán');
   fireEvent.click(await screen.findByText('Nhân bản'));
   click('Hàng hóa');
   expect(screen.getByDisplayValue('Xi măng')).toBeTruthy();
@@ -299,7 +331,7 @@ it('lưu, xem, sửa và xóa hợp đồng cho thuê trên bảng chung', async
   const view = render(<Harness/>);
   await screen.findByText('Chưa có biểu mẫu đang soạn');
   const click = (label: string) => fireEvent.click(screen.getByText(label));
-  click('Hồ sơ cho thuê');
+  click('Tạo mới');click('Hồ sơ cho thuê');
   click('HĐ Thuê Mặt Bằng');
   fireEvent.click(await screen.findByText('Chọn An'));
   click('Điều khoản hợp đồng');
@@ -311,7 +343,7 @@ it('lưu, xem, sửa và xóa hợp đồng cho thuê trên bảng chung', async
   const row = within((await screen.findByText('Lê An')).closest('tr')!);
   expect(row.getAllByRole('cell').slice(0,5).map(cell => cell.textContent))
     .toEqual(['1','001','Lê An','HĐ Thuê Mặt Bằng','Điều khoản hợp đồng']);
-  expect(row.getAllByRole('button').map(b => b.textContent)).toEqual(['','','']);
+  expect(row.getAllByRole('button').map(b => b.textContent)).toEqual(['Hoàn thành','','','']);
   fireEvent.click(row.getByLabelText('Xem'));
   expect(screen.queryByText('Lưu')).toBeNull();
   click('Sửa');
@@ -326,14 +358,14 @@ it('hiển thị cả năm hợp đồng cùng các bản nháp khác theo thờ
   render(<Harness/>);
   await screen.findByText('Chưa có biểu mẫu đang soạn');
   const click = (label: string) => fireEvent.click(screen.getByText(label));
-  click('Tạo mới');
+  chooseBM11();
   fireEvent.click(await screen.findByText('Chọn An'));
   click('Lưu');
   click('Tổng quan');
-  click('Hồ sơ cho thuê');
   const names = ['HĐ Thuê Đất','HĐ Thuê Phòng Trọ','HĐ Thuê Nhà Ở','HĐ Thuê Nhà Kho','HĐ Thuê Mặt Bằng'];
   for (const name of names) {
-    fireEvent.click(within(screen.getByRole('navigation')).getByText(name));
+    click('Tạo mới');click('Hồ sơ cho thuê');
+    fireEvent.click(within(screen.getByRole('dialog')).getByText(name));
     click('Điều khoản hợp đồng');
     click('Lưu');
     await screen.findByText(/Đã lưu/);
@@ -350,7 +382,7 @@ it('dùng chung dữ liệu sửa chữa nhà, lưu lựa chọn chứng từ v�
   const page = render(<Harness/>);
   await screen.findByText('Chưa có biểu mẫu đang soạn');
   const click = (name: string) => fireEvent.click(screen.getByText(name));
-  click('Hồ sơ sửa chữa nhà');
+  click('Tạo mới');click('Hồ sơ sửa chữa nhà');
   click('Tạo hồ sơ sửa chữa nhà');
   fireEvent.click(await screen.findByText('Chọn An'));
   fireEvent.change(screen.getByLabelText('Tổng giá trị (VNĐ)'), {target:{value:'3000000'}});
@@ -388,7 +420,7 @@ it('lưu bộ thẻ theo chủ thẻ CRM, xem bốn mẫu và mở lại đúng 
   const page = render(<Harness/>);
   await screen.findByText('Chưa có biểu mẫu đang soạn');
   const click = (name: string) => fireEvent.click(screen.getByText(name));
-  click('Thẻ tín dụng');
+  click('Tạo mới');click('Thẻ tín dụng');
   click('Tạo hồ sơ thẻ tín dụng');
   fireEvent.click(await screen.findByText('Chọn An'));
   click('Thẻ và chính sách');
@@ -428,11 +460,100 @@ it('giữ bản nháp thẻ nhập CIF thủ công trên Tổng quan', async () 
   render(<Harness/>);
   await screen.findByText('Chưa có biểu mẫu đang soạn');
   const click = (name: string) => fireEvent.click(screen.getByText(name));
-  click('Thẻ tín dụng');
+  click('Tạo mới');click('Thẻ tín dụng');
   click('Tạo hồ sơ thẻ tín dụng');
   fireEvent.change(screen.getByLabelText('Mã CIF / Customer ID'), {target:{value:'00999'}});
   click('Lưu');
   await screen.findByText(/Đã lưu/);
   click('Tổng quan');
   await screen.findByText('00999');
+});
+
+it.each(['BM01','BM02','BM07','BM09','BM11','BM14'])('lưu và mở lại %s của Vận hành tập trung', async code => {
+  const view = render(<Harness/>);
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+  fireEvent.click(screen.getByText('Tạo mới'));
+  fireEvent.click(screen.getByText('Vận hành tập trung'));
+  const button = screen.getByText(new RegExp('^'+code+' -'));
+  const label = button.textContent!;
+  fireEvent.click(button);
+  if (code === 'BM09') fireEvent.click(await screen.findByText('Chọn An'));
+  if (code === 'BM14') {
+    fireEvent.change(screen.getByLabelText('Số HĐTD khoản 1'), { target: { value: 'HD-A' } });
+    fireEvent.click(screen.getByText('Thêm khoản vay'));
+    fireEvent.click(screen.getByText('Thêm khoản vay'));
+    fireEvent.change(screen.getByLabelText('Số HĐTD khoản 3'), { target: { value: 'HD-C' } });
+    fireEvent.click(screen.getByLabelText('Xóa khoản vay 2'));
+  }
+  fireEvent.click(screen.getByText('Lưu'));
+  await screen.findByText(/Đã lưu/);
+  view.unmount();
+  render(<Harness/>);
+  const row = within((await screen.findByText(label)).closest('tr')!);
+  if (code === 'BM09') expect(row.getByText('Lê An')).toBeTruthy();
+  fireEvent.click(row.getByLabelText('Xem'));
+  expect(screen.getByText('Tải Word (.docx)')).toBeTruthy();
+  expect(screen.getByText('In / Xuất PDF')).toBeTruthy();
+  fireEvent.click(screen.getByText('Sửa'));
+  expect(screen.getByText('Lưu')).toBeTruthy();
+  if (code === 'BM14') {
+    expect(screen.getByDisplayValue('HD-A')).toBeTruthy();
+    expect(screen.getByDisplayValue('HD-C')).toBe(screen.getByLabelText('Số HĐTD khoản 2'));
+    fireEvent.click(screen.getByLabelText('Xóa khoản vay 1'));
+    expect(screen.getByDisplayValue('HD-C')).toBe(screen.getByLabelText('Số HĐTD khoản 1'));
+    expect(screen.getByLabelText('Xóa khoản vay 1').hasAttribute('disabled')).toBe(true);
+  }
+});
+
+it('hoàn thành lưu một PDF và đưa bản đã lưu ra khỏi Tổng quan',async()=>{
+  const view=render(<Harness/>);
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+  expect(within(screen.getByRole('navigation')).getAllByRole('button')).toHaveLength(2);
+  const click=(name:string)=>fireEvent.click(screen.getByText(name));
+  click('Tạo mới');click('Hồ sơ cho thuê');click('HĐ Thuê Mặt Bằng');
+  fireEvent.click(await screen.findByText('Chọn An'));
+  click('Lưu');
+  await screen.findByText(/Đã lưu/);
+  click('Tổng quan');
+  const action=await screen.findByText('Hoàn thành');
+  const {saveCompleted}=await import('../../../lib/completedDocuments');
+  vi.mocked(saveCompleted).mockRejectedValueOnce(Error('Lỗi lưu PDF'));
+  fireEvent.click(action);
+  await screen.findByText('Lỗi lưu PDF');
+  expect(completed).toHaveLength(0);
+  click('Hoàn thành');
+  await screen.findByText('Tải PDF');
+  expect(completed).toHaveLength(1);
+  expect(completed[0].customer).toBe('Lê An');
+  view.unmount();
+  render(<Harness/>);
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+  click('Đã hoàn thành');
+  await screen.findByText('Tải PDF');
+});
+
+it.each([
+  ['Giấy cam kết không có tài khoản','cam_ket'],
+  ['Đề nghị thanh toán','payment_request_sale'],
+  ['Bảng kê bán hàng','bang_ke'],
+  ['Hợp đồng mua bán','sale_contract']
+])('tạo riêng %s và lưu đúng một mẫu',async(label,id)=>{
+  const store=await import('../../../lib/disbursement/store');
+  vi.mocked(store.saveDraft).mockImplementationOnce(async row=>({...row,revision:1,updated_at:new Date().toISOString()}));
+  render(<Harness/>);
+  await screen.findByText('Chưa có biểu mẫu đang soạn');
+  const click=(text:string)=>fireEvent.click(screen.getByText(text));
+  click('Tạo mới');click('Hồ sơ giải ngân');click(label);
+  expect(screen.queryByText('Chứng từ')).toBeNull();
+  expect(!!screen.queryByText('Xuất Excel')).toBe(id==='bang_ke');
+  if(id==='cam_ket'){
+    expect(screen.queryByText('Bên mua')).toBeNull();
+    expect(screen.queryByText('Hàng hóa')).toBeNull();
+    expect(screen.queryByText('Thanh toán')).toBeNull();
+    expect(screen.getByText('Bên cam kết')).toBeTruthy();
+  }
+  if(id==='sale_contract')expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+  click('Lưu');
+  await screen.findByText(/Đã lưu/);
+  expect(vi.mocked(store.saveDraft).mock.calls.at(-1)?.[0].payload.selected).toEqual([id]);
 });

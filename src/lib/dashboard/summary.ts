@@ -1,5 +1,5 @@
 import { PLEDGE_LOAN_METHOD, summarizePledgePortfolio } from '../pledgePortfolio';
-import { type DuePeriodRow } from '../duePeriod';
+import { UPCOMING_DAYS, type DuePeriodRow } from '../duePeriod';
 import { totalCardGrantedLimit } from '../cardContract';
 import { toIsoDate, daysUntil, getMasterHdtdNumber } from '../utils';
 import { collateralValue } from '../collateralMath';
@@ -136,5 +136,64 @@ export function dashboardSummary({ customers, contracts, collaterals, cardContra
     hanMucTheDaCap: cardLimit,
     loanMethodStats: methodStats,
     debtGroupStats: groupStats,
+  };
+}
+
+export interface DashboardHotspots {
+  overdueDueCount: number;
+  overdueKunnExtraCount: number;
+  urgentOverdueCount: number;
+  urgentOverdueAmount: number;
+  upcomingDueCount: number;
+  upcomingKunnExtraCount: number;
+  upcomingCount: number;
+  upcomingAmount: number;
+  expiringCollateralCount: number;
+  expiringCollateralVal: number;
+}
+
+export function computeDashboardHotspots(input: {
+  dueInMonthList: ReadonlyArray<{ contract: LoanContract; state: { daysLeft?: number | null; period?: { TotalAmount?: number | null } | null } }>;
+  dueKunnList: ReadonlyArray<{ contract: LoanContract; daysLeft?: number | null }>;
+  dueCollateralList: ReadonlyArray<{ collateral: Collateral; daysLeft?: number | null }>;
+  paidPrincipalMap: Record<number, number>;
+}): DashboardHotspots {
+  const { dueInMonthList, dueKunnList, dueCollateralList, paidPrincipalMap } = input;
+  const duNo = (c: LoanContract) => outstandingOf(c, paidPrincipalMap[c.Id]);
+
+  const overdueDue = dueInMonthList.filter(item => (item.state.daysLeft ?? 0) < 0);
+  const overdueDueContractIds = new Set(overdueDue.map(item => item.contract.Id));
+  const overdueKunnExtra = dueKunnList.filter(
+    item => (item.daysLeft ?? 0) < 0 && !overdueDueContractIds.has(item.contract.Id)
+  );
+  const urgentOverdueAmount =
+    overdueDue.reduce((s, i) => s + (i.state.period?.TotalAmount ?? 0), 0) +
+    overdueKunnExtra.reduce((s, i) => s + duNo(i.contract), 0);
+
+  const upcomingDue = dueInMonthList.filter(
+    item => (item.state.daysLeft ?? 0) >= 0 && (item.state.daysLeft ?? 0) <= UPCOMING_DAYS
+  );
+  const upcomingDueContractIds = new Set(upcomingDue.map(item => item.contract.Id));
+  const upcomingKunnExtra = dueKunnList.filter(
+    item => (item.daysLeft ?? 0) >= 0 && (item.daysLeft ?? 0) <= UPCOMING_DAYS && !upcomingDueContractIds.has(item.contract.Id)
+  );
+  const upcomingAmount =
+    upcomingDue.reduce((s, i) => s + (i.state.period?.TotalAmount ?? 0), 0) +
+    upcomingKunnExtra.reduce((s, i) => s + duNo(i.contract), 0);
+
+  const expiringCollaterals = dueCollateralList.filter(item => (item.daysLeft ?? 0) <= 30);
+  const expiringCollateralVal = expiringCollaterals.reduce((s, i) => s + collateralValue(i.collateral), 0);
+
+  return {
+    overdueDueCount: overdueDue.length,
+    overdueKunnExtraCount: overdueKunnExtra.length,
+    urgentOverdueCount: overdueDue.length + overdueKunnExtra.length,
+    urgentOverdueAmount,
+    upcomingDueCount: upcomingDue.length,
+    upcomingKunnExtraCount: upcomingKunnExtra.length,
+    upcomingCount: upcomingDue.length + upcomingKunnExtra.length,
+    upcomingAmount,
+    expiringCollateralCount: expiringCollaterals.length,
+    expiringCollateralVal,
   };
 }

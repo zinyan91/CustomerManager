@@ -39,9 +39,12 @@ export async function saveCreditContractAPI(cc: Partial<CreditContract>): Promis
   const clean: any = { ...cc, HdtdNumber: hdtdNumber };
   delete clean.customer;
   delete clean.ApprovalExtensions;
-  if (!isUpdate) delete clean.Id;
-
-  clean.IsClosed = clean.IsClosed ?? false;
+  if (!isUpdate) {
+    delete clean.Id;
+    clean.IsClosed = clean.IsClosed ?? false;
+  } else if (clean.IsClosed === undefined) {
+    delete clean.IsClosed;
+  }
 
   const q = isUpdate
     ? supabase.from('CreditContracts').update(clean).eq('Id', clean.Id).select('*').single()

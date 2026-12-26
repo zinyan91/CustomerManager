@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { disbursementPeriodLabel } from '../lib/disbursementReport/periodLabel';
 import { disbursementExportSections } from '../lib/disbursementReport/exportSections';
 import { buildDebtReportPrintHtml, buildDebtReportWorkbook, type DebtExportSection } from '../lib/debtReport/exportFiles';
@@ -42,26 +42,37 @@ export function useDisbursementReport() {
   const [removing, setRemoving] = useState<string | null>(null);
   const [officers, setOfficers] = useState<OfficerNames>({});
   const [customerNames, setCustomerNames] = useState<Map<string, string>>(() => new Map());
+  const reqSeqRef = useRef(0);
+  const reportsRef = useRef<StoredDisbursementReport[]>([]);
+
+  useEffect(() => () => {
+    reqSeqRef.current++;
+  }, []);
 
   const load = useCallback(async (selectedPeriod?: string) => {
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     setLoadError(null);
     try {
-      // Không đọc được danh mục cán bộ thì vẫn xem được báo cáo, chỉ hiện mã thay tên.
       const [list, names, cNames] = await Promise.all([
         fetchDisbursementReportsAPI(),
         fetchLoanOfficersAPI().catch(() => ({})),
         fetchCustomerNamesByCifAPI().catch(() => new Map<string, string>()),
       ]);
+      if (seq !== reqSeqRef.current) return;
       setCustomerNames(cNames);
       setOfficers(names);
+      reportsRef.current = list;
       setReports(list);
       setPeriod(list.find((report) => report.period === selectedPeriod)?.period ?? latest(list));
     } catch (err) {
+      if (seq !== reqSeqRef.current) return;
       setLoadError(`Không tải được báo cáo thu nợ giải ngân đã lưu: ${reportErrorMessage(err)}`);
     } finally {
-      setLoaded(true);
-      setLoading(false);
+      if (seq === reqSeqRef.current) {
+        setLoaded(true);
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -78,11 +89,14 @@ export function useDisbursementReport() {
       setActionError(`Không xóa được kỳ ${disbursementPeriodLabel(target)}: ${reportErrorMessage(err)}`);
       return;
     } finally {
-      setRemoving(null);
+      setRemoving(currentRemoving => (currentRemoving === target ? null : currentRemoving));
     }
-    const next = reports.filter(r => r.period !== target);
+    reqSeqRef.current++;
+    setLoading(false);
+    const next = reportsRef.current.filter(r => r.period !== target);
+    reportsRef.current = next;
     setReports(next);
-    if (period === target) setPeriod(latest(next));
+    setPeriod(curr => (curr === target ? latest(next) : curr));
   };
 
   const resolvedReports = useMemo(

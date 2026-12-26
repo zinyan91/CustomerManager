@@ -1,5 +1,4 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { DateInput } from '../../DateInput';
 import { Button } from '../../ui/Button';
 import { table } from '../appraisal/BM11Tables';
 import { BANK_LIST } from '../../../lib/documentOptions';
@@ -9,7 +8,7 @@ import { stageTotal } from '../../../lib/disbursement/draft';
 import { cell, field, grid, type Form } from './controls';
 
 export function Payment({ data, patch }: Form) {
-  const { common: c, dates } = data;
+  const { common: c } = data;
   const { bank, stages } = c;
   const amount = c.disbursementAmount ?? '';
   const auto = parseMoneyInput(amount) > 0;
@@ -99,10 +98,10 @@ export function Payment({ data, patch }: Form) {
         </Button>
       </div>
       <div className="overflow-x-auto">
-        <table className={table + ' min-w-[800px]'}>
+        <table className={table + ' min-w-[520px]'}>
           <thead>
             <tr>
-              {['Đợt', 'Ngày thanh toán', 'Trạng thái', 'Nội dung', 'Số tiền', ''].map((x) => (
+              {['Đợt', 'Trạng thái', 'Số tiền', ''].map((x) => (
                 <th key={x}>{x}</th>
               ))}
             </tr>
@@ -118,14 +117,6 @@ export function Payment({ data, patch }: Form) {
                     onChange={(e) => edit(i, { stageName: e.target.value })}
                   />
                 </td>
-                <td className="w-40">
-                  <DateInput
-                    className={cell}
-                    ariaLabel={'Ngày thanh toán ' + (i + 1)}
-                    value={dates[s.id] ?? ''}
-                    onChange={(d) => patch({}, { dates: { ...dates, [s.id]: d } })}
-                  />
-                </td>
                 <td>
                   <select
                     className={cell}
@@ -138,14 +129,6 @@ export function Payment({ data, patch }: Form) {
                     <option value="current">Đề nghị thanh toán</option>
                     <option value="future">Chờ thanh toán sau</option>
                   </select>
-                </td>
-                <td>
-                  <input
-                    className={cell}
-                    aria-label={'Nội dung ' + (i + 1)}
-                    value={s.note ?? ''}
-                    onChange={(e) => edit(i, { note: e.target.value })}
-                  />
                 </td>
                 <td>
                   <input
@@ -172,7 +155,7 @@ export function Payment({ data, patch }: Form) {
           </tbody>
           <tfoot>
             <tr className="bg-accent-soft font-bold text-accent">
-              <td colSpan={4} className="p-3">
+              <td colSpan={2} className="p-3">
                 TỔNG CỘNG
               </td>
               <td className="text-right px-2.5">{formatMoneyWith(stageTotal(c))}</td>

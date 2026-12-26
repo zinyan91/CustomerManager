@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildXlsx, zipStore, sheetXml, columnLetter, escapeXml, sanitizeSheetName, MIME_XLSX,
+  buildXlsx, buildMultiSheetXlsx, zipStore, sheetXml, columnLetter, escapeXml, sanitizeSheetName, MIME_XLSX,
   buildStyleSheet, styleKey, BASE_FONT,
 } from '../xlsxWriter';
 
@@ -39,6 +39,14 @@ describe('sanitizeSheetName', () => {
   it('rỗng thì có tên mặc định, không để trống', () => {
     expect(sanitizeSheetName('')).toBe('Sheet1');
     expect(sanitizeSheetName('   ')).toBe('Sheet1');
+  });
+
+  it('loại dấu nháy đơn ở đầu/cuối và sau khi cắt 31 ký tự', () => {
+    expect(sanitizeSheetName("'Bao cao'")).toBe('Bao cao');
+    expect(sanitizeSheetName(" 'Bao cao' ")).toBe('Bao cao');
+    expect(sanitizeSheetName("'''")).toBe('Sheet1');
+    expect(sanitizeSheetName(`${'a'.repeat(30)}'bc`)).toBe('a'.repeat(30));
+    expect(sanitizeSheetName("Tin'h")).toBe("Tin'h");
   });
 });
 
@@ -83,6 +91,18 @@ describe('sheetXml', () => {
     const xau = sheetXml({ name: 'S', rows: [[{ value: 'x', numeric: true }]] });
     expect(xau).not.toContain('NaN');
     expect(xau).toBe(xau.replace(/<c [^>]*>.*<\/c>/, ''));
+  });
+
+  it('gắn t="str" cho ô công thức trả kết quả chuỗi và không gắn cho công thức số', () => {
+    const fx = sheetXml({
+      name: 'S',
+      rows: [[
+        { value: 'Đạt', formula: 'IF(A2>0,"Đạt","")' },
+        { value: 100, numeric: true, formula: 'SUM(B2:B5)' },
+      ]],
+    });
+    expect(fx).toContain('<c r="A1" t="str"><f>IF(A2&gt;0,&quot;Đạt&quot;,&quot;&quot;)</f><v>Đạt</v></c>');
+    expect(fx).toContain('<c r="B1"><f>SUM(B2:B5)</f><v>100</v></c>');
   });
 });
 
@@ -216,5 +236,28 @@ describe('buildXlsx', () => {
 
   it('kiểu MIME khai đúng chuẩn xlsx, không phải ms-excel cũ', () => {
     expect(MIME_XLSX).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  });
+});
+
+describe('buildMultiSheetXlsx', () => {
+  it('khử trùng tên sheet sau khi cắt 31 ký tự và giữ độ dài ≤ 31', () => {
+    const longPrefix = 'A'.repeat(35);
+    const bytes = buildMultiSheetXlsx([
+      { name: 'Bao cao', rows: [[{ value: 1, numeric: true }]] },
+      { name: 'Bao cao', rows: [[{ value: 2, numeric: true }]] },
+      { name: 'bao cao', rows: [[{ value: 3, numeric: true }]] },
+      { name: `${longPrefix}1`, rows: [[{ value: 4, numeric: true }]] },
+      { name: `${longPrefix}2`, rows: [[{ value: 5, numeric: true }]] },
+    ]);
+    const text = dec.decode(bytes);
+    const names = [...text.matchAll(/<sheet name="([^"]+)"/g)].map(m => m[1]);
+    expect(names).toHaveLength(5);
+    expect(names[0]).toBe('Bao cao');
+    expect(names[1]).toBe('Bao cao (2)');
+    expect(names[2]).toBe('bao cao (3)');
+    expect(names[3]).toBe('A'.repeat(31));
+    expect(names[4]).toBe(`${'A'.repeat(27)} (2)`);
+    names.forEach(n => expect(n.length).toBeLessThanOrEqual(31));
+    expect(new Set(names.map(n => n.toLowerCase())).size).toBe(5);
   });
 });

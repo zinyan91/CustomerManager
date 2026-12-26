@@ -1,41 +1,48 @@
 import { INVENTORY_TEMPLATES, type InventoryCategoryTemplate, type TemplateItem } from '../data/inventoryTemplates';
+import { allPages } from './api/paging';
+import { safeLocalStorage, scopedCacheKey } from './localCacheScope';
 import { supabase } from './supabase';
 
 const STORAGE_KEY = 'customer_manager_inventory_templates_v1';
 
-function getStorage(): Storage | null {
-  if (typeof localStorage !== 'undefined') return localStorage;
-  if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
-  return null;
+export const DEFAULT_TEMPLATE_IDS: readonly string[] = INVENTORY_TEMPLATES.map(t => t.id);
+const DEFAULT_TEMPLATE_ID_SET = new Set<string>(DEFAULT_TEMPLATE_IDS);
+
+export interface TemplateSyncResult {
+  syncedToServer: boolean;
+  error?: string;
 }
 
 export function loadInventoryTemplates(): InventoryCategoryTemplate[] {
-  const storage = getStorage();
+  const storage = safeLocalStorage();
   if (!storage) return INVENTORY_TEMPLATES;
   try {
-    const raw = storage.getItem(STORAGE_KEY);
+    const raw = storage.getItem(scopedCacheKey(STORAGE_KEY));
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed)) {
         return parsed;
       }
     }
   } catch (err) {
-    console.warn('loadInventoryTemplates storage parse error:', err);
+    console.error('loadInventoryTemplates storage parse error:', err);
   }
   return INVENTORY_TEMPLATES;
 }
 
 export function saveInventoryTemplates(templates: InventoryCategoryTemplate[]): void {
-  const storage = getStorage();
-  if (storage) {
-    storage.setItem(STORAGE_KEY, JSON.stringify(templates));
+  const storage = safeLocalStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(scopedCacheKey(STORAGE_KEY), JSON.stringify(templates));
+  } catch {
+    // ignore storage quota errors
   }
 }
 
 export function addInventoryTemplate(
   name: string,
-  items: TemplateItem[]
+  items: TemplateItem[],
 ): { templates: InventoryCategoryTemplate[]; newTemplate: InventoryCategoryTemplate } {
   const current = loadInventoryTemplates();
   const newId = `tpl_custom_${Date.now()}`;
@@ -46,18 +53,14 @@ export function addInventoryTemplate(
   };
   const updated = [...current, newTemplate];
   saveInventoryTemplates(updated);
-
-  saveInventoryTemplateToCloud(newTemplate).catch(err => {
-    console.warn('saveInventoryTemplateToCloud error:', err);
-  });
-
+  void saveInventoryTemplateToCloud(newTemplate);
   return { templates: updated, newTemplate };
 }
 
 export function updateInventoryTemplate(
   id: string,
   name: string,
-  items: TemplateItem[]
+  items: TemplateItem[],
 ): InventoryCategoryTemplate[] {
   const current = loadInventoryTemplates();
   let updatedTemplate: InventoryCategoryTemplate | undefined;
@@ -71,9 +74,7 @@ export function updateInventoryTemplate(
   saveInventoryTemplates(updated);
 
   if (updatedTemplate) {
-    saveInventoryTemplateToCloud(updatedTemplate).catch(err => {
-      console.warn('saveInventoryTemplateToCloud error:', err);
-    });
+    void saveInventoryTemplateToCloud(updatedTemplate);
   }
 
   return updated;
@@ -82,72 +83,65 @@ export function updateInventoryTemplate(
 export function deleteInventoryTemplate(id: string): InventoryCategoryTemplate[] {
   const current = loadInventoryTemplates();
   const updated = current.filter(t => t.id !== id);
-  const result = updated.length > 0 ? updated : [];
-  saveInventoryTemplates(result);
-
-  deleteInventoryTemplateFromCloud(id).catch(err => {
-    console.warn('deleteInventoryTemplateFromCloud error:', err);
-  });
-
-  return result;
+  saveInventoryTemplates(updated);
+  void deleteInventoryTemplateFromCloud(id);
+  return updated;
 }
 
 export function resetInventoryTemplates(): InventoryCategoryTemplate[] {
-  const storage = getStorage();
-  if (storage) {
-    storage.setItem(STORAGE_KEY, JSON.stringify(INVENTORY_TEMPLATES));
-  }
-  resetInventoryTemplatesToCloud().catch(err => {
-    console.warn('resetInventoryTemplatesToCloud error:', err);
-  });
-  return INVENTORY_TEMPLATES;
+  const customTemplates = loadInventoryTemplates().filter(t => !DEFAULT_TEMPLATE_ID_SET.has(t.id));
+  const merged = [...INVENTORY_TEMPLATES, ...customTemplates];
+  saveInventoryTemplates(merged);
+  void resetInventoryTemplatesToCloud();
+  return merged;
 }
 
-// --- Cloud Sync Helpers (Supabase PostgreSQL SSOT) ---
-
-export async function seedDefaultTemplatesToCloud(): Promise<void> {
+export async function seedDefaultTemplatesToCloud(): Promise<TemplateSyncResult> {
   try {
-    const payloads = INVENTORY_TEMPLATES.map(tpl => ({
-      Id: tpl.id,
-      Name: tpl.name,
-      Items: tpl.items,
-      CreatedAt: new Date().toISOString(),
-      UpdatedAt: new Date().toISOString(),
-    }));
+    const now = new Date().toISOString();
+    const payloads = INVENTORY_TEMPLATES
+      .filter(tpl => DEFAULT_TEMPLATE_ID_SET.has(tpl.id))
+      .map(tpl => ({
+        Id: tpl.id,
+        Name: tpl.name,
+        Items: tpl.items,
+        UpdatedAt: now,
+      }));
     const { error } = await supabase
       .from('InventoryCategoryTemplates')
       .upsert(payloads);
-    if (error) throw error;
+    if (error) {
+      console.error('seedDefaultTemplatesToCloud error:', error);
+      return { syncedToServer: false, error: error.message };
+    }
+    return { syncedToServer: true };
   } catch (err) {
-    console.warn('seedDefaultTemplatesToCloud error:', err);
+    const error = err instanceof Error ? err.message : String(err);
+    console.error('seedDefaultTemplatesToCloud error:', err);
+    return { syncedToServer: false, error };
   }
 }
 
 export async function fetchInventoryTemplatesFromCloud(): Promise<InventoryCategoryTemplate[]> {
   try {
-    const { data, error } = await supabase
-      .from('InventoryCategoryTemplates')
-      .select('*')
-      .order('CreatedAt', { ascending: true });
+    const data = await allPages<Record<string, any>>((from, to) =>
+      supabase
+        .from('InventoryCategoryTemplates')
+        .select('*')
+        .order('CreatedAt', { ascending: true })
+        .order('Id', { ascending: true })
+        .range(from, to),
+    );
 
-    if (error) throw error;
-
-    if (data && data.length > 0) {
-      const cloudList: InventoryCategoryTemplate[] = data.map(row => ({
-        id: row.Id,
-        name: row.Name,
-        items: Array.isArray(row.Items) ? row.Items : [],
-      }));
-      saveInventoryTemplates(cloudList);
-      return cloudList;
-    }
-
-    // If Supabase table is empty, seed defaults and return them
-    await seedDefaultTemplatesToCloud();
-    saveInventoryTemplates(INVENTORY_TEMPLATES);
-    return INVENTORY_TEMPLATES;
+    const cloudList: InventoryCategoryTemplate[] = data.map(row => ({
+      id: row.Id,
+      name: row.Name,
+      items: Array.isArray(row.Items) ? row.Items : [],
+    }));
+    saveInventoryTemplates(cloudList);
+    return cloudList;
   } catch (err) {
-    console.warn('fetchInventoryTemplatesFromCloud fallback to local:', err);
+    console.error('fetchInventoryTemplatesFromCloud fallback to local:', err);
     return loadInventoryTemplates();
   }
 }
@@ -159,11 +153,14 @@ async function upsertInventoryTemplateCloud(tpl: InventoryCategoryTemplate): Pro
   if (error) throw new Error(error.message);
 }
 
-export async function saveInventoryTemplateToCloud(tpl: InventoryCategoryTemplate): Promise<void> {
+export async function saveInventoryTemplateToCloud(tpl: InventoryCategoryTemplate): Promise<TemplateSyncResult> {
   try {
     await upsertInventoryTemplateCloud(tpl);
+    return { syncedToServer: true };
   } catch (err) {
-    console.warn('saveInventoryTemplateToCloud error:', err);
+    const error = err instanceof Error ? err.message : String(err);
+    console.error('saveInventoryTemplateToCloud error:', err);
+    return { syncedToServer: false, error };
   }
 }
 
@@ -176,33 +173,35 @@ export async function overwriteInventoryTemplateItems(
   if (!target) throw new Error('Không tìm thấy mẫu ngành hàng đang chọn.');
   const replaced: InventoryCategoryTemplate = { ...target, items };
   const updated = current.map(t => (t.id === id ? replaced : t));
-  saveInventoryTemplates(updated);
   await upsertInventoryTemplateCloud(replaced);
+  saveInventoryTemplates(updated);
   return updated;
 }
 
-export async function deleteInventoryTemplateFromCloud(id: string): Promise<void> {
+export async function deleteInventoryTemplateFromCloud(id: string): Promise<TemplateSyncResult> {
   try {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('InventoryCategoryTemplates')
       .delete()
-      .eq('Id', id);
-    if (error) throw error;
+      .eq('Id', id)
+      .select('Id');
+    if (error) {
+      console.error('deleteInventoryTemplateFromCloud error:', error);
+      return { syncedToServer: false, error: error.message };
+    }
+    if (!data || data.length === 0) {
+      const msg = 'Không xóa được mẫu ngành hàng trên máy chủ (không có quyền hoặc bản ghi không tồn tại).';
+      console.error('deleteInventoryTemplateFromCloud:', msg);
+      return { syncedToServer: false, error: msg };
+    }
+    return { syncedToServer: true };
   } catch (err) {
-    console.warn('deleteInventoryTemplateFromCloud error:', err);
+    const error = err instanceof Error ? err.message : String(err);
+    console.error('deleteInventoryTemplateFromCloud error:', err);
+    return { syncedToServer: false, error };
   }
 }
 
-export async function resetInventoryTemplatesToCloud(): Promise<void> {
-  try {
-    const { error: delError } = await supabase
-      .from('InventoryCategoryTemplates')
-      .delete()
-      .neq('Id', '__none__');
-    if (delError) throw delError;
-
-    await seedDefaultTemplatesToCloud();
-  } catch (err) {
-    console.warn('resetInventoryTemplatesToCloud error:', err);
-  }
+export async function resetInventoryTemplatesToCloud(): Promise<TemplateSyncResult> {
+  return seedDefaultTemplatesToCloud();
 }

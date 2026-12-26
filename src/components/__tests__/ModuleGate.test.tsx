@@ -6,12 +6,12 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { ModuleGate } from '../ModuleGate';
 
 const state = vi.hoisted(() => ({
-  value: { allowed: [] as string[], ready: true, error: null as string | null, reload: () => {} },
+  value: { allowed: [] as string[], disabledFeatures: [] as string[], ready: true, error: null as string | null, reload: () => {} },
 }));
 vi.mock('../../context/ModulesContext', () => ({ useModules: () => state.value }));
 
 afterEach(() => {
-  state.value = { allowed: [], ready: true, error: null, reload: () => {} };
+  state.value = { allowed: [], disabledFeatures: [], ready: true, error: null, reload: () => {} };
   cleanup();
 });
 
@@ -19,6 +19,7 @@ function dung(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
+        <Route path="/dashboard" element={<div>MAN-TONG-QUAN</div>} />
         <Route path="/dispatches" element={<div>MAN-VAN-THU</div>} />
         <Route path="/settings" element={<div>MAN-CAI-DAT</div>} />
         <Route path="*" element={<ModuleGate><div>NOI-DUNG</div></ModuleGate>} />
@@ -47,6 +48,26 @@ describe('ModuleGate', () => {
     expect(screen.getByText('MAN-VAN-THU')).toBeTruthy();
   });
 
+  it('id không phải số trên tuyến lồng khách hàng và lịch trả nợ không vượt được ModuleGate hay disabledFeatures', () => {
+    state.value.allowed = ['dispatch'];
+    dung('/customers/abc/loans');
+    expect(screen.queryByText('NOI-DUNG')).toBeNull();
+    expect(screen.getByText('MAN-VAN-THU')).toBeTruthy();
+    cleanup();
+
+    state.value.allowed = ['dispatch'];
+    dung('/loans/abc/schedule');
+    expect(screen.queryByText('NOI-DUNG')).toBeNull();
+    expect(screen.getByText('MAN-VAN-THU')).toBeTruthy();
+    cleanup();
+
+    state.value.allowed = ['credit', 'dispatch'];
+    state.value.disabledFeatures = ['loans'];
+    dung('/customers/abc/loans');
+    expect(screen.queryByText('NOI-DUNG')).toBeNull();
+    expect(screen.getByText('MAN-TONG-QUAN')).toBeTruthy();
+  });
+
   it('không có module nào thì về Cài đặt', () => {
     state.value.allowed = [];
     dung('/loans');
@@ -54,7 +75,7 @@ describe('ModuleGate', () => {
   });
 
   it('chưa tra xong cờ thì chỉ hiện trạng thái đang nạp, không lộ nội dung', () => {
-    state.value = { allowed: [], ready: false, error: null, reload: () => {} };
+    state.value = { allowed: [], disabledFeatures: [], ready: false, error: null, reload: () => {} };
     dung('/customers');
     expect(screen.getByRole('status')).toBeTruthy();
     expect(screen.queryByText('NOI-DUNG')).toBeNull();
@@ -63,7 +84,7 @@ describe('ModuleGate', () => {
 
   it('lỗi tra cờ hiện nguyên thông điệp lỗi và cho thử lại, không lộ nội dung', () => {
     const reload = vi.fn();
-    state.value = { allowed: [], ready: false, error: 'Chưa áp migration 65_user_modules.sql trên Supabase.', reload };
+    state.value = { allowed: [], disabledFeatures: [], ready: false, error: 'Chưa áp migration 65_user_modules.sql trên Supabase.', reload };
     dung('/customers');
     expect(screen.getByRole('alert').textContent).toContain('Chưa áp migration 65_user_modules.sql trên Supabase.');
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));

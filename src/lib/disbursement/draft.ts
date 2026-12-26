@@ -4,7 +4,7 @@ import { stagesWithDisbursement } from '../documents/paymentStages';
 import type { Customer } from '../../types';
 import type { DisbursementPayee } from '../disbursementDb';
 
-export const sections = ['Thông tin chung', 'Hàng hóa', 'Thanh toán', 'Chứng từ'];
+export const sections = ['Thông tin chung', 'Hàng hóa', 'Thanh toán'];
 export const bases = ['sale_contract', 'bang_ke'];
 export const documentsFor = (types: string[], commitment: boolean) => [
   ...(types.includes('sale_contract') ? ['sale_contract', 'payment_request_sale'] : []),

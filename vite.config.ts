@@ -1,5 +1,6 @@
 import { configDefaults, defineConfig } from 'vitest/config'
 import { allowedNodeEnvironmentFlags } from 'node:process'
+import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -15,6 +16,21 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    {
+      name: 'pdf-ocr-assets',
+      apply: 'build',
+      generateBundle() {
+        for (const [name, path] of Object.entries({
+          'vie.traineddata.gz': '@tesseract.js-data/vie/4.0.0_best_int/vie.traineddata.gz',
+          'worker.min.js': 'tesseract.js/dist/worker.min.js',
+          'worker.min.js.LICENSE.txt': 'tesseract.js/dist/worker.min.js.LICENSE.txt',
+          'tesseract-core-lstm.wasm.js': 'tesseract.js-core/tesseract-core-lstm.wasm.js',
+          'tesseract-core-simd-lstm.wasm.js': 'tesseract.js-core/tesseract-core-simd-lstm.wasm.js',
+        })) {
+          this.emitFile({ type: 'asset', fileName: 'ocr/' + name, source: readFileSync(new URL(import.meta.resolve(path))) })
+        }
+      },
+    },
   ],
   envPrefix: ['VITE_'],
   server: {
@@ -43,6 +59,9 @@ export default defineConfig({
     rollupOptions: {
       input: ['index.html', 'src/session.html'],
       output: {
+        assetFileNames: asset => asset.names.some(name => name.endsWith('pdf.worker.min.mjs'))
+          ? 'assets/pdf-worker-[hash].js'
+          : 'assets/[name]-[hash][extname]',
         manualChunks(id) {
           const path = id.replace(/\\/g, '/');
           if (path.includes('/src/data/')) {

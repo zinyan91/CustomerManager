@@ -35,6 +35,11 @@ describe('escapeXml — chan ky tu lam vo tep xuat', () => {
     expect(xml).toBe('<w:t>CONG TY TNHH SX &amp; TM MINH LONG</w:t>');
     expect(xml.split('&').length - 1).toBe(1);
   });
+
+  it('loc ky tu dieu khien khong hop le theo XML 1.0 nhung giu tab va xuong dong', () => {
+    const dirty = `A${String.fromCharCode(0x00, 0x08, 0x0b, 0x0c, 0x0e, 0x1f)}B\tC\nD\rE`;
+    expect(escapeXml(dirty)).toBe('AB\tC\nD\rE');
+  });
 });
 
 describe('utf8 — ma hoa tieng Viet', () => {

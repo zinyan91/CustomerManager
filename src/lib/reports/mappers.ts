@@ -159,7 +159,7 @@ export function mapCollateralRows(customers: Customer[], collaterals: Collateral
       address: c.Address ?? null,
       appraisalDate: c.AppraisalDate ?? null,
       tenorMonths: c.AppraisalTenorMonths ?? null,
-      expiryDate: c.AppraisalExpiryDate || appraisalExpiryDate(c),
+      expiryDate: appraisalExpiryDate(c) || c.AppraisalExpiryDate || null,
       appraisedValue: giaTri,
       ltvPercent: getEffectiveLtv(c),
       maxLoan: giaTri === null ? null : maxLoanFromCollateral(c),

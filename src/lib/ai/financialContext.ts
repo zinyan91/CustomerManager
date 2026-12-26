@@ -1,5 +1,6 @@
 import type { B01aStatement, B01bStatement, B02Statement, CorporateFinancialProfile, FinancialLineItem } from '../../types/corporateFinancial';
 import { CORPORATE_FINANCIAL_STORAGE_KEY } from '../corporateFinancialDefaults';
+import { scopedCacheKey } from '../localCacheScope';
 import { checkB01aBalance, computeB01a, computeB01b, computeB02, computeFinancialRatios } from '../corporateFinancialFormulas';
 
 /**
@@ -31,7 +32,7 @@ export function getActiveLiveFinancialProfile(): CorporateFinancialProfile | nul
 export function loadSavedFinancialProfile(storage: Pick<Storage, 'getItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): CorporateFinancialProfile | null {
   if (!storage) return null;
   try {
-    const raw = storage.getItem(CORPORATE_FINANCIAL_STORAGE_KEY);
+    const raw = storage.getItem(scopedCacheKey(CORPORATE_FINANCIAL_STORAGE_KEY));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CorporateFinancialProfile;
     return parsed?.b01a?.items && parsed?.b02?.items ? parsed : null;
@@ -81,9 +82,9 @@ export function formatFinancialProfile(profile: CorporateFinancialProfile): stri
   lines.push('');
   lines.push('### Tỷ số tài chính kỳ này (đã tính sẵn)');
   lines.push(`- Thanh toán hiện hành: ${ratios.currentRatio} lần | Thanh toán nhanh: ${ratios.quickRatio} lần | Thanh toán tiền mặt: ${ratios.cashRatio} lần`);
-  lines.push(`- Nợ/Tổng tài sản: ${ratios.debtToAssets}% | Nợ/Vốn chủ sở hữu: ${ratios.debtToEquity}% | Vòng quay hàng tồn kho: ${ratios.inventoryTurnover} vòng`);
+  lines.push(`- Nợ/Tổng tài sản: ${ratios.debtToAssets}% | Nợ/Vốn chủ sở hữu: ${ratios.debtToEquity === null ? '—' : `${ratios.debtToEquity}%`} | Vòng quay hàng tồn kho: ${ratios.inventoryTurnover} vòng`);
   lines.push(`- Biên lợi nhuận gộp: ${ratios.grossMargin}% | Biên lợi nhuận hoạt động: ${ratios.operatingMargin}% | Biên lợi nhuận ròng: ${ratios.netProfitMargin}%`);
-  lines.push(`- ROA: ${ratios.roa}% | ROE: ${ratios.roe}%`);
+  lines.push(`- ROA: ${ratios.roa}% | ROE: ${ratios.roe === null ? '—' : `${ratios.roe}%`}`);
   lines.push('');
   lines.push(
     balance.isBalancedCurrent

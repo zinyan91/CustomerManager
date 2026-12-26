@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { useOptionalModules } from '../../context/ModulesContext';
+import { canOpenPath } from '../../lib/modules';
 import type { ReportPage } from '../../lib/reportPages';
 import { ROUTE_OF } from '../../lib/routes';
 import { LoadingState } from '../ui/FeedbackStates';
@@ -39,11 +41,17 @@ function LoanSchedule() {
 }
 
 export function ReportsRoutes({ pages }: { pages: ReportPage[] }) {
+  const modules = useOptionalModules();
+  const visiblePages = modules
+    ? pages.filter(page => canOpenPath(modules.allowed, page.path, modules.disabledFeatures))
+    : pages;
+  const landing = visiblePages[0]?.path ?? ROUTE_OF.settings;
+  const canOpenSchedule = !modules || canOpenPath(modules.allowed, '/customers/0/loans/0/schedule', modules.disabledFeatures);
   return (
     <Suspense fallback={<LoadingState />}>
       <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        {pages.map(page => (
+        <Route path="/" element={<Navigate to={landing} replace />} />
+        {visiblePages.map(page => (
           <Route key={page.id} path={page.id === 'admin' ? '/admin/*' : page.path} element={
             <div className={page.id === 'admin' ? '' : page.path.startsWith('/admin/') ? 'admin-workspace p-4 sm:p-5' : 'workspace-continuous'}>
               {screens[page.id]}
@@ -51,7 +59,7 @@ export function ReportsRoutes({ pages }: { pages: ReportPage[] }) {
           } />
         ))}
         <Route path={ROUTE_OF.settings} element={<div className="p-4"><Settings /></div>} />
-        <Route path="/customers/:customerId/loans/:kunnId/schedule" element={<LoanSchedule />} />
+        {canOpenSchedule && <Route path="/customers/:customerId/loans/:kunnId/schedule" element={<LoanSchedule />} />}
         <Route path="*" element={<p role="alert" className="p-5">Không tìm thấy trang này.</p>} />
       </Routes>
     </Suspense>

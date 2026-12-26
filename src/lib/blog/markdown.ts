@@ -1,18 +1,12 @@
+import { escapeHtml } from '../escapeHtml';
 import { toBlogSlug } from './slug';
+
+export { escapeHtml };
 
 export interface BlogTocItem {
   id: string;
   level: 1 | 2 | 3;
   text: string;
-}
-
-export function escapeHtml(raw: string): string {
-  return raw
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 function formatInline(escapedText: string): string {

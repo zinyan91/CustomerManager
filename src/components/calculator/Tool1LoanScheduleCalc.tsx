@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { RefreshCw, Download, Printer, Plus, Trash2 } from 'lucide-react';
 import type { UiClasses } from '../../lib/uiClasses';
 import { DateInput } from '../DateInput';
-import { fmtDate, fmtMoney, fmtNumber, fmtPercent, formatMoneyInput, parseMoneyInput, todayIso } from '../../lib/utils';
+import { fmtDate, fmtMoney, fmtNumber, fmtPercentPoints, formatMoneyInput, parseMoneyInput, todayIso } from '../../lib/utils';
 import { addMonths, buildLoanSchedule, postPromoRateAnnual, REPAY_METHOD_LABEL } from '../../lib/calcMath';
 import type { PrepaymentMode, PrepaymentPlanItem, PrincipalRepayMethod } from '../../lib/calcMath';
 import { buildScheduleDocHtml } from '../../lib/scheduleDocHtml';
@@ -10,6 +10,8 @@ import { printHtmlDoc } from '../../lib/printHtmlDoc';
 import { downloadBytes } from '../../lib/xlsExport';
 import { buildXlsx, MIME_XLSX, type XlsxCell, type XlsxSheet } from '../../lib/xlsxWriter';
 import { exportScheduleWithFormulas } from '../../lib/scheduleFormulaExport';
+import { Toast } from '../Toast';
+import { useToast } from '../../hooks/useToast';
 
 function exportToXlsxFile(
   filename: string,
@@ -146,6 +148,7 @@ interface Tool1LoanScheduleCalcProps {
 }
 
 export const Tool1LoanScheduleCalc: React.FC<Tool1LoanScheduleCalcProps> = ({ styles }) => {
+  const { toast, show, dismiss } = useToast();
   const [loanAmountStr, setLoanAmountStr] = useState('500.000.000');
   const [interestRateStr, setInterestRateStr] = useState('9.5');
   const [tenorMonthsStr, setTenorMonthsStr] = useState('120');
@@ -241,15 +244,15 @@ export const Tool1LoanScheduleCalc: React.FC<Tool1LoanScheduleCalcProps> = ({ st
     { label: 'Số tiền vay:', value: fmtMoney(loanAmt) },
     {
       label: hasPromo ? 'Lãi suất ưu đãi:' : 'Lãi suất áp dụng:',
-      value: hasPromo ? `${fmtPercent(rateAnnual > 1 ? rateAnnual / 100 : rateAnnual)}/năm trong ${promoMonths} tháng đầu` : `${fmtPercent(rateAnnual > 1 ? rateAnnual / 100 : rateAnnual)}/năm`,
+      value: hasPromo ? `${fmtPercentPoints(rateAnnual)}/năm trong ${promoMonths} tháng đầu` : `${fmtPercentPoints(rateAnnual)}/năm`,
     },
     ...(hasPromo
       ? [{
         label: 'Lãi suất sau ưu đãi:',
-        value: `${fmtPercent(postRate > 1 ? postRate / 100 : postRate)}/năm`
+        value: `${fmtPercentPoints(postRate)}/năm`
           + (postPromoRateOverride === null && (baseRateAnnual !== null || marginAnnual !== null)
-            ? ` (cơ sở ${fmtPercent((baseRateAnnual === null ? rateAnnual : baseRateAnnual) > 1 ? (baseRateAnnual === null ? rateAnnual : baseRateAnnual) / 100 : (baseRateAnnual === null ? rateAnnual : baseRateAnnual))}`
-            + ` + biên độ ${fmtPercent((marginAnnual === null ? 0 : marginAnnual) > 1 ? (marginAnnual === null ? 0 : marginAnnual) / 100 : (marginAnnual === null ? 0 : marginAnnual))})`
+            ? ` (cơ sở ${fmtPercentPoints(baseRateAnnual === null ? rateAnnual : baseRateAnnual)}`
+            + ` + biên độ ${fmtPercentPoints(marginAnnual === null ? 0 : marginAnnual)})`
             : ''),
       }]
       : []),
@@ -279,7 +282,7 @@ export const Tool1LoanScheduleCalc: React.FC<Tool1LoanScheduleCalcProps> = ({ st
       fmtDate(r.startDate),
       fmtDate(r.dueDate),
       r.days,
-      fmtPercent(r.rateAnnual > 1 ? r.rateAnnual / 100 : r.rateAnnual),
+      fmtPercentPoints(r.rateAnnual),
       r.beginningBalance,
       r.principal,
       r.interest,
@@ -318,11 +321,14 @@ export const Tool1LoanScheduleCalc: React.FC<Tool1LoanScheduleCalcProps> = ({ st
       totals: { principal: totalPrincipalSum, interest: totalInterestSum, total: totalObligationSum },
       title: 'Bảng lịch thu nợ dự kiến',
     });
-    printHtmlDoc(html, 'Bảng lịch thu nợ dự kiến');
+    if (!printHtmlDoc(html, 'Bảng lịch thu nợ dự kiến')) {
+      show('error', 'Không mở được bản in. Kiểm tra cài đặt trình duyệt rồi thử lại.');
+    }
   };
 
   return (
     <div className="space-y-4">
+      <Toast toast={toast} onDismiss={dismiss} />
       {/* Thông số khoản vay Container */}
       <div data-workspace-panel className={`${styles.containerCardBg} rounded-2xl p-5 sm:p-6 border border-line/65 bg-panel/85 backdrop-blur-xl shadow-xs specular-card space-y-4 animate-in fade-in duration-150`}>
         <div className="text-xs font-bold text-accent tracking-tight flex items-center space-x-2 border-b pb-3 border-line/60">
@@ -421,7 +427,7 @@ export const Tool1LoanScheduleCalc: React.FC<Tool1LoanScheduleCalcProps> = ({ st
             )}
             {hasPromo && (
               <span className="normal-case font-mono text-[11px] text-accent font-bold">
-                Kỳ 1–{promoMonths}: {fmtPercent(rateAnnual > 1 ? rateAnnual / 100 : rateAnnual)}/năm → từ kỳ {(promoMonths as number) + 1}: {fmtPercent(postRate > 1 ? postRate / 100 : postRate)}/năm
+                Kỳ 1–{promoMonths}: {fmtPercentPoints(rateAnnual)}/năm → từ kỳ {(promoMonths as number) + 1}: {fmtPercentPoints(postRate)}/năm
               </span>
             )}
           </div>
@@ -477,7 +483,7 @@ export const Tool1LoanScheduleCalc: React.FC<Tool1LoanScheduleCalcProps> = ({ st
                 value={isAnnuity ? '' : postPromoRateStr}
                 disabled={isAnnuity}
                 onChange={e => setPostPromoRateStr(e.target.value)}
-                placeholder={hasPromo ? `${fmtPercent(postRate > 1 ? postRate / 100 : postRate)} (cơ sở + biên độ)` : 'Không áp dụng'}
+                placeholder={hasPromo ? `${fmtPercentPoints(postRate)} (cơ sở + biên độ)` : 'Không áp dụng'}
                 className={`w-full rounded-xl p-2 font-mono font-bold text-accent border border-line/70 bg-surface/90 focus:border-accent ${styles.inputStyle} disabled:opacity-50 disabled:cursor-not-allowed`}
               />
             </div>
@@ -652,7 +658,7 @@ export const Tool1LoanScheduleCalc: React.FC<Tool1LoanScheduleCalcProps> = ({ st
                   <td className="px-3.5 py-2.5 text-center font-mono text-ink-faint">{fmtDate(r.startDate)}</td>
                   <td className="px-3.5 py-2.5 text-center font-mono font-bold text-ink">{fmtDate(r.dueDate)}</td>
                   <td className="px-3.5 py-2.5 text-center font-mono text-ink-faint">{r.days}d</td>
-                  <td className="px-3.5 py-2.5 text-center font-mono font-semibold">{fmtPercent(r.rateAnnual > 1 ? r.rateAnnual / 100 : r.rateAnnual)}</td>
+                  <td className="px-3.5 py-2.5 text-center font-mono font-semibold">{fmtPercentPoints(r.rateAnnual)}</td>
                   <td className="px-3.5 py-2.5 text-right font-mono text-ink-muted">{fmtNumber(r.beginningBalance)}</td>
                   <td className="px-3.5 py-2.5 text-right font-mono font-bold text-accent">
                     {fmtNumber(r.principal)}

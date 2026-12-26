@@ -34,6 +34,12 @@ describe('kho tri thức AI', () => {
       expect(raw[0] === 0xef && raw[1] === 0xbb, `${ten} có BOM`).toBe(false);
       expect(raw.length, `${ten} vượt ${GIOI_HAN_TEP} byte`).toBeLessThanOrEqual(GIOI_HAN_TEP);
     }
+    for (const ten of ['trung-tam-bao-cao.md', 'lai-lich-tra-no.md', 'tsbd-ltv.md']) {
+      const text = readFileSync(resolve(THU_MUC, ten), 'utf8');
+      const crlfBytes = Buffer.byteLength(text.replace(/\r?\n/g, '\r\n'));
+      expect(crlfBytes, `${ten} vượt 3500 byte khi dùng CRLF`).toBeLessThanOrEqual(3500);
+    }
+    expect(kho.find((c) => c.id === 'trung-tam-bao-cao')?.moTa.toLowerCase()).toContain('báo cáo huy động');
     expect(kho.map((c) => `${c.id}.md`).sort()).toEqual([...tepMd].sort());
   });
 

@@ -45,6 +45,7 @@ export const Bm07SpecificForm: React.FC<{
       const c = customers.find(item => item.Id === id);
       if (c) {
         patch({
+          cif: c.CifKh,
           repName: c.FullName,
           repCccd: c.NationalId || '',
           companyName: specific?.companyName || c.FullName || '',

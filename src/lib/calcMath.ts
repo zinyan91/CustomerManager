@@ -262,6 +262,61 @@ export function emiMonthlyPayment(loanAmount: number, rateMonthly: number, tenor
   return Math.round(loanAmount * emiFactor(rateMonthly, tenorMonths));
 }
 
+export interface RepaymentMethodComparison {
+  equalPrincipal: {
+    month1Payment: number;
+    lastMonthPayment: number;
+    totalInterest: number;
+  };
+  emi: {
+    fixedMonthlyPayment: number;
+    totalInterest: number;
+  };
+  interestDifference: number;
+}
+
+export function compareRepaymentMethods(
+  loanAmount: number,
+  rateAnnualPercent: number,
+  tenorMonths: number
+): RepaymentMethodComparison {
+  if (!loanAmount || loanAmount <= 0 || !tenorMonths || tenorMonths <= 0) {
+    return {
+      equalPrincipal: { month1Payment: 0, lastMonthPayment: 0, totalInterest: 0 },
+      emi: { fixedMonthlyPayment: 0, totalInterest: 0 },
+      interestDifference: 0,
+    };
+  }
+
+  const safeRateAnnual = Math.max(0, Number.isFinite(rateAnnualPercent) ? rateAnnualPercent : 0) / 100;
+  const rateMonthly = safeRateAnnual / 12;
+
+  const monthlyPrincipal = loanAmount / tenorMonths;
+  let totalInterest1 = 0;
+  let month1Payment = 0;
+  let lastMonthPayment = 0;
+  let curBal = loanAmount;
+  for (let m = 1; m <= tenorMonths; m++) {
+    const interestM = Math.round(curBal * rateMonthly);
+    const paymentM = monthlyPrincipal + interestM;
+    if (m === 1) month1Payment = paymentM;
+    if (m === tenorMonths) lastMonthPayment = paymentM;
+    totalInterest1 += interestM;
+    curBal = Math.max(0, curBal - monthlyPrincipal);
+  }
+
+  const fixedMonthlyPayment = emiMonthlyPayment(loanAmount, rateMonthly, tenorMonths);
+  const totalInterest2 = rateMonthly === 0
+    ? 0
+    : Math.max(0, fixedMonthlyPayment * tenorMonths - loanAmount);
+
+  return {
+    equalPrincipal: { month1Payment, lastMonthPayment, totalInterest: totalInterest1 },
+    emi: { fixedMonthlyPayment, totalInterest: totalInterest2 },
+    interestDifference: totalInterest2 - totalInterest1,
+  };
+}
+
 export function dtiMaxMonthlyPayment(
   monthlyIncome: number, livingExpense: number, existingDebt: number, maxDtiPercent: number
 ): number {

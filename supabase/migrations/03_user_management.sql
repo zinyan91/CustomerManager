@@ -13,10 +13,10 @@
 -- 1. GÁN VAI TRÒ cho tài khoản đã tạo trong Dashboard
 -- ---------------------------------------------------------------------
 -- Tra UUID tự động theo email — không cần copy tay.
--- Sửa 3 giá trị: email, vai trò ('admin' hoặc 'banker'), họ tên.
+-- Sửa 3 giá trị: email, vai trò ('master_admin', 'user_admin' hoặc 'user'), họ tên.
 
 INSERT INTO public."UserRoles" ("UserId", "Role", "FullName")
-SELECT id, 'banker', 'Nguyễn Văn A'
+SELECT id, 'user', 'Nguyễn Văn A'
 FROM auth.users
 WHERE email = 'nguyenvana@company.vn'
 ON CONFLICT ("UserId") DO UPDATE
@@ -47,24 +47,26 @@ ORDER BY r."Role" NULLS LAST, u.email;
 
 
 -- ---------------------------------------------------------------------
--- 3. BÀN GIAO khách hàng cho banker
+-- 3. BÀN GIAO khách hàng cho chuyên viên (user)
 -- ---------------------------------------------------------------------
--- Cách A — bàn giao theo danh sách mã CIF cụ thể:
+-- Lưu ý: không gán khách hàng cho 'user_admin' (SRBO), trigger
+-- prevent_srbo_customer_assignment sẽ chặn ở tầng CSDL.
+-- Cách A: bàn giao theo danh sách mã CIF cụ thể:
 UPDATE public."Customers"
 SET "OwnerId" = (SELECT id FROM auth.users WHERE email = 'nguyenvana@company.vn')
 WHERE "CifKh" IN ('CIF001', 'CIF002', 'CIF003');
 
--- Cách B — bàn giao toàn bộ KH đang thuộc một người sang người khác
--- (dùng khi banker nghỉ việc / luân chuyển):
+-- Cách B: bàn giao toàn bộ KH đang thuộc một người sang người khác
+-- (dùng khi chuyên viên nghỉ việc / luân chuyển):
 -- UPDATE public."Customers"
 -- SET "OwnerId" = (SELECT id FROM auth.users WHERE email = 'nguoi_moi@company.vn')
 -- WHERE "OwnerId" = (SELECT id FROM auth.users WHERE email = 'nguoi_cu@company.vn');
 
 
 -- ---------------------------------------------------------------------
--- 4. ĐỔI VAI TRÒ
+-- 4. ĐỔI VAI TRÒ ('master_admin', 'user_admin' hoặc 'user')
 -- ---------------------------------------------------------------------
--- UPDATE public."UserRoles" SET "Role" = 'admin'
+-- UPDATE public."UserRoles" SET "Role" = 'master_admin'
 -- WHERE "UserId" = (SELECT id FROM auth.users WHERE email = 'nguyenvana@company.vn');
 
 

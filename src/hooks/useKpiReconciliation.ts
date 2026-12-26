@@ -1,5 +1,5 @@
 import { fetchReconciliations, saveReconciliations } from '../lib/api/kpiReconciliationApi';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { readReconciliation } from '../lib/kpiReconciliation';
 import { onReportSaved } from '../lib/reports/reportRefresh';
 
@@ -10,30 +10,41 @@ export function useKpiReconciliation(teamId: string) {
   const [month, setMonth] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [refresh, setRefresh] = useState<{ period: string }>();
+  const [refresh, setRefresh] = useState<{ teamId: string; period: string }>();
+  const reqSeqRef = useRef(0);
+  const teamIdRef = useRef(teamId);
+  teamIdRef.current = teamId;
 
   useEffect(() => onReportSaved(change => {
-    if (change.kind === 'kpi' && change.teamId === teamId) setRefresh({ period: change.period });
+    if (change.kind === 'kpi' && change.teamId === teamId) {
+      setRefresh({ teamId, period: change.period });
+    }
   }), [teamId]);
 
   useEffect(() => {
-    let active = true;
+    let cancelled = false;
+    const seq = ++reqSeqRef.current;
+    const requestedTeamId = teamId;
+    const preferredPeriod = refresh?.teamId === teamId ? refresh.period : undefined;
     setLoading(true);
     setError('');
-    fetchReconciliations(teamId).then(items => {
-      if (!active) return;
+    fetchReconciliations(requestedTeamId).then(items => {
+      if (cancelled || seq !== reqSeqRef.current || teamIdRef.current !== requestedTeamId) return;
       setReports(items);
-      setMonth(items.find(item => item.month === refresh?.period)?.month ?? items[0]?.month ?? '');
+      setMonth(items.find(item => item.month === preferredPeriod)?.month ?? items[0]?.month ?? '');
     }).catch(cause => {
-      if (active) setError(cause instanceof Error ? cause.message : String(cause));
+      if (cancelled || seq !== reqSeqRef.current || teamIdRef.current !== requestedTeamId) return;
+      setError(cause instanceof Error ? cause.message : String(cause));
     }).finally(() => {
-      if (active) setLoading(false);
+      if (!cancelled && seq === reqSeqRef.current && teamIdRef.current === requestedTeamId) setLoading(false);
     });
-    return () => { active = false; };
+    return () => { cancelled = true; };
   }, [teamId, refresh]);
 
   async function load(files: File[]) {
     if (!files.length) return;
+    const seq = ++reqSeqRef.current;
+    const requestedTeamId = teamId;
     setLoading(true);
     setError('');
 
@@ -44,15 +55,20 @@ export function useKpiReconciliation(teamId: string) {
         if (next.some(item => item.month === report.month)) throw new Error('Trùng kỳ ' + report.month);
         next.push(report);
       }
-      next.sort((a,b) => b.month.localeCompare(a.month));
-      await saveReconciliations(teamId, next);
-      const retained = reports.filter(old => !next.some(item => item.month === old.month));
-      setReports([...next, ...retained].sort((a,b) => b.month.localeCompare(a.month)));
+      if (seq !== reqSeqRef.current || teamIdRef.current !== requestedTeamId) return;
+      next.sort((a, b) => b.month.localeCompare(a.month));
+      await saveReconciliations(requestedTeamId, next);
+      if (seq !== reqSeqRef.current || teamIdRef.current !== requestedTeamId) return;
+      setReports(prev => {
+        const retained = prev.filter(old => !next.some(item => item.month === old.month));
+        return [...next, ...retained].sort((a, b) => b.month.localeCompare(a.month));
+      });
       setMonth(next[0].month);
     } catch (cause) {
+      if (seq !== reqSeqRef.current || teamIdRef.current !== requestedTeamId) return;
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current && teamIdRef.current === requestedTeamId) setLoading(false);
     }
   }
 

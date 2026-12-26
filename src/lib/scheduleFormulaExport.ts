@@ -234,10 +234,11 @@ export function buildScheduleWithFormulasXlsx(opts: ExportScheduleFormulaOptions
   });
 
   const endRowIdx = startRowIdx + numRows - 1;
+  const footerRowIdx = rows.length + 1;
   const sumCell = (col: string, total: number): XlsxCell => ({
     value: total,
     numeric: true,
-    formula: `=SUM(${col}${startRowIdx}:${col}${endRowIdx})`,
+    formula: numRows > 0 ? `=SUM(${col}${startRowIdx}:${col}${endRowIdx})` : '0',
     style: { bold: true, align: 'right', numFmt: '#,##0', fill: FOOTER_FILL },
   });
   const blankFooter: XlsxCell = { value: '', style: { fill: FOOTER_FILL } };
@@ -262,7 +263,7 @@ export function buildScheduleWithFormulasXlsx(opts: ExportScheduleFormulaOptions
   const merges = [
     'A1:M1',
     'B9:M9',
-    `A${endRowIdx + 1}:G${endRowIdx + 1}`,
+    `A${footerRowIdx}:G${footerRowIdx}`,
   ];
 
   const colWidths = [8, 14, 14, 10, 14, 20, 18, 18, 18, 20, 20, 22, 20];

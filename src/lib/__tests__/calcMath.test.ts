@@ -5,6 +5,7 @@ import {
   pvAnnuityFactor,
   emiFactor,
   emiMonthlyPayment,
+  compareRepaymentMethods,
   dtiMaxMonthlyPayment,
   effectiveAnnualRate,
   flatToReducingApprox,
@@ -106,6 +107,47 @@ describe('emiMonthlyPayment', () => {
   it('trả 0 khi thiếu dữ liệu', () => {
     expect(emiMonthlyPayment(0, 0.01, 12)).toBe(0);
     expect(emiMonthlyPayment(100_000_000, 0.01, 0)).toBe(0);
+  });
+
+  it('lãi suất 0% trả đúng gốc chia đều theo số tháng', () => {
+    expect(emiMonthlyPayment(120_000_000, 0, 12)).toBe(10_000_000);
+  });
+});
+
+describe('compareRepaymentMethods', () => {
+  it('lãi suất 0% tính EMI = principal / months và tổng lãi = 0 thay vì trả 0', () => {
+    const res = compareRepaymentMethods(120_000_000, 0, 12);
+    expect(res.emi.fixedMonthlyPayment).toBe(10_000_000);
+    expect(res.emi.totalInterest).toBe(0);
+    expect(res.equalPrincipal.month1Payment).toBe(10_000_000);
+    expect(res.equalPrincipal.lastMonthPayment).toBe(10_000_000);
+    expect(res.equalPrincipal.totalInterest).toBe(0);
+    expect(res.interestDifference).toBe(0);
+
+    const odd = compareRepaymentMethods(1_000_000_000, 0, 60);
+    expect(odd.emi.fixedMonthlyPayment).toBe(Math.round(1_000_000_000 / 60));
+    expect(odd.emi.totalInterest).toBe(0);
+    expect(odd.interestDifference).toBe(0);
+  });
+
+  it('lãi suất dương thì EMI có tổng lãi cao hơn gốc trả đều', () => {
+    const res = compareRepaymentMethods(1_000_000_000, 10.5, 60);
+    expect(res.emi.fixedMonthlyPayment).toBeGreaterThan(1_000_000_000 / 60);
+    expect(res.emi.totalInterest).toBeGreaterThan(res.equalPrincipal.totalInterest);
+    expect(res.interestDifference).toBe(res.emi.totalInterest - res.equalPrincipal.totalInterest);
+  });
+
+  it('thiếu gốc hoặc kỳ hạn trả về 0', () => {
+    expect(compareRepaymentMethods(0, 10, 12)).toEqual({
+      equalPrincipal: { month1Payment: 0, lastMonthPayment: 0, totalInterest: 0 },
+      emi: { fixedMonthlyPayment: 0, totalInterest: 0 },
+      interestDifference: 0,
+    });
+    expect(compareRepaymentMethods(100_000_000, 10, 0)).toEqual({
+      equalPrincipal: { month1Payment: 0, lastMonthPayment: 0, totalInterest: 0 },
+      emi: { fixedMonthlyPayment: 0, totalInterest: 0 },
+      interestDifference: 0,
+    });
   });
 });
 

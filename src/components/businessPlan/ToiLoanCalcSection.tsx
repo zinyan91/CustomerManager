@@ -3,8 +3,33 @@ import { Calculator, TrendingUp, DollarSign, Percent, ShieldCheck } from 'lucide
 import {
   defaultToiLoanInputs, computeToiLoanSummary, type ToiLoanMonthInput,
 } from '../../lib/toiMath';
-import { fmtMoney, fmtNumber, formatMoneyInput, parseMoneyDecimalInput } from '../../lib/utils';
+import { fmtMoney, fmtNumber, formatDecimalMoneyInput, parseMoneyDecimalInput } from '../../lib/utils';
 import { UI } from '../../lib/uiClasses';
+
+const DecimalBalanceInput: React.FC<{
+  value: number;
+  onChange: (value: number) => void;
+  className: string;
+}> = ({ value, onChange, className }) => {
+  const [draft, setDraft] = useState<string | null>(null);
+
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      value={draft ?? formatDecimalMoneyInput(value)}
+      onFocus={() => setDraft(value === 0 ? '' : String(value))}
+      onChange={e => {
+        const raw = e.target.value;
+        setDraft(raw);
+        onChange(parseMoneyDecimalInput(raw));
+      }}
+      onBlur={() => setDraft(null)}
+      className={className}
+      placeholder="0"
+    />
+  );
+};
 
 export const ToiLoanCalcSection: React.FC = () => {
   const [inputs, setInputs] = useState<ToiLoanMonthInput[]>(defaultToiLoanInputs);
@@ -245,18 +270,11 @@ export const ToiLoanCalcSection: React.FC = () => {
                   <td className="p-2 text-center font-bold text-accent">T{r.month}</td>
                   <td className="p-2 text-center font-mono text-ink-faint">{r.days}</td>
 
-                  {/* Short term */}
                   <td className="p-1 border-l border-line">
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={inp.shortTermBal === 0 ? '' : formatMoneyInput(String(inp.shortTermBal))}
-                      onChange={e => {
-                        const val = parseMoneyDecimalInput(e.target.value);
-                        updateMonthInput(idx, { shortTermBal: val });
-                      }}
+                    <DecimalBalanceInput
+                      value={inp.shortTermBal}
+                      onChange={val => updateMonthInput(idx, { shortTermBal: val })}
                       className={`${cellInputCls} font-bold`}
-                      placeholder="0"
                     />
                   </td>
                   <td className="p-2 text-right font-mono text-ink-faint">
@@ -266,18 +284,11 @@ export const ToiLoanCalcSection: React.FC = () => {
                     {r.shortTermIncome.toFixed(3)}
                   </td>
 
-                  {/* Long term */}
                   <td className="p-1 border-l border-line">
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={inp.longTermBal === 0 ? '' : formatMoneyInput(String(inp.longTermBal))}
-                      onChange={e => {
-                        const val = parseMoneyDecimalInput(e.target.value);
-                        updateMonthInput(idx, { longTermBal: val });
-                      }}
+                    <DecimalBalanceInput
+                      value={inp.longTermBal}
+                      onChange={val => updateMonthInput(idx, { longTermBal: val })}
                       className={`${cellInputCls} font-bold`}
-                      placeholder="0"
                     />
                   </td>
                   <td className="p-2 text-right font-mono text-ink-faint">

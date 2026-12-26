@@ -5,8 +5,7 @@ import { UI } from '../../lib/uiClasses';
 import { DateInput } from '../DateInput';
 import { Toast } from '../Toast';
 import { BusinessPlanSheet } from '../businessPlan/BusinessPlanSheet';
-import { UNIT_LABEL, type MoneyUnit } from '../businessPlan/units';
-import { fmtNumber } from '../../lib/utils';
+import { moneyText, UNIT_LABEL, type MoneyUnit } from '../businessPlan/units';
 import { useBusinessPlanController } from '../../hooks/useBusinessPlanController';
 
 export const BusinessPlanView: React.FC = () => {
@@ -59,18 +58,18 @@ export const BusinessPlanView: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div data-workspace-panel className="rounded-xl p-3.5 border border-line/60 bg-surface/75 backdrop-blur-md space-y-1 specular-card interactive-card">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-ink-faint">Doanh thu kế hoạch năm</div>
-                <div className="font-mono font-bold text-base text-accent">{fmtNumber(result.plan.revenueAnnual)} {UNIT_LABEL[unit]}</div>
+                <div className="font-mono font-bold text-base text-accent">{moneyText(result.plan.revenueAnnual, unit)} {UNIT_LABEL[unit]}</div>
               </div>
 
               <div data-workspace-panel className="rounded-xl p-3.5 border border-line/60 bg-surface/75 backdrop-blur-md space-y-1 specular-card interactive-card">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-ink-faint">Lợi nhuận ròng kế hoạch</div>
-                <div className="font-mono font-bold text-base text-pos">{fmtNumber(result.plan.profitAfterTax)} {UNIT_LABEL[unit]}</div>
+                <div className="font-mono font-bold text-base text-pos">{moneyText(result.plan.profitAfterTax, unit)} {UNIT_LABEL[unit]}</div>
               </div>
 
               <div data-workspace-panel className="rounded-xl p-3.5 border border-line/60 bg-surface/75 backdrop-blur-md space-y-1 specular-card interactive-card">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-ink-faint">Hạn mức đề xuất cấp</div>
                 <div className="font-mono font-bold text-base text-warn">
-                  {fmtNumber(result.limit ? result.limit.plan.avgWorkingCapitalNeed : result.eachTime ? result.eachTime.recommended : 0)} {UNIT_LABEL[unit]}
+                  {moneyText(result.limit ? result.limit.plan.avgWorkingCapitalNeed : result.eachTime ? result.eachTime.recommended : 0, unit)} {UNIT_LABEL[unit]}
                 </div>
               </div>
             </div>

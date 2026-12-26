@@ -1,9 +1,11 @@
+import { bm14Loans, loanTotal, type Bm14Loan } from '../../../../lib/bm14Loans';
+import { escapeHtml } from '../../../../lib/escapeHtml';
 import { Clock } from 'lucide-react';
 import type { DocTemplate, DossierCommon } from '../types';
 import { VHTT_STYLES } from './vhttStyles';
 import { vhttBranchUnit, type VhttBranchType } from './vhttBranch';
 
-export interface Bm11Specific {
+export interface Bm11Specific extends Bm14Loan {
   // Cơ quan & Ngày tháng
   branchType?: VhttBranchType; // 'CN' = Chi nhánh, 'PGD' = Phòng giao dịch
   branchName?: string;
@@ -28,11 +30,7 @@ export interface Bm11Specific {
   accNote2?: string;
 
   // Khoản vay trả trước hạn
-  contractNo?: string;
-  gnnNo?: string;
-  loanAccNo?: string;
-  principalAmount?: string;
-  interestAmount?: string;
+  loans?: Bm14Loan[];
 }
 
 export const defaultBm11Specific: Bm11Specific = {
@@ -92,6 +90,7 @@ export function buildBm11Html(common?: DossierCommon, specific?: Bm11Specific, i
   const accType2 = s.accType2 || 'Tài khoản thanh toán';
   const accNote2 = s.accNote2 || '&nbsp;';
 
+  const loans = bm14Loans(s);
   const contractNo = s.contractNo || '&nbsp;';
   const gnnNo = s.gnnNo || '&nbsp;';
   const loanAccNo = s.loanAccNo || '&nbsp;';
@@ -152,6 +151,22 @@ ${isBm14 ? `<p class="p-left">1. Đề nghị Vietbank trích từ Tài khoản 
     <td style="width: 17%;"><p class="p-center"><strong>Số</strong><strong> </strong><strong>tiền</strong><strong> </strong><strong>gốc</strong></p></td>
     <td style="width: 15%;"><p class="p-center"><strong>Số</strong><strong> </strong><strong>tiền</strong><strong> </strong><strong>lãi</strong></p></td>
   </tr>
+  ${isBm14 ? loans.map((row, i) => `
+  <tr>
+    <td><p class="p-center">${i + 1}</p></td>
+    <td><p class="p-left">${escapeHtml(row.contractNo) || '&nbsp;'}</p></td>
+    <td><p class="p-left">${escapeHtml(row.gnnNo) || '&nbsp;'}</p></td>
+    <td><p class="p-center">${escapeHtml(row.loanAccNo) || '&nbsp;'}</p></td>
+    <td><p class="p-center">${escapeHtml(row.principalAmount) || '&nbsp;'}</p></td>
+    <td><p class="p-center">${escapeHtml(row.interestAmount) || '&nbsp;'}</p></td>
+  </tr>
+`).join('') + `
+  <tr>
+    <td><p class="p-left empty-p">&nbsp;</p></td>
+    <td colspan="3"><p class="p-left">Tổng cộng</p></td>
+    <td><p class="p-center">${loanTotal(loans, 'principalAmount') || '&nbsp;'}</p></td>
+    <td><p class="p-center">${loanTotal(loans, 'interestAmount') || '&nbsp;'}</p></td>
+  </tr>` : `
   <tr>
     <td><p class="p-center">1</p></td>
     <td><p class="p-left">${contractNo}</p></td>
@@ -182,6 +197,7 @@ ${isBm14 ? `<p class="p-left">1. Đề nghị Vietbank trích từ Tài khoản 
     <td><p class="p-center empty-p">&nbsp;</p></td>
     <td><p class="p-center empty-p">&nbsp;</p></td>
   </tr>
+`}
 </tbody>
 </table>
 

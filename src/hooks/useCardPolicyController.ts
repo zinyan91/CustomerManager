@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, type Dispatch, type SetStateAction } from 'react';
 import {
   activeCardPolicies, searchCardPolicies,
   type CardCollateralKind,
@@ -29,9 +29,10 @@ export function useCardPolicyController() {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   // Edit Modal State
-  const [modalOpen, setModalOpen] = useState(false);
+  const [modalOpen, setModalOpenState] = useState(false);
   const [editingItem, setEditingItem] = useState<CardFeeProfile | null>(null);
-  const [formData, setFormData] = useState<{
+  const [formError, setFormError] = useState<string | null>(null);
+  const [formData, setFormDataState] = useState<{
     group: string;
     cardType: string;
     productMan: string;
@@ -42,6 +43,21 @@ export function useCardPolicyController() {
     productMan: '',
     feeIntProfile: '',
   });
+
+  const setModalOpen = useCallback((open: boolean) => {
+    if (!open) setFormError(null);
+    setModalOpenState(open);
+  }, []);
+
+  const setFormData: Dispatch<SetStateAction<{
+    group: string;
+    cardType: string;
+    productMan: string;
+    feeIntProfile: string;
+  }>> = useCallback((next) => {
+    setFormError(null);
+    setFormDataState(next);
+  }, []);
 
   // Edit Common Note Modal
   const [editingNote, setEditingNote] = useState(false);
@@ -103,32 +119,35 @@ export function useCardPolicyController() {
 
   const openAddModal = useCallback(() => {
     setEditingItem(null);
-    setFormData({
+    setFormError(null);
+    setFormDataState({
       group: feeGroup !== 'ALL' ? feeGroup : CARD_FEE_GROUPS[0],
       cardType: '',
       productMan: '',
       feeIntProfile: '',
     });
-    setModalOpen(true);
+    setModalOpenState(true);
   }, [feeGroup]);
 
   const openEditModal = useCallback((item: CardFeeProfile) => {
     setEditingItem(item);
-    setFormData({
+    setFormError(null);
+    setFormDataState({
       group: item.group,
       cardType: item.cardType,
       productMan: item.productMan,
       feeIntProfile: item.feeIntProfile,
     });
-    setModalOpen(true);
+    setModalOpenState(true);
   }, []);
 
   const handleSaveModal = useCallback(() => {
     if (!formData.cardType.trim() || !formData.productMan.trim() || !formData.feeIntProfile.trim()) {
-      alert('Vui lòng điền đầy đủ thông tin Loại thẻ, Product Man và Fee Int Profile.');
+      setFormError('Vui lòng điền đầy đủ thông tin Loại thẻ, Product Man và Fee Int Profile.');
       return;
     }
 
+    setFormError(null);
     if (editingItem) {
       const updated = updateCardFeeProfile(editingItem.id, formData);
       setFeeProfiles(updated);
@@ -136,7 +155,7 @@ export function useCardPolicyController() {
       const updated = addCardFeeProfile(formData);
       setFeeProfiles(updated);
     }
-    setModalOpen(false);
+    setModalOpenState(false);
   }, [formData, editingItem]);
 
   const confirm = useConfirm();
@@ -194,6 +213,7 @@ export function useCardPolicyController() {
     modalOpen,
     setModalOpen,
     editingItem,
+    formError,
     formData,
     setFormData,
     editingNote,

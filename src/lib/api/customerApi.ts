@@ -108,8 +108,12 @@ export async function saveCustomerAPI(customer: Partial<Customer>): Promise<Cust
   customer.NationalId = nationalId || null;
 
   if (isUpdate) {
-    const { data, error } = await supabase.from('Customers').update(customer).eq('Id', customer.Id).select().single();
+    const { ProfileVersion, ...changes } = customer;
+    if (ProfileVersion == null) throw new Error('Thiếu phiên bản hồ sơ. Hãy tải lại trang trước khi sửa.');
+    const { data, error } = await supabase.from('Customers').update(changes)
+      .eq('Id', customer.Id).eq('ProfileVersion', ProfileVersion).select().maybeSingle();
     if (error) throw error;
+    if (!data) throw new Error('Hồ sơ đã thay đổi hoặc bạn không còn quyền sửa. Hãy tải lại trang trước khi lưu.');
     return data;
   } else {
     const { data, error } = await supabase.from('Customers').insert([customer]).select().single();
@@ -128,14 +132,16 @@ async function countRowsFor(table: string, customerId: number): Promise<number> 
 }
 
 export async function fetchCustomerLinkCountsAPI(customerId: number): Promise<CustomerLinkCounts> {
-  const [kunn, hdtd, collaterals, cards, mortgages] = await Promise.all([
+  const [kunn, hdtd, collaterals, cards, mortgages, pledgeLoans, savingsBooks] = await Promise.all([
     countRowsFor('LoanContracts', customerId),
     countRowsFor('CreditContracts', customerId),
     countRowsFor('Collaterals', customerId),
     countRowsFor('CardContracts', customerId),
     countRowsFor('MortgageContracts', customerId),
+    countRowsFor('PledgeLoans', customerId),
+    countRowsFor('SavingsBooks', customerId),
   ]);
-  return { kunn, hdtd, collaterals, cards, mortgages };
+  return { kunn, hdtd, collaterals, cards, mortgages, pledgeLoans, savingsBooks };
 }
 
 export async function deleteCustomerAPI(id: number): Promise<void> {
@@ -183,10 +189,22 @@ export async function setCustomerArchivedAPI(
 
 export async function unarchiveCustomer(customerId?: number | null): Promise<void> {
   if (!customerId) return;
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('Customers')
     .update({ ArchivedAt: null })
     .eq('Id', customerId)
-    .not('ArchivedAt', 'is', null);
+    .not('ArchivedAt', 'is', null)
+    .select('Id');
   if (error) throw error;
+  if (data && data.length > 0) return;
+
+  const { data: current, error: checkErr } = await supabase
+    .from('Customers')
+    .select('Id, ArchivedAt')
+    .eq('Id', customerId)
+    .maybeSingle();
+  if (checkErr) throw checkErr;
+  if (!current || current.ArchivedAt != null) {
+    throw new Error('Không bỏ lưu trữ được hồ sơ khách hàng: bạn không có quyền cập nhật hoặc hồ sơ không tồn tại.');
+  }
 }

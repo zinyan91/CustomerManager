@@ -1,49 +1,11 @@
+import './docsList.css';
+import { useOverview } from '../../../hooks/useOverview';
 import { FilePenLine, Plus, Eye, Pencil, Trash2 } from 'lucide-react';
 import type { DocsState } from '../../../hooks/useDocsWorkspace';
-import { formTitle, proposalParts } from '../../../lib/appraisal/reportParts';
-import { sections } from '../../../lib/disbursement/draft';
 import { Button } from '../../ui/Button';
 
 export function Overview({ c }: { c: DocsState }) {
-  const { gn } = c;
-  const groups = [c.lease, c.repair, c.card];
-  const rows = [
-    ...c.rows.map((row) => ({
-      key: row.id,
-      name: row.name,
-      cif: row.cif,
-      label: formTitle(row.form ?? 'BM11'),
-      part: proposalParts(row).tabs[proposalParts(row).index].title,
-      saved: row.saved,
-      view: () => c.navigate('view', row),
-      edit: () => c.navigate('edit', row),
-      remove: () => c.remove(row),
-    })),
-    ...groups.flatMap(group => group.rows.map(row => ({
-      key: row.template + row.id,
-      name: row.common.partyA.name || 'Khách hàng mới',
-      cif: row.common.partyA.cif,
-      label: group.title(row),
-      part: group.parts[row.part],
-      saved: row.saved,
-      view: () => group.open(row, true),
-      edit: () => group.open(row),
-      remove: () => group.remove(row),
-    }))),
-    ...gn.rows.map((row) => ({
-      key: row.id,
-      name: row.payload.common.partyA.name || 'Khách hàng mới',
-      cif: row.payload.common.partyA.cif,
-      label: 'Hồ sơ giải ngân',
-      part: sections[row.payload.part],
-      saved: Date.parse(row.updated_at),
-      view: () => gn.open(row, true),
-      edit: () => gn.open(row),
-      remove: () => gn.remove(row),
-    })),
-  ]
-    .sort((a, b) => b.saved - a.saved);
-  const loading = c.legacy.loadingCustomers || gn.loading || groups.some(group => group.loading);
+  const {gn,groups,rows,loading}=useOverview(c);
   return (
     <div className="p-4 sm:p-7">
       <header className="flex items-center justify-between gap-3 mb-6">
@@ -51,7 +13,8 @@ export function Overview({ c }: { c: DocsState }) {
         <Button
           className="h-10 shrink-0 whitespace-nowrap rounded-lg! px-4! text-sm! flex-row! flex-nowrap!"
           leftIcon={<Plus size={17} />}
-          onClick={() => c.openForm('BM11')}
+          disabled={!!c.completed.busy}
+          onClick={() => c.setGroup('')}
         >
           Tạo mới
         </Button>
@@ -68,7 +31,7 @@ export function Overview({ c }: { c: DocsState }) {
           </div>
         )}
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm whitespace-nowrap">
+          <table className="docs-list w-full text-left text-sm whitespace-nowrap">
             <thead className="border-y border-line bg-surface text-ink-muted text-xs">
               <tr>
                 {['STT', 'CIF', 'Tên KH', 'Tên Biểu mẫu', 'Phần đang nhập', 'Lưu lần cuối', ''].map(
@@ -81,19 +44,22 @@ export function Overview({ c }: { c: DocsState }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, index) => (
+              {!c.completed.loading && rows.map((row, index) => (
                 <tr key={row.key} className="border-b border-line last:border-0 hover:bg-surface">
-                  <td className="px-4 py-4 tabular-nums">{index + 1}</td>
-                  <td className="px-4 tabular-nums">{row.cif || '—'}</td>
-                  <td className="px-4 font-semibold">{row.name}</td>
+                  <td className="row-number px-4 py-4 tabular-nums">{index + 1}</td>
+                  <td className="customer-cif px-4 tabular-nums">{row.cif || '—'}</td>
+                  <td className="customer-name px-4 font-semibold">{row.name}</td>
                   <td className="px-4">{row.label}</td>
                   <td className="px-4">{row.part}</td>
                   <td className="px-4">{new Date(row.saved).toLocaleString('vi-VN')}</td>
                   <td className="px-3">
                     <div className="flex">
-                      <Button aria-label="Sửa" variant="ghost" onClick={row.edit}><Pencil size={16}/></Button>
-                      <Button aria-label="Xem" variant="ghost" onClick={row.view}><Eye size={16}/></Button>
-                      <Button aria-label="Xóa" disabled={gn.busy || groups.some(group => group.busy)} variant="ghost" className="text-neg!" onClick={row.remove}><Trash2 size={16}/></Button>
+                      <Button variant="ghost" disabled={!!c.completed.busy || loading} onClick={()=>c.completed.finish(row)}>
+                        {c.completed.busy===row.key?'Đang lưu PDF…':'Hoàn thành'}
+                      </Button>
+                      <Button disabled={!!c.completed.busy} aria-label="Sửa" variant="ghost" onClick={row.edit}><Pencil size={16}/></Button>
+                      <Button disabled={!!c.completed.busy} aria-label="Xem" variant="ghost" onClick={row.view}><Eye size={16}/></Button>
+                      <Button aria-label="Xóa" disabled={!!c.completed.busy || gn.busy || groups.some(group => group.busy)} variant="ghost" className="text-neg!" onClick={row.remove}><Trash2 size={16}/></Button>
                     </div>
                   </td>
                 </tr>
@@ -106,7 +72,7 @@ export function Overview({ c }: { c: DocsState }) {
         ) : (
           !rows.length &&
           !groups.some(group => group.error) && !gn.error &&
-          !c.error &&
+          !c.completed.error && !c.error &&
           !c.legacy.customerError && (
             <div className="grid justify-items-center gap-4 py-16 text-ink-muted">
               <FilePenLine size={32} />

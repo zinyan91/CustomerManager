@@ -6,7 +6,9 @@ import {
   type CardCollateralKind, type CardHolderSide, type CardPolicy,
 } from '../../lib/cardContract';
 import type { CardPolicyRule } from '../../lib/cardPolicyRules';
-import type { Collateral } from '../../types';
+import { isDepositCollateralAssetType } from '../../lib/cardCollateralLimit';
+import { savingsPrincipalVnd } from '../../lib/savingsBook';
+import type { Collateral, SavingsBook } from '../../types';
 import type { SupRow } from '../../hooks/useCardContractController';
 import { blankSup } from '../../hooks/useCardContractController';
 import { fmtMoney, formatMoneyInput } from '../../lib/utils';
@@ -32,6 +34,8 @@ interface CardContractModalProps {
   setFPolicyKey: (val: string) => void;
   fCollateralId: number | '';
   setFCollateralId: (val: number | '') => void;
+  fSavingsBookId?: number | '';
+  setFSavingsBookId?: (val: number | '') => void;
   fIssueDate: string;
   setFIssueDate: (val: string) => void;
   fNote: string;
@@ -45,6 +49,7 @@ interface CardContractModalProps {
   rule?: CardPolicyRule | null;
   policiesForKind: CardPolicy[];
   collaterals: Collateral[];
+  savingsBooks?: SavingsBook[];
   loading: boolean;
   onSave: () => void;
   onClose: () => void;
@@ -72,6 +77,8 @@ export const CardContractModal: React.FC<CardContractModalProps> = ({
   setFPolicyKey,
   fCollateralId,
   setFCollateralId,
+  fSavingsBookId = '',
+  setFSavingsBookId,
   fIssueDate,
   setFIssueDate,
   fNote,
@@ -85,10 +92,21 @@ export const CardContractModal: React.FC<CardContractModalProps> = ({
   rule,
   policiesForKind,
   collaterals,
+  savingsBooks = [],
   loading,
   onSave,
   onClose,
 }) => {
+  const activeSavingsBooks = savingsBooks.filter(b => !b.IsClosed);
+  const depositCollaterals = collaterals.filter(
+    col => isDepositCollateralAssetType(col.AssetType) || col.Id === fCollateralId
+  );
+  const depositSelectionValue = fSavingsBookId !== ''
+    ? `sb:${fSavingsBookId}`
+    : (fCollateralId !== '' ? `col:${fCollateralId}` : '');
+  const updateSup = (idx: number, patch: Partial<SupRow>) => {
+    setSups(sups.map((item, i) => (i === idx ? { ...item, ...patch } : item)));
+  };
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent size="2xl" className="p-0 overflow-hidden max-h-[90vh]">
@@ -113,7 +131,7 @@ export const CardContractModal: React.FC<CardContractModalProps> = ({
                 type="text"
                 value={fNumber}
                 onChange={e => setFNumber(e.target.value)}
-                placeholder="VD: HDT-2026/001"
+                placeholder="VD: NAT/2026/001"
                 className={`w-full rounded-xl p-2 font-mono font-bold border ${UI.inputStyle}`}
               />
             </div>
@@ -166,7 +184,14 @@ export const CardContractModal: React.FC<CardContractModalProps> = ({
               <label className="block font-semibold mb-1">Phân loại TSBĐ cho Thẻ *</label>
               <select
                 value={fCollateralKind}
-                onChange={e => setFCollateralKind(e.target.value as CardCollateralKind)}
+                onChange={e => {
+                  const next = e.target.value as CardCollateralKind;
+                  setFCollateralKind(next);
+                  if (next === 'KHONG_TSBD') {
+                    setFCollateralId('');
+                    setFSavingsBookId?.('');
+                  }
+                }}
                 className={`w-full rounded-xl p-2 border ${UI.inputStyle}`}
               >
                 {CARD_COLLATERAL_KINDS.map(k => (
@@ -202,7 +227,7 @@ export const CardContractModal: React.FC<CardContractModalProps> = ({
             </div>
           )}
 
-          {fCollateralKind !== 'KHONG_TSBD' && (
+          {fCollateralKind === 'CO_TSBD' && (
             <div>
               <label className="block font-semibold mb-1">Chọn Tài sản bảo đảm thế chấp *</label>
               <select
@@ -214,6 +239,41 @@ export const CardContractModal: React.FC<CardContractModalProps> = ({
                 {collaterals.map(col => (
                   <option key={col.Id} value={col.Id}>
                     {col.AssetCode || col.AssetType || 'TSBĐ'} (Định giá: {fmtMoney(col.AppraisedValue || 0)})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {fCollateralKind === 'TIEN_GUI' && (
+            <div>
+              <label className="block font-semibold mb-1">Chọn Sổ tiết kiệm / Tiền gửi bảo đảm *</label>
+              <select
+                value={depositSelectionValue}
+                onChange={e => {
+                  const raw = e.target.value;
+                  if (raw.startsWith('sb:')) {
+                    setFSavingsBookId?.(Number(raw.slice(3)));
+                    setFCollateralId('');
+                  } else if (raw.startsWith('col:')) {
+                    setFCollateralId(Number(raw.slice(4)));
+                    setFSavingsBookId?.('');
+                  } else {
+                    setFCollateralId('');
+                    setFSavingsBookId?.('');
+                  }
+                }}
+                className={`w-full rounded-xl p-2 border ${UI.inputStyle}`}
+              >
+                <option value="">— Chọn tiền gửi / sổ tiết kiệm —</option>
+                {activeSavingsBooks.map(book => (
+                  <option key={`sb:${book.Id}`} value={`sb:${book.Id}`}>
+                    STK {book.BookNumber} ({fmtMoney(savingsPrincipalVnd(book))})
+                  </option>
+                ))}
+                {depositCollaterals.map(col => (
+                  <option key={`col:${col.Id}`} value={`col:${col.Id}`}>
+                    {col.AssetCode || col.AssetType || 'Tiền gửi'} ({fmtMoney(col.AppraisedValue || col.Value || 0)})
                   </option>
                 ))}
               </select>
@@ -287,19 +347,17 @@ export const CardContractModal: React.FC<CardContractModalProps> = ({
                       type="text"
                       placeholder="Họ và tên chủ thẻ phụ *"
                       value={s.FullName}
-                      onChange={e => {
-                        const copy = [...sups];
-                        copy[idx].FullName = e.target.value;
-                        setSups(copy);
-                      }}
+                      onChange={e => updateSup(idx, { FullName: e.target.value })}
                       className={`rounded-xl p-2 border ${UI.inputStyle}`}
                     />
                     <select
                       value={s.Relation}
                       onChange={e => {
-                        const copy = [...sups];
-                        copy[idx].Relation = e.target.value;
-                        setSups(copy);
+                        const relation = e.target.value;
+                        updateSup(idx, {
+                          Relation: relation,
+                          RelationNote: relation === 'Khác' ? s.RelationNote : '',
+                        });
                       }}
                       className={`rounded-xl p-2 border ${UI.inputStyle}`}
                     >
@@ -308,6 +366,15 @@ export const CardContractModal: React.FC<CardContractModalProps> = ({
                       ))}
                     </select>
                   </div>
+                  {s.Relation === 'Khác' && (
+                    <input
+                      type="text"
+                      placeholder="Ghi rõ mối quan hệ"
+                      value={s.RelationNote}
+                      onChange={e => updateSup(idx, { RelationNote: e.target.value })}
+                      className={`w-full rounded-xl p-2 border ${UI.inputStyle}`}
+                    />
+                  )}
                 </div>
               ))
             )}

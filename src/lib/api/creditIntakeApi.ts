@@ -147,7 +147,7 @@ export async function recordCreditIntake(args: {
     if (fill.labels.length > 0) {
       const { Id, CifKh, FullName, NationalId } = match.customer;
       written = fill.patch;
-      row = await saveCustomerAPI({ Id, CifKh, FullName, NationalId, ...fill.patch });
+      row = await saveCustomerAPI({ Id, CifKh, FullName, NationalId, ProfileVersion: match.customer.ProfileVersion, ...fill.patch });
       action = 'updated';
     } else {
       row = match.customer;

@@ -46,13 +46,25 @@ export function lastDayOfMonthIso(year: number, month: number): string {
   return `${year}-${pad2(month)}-${pad2(day)}`;
 }
 
-/** Ô ngày: số kiểu Excel, "dd/mm/yyyy" hoặc "yyyy-mm-dd"; trống hoặc 0 là null. */
+function validIsoDate(year: number, month: number, day: number): string | null {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (d.getUTCFullYear() !== year || d.getUTCMonth() + 1 !== month || d.getUTCDate() !== day) return null;
+  return `${String(year).padStart(4, '0')}-${pad2(month)}-${pad2(day)}`;
+}
+
+/** Ô ngày: số kiểu Excel, "dd/mm/yyyy" hoặc "yyyy-mm-dd"; trống, 0 hoặc ngày lịch không tồn tại là null. */
 export function toIsoDate(v: unknown): string | null {
-  if (typeof v === 'number' && Number.isFinite(v) && v > 0) return excelSerialToIso(v);
+  if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+    const d = new Date(EXCEL_EPOCH_UTC + Math.round(v) * DAY_MS);
+    if (!Number.isFinite(d.getTime())) return null;
+    return validIsoDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+  }
   const s = String(v ?? '').trim();
   const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
-  if (dmy) return `${dmy[3]}-${pad2(Number(dmy[2]))}-${pad2(Number(dmy[1]))}`;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  if (dmy) return validIsoDate(Number(dmy[3]), Number(dmy[2]), Number(dmy[1]));
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (ymd) return validIsoDate(Number(ymd[1]), Number(ymd[2]), Number(ymd[3]));
   return null;
 }
 
@@ -100,12 +112,16 @@ function findHeaderRow(rows: unknown[][]): number {
   return -1;
 }
 
+const unwrapCellText = (v: unknown) => String(v ?? '').trim().replace(/^="([^"]*)"$/, '$1').trim();
+
 /** Đọc sheet đầu tiên của file báo cáo nợ. Ném lỗi có nội dung dễ hiểu nếu file không đúng khuôn. */
 export function parseDebtReportWorkbook(buffer: ArrayBuffer, fileName: string): DebtReport {
-  const workbook = XLSX.read(buffer, { type: 'array' });
+  const workbook = XLSX.read(buffer, { type: 'array', cellNF: true });
   const sheetName = workbook.SheetNames[0];
   if (!sheetName) throw new Error(`Tệp "${fileName}" không có sheet nào.`);
-  const rows = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[sheetName], { header: 1, raw: true, defval: '' });
+  const sheet = workbook.Sheets[sheetName];
+  const range = XLSX.utils.decode_range(sheet['!ref'] ?? 'A1');
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, range, raw: true, defval: '', blankrows: true });
 
   const headerIndex = findHeaderRow(rows);
   if (headerIndex < 0) throw new Error(`Tệp "${fileName}" không có cột "MA KH" — không phải báo cáo nợ nhóm.`);
@@ -119,12 +135,14 @@ export function parseDebtReportWorkbook(buffer: ArrayBuffer, fileName: string): 
 
   const cell = (r: unknown[], key: HeaderKey): unknown => (col[key] < 0 ? '' : r[col[key]]);
   const result: DebtReportRow[] = [];
-  for (const r of rows.slice(headerIndex + 1)) {
-    const code = String(cell(r, 'code') ?? '').trim();
+  for (let i = headerIndex + 1; i < rows.length; i++) {
+    const r = rows[i];
+    const codeCell = sheet[XLSX.utils.encode_cell({ r: range.s.r + i, c: range.s.c + col.code })];
+    const code = unwrapCellText(codeCell?.w ?? cell(r, 'code'));
     if (code === '') continue;
     result.push({
       customerCode: code,
-      customerName: String(cell(r, 'name') ?? '').trim(),
+      customerName: unwrapCellText(cell(r, 'name')),
       selfGroup: toGroup(cell(r, 'selfGroup')),
       cicGroup: toGroup(cell(r, 'cicGroup')),
       totalDebt: toAmount(cell(r, 'totalDebt')),

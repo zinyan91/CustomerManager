@@ -86,6 +86,11 @@ describe('customerDeleteBlockers', () => {
       .toEqual(['1 khoản vay (KUNN)', '1 hợp đồng thế chấp', '1 hợp đồng tín dụng', '1 tài sản bảo đảm', '1 thẻ tín dụng']);
   });
 
+  it('chặn xoá khi còn khoản vay cầm cố hoặc sổ tiết kiệm', () => {
+    expect(customerDeleteBlockers({ pledgeLoans: 2, savingsBooks: 3 }))
+      .toEqual(['2 khoản vay cầm cố', '3 sổ tiết kiệm']);
+  });
+
   it('thiếu số đếm nào thì coi như 0, không chặn nhầm', () => {
     expect(customerDeleteBlockers({ kunn: 1 })).toEqual(['1 khoản vay (KUNN)']);
     expect(customerDeleteBlockers({})).toEqual([]);

@@ -2,22 +2,13 @@ import React, { useState, useMemo } from 'react';
 import { ShieldCheck, DollarSign, Building2, CheckCircle2 } from 'lucide-react';
 import { fmtMoney, formatMoneyInput, parseMoneyInput } from '../../lib/utils';
 import { pvAnnuityFactor, dtiMaxMonthlyPayment as calcDtiMaxMonthlyPayment } from '../../lib/calcMath';
+import { CREDIT_CAPACITY_ASSET_OPTIONS } from '../../lib/collateralMath';
 import type { UiClasses } from '../../lib/uiClasses';
 import { UI } from '../../lib/uiClasses';
 
 interface Tool5Props {
   styles: UiClasses;
 }
-
-const ASSET_LTV_MAP: Record<string, { label: string; ltv: number }> = {
-  cat1: { label: 'Bất động sản Loại 1 (Vị trí đẹp, mặt tiền hẻm rộng)', ltv: 0.80 },
-  cat2: { label: 'Bất động sản Loại 2 (Hẻm nhỏ, ô tô vào được)', ltv: 0.70 },
-  cat3: { label: 'Bất động sản Loại 3 (Hẻm xe máy, ngõ sâu)', ltv: 0.60 },
-  cat4: { label: 'Bất động sản Loại 4 (Hạn chế giao dịch/ngoại thành)', ltv: 0.55 },
-  vehicle: { label: 'Phương tiện vận tải / Ô tô / Xe cơ giới', ltv: 0.65 },
-  stk: { label: 'Giấy tờ có giá / Sổ tiết kiệm / Trái phiếu ngân hàng', ltv: 0.95 },
-  other: { label: 'Tài sản bảo đảm khác', ltv: 0.50 },
-};
 
 export const Tool5CreditCapacityCalc: React.FC<Tool5Props> = () => {
   const [monthlyIncomeStr, setMonthlyIncomeStr] = useState('35.000.000');
@@ -41,7 +32,7 @@ export const Tool5CreditCapacityCalc: React.FC<Tool5Props> = () => {
   const customLtv = parseFloat(customLtvStr);
   const activeLtv = selectedAssetKey === 'custom'
     ? (Number.isNaN(customLtv) ? 70 : customLtv) / 100
-    : ASSET_LTV_MAP[selectedAssetKey]?.ltv ?? 0.70;
+    : CREDIT_CAPACITY_ASSET_OPTIONS[selectedAssetKey]?.ltv ?? CREDIT_CAPACITY_ASSET_OPTIONS.cat2.ltv;
 
   const dtiMaxMonthlyPayment = useMemo(
     () => calcDtiMaxMonthlyPayment(monthlyIncome, livingExpense, existingDebt, maxDtiPercent),
@@ -201,7 +192,7 @@ export const Tool5CreditCapacityCalc: React.FC<Tool5Props> = () => {
                 onChange={e => setSelectedAssetKey(e.target.value)}
                 className="w-full p-2.5 rounded-xl border border-line/70 text-xs font-medium bg-surface/80 focus:border-accent"
               >
-                {Object.entries(ASSET_LTV_MAP).map(([k, v]) => (
+                {Object.entries(CREDIT_CAPACITY_ASSET_OPTIONS).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v.label} (LTV: {(v.ltv * 100).toFixed(0)}%)
                   </option>

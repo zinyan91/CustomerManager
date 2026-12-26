@@ -7,6 +7,7 @@ import { unarchiveCustomer } from './customerApi';
 import { applyOwnerScope, customerEmbed, type OwnerScope } from '../ownerScope';
 import { getActiveOwnerScope } from '../ownerScopeStore';
 import { allPages } from './paging';
+import { isScheduleFullySettled } from '../loanMath';
 import type { KunnSavePlan } from '../kunnSavePlan';
 
 export async function fetchContractsStrictAPI(scope: OwnerScope = getActiveOwnerScope()): Promise<LoanContract[]> {
@@ -128,10 +129,12 @@ export async function saveContractAPI(contract: Partial<LoanContract>): Promise<
       .from('LoanContracts')
       .update(cleanContract)
       .eq('Id', cleanContract.Id)
-      .select('*, customer:Customers(*)')
-      .single();
+      .select('*, customer:Customers(*)');
     if (error) throw kunnNumberError(error, contractNumber);
-    return data;
+    if (!data || data.length === 0) {
+      throw new Error('Cập nhật khoản vay thất bại: bạn không có quyền sửa hoặc khoản vay không còn tồn tại.');
+    }
+    return data[0];
   } else {
     const { data, error } = await supabase
       .from('LoanContracts')
@@ -276,13 +279,16 @@ export async function fetchOutstandingScheduleDetailsAPI(
 }
 
 export async function fetchPaidPrincipalMapAPI(): Promise<Record<number, number>> {
-  const { data, error } = await supabase
-    .from('ContractPaidPrincipal')
-    .select('ContractId, PaidPrincipal');
-  if (error) throw error;
+  const rows = await allPages<{ ContractId: number; PaidPrincipal: number | string | null }>((from, to) =>
+    supabase
+      .from('ContractPaidPrincipal')
+      .select('ContractId, PaidPrincipal')
+      .order('ContractId', { ascending: true })
+      .range(from, to)
+  );
 
   const map: Record<number, number> = {};
-  for (const row of data || []) {
+  for (const row of rows) {
     const paid = Number(row.PaidPrincipal);
     if (Number.isFinite(paid)) map[row.ContractId] = paid;
   }
@@ -321,14 +327,17 @@ export async function fetchOverdueSchedulesAPI(
 
   const all: RepaymentSchedule[] = [];
   for (const lot of chunk(contractIds, CONTRACT_LOT)) {
-    const { data, error } = await supabase
-      .from('RepaymentSchedules')
-      .select(OVERDUE_COLUMNS)
-      .in('ContractId', lot)
-      .or('IsPaid.is.null,IsPaid.eq.false')
-      .lt('DueDate', todayIso);
-    if (error) throw new Error(error.message);
-    all.push(...((data || []) as unknown as RepaymentSchedule[]));
+    const rows = await allPages<RepaymentSchedule>((from, to) =>
+      supabase
+        .from('RepaymentSchedules')
+        .select(OVERDUE_COLUMNS)
+        .in('ContractId', lot)
+        .or('IsPaid.is.null,IsPaid.eq.false,ActualPaidPrincipal.gt.0,ActualPaidInterest.gt.0')
+        .lt('DueDate', todayIso)
+        .order('Id', { ascending: true })
+        .range(from, to)
+    );
+    all.push(...rows.filter((s) => !isScheduleFullySettled(s)));
   }
   return all;
 }
@@ -340,14 +349,26 @@ export async function bulkSaveRepaymentSchedulesAPI(schedules: Partial<Repayment
   const withoutId = schedules.filter(s => !s.Id || s.Id <= 0);
 
   if (withId.length > 0) {
-    const { error: upsertErr } = await supabase.from('RepaymentSchedules').upsert(withId, { onConflict: 'Id' });
+    const { data: upserted, error: upsertErr } = await supabase
+      .from('RepaymentSchedules')
+      .upsert(withId, { onConflict: 'Id' })
+      .select('Id');
     if (upsertErr) {
       console.error('bulkSaveRepaymentSchedulesAPI upsert error:', upsertErr);
 
       for (const s of withId) {
-        const { error } = await supabase.from('RepaymentSchedules').update(s).eq('Id', s.Id);
+        const { data: updated, error } = await supabase
+          .from('RepaymentSchedules')
+          .update(s)
+          .eq('Id', s.Id)
+          .select('Id');
         if (error) throw error;
+        if (!updated || updated.length === 0) {
+          throw new Error(`Không cập nhật được kỳ trả nợ #${s.Id}: bạn không có quyền sửa hoặc bản ghi không còn tồn tại.`);
+        }
       }
+    } else if (!upserted || upserted.length < withId.length) {
+      throw new Error('Không cập nhật đủ lịch trả nợ: bạn không có quyền sửa hoặc kỳ trả nợ không còn tồn tại.');
     }
   }
 
@@ -360,13 +381,27 @@ export async function bulkSaveRepaymentSchedulesAPI(schedules: Partial<Repayment
 
 export async function deleteRepaymentSchedulesByIdsAPI(ids: number[]): Promise<void> {
   if (ids.length === 0) return;
-  const { error } = await supabase.from('RepaymentSchedules').delete().in('Id', ids);
+  const { data, error } = await supabase.from('RepaymentSchedules').delete().in('Id', ids).select('Id');
   if (error) throw error;
+  if (!data || data.length === 0) {
+    throw new Error('Không xoá được kỳ trả nợ: bạn không có quyền xoá hoặc các kỳ đã bị xoá trước đó.');
+  }
 }
 
 export async function deleteRepaymentSchedulesByContractAPI(contractId: number): Promise<void> {
-  const { error } = await supabase.from('RepaymentSchedules').delete().eq('ContractId', contractId);
+  const { data, error } = await supabase.from('RepaymentSchedules').delete().eq('ContractId', contractId).select('Id');
   if (error) throw error;
+  if (!data || data.length === 0) {
+    const { data: remaining, error: checkErr } = await supabase
+      .from('RepaymentSchedules')
+      .select('Id')
+      .eq('ContractId', contractId)
+      .limit(1);
+    if (checkErr) throw checkErr;
+    if (remaining && remaining.length > 0) {
+      throw new Error('Không xoá được lịch trả nợ: bạn không có quyền xoá lịch trả nợ của khoản vay này.');
+    }
+  }
 }
 
 export async function updateRepaymentScheduleAPI(schedule: Partial<RepaymentSchedule>): Promise<RepaymentSchedule> {
@@ -378,9 +413,11 @@ export async function updateRepaymentScheduleAPI(schedule: Partial<RepaymentSche
     .from('RepaymentSchedules')
     .update(cleanPayload)
     .eq('Id', schedule.Id)
-    .select()
-    .single();
+    .select();
 
   if (error) throw error;
-  return data;
+  if (!data || data.length === 0) {
+    throw new Error('Cập nhật kỳ trả nợ thất bại: bạn không có quyền sửa hoặc kỳ trả nợ không còn tồn tại.');
+  }
+  return data[0];
 }

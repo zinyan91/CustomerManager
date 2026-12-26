@@ -17,19 +17,62 @@ export type DriveAccess = 'write' | 'read';
 
 export type DriveDecision = { allowed: true; access: DriveAccess } | { allowed: false; reason: string };
 
-/**
- * Ai được lấy token Drive và ở mức nào.
- * `modules`: danh sách module trong UserModules; null = chưa có dòng (đủ mọi module). Hai vai trò quản trị luôn đủ module.
- * Cần module `storage` hoặc `dispatch`. Ghi được khi là quản trị hoặc có module `storage` (tải lên Kho chung hay kho cá nhân);
- * chỉ có `dispatch` thì chỉ đọc.
- */
-export function decideDriveAccess(input: { role: Role | null; modules: readonly string[] | null; banned?: boolean }): DriveDecision {
+export interface QueryErrorLike {
+  code?: string | null;
+  message?: string | null;
+}
+
+export type UserModulesResult =
+  | { ok: true; modules: readonly string[] | null; disabledFeatures: readonly string[] }
+  | { ok: false; error: string };
+
+const MISSING_TABLE_CODES = new Set(['42P01', 'PGRST205']);
+const MISSING_COLUMN_CODES = new Set(['42703', 'PGRST204']);
+
+export const isMissingTableError = (error: QueryErrorLike | null | undefined): boolean =>
+  typeof error?.code === 'string' && MISSING_TABLE_CODES.has(error.code);
+
+export const isMissingColumnError = (error: QueryErrorLike | null | undefined): boolean =>
+  typeof error?.code === 'string' && MISSING_COLUMN_CODES.has(error.code);
+
+export function isUserBanned(bannedUntil: string | null | undefined, nowMs = Date.now()): boolean {
+  if (typeof bannedUntil !== 'string' || !bannedUntil.trim()) return false;
+  const until = Date.parse(bannedUntil);
+  return Number.isFinite(until) && until > nowMs;
+}
+
+export function resolveUserModulesRow(res: {
+  data: { Modules?: unknown; DisabledFeatures?: unknown } | null;
+  error: QueryErrorLike | null;
+}): UserModulesResult {
+  if (res.error) {
+    if (isMissingTableError(res.error)) return { ok: true, modules: null, disabledFeatures: [] };
+    return { ok: false, error: res.error.message || 'Không đọc được quyền module.' };
+  }
+  const rawModules = res.data?.Modules;
+  const modules = Array.isArray(rawModules) ? rawModules.filter((v): v is string => typeof v === 'string') : null;
+  const rawDisabled = res.data?.DisabledFeatures;
+  const disabledFeatures = Array.isArray(rawDisabled)
+    ? rawDisabled.filter((v): v is string => typeof v === 'string')
+    : [];
+  return { ok: true, modules, disabledFeatures };
+}
+
+export function decideDriveAccess(input: {
+  role: Role | null;
+  modules: readonly string[] | null;
+  disabledFeatures?: readonly string[];
+  banned?: boolean;
+}): DriveDecision {
   if (input.banned) return { allowed: false, reason: 'Tài khoản đã bị khóa.' };
   if (!input.role) return { allowed: false, reason: 'Tài khoản chưa được phân quyền.' };
   if (isAdminRole(input.role)) return { allowed: true, access: 'write' };
+  const disabled = input.disabledFeatures ?? [];
   const has = (m: string) => input.modules === null || input.modules.includes(m);
-  if (has('storage')) return { allowed: true, access: 'write' };
-  if (has('dispatch')) return { allowed: true, access: 'read' };
+  const canStorage = has('storage') && !disabled.includes('storage');
+  const canDispatch = has('dispatch') && !disabled.includes('dispatches') && !disabled.includes('dispatch');
+  if (canStorage) return { allowed: true, access: 'write' };
+  if (canDispatch) return { allowed: true, access: 'read' };
   return { allowed: false, reason: 'Tài khoản không có module Kho lưu trữ hay Văn thư.' };
 }
 

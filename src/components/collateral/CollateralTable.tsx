@@ -106,7 +106,7 @@ export const CollateralTable: React.FC<CollateralTableProps> = ({
                 const isException = isLtvException(c);
                 const ltvVal = getEffectiveLtv(c);
                 const IconComponent = getAssetIcon(c.AssetType || '');
-                const expDate = c.AppraisalExpiryDate || appraisalExpiryDate(c);
+                const expDate = appraisalExpiryDate(c) || c.AppraisalExpiryDate;
 
                 return (
                   <tr
@@ -129,6 +129,11 @@ export const CollateralTable: React.FC<CollateralTableProps> = ({
                           {c.Address && (
                             <div className="text-[11px] text-ink-faint truncate max-w-[220px]" title={c.Address}>
                               {c.Address}
+                            </div>
+                          )}
+                          {c.NewAddress && (
+                            <div className="text-[11px] text-ink-muted truncate max-w-[220px]" title={c.NewAddress}>
+                              {c.Address ? `Mới: ${c.NewAddress}` : c.NewAddress}
                             </div>
                           )}
                         </div>

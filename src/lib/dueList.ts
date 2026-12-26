@@ -114,6 +114,7 @@ export function buildDueListHtml(input: DueListSheetInput): string {
 <title>${esc(input.title)}</title>
 <style>
   @page { size: A4 landscape; margin: 10mm 10mm 10mm 10mm; }
+  @media print { html, body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } }
   * { box-sizing: border-box; }
   body { font-family: "Segoe UI", Arial, sans-serif; color: #1a1a1a; margin: 0; padding: 0; font-size: 9pt; }
   h1 { font-size: 13pt; color: #0b5cab; margin: 0 0 8px; }

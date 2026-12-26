@@ -153,6 +153,38 @@ describe('buildCustomerContext', () => {
     expect(r.maxOverdueDays).toBe(15);
     expect(r.debtGroup).toBe(2); // 15 ngày quá hạn thuộc nhóm 2, không bị phóng đại lên nhóm 5
   });
+
+  it('giữ nhóm nợ đã nâng thủ công (storedDebtGroup) khi chưa có kỳ quá hạn, khớp KunnTable và DashboardView', () => {
+    const r = buildCustomerContext({
+      creditContracts: [hdtd()],
+      kunns: [kunn({ DebtGroup: 3 })],
+      paidPrincipal: {},
+      overdueSchedules: [],
+      today: HOM_NAY,
+    });
+    expect(r.debtGroup).toBe(3);
+    expect(r.maxOverdueDays).toBe(0);
+  });
+
+  it('lấy max giữa storedDebtGroup và autoDebtGroup trên các KUNN đang hoạt động', () => {
+    const qua = (dueDate: string): RepaymentSchedule => ({
+      Id: 1, ContractId: 100, PeriodNumber: 1, DueDate: dueDate,
+      IsPaid: false, PrincipalAmount: 10_000_000, InterestAmount: 1_000_000,
+    } as RepaymentSchedule);
+
+    const r = buildCustomerContext({
+      creditContracts: [hdtd()],
+      kunns: [
+        kunn({ Id: 100, DebtGroup: 2 }),
+        kunn({ Id: 101, IsSettled: true, DebtGroup: 5 }),
+      ],
+      paidPrincipal: {},
+      overdueSchedules: [qua('2026-05-01')],
+      today: HOM_NAY,
+    });
+    expect(r.maxOverdueDays).toBe(111);
+    expect(r.debtGroup).toBe(3);
+  });
 });
 
 

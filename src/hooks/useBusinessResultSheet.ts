@@ -18,7 +18,7 @@ import { downloadBytes } from '../lib/xlsExport';
 import { MIME_XLSX } from '../lib/xlsxWriter';
 import { todayIso } from '../lib/utils';
 import { reportErrorMessage } from '../lib/reports/errorMessage';
-import { onReportSaved } from '../lib/reports/reportRefresh';
+import { notifyReportSaved, onReportSaved } from '../lib/reports/reportRefresh';
 
 /** Trạng thái bảng KQKD: bản đã lưu, bản đang sửa, quyền sửa và danh sách người được sửa (admin). */
 export function useBusinessResultSheet() {
@@ -76,13 +76,10 @@ export function useBusinessResultSheet() {
     [saved, draft, depositReports]
   );
   const dirtyRef = useRef(dirty);
-  const savingRef = useRef(saving);
+  const savingRef = useRef(false);
   useEffect(() => {
     dirtyRef.current = dirty;
   }, [dirty]);
-  useEffect(() => {
-    savingRef.current = saving;
-  }, [saving]);
 
   useEffect(() => onReportSaved((change) => {
     if (change.kind === 'kqkd' && !dirtyRef.current && !savingRef.current) void reload();
@@ -116,31 +113,40 @@ export function useBusinessResultSheet() {
 
   const save = useCallback(async (): Promise<boolean> => {
     const currentDraft = draftRef.current;
-    if (!canEdit || !currentDraft || !saved || saving) return false;
+    if (!canEdit || !currentDraft || !saved || savingRef.current) return false;
     const hasChanges = JSON.stringify(saved.sheet) !== JSON.stringify(currentDraft);
     if (!hasChanges && !depositReports.length && saved.version !== null) {
       setActionError(null);
       return true;
     }
+    const current = ++seq.current;
+    savingRef.current = true;
     setSaving(true);
     setActionError(null);
+    const pendingDeposits = depositReports;
     try {
-      const next = depositReports.length
-        ? await saveKqkdSheetAPI(currentDraft, saved.version, depositReports)
+      const next = pendingDeposits.length
+        ? await saveKqkdSheetAPI(currentDraft, saved.version, pendingDeposits)
         : await saveKqkdSheetAPI(currentDraft, saved.version);
+      if (current !== seq.current) return false;
+      setLoading(false);
       setSaved(next);
       draftRef.current = next.sheet;
       setDraft(next.sheet);
       setDepositReports([]);
+      notifyReportSaved(pendingDeposits.length ? { kind: 'kqkd', deposits: true } : { kind: 'kqkd' });
       return true;
     } catch (err) {
-      if (err instanceof KqkdConflictError) setConflict(true);
-      setActionError(reportErrorMessage(err));
+      if (current === seq.current) {
+        if (err instanceof KqkdConflictError) setConflict(true);
+        setActionError(reportErrorMessage(err));
+      }
       return false;
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
-  }, [canEdit, saved, saving, depositReports]);
+  }, [canEdit, saved, depositReports]);
 
   const discard = useCallback(() => {
     if (saved) {

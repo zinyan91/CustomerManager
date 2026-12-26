@@ -128,7 +128,7 @@ export function findRateSheetBlockers(input: RateSheetInput): RateSheetBlocker[]
     });
   }
 
-  if (hasCasaAlternative(program)) {
+  if (hasCasaAlternative(program, input.conditions)) {
     const { fee, casa } = participationConditions(input.conditions ?? []);
     if (!fee?.Content || !casa?.Content || relevant.some(t => !isNum(t.MinFeeRatio))) {
       blockers.push({ message: 'Thiếu điều kiện thu phí hoặc phong tỏa CASA.' });
@@ -491,7 +491,7 @@ function prepaymentBlock(input: RateSheetInput): string {
   const fees = input.prepaymentFees || [];
   if (fees.length === 0) return '';
 
-  if (hasCasaAlternative(input.program) && fees.length === 1 && fees[0].FeeRatio === 0) {
+  if (hasCasaAlternative(input.program, input.conditions) && fees.length === 1 && fees[0].FeeRatio === 0) {
     return '<h2>Phí trả nợ trước hạn</h2><p>Miễn phí</p>';
   }
 
@@ -539,7 +539,7 @@ export function buildRateSheetParts(input: RateSheetInput): RateSheetParts {
   const bankName = input.bankName || 'VIETBANK';
   const isDeposit = program.Kind === 'huy_dong';
 
-  const hasChoice = hasCasaAlternative(program);
+  const hasChoice = hasCasaAlternative(program, input.conditions);
   const body = isDeposit
     ? depositRateTable(input) + ftpRateTable(input)
     : hasChoice ? participationTable(input) : lendingRateTable(input);

@@ -80,14 +80,14 @@ describe('recordCreditIntake - khách hàng', () => {
   });
 
   it('đã có thì chỉ điền ô trống, giữ nguyên CIF, họ tên', async () => {
-    h.customers = [cust({ Address: 'Địa chỉ cũ' })];
+    h.customers = [cust({ Address: 'Địa chỉ cũ', ProfileVersion: 4 })];
     const out = await recordCreditIntake({ customer: ext(), collaterals: [] });
     expect(out.customerAction).toBe('updated');
     expect(out.written).not.toHaveProperty('Address');
     expect(out.written).toMatchObject({ NationalId: '079090123456' });
     expect(out.filled).toEqual(expect.arrayContaining(['Số CCCD', 'Số điện thoại']));
     const sent = h.saveCustomer.mock.calls[0][0];
-    expect(sent).toMatchObject({ Id: 7, CifKh: '123', FullName: 'NGUYỄN VĂN AN', NationalId: '079090123456', Phone: '0901234567' });
+    expect(sent).toMatchObject({ Id: 7, ProfileVersion: 4, CifKh: '123', FullName: 'NGUYỄN VĂN AN', NationalId: '079090123456', Phone: '0901234567' });
     expect(sent).not.toHaveProperty('Address');
   });
 

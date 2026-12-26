@@ -1,3 +1,4 @@
+import {useCompleted} from './useCompleted';
 import {useSyncedDossier} from './useSyncedDossier';
 import {createReport} from '../lib/appraisal/reportDraft';
 import {isReport} from '../lib/appraisal/reportParts';
@@ -8,7 +9,7 @@ import { useAppraisal } from './useAppraisal';
 import { manualProposal,newProposal,updateProposal,type Proposal } from '../lib/appraisal/proposal';
 import { proposalStore } from '../lib/appraisal/proposalStore';
 
-type Screen='home'|'new'|'edit'|'view'|'legacy'|'dossier'|'draw'|'drawNew'|'lease'|'repair'|'card';
+type Screen='home'|'new'|'edit'|'view'|'legacy'|'dossier'|'draw'|'completed'|'lease'|'repair'|'card'|'vhtt';
 
 export function useDocsWorkspace(owner:string) {
   const store=useMemo(()=>proposalStore(owner),[owner]);
@@ -20,9 +21,9 @@ export function useDocsWorkspace(owner:string) {
   const [error,setError]=useState('');
   const [linkedId,setLinkedId]=useState('');
   const [dirty,setDirty]=useState(false);
-  const [menu,setMenu]=useState(false);
 
-  const [group,setGroup]=useState('appraisal');
+
+  const [group,setGroup]=useState<string | null>(null);
   const [ai,setAi]=useState(false);
   const [preview,setPreview]=useState(false);
   const customer=legacy.customers.find(c=>c.Id===current?.customerId);
@@ -40,14 +41,16 @@ export function useDocsWorkspace(owner:string) {
     window.addEventListener('beforeunload',warn);
     return ()=>window.removeEventListener('beforeunload',warn);
   },[dirty]);
+  const completed=useCompleted(owner,screen,navigate);
+  const vhtt=useSyncedDossier('vhtt',owner,screen==='home',navigate,setDirty);
   const card=useSyncedDossier('card',owner,screen==='home',navigate,setDirty);
   const repair=useSyncedDossier('repair',owner,screen==='home',navigate,setDirty);
   const lease=useSyncedDossier('lease',owner,screen==='home',navigate,setDirty);
   const gn=useDisbursement(owner,screen==='home',navigate,setDirty);
   function navigate(next:Screen,row?:Proposal):boolean{
-    if(gn.busy || lease.busy || repair.busy || card.busy)return false;
+    if(vhtt.busy || gn.busy || lease.busy || repair.busy || card.busy)return false;
     if (dirty && !window.confirm('Rời biểu mẫu và bỏ thay đổi chưa lưu?')) return false;
-    window.scrollTo(0,0);setLinkedId('');setMenu(false);setAi(false);setDirty(false);setError('');setCurrent(row);setPreview(next==='view');setScreen(next);
+    window.scrollTo(0,0);setLinkedId('');setGroup(null);setAi(false);setDirty(false);setError('');setCurrent(row);setPreview(next==='view');setScreen(next);
     return true;
   }
   function persist(row:Proposal,remove=false) {
@@ -65,7 +68,11 @@ export function useDocsWorkspace(owner:string) {
   const visibleRepairs = repair.rows.filter(({common}) => !common.partyA.cif || allowedCifs.has(common.partyA.cif));
   const visibleCards = card.rows.filter(({specific}) =>
     specific.customerId == null || (typeof specific.customerId === 'number' && allowed.has(specific.customerId)));
-  return {card: {...card, rows: visibleCards},repair: {...repair, rows: visibleRepairs},lease: {...lease, rows: visibleLeases},gn,selected:current?.form??(current?'BM11':selected),legacy,screen,current,customer,dirty,menu,setMenu,ai,setAi,group,setGroup,preview,setPreview,navigate,error,
+  const visibleVhtt = vhtt.rows.filter(row => {
+    const {cif} = vhtt.party(row);
+    return !cif || allowedCifs.has(cif);
+  });
+  return {completed,vhtt: {...vhtt, rows: visibleVhtt},card: {...card, rows: visibleCards},repair: {...repair, rows: visibleRepairs},lease: {...lease, rows: visibleLeases},gn,selected:current?.form??(current?'BM11':selected),legacy,screen,current,customer,dirty,ai,setAi,group,setGroup,preview,setPreview,navigate,error,
     rows:rows.filter(row=>row.customerId===null || allowed.get(row.customerId)===row.cif),
     startManual:(name:string,spouse?:string|number)=>{
       if(navigate('edit',isReport(selected)?createReport(selected,crypto.randomUUID(),legacy.customers,undefined,name,spouse):manualProposal(crypto.randomUUID(),name,spouse,legacy.customers)))setDirty(true);
@@ -90,7 +97,6 @@ export function useDocsWorkspace(owner:string) {
     },
     selectPart:(part:number)=>{setCurrent(old=>old && {...old,part});setDirty(true);},
     openForm:(id:string)=>{
-      if(id==='giai_ngan'){if(navigate('drawNew'))setGroup(id);return;}
       if(id==='BM11'||isReport(id)) { if(navigate('new'))setSelected(id);return; }
       if(navigate('legacy')) legacy.select(id);
     }

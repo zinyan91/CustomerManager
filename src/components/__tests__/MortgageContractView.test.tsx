@@ -4,18 +4,22 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import type { MortgageContract } from '../../types';
 
-const api = vi.hoisted(() => ({
-  fetchMortgageContractsAPI: vi.fn(),
-  fetchCustomersAPI: vi.fn(),
-  fetchCollateralsByCustomerAPI: vi.fn(),
-  fetchCreditContractsByCustomerAPI: vi.fn(),
-  saveMortgageContractAPI: vi.fn(),
-  deleteMortgageContractAPI: vi.fn(),
-  MortgageLinkSaveError: class MortgageLinkSaveError extends Error {
-    mortgageId: number;
-    constructor(message: string, mortgageId: number) { super(message); this.mortgageId = mortgageId; }
-  },
-}));
+const api = vi.hoisted(() => {
+  const fetchCustomers = vi.fn();
+  return {
+    fetchMortgageContractsAPI: vi.fn(),
+    fetchCustomersAPI: fetchCustomers,
+    fetchCustomersStrictAPI: fetchCustomers,
+    fetchCollateralsByCustomerAPI: vi.fn(),
+    fetchCreditContractsByCustomerAPI: vi.fn(),
+    saveMortgageContractAPI: vi.fn(),
+    deleteMortgageContractAPI: vi.fn(),
+    MortgageLinkSaveError: class MortgageLinkSaveError extends Error {
+      mortgageId: number;
+      constructor(message: string, mortgageId: number) { super(message); this.mortgageId = mortgageId; }
+    },
+  };
+});
 vi.mock('../../lib/api/customerClassificationApi', () => ({
   fetchCustomerClassificationAPI: async () => new Map([
     [55, { HasLoan: true, HasDeposit: true }],

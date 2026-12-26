@@ -11,6 +11,8 @@ import {
 describe('traCuuLaiSuatVaCof', () => {
   it('đọc đúng chương trình lãi suất đang hiệu lực và bảng COF theo từ khóa', async () => {
     const tool = taoCongCuLaiSuatVaCof({
+      canReadRates: true,
+      canReadCof: true,
       today: () => '2026-12-06',
       fetchRatePrograms: async () => [
         {
@@ -54,6 +56,10 @@ describe('traCuuLaiSuatVaCof', () => {
 describe('traCuuQuyDinhNghiepVu', () => {
   it('tra được biểu phí 2932, tính phí SMS, charge code, chính sách thẻ, MĐSDV và blog', async () => {
     const tool = taoCongCuQuyDinh({
+      canReadServiceFees: true,
+      canReadCardPolicies: true,
+      canReadMdsdv: true,
+      canReadBlog: true,
       fetchBlogPosts: async () => [
         {
           id: 'b1',

@@ -197,10 +197,34 @@ describe('dinhDangBaoCaoNoChoAi', () => {
     expect(s).toContain('| 001 | Trần Đức An | 1 | 3 | 3 |');
   });
 
-  it('tra một khách hàng qua các kỳ, không phân biệt dấu', () => {
+  it('tra một khách hàng qua các kỳ, không phân biệt dấu và không phân biệt hoa thường mã KH', () => {
     const s = dinhDangBaoCaoNoChoAi(debtReports(), 'tran duc');
     expect(s.split('| Trần Đức An |')).toHaveLength(3);
     expect(s).not.toContain('Bình');
+
+    const mixed: DebtReport[] = [
+      { period: '2026-11-30', fileName: 'b.xlsx', rows: [debtRow('2026-11-30', 'CIF001', 'Trần Đức An', 1, 100)] },
+    ];
+    expect(dinhDangBaoCaoNoChoAi(mixed, 'cif001')).toContain('| CIF001 | Trần Đức An |');
+  });
+
+  it('xuHuong gộp theo khách hàng giống phân bố nhóm, không tính theo dòng thô', () => {
+    const multiRow: DebtReport[] = [{
+      period: '2026-11-30',
+      fileName: 'm.xlsx',
+      rows: [
+        debtRow('2026-11-30', '001', 'An', 1, 100),
+        debtRow('2026-11-30', '001', 'An', 3, 50),
+        {
+          customerCode: '002', customerName: 'Tất toán', selfGroup: null, cicGroup: null,
+          totalDebt: 0, provisionThisMonth: 0, provisionLastMonth: 5, provisionDelta: -5,
+          higherGroupLender: '', period: '2026-11-30',
+        },
+      ],
+    }];
+    const s = dinhDangBaoCaoNoChoAi(multiRow);
+    expect(s).toContain('| T11/2026 | 1 | 150 | 0 | 150 | 100% |');
+    expect(s).toContain('| 3 | 1 | 150 | 100% |');
   });
 });
 
@@ -234,10 +258,19 @@ describe('dinhDangThuNoGiaiNganChoAi', () => {
     expect(s).not.toContain('Bình');
   });
 
-  it('tra theo tên cán bộ quản lý', () => {
+  it('tra theo tên hoặc mã cán bộ quản lý (kể cả khi đã có tên) và mã KH không phân biệt hoa thường', () => {
     const s = dinhDangThuNoGiaiNganChoAi(disbursementReports(), 'chi cuong', OFFICERS);
     expect(s).toContain('Phạm Ngọc Cảnh');
     expect(s).not.toContain('Bình');
+
+    const byOfficerCode = dinhDangThuNoGiaiNganChoAi(disbursementReports(), '005331002', OFFICERS);
+    expect(byOfficerCode).toContain('Phạm Ngọc Cảnh');
+    expect(byOfficerCode).not.toContain('Bình');
+
+    const mixed: DisbursementReport[] = [
+      { period: '2026-11-30', fileName: 'x.xlsx', rows: [dRow('CIF001', 'Phạm Ngọc Cảnh', 0, 150, 0)] },
+    ];
+    expect(dinhDangThuNoGiaiNganChoAi(mixed, 'cif001', OFFICERS)).toContain('| T11/2026 | CIF001 | Phạm Ngọc Cảnh |');
   });
 
   it('công cụ: phanMuc thu-no-giai-ngan chỉ nạp thu nợ giải ngân', async () => {

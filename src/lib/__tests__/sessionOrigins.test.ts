@@ -13,7 +13,8 @@ it('chỉ chia sẻ phiên CRM cho bốn ứng dụng HTTPS', () => {
   expect(sharedAuthOptions()).toEqual({});
 });
 
-it('chỉ cho cửa sổ cha hợp lệ đọc, ghi và xoá phiên dùng chung', async () => {
+it.each(['felix-auth-v1', 'felix-auth-v2'])('chỉ cho cửa sổ cha hợp lệ dùng phiên %s', async version => {
+  vi.resetModules();
   const listeners = new Map();
   const host = {};
   const storage = new Map();
@@ -28,14 +29,16 @@ it('chỉ cho cửa sổ cha hợp lệ đọc, ghi và xoá phiên dùng chung'
   });
   await import('../sessionBridge');
   const port = { postMessage: vi.fn(), onmessage: null as null | ((e: unknown) => void) };
-  const connect = (origin: string, source = host) =>
-    listeners.get('message')({ origin, source, data: sessionKey, ports: [port] });
+  const connect = (origin: string, source = host, data = version) =>
+    listeners.get('message')({ origin, source, data, ports: [port] });
   connect('https://office.felixhome.tech.example.org');
   connect('https://office.felixhome.tech', {});
+  connect('https://tracuu.felixhome.tech', host, 'unknown');
   expect(port.onmessage).toBeNull();
-  connect('https://office.felixhome.tech');
+  connect('https://tracuu.felixhome.tech');
   const send = (action: string) => port.onmessage!({ data: { id: 1, action, value: 'session' } });
   send('set');
+  expect(storage.get(sessionKey)).toBe('session');
   send('get');
   expect(port.postMessage).toHaveBeenLastCalledWith({ id: 1, value: 'session' });
   send('remove');

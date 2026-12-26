@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { LoanContract, RepaymentSchedule } from '../../types';
+import { isScheduleFullySettled, paidPrincipalOf } from '../loanMath';
 import { calculateEarlySettlementQuote } from '../loanSettlement';
 
 const makeContract = (over: Partial<LoanContract> = {}): LoanContract => ({
@@ -167,5 +168,103 @@ describe('calculateEarlySettlementQuote', () => {
     expect(quote.penaltyFee).toBe(250_000);
     expect(quote.futureScheduleIds).toEqual([]);
     expect(quote.settledRow?.PrincipalAmount).toBe(50_000_000);
+  });
+
+  it('không thu trùng gốc khi kỳ tất toán đã thu một phần và bảo toàn lịch sử thu (Σgốc = Tiền vay)', () => {
+    const contract = makeContract({ LoanAmount: 120_000_000 });
+    const schedules: RepaymentSchedule[] = [
+      makeSchedule(1, '2026-02-01', 10_000_000, 1_200_000, true),
+      {
+        ...makeSchedule(2, '2026-03-01', 10_000_000, 1_100_000, false),
+        ActualPaidPrincipal: 4_000_000,
+        ActualPaidInterest: 500_000,
+        ActualPaidAmount: 4_500_000,
+      },
+      makeSchedule(3, '2026-04-01', 10_000_000, 1_000_000, false),
+    ];
+
+    const quote = calculateEarlySettlementQuote({
+      contract,
+      schedules,
+      settlementDate: '2026-02-16',
+      penaltyRatePercent: 0,
+    });
+
+    expect(quote.canSettle).toBe(true);
+    expect(quote.remainingPrincipal).toBe(106_000_000);
+    expect(quote.futureScheduleIds).toEqual([30]);
+    expect(quote.settledRow).not.toBeNull();
+    expect(quote.settledRow?.ActualPaidPrincipal).toBe(110_000_000);
+    expect(quote.settledRow?.ActualPaidInterest).toBe(500_000 + quote.accruedInterest);
+    expect(quote.settledRow?.PrepaidPrincipalAmount).toBe(0);
+    expect(quote.settledRow?.PrincipalAmount).toBe(110_000_000);
+    expect(isScheduleFullySettled(quote.settledRow!)).toBe(true);
+
+    const remainingRows = [schedules[0], quote.settledRow!];
+    expect(remainingRows.reduce((s, r) => s + paidPrincipalOf(r), 0)).toBe(120_000_000);
+    expect(remainingRows.reduce((s, r) => s + r.PrincipalAmount, 0)).toBe(120_000_000);
+  });
+
+  it('bảo toàn PrepaidPrincipalAmount trên kỳ tất toán và giữ đúng bất biến Σgốc = Tiền vay', () => {
+    const contract = makeContract({ LoanAmount: 120_000_000 });
+    const schedules: RepaymentSchedule[] = [
+      makeSchedule(1, '2026-02-01', 10_000_000, 1_200_000, true),
+      {
+        ...makeSchedule(2, '2026-03-01', 25_000_000, 1_100_000, false),
+        ActualPaidPrincipal: 4_000_000,
+        PrepaidPrincipalAmount: 15_000_000,
+        ActualPaidInterest: 500_000,
+        ActualPaidAmount: 19_500_000,
+      },
+      makeSchedule(3, '2026-04-01', 10_000_000, 1_000_000, false),
+    ];
+
+    const quote = calculateEarlySettlementQuote({
+      contract,
+      schedules,
+      settlementDate: '2026-02-16',
+      penaltyRatePercent: 1,
+    });
+
+    expect(quote.canSettle).toBe(true);
+    expect(quote.remainingPrincipal).toBe(91_000_000);
+    expect(quote.penaltyFee).toBe(910_000);
+    expect(quote.settledRow?.PrepaidPrincipalAmount).toBe(15_000_000);
+    expect(quote.settledRow?.ActualPaidPrincipal).toBe(95_000_000);
+    expect(quote.settledRow?.PrincipalAmount).toBe(110_000_000);
+    expect(quote.settledRow?.ActualPaidInterest).toBe(500_000 + quote.accruedInterest);
+    expect(isScheduleFullySettled(quote.settledRow!)).toBe(true);
+
+    const remainingRows = [schedules[0], quote.settledRow!];
+    expect(remainingRows.reduce((s, r) => s + paidPrincipalOf(r), 0)).toBe(120_000_000);
+    expect(remainingRows.reduce((s, r) => s + r.PrincipalAmount, 0)).toBe(120_000_000);
+  });
+
+  it('không xóa kỳ tương lai đã có bản ghi thu và trừ đúng gốc đã thu ở kỳ sau (Σgốc = Tiền vay)', () => {
+    const contract = makeContract({ LoanAmount: 120_000_000 });
+    const schedules: RepaymentSchedule[] = [
+      makeSchedule(1, '2026-02-01', 10_000_000, 1_200_000, true),
+      makeSchedule(2, '2026-03-01', 10_000_000, 1_100_000, false),
+      makeSchedule(3, '2026-04-01', 10_000_000, 1_000_000, false),
+      {
+        ...makeSchedule(4, '2026-05-01', 20_000_000, 900_000, false),
+        PrepaidPrincipalAmount: 20_000_000,
+      },
+      makeSchedule(5, '2026-06-01', 10_000_000, 800_000, false),
+    ];
+
+    const quote = calculateEarlySettlementQuote({
+      contract,
+      schedules,
+      settlementDate: '2026-02-16',
+      penaltyRatePercent: 0,
+    });
+
+    expect(quote.canSettle).toBe(true);
+    expect(quote.remainingPrincipal).toBe(90_000_000);
+    expect(quote.futureScheduleIds).toEqual([30, 50]);
+
+    const remainingRows = [schedules[0], quote.settledRow!, schedules[3]];
+    expect(remainingRows.reduce((s, r) => s + paidPrincipalOf(r), 0)).toBe(120_000_000);
   });
 });

@@ -19,6 +19,7 @@ interface CardFeeModalProps {
     productMan: string;
     feeIntProfile: string;
   }>>;
+  error?: string | null;
   onSave: () => void;
   onClose: () => void;
 }
@@ -28,6 +29,7 @@ export const CardFeeModal: React.FC<CardFeeModalProps> = ({
   editingItem,
   formData,
   setFormData,
+  error,
   onSave,
   onClose,
 }) => {
@@ -92,6 +94,12 @@ export const CardFeeModal: React.FC<CardFeeModalProps> = ({
             />
           </div>
         </div>
+
+        {error && (
+          <p role="alert" className="rounded-md bg-neg-soft px-3 py-2 text-xs font-semibold text-neg">
+            {error}
+          </p>
+        )}
 
         <div className="flex justify-end gap-2 pt-3 border-t border-line">
           <button

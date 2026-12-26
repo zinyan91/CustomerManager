@@ -39,7 +39,11 @@ export function dinhDangThuNoGiaiNganChoAi(reports: DisbursementReport[], tuKhoa
   if (tuKhoa) {
     const kw = fold(tuKhoa);
     const found = sorted.flatMap(r => r.rows
-      .filter(x => x.customerCode.includes(kw) || fold(x.customerName).includes(kw) || fold(officerName(x.officerCode, names)).includes(kw))
+      .filter(x =>
+        fold(x.customerCode).includes(kw)
+        || fold(x.customerName).includes(kw)
+        || fold(x.officerCode).includes(kw)
+        || fold(officerName(x.officerCode, names)).includes(kw))
       .map(x => `| ${disbursementPeriodLabel(r.period, r.fileName)} ${line(x, names)}`));
     if (found.length === 0) return [...lines, `Không có khoản vay nào khớp "${tuKhoa}" trong các kỳ đã nạp.`].join('\n');
     return [...lines, `#### Khoản vay khớp "${tuKhoa}"`, `| Kỳ ${HEAD}`, `| --- ${SEP}`, ...found.slice(0, MAX_LIST)].join('\n');

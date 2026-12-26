@@ -35,17 +35,7 @@ export function documents(data: Data, ids: string[], templates: DrawTemplates) {
         id === 'bang_ke' && common.contractDate
           ? { ...common, contractDate: fmtDate(common.contractDate, 'dd/mm/yyyy') }
           : common;
-      let html = t.buildHtml(source, {});
-      if (id.startsWith('payment_request')) {
-        let index = 0;
-        html = html.replace(/(\+ <strong>[^<]*:<\/strong>[^<]*<strong>[^<]*<\/strong>)/g, (line) => {
-          const stage = common.stages[index++];
-          if (!stage) return line;
-          const date = data.dates[stage.id];
-          const detail = [date && fmtDate(date, 'dd/mm/yyyy'), stage.note].filter(Boolean).join(' · ');
-          return detail ? line + ' — ' + detail : line;
-        });
-      }
+      const html = t.buildHtml(source, {});
       return { id, name: t.filename ?? t.label, html };
     });
   if (!docs.length) throw Error('Chọn ít nhất một chứng từ.');

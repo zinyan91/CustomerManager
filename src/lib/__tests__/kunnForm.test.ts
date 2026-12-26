@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { blankFormFields, buildKunnPayload, checkLoanAmount, checkMonthlyPrincipal, contractToFormFields, generateKunnSchedule, inheritMissingKunnTenor, kunnPrincipalPlan, kunnScheduleInputs } from '../kunnForm';
+import { blankFormFields, buildKunnPayload, checkLoanAmount, checkMonthlyPrincipal, contractToFormFields, generateKunnSchedule, inheritMissingKunnTenor, kunnPrincipalPlan, kunnScheduleInputs, nextKunnNumberFor } from '../kunnForm';
 import type { CreditContract, LoanContract } from '../../types';
 import { generateSchedule, isBulletPrincipal, recalculateSchedules } from '../loanMath';
 import { scheduleRowsForContract } from '../scheduleSync';
@@ -338,5 +338,20 @@ describe('buildKunnPayload & contractToFormFields — lãi suất 0% (#10)', () 
       activeRatePercent: 0,
     });
     expect(payloadBase.InterestRate).toBe(0);
+  });
+});
+
+describe('nextKunnNumberFor — dùng MAX + 1 không đếm số dòng', () => {
+  it('sinh số tiếp theo theo MAX + 1 khi có KUNN bị xóa giữa dãy', () => {
+    const contracts = [
+      { Id: 1, ContractNumber: 'HD01/GNN-01' } as LoanContract,
+      { Id: 3, ContractNumber: 'HD01/GNN-03' } as LoanContract,
+      { Id: 9, ContractNumber: 'HD02/GNN-09' } as LoanContract,
+    ];
+    expect(nextKunnNumberFor('HD01', contracts)).toBe('HD01/GNN-04');
+  });
+
+  it('số HĐTD rỗng trả về giá trị mặc định', () => {
+    expect(nextKunnNumberFor('  ', [])).toBe('HĐTD-01/GNN-01');
   });
 });

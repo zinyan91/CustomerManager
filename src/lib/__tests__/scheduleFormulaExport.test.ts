@@ -196,4 +196,12 @@ describe('scheduleFormulaExport', () => {
     const xml = sheetOf(optsFor(PLAIN));
     expect(xml).not.toContain('<f>=');
   });
+
+  it('mảng scheduleRows rỗng không sinh SUM ngược chiều và vẫn merge đúng hàng tổng cộng', () => {
+    const xml = sheetOf(optsFor(PLAIN, { scheduleRows: [] }));
+    expect(xml).not.toContain('SUM(H12:H11)');
+    expect(xml).toContain('<c r="H12"');
+    expect(xml).toContain('<f>0</f>');
+    expect(xml).toContain('<mergeCell ref="A12:G12"/>');
+  });
 });

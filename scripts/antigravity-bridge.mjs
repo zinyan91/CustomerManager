@@ -3,12 +3,13 @@ import { appendFile, mkdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { createQueue } from './antigravity-queue.mjs';
+import { PayloadError, readPayload } from './antigravity-payload.mjs';
 import { askAntigravity } from './antigravity-acp.mjs';
 
 const secret = Buffer.from(process.env.ANTIGRAVITY_BRIDGE_TOKEN ?? '');
 if (secret.length < 32) throw new Error('Chưa cấu hình biến môi trường ANTIGRAVITY_BRIDGE_TOKEN');
 const executable = process.env.ANTIGRAVITY_EXECUTABLE ?? join(process.env.LOCALAPPDATA, 'agy', 'bin', 'agy.exe');
-const model = process.env.ANTIGRAVITY_MODEL ?? 'gemini-4-hydrogen-low';
+const model = process.env.ANTIGRAVITY_MODEL?.trim() || 'gemini-helium-medium';
 const logDirectory = join(process.env.LOCALAPPDATA, 'QuanLyCodex', 'CustomerManagerBridge');
 const cwd = join(logDirectory, 'workspace');
 await mkdir(logDirectory, { recursive: true });
@@ -26,18 +27,6 @@ if (process.env.ANTIGRAVITY_PROFILE_HOME) {
   cliEnv.USERPROFILE = process.env.ANTIGRAVITY_PROFILE_HOME;
   cliEnv.AGY_CLI_FORCE_FILE_TOKEN_STORAGE = '1';
   delete cliEnv.GEMINI_HOME;
-}
-
-const maxBytes = 14 * 1024 * 1024;
-async function readPayload(req) {
-  const chunks = [];
-  let bytes = 0;
-  for await (const chunk of req) {
-    bytes += chunk.length;
-    if (bytes > maxBytes) throw new Error('Yêu cầu Antigravity vượt giới hạn 14 MB.');
-    chunks.push(chunk);
-  }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
 function preparePrompt(payload) {
@@ -106,15 +95,19 @@ createServer(async (req, res) => {
   const disconnected = new AbortController();
   res.on('close', () => disconnected.abort());
   const signal = AbortSignal.any([AbortSignal.timeout(65_000), disconnected.signal]);
+  let input;
+  try {
+    input = preparePrompt(await readPayload(req, signal));
+  } catch (cause) {
+    if (!res.destroyed) error(res, cause instanceof PayloadError ? cause.status : 400, cause.message);
+    return;
+  }
   const release = await acquire(signal);
   if (!release) {
     if (!res.destroyed) error(res, 429, 'Antigravity đang xử lý các yêu cầu khác. Hãy thử lại sau ít giây.');
     return;
   }
   try {
-    let input;
-    try { input = preparePrompt(await readPayload(req)); }
-    catch (cause) { return error(res, 400, cause.message); }
     const stream = req.headers['x-antigravity-method'] !== 'generateContent';
     const emit = (parts) => {
       if (res.destroyed) return;

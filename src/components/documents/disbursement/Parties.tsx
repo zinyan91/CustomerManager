@@ -64,9 +64,10 @@ export function Parties({ data, patch, customers }: Form & { customers: Customer
   const b = useProposalBorrowers(customers);
   const payees = useDrawPayees(data, patch);
   const c = data.common;
+  const commitment = data.selected[0] === 'cam_ket';
   return (
     <>
-      <section className="bm11-person space-y-3">
+      {!commitment && <section className="bm11-person space-y-3">
         <h2>Bên mua</h2>
         {b.error ? (
           <div role="alert">
@@ -84,9 +85,9 @@ export function Parties({ data, patch, customers }: Form & { customers: Customer
           />
         )}
         <PartyFields buying p={c.partyA} set={(partyA) => patch({ partyA })} />
-      </section>
+      </section>}
       <section className="bm11-person space-y-3">
-        <h2>Bên bán / Người thụ hưởng</h2>
+        <h2>{commitment ? 'Bên cam kết' : 'Bên bán / Người thụ hưởng'}</h2>
         <div className="flex gap-3 flex-wrap">
           <div className="min-w-56 flex-1">
             <DisbursementPayeePicker
@@ -107,7 +108,7 @@ export function Parties({ data, patch, customers }: Form & { customers: Customer
             {payees.error}
           </p>
         )}
-        {payees.accounts.length > 1 && (
+        {!commitment && payees.accounts.length > 1 && (
           <label>
             Tài khoản thụ hưởng
             <select
@@ -140,7 +141,7 @@ export function Parties({ data, patch, customers }: Form & { customers: Customer
         )}
         <PartyFields buying={false} p={c.partyB} set={(partyB) => patch({ partyB })} />
       </section>
-      <div className={grid}>
+      {!commitment && <div className={grid}>
         <label>
           Ngày ký hợp đồng / lập bảng kê
           <DateInput
@@ -155,7 +156,7 @@ export function Parties({ data, patch, customers }: Form & { customers: Customer
             <DateInput className={field} value={c.endDate} onChange={(endDate) => patch({ endDate })} />
           </label>
         )}
-      </div>
+      </div>}
     </>
   );
 }

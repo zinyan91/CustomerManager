@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import { allPages } from './paging';
 import type { BlogPost, BlogPostDraft } from '../blog/types';
 import { toBlogSlug } from '../blog/slug';
 
@@ -35,18 +36,37 @@ function mapBlogPost(row: BlogPostRow): BlogPost {
 }
 
 export function isMissingBlogTableError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err);
-  return /BlogPosts|PGRST205|42P01|does not exist/i.test(msg);
+  const code = typeof err === 'object' && err !== null && 'code' in err
+    ? String((err as { code?: unknown }).code ?? '')
+    : '';
+  if (code === '42P01' || code === 'PGRST205') return true;
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return /\b(42P01|PGRST205)\b|Could not find the table|does not exist/i.test(msg);
 }
 
 export async function fetchBlogPostsAPI(): Promise<BlogPost[]> {
-  const { data, error } = await supabase
-    .from('BlogPosts')
-    .select('*')
-    .order('IsPinned', { ascending: false })
-    .order('UpdatedAt', { ascending: false });
-  if (error) throw new Error(`Không nạp được danh sách bài viết: ${error.message}`);
-  return (data as BlogPostRow[]).map(mapBlogPost);
+  let errorCode: string | undefined;
+  try {
+    const data = await allPages<BlogPostRow>(async (from, to) => {
+      const res = await supabase
+        .from('BlogPosts')
+        .select('*')
+        .order('IsPinned', { ascending: false })
+        .order('UpdatedAt', { ascending: false })
+        .order('Id', { ascending: true })
+        .range(from, to);
+      if (res.error && 'code' in res.error && res.error.code) {
+        errorCode = String(res.error.code);
+      }
+      return res;
+    });
+    return data.map(mapBlogPost);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const wrapped = new Error(`Không nạp được danh sách bài viết: ${message}`) as Error & { code?: string };
+    if (errorCode) wrapped.code = errorCode;
+    throw wrapped;
+  }
 }
 
 export async function createBlogPostAPI(draft: BlogPostDraft, authorName: string): Promise<BlogPost> {
@@ -81,13 +101,18 @@ export async function updateBlogPostAPI(id: string, draft: BlogPostDraft): Promi
       IsPinned: draft.isPinned,
     })
     .eq('Id', id)
-    .select('*')
-    .single();
+    .select('*');
   if (error) throw new Error(`Không cập nhật được bài viết: ${error.message}`);
-  return mapBlogPost(data as BlogPostRow);
+  if (!data || data.length === 0) {
+    throw new Error('Không cập nhật được bài viết: bạn không có quyền sửa hoặc bài viết không còn tồn tại.');
+  }
+  return mapBlogPost(data[0] as BlogPostRow);
 }
 
 export async function deleteBlogPostAPI(id: string): Promise<void> {
-  const { error } = await supabase.from('BlogPosts').delete().eq('Id', id);
+  const { data, error } = await supabase.from('BlogPosts').delete().eq('Id', id).select('Id');
   if (error) throw new Error(`Không xóa được bài viết: ${error.message}`);
+  if (!data || data.length === 0) {
+    throw new Error('Không xóa được bài viết: bạn không có quyền xóa hoặc bài viết đã bị xóa trước đó.');
+  }
 }

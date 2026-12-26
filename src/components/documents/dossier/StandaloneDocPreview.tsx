@@ -1,3 +1,5 @@
+import {spacingCss,parseSpacing} from '../../../lib/docsSpacing';
+import {useSpacingSnapshot} from '../../../hooks/useSpacingSnapshot';
 import { useDocsFont } from '../../../hooks/useDocsFont';
 import { docsFontStyle } from '../../../lib/docsFont';
 import React from 'react';
@@ -11,8 +13,9 @@ export const StandaloneDocPreview: React.FC<{
   onExportExcel?: () => void;
 }> = ({ docTitle, docFilename, docHtml, onExportExcel }) => {
   const font = useDocsFont();
-  const style = '<style>'+docsFontStyle(font,'body')+'</style>';
-  const document = font==='original' ? docHtml : docHtml.includes('</head>') ? docHtml.replace('</head>',style+'</head>') : style+docHtml;
+  const css=docsFontStyle(font,'body')+spacingCss(parseSpacing(useSpacingSnapshot()),'body');
+  const style = '<style>'+css+'</style>';
+  const document = !css ? docHtml : docHtml.includes('</head>') ? docHtml.replace('</head>',style+'</head>') : style+docHtml;
   return (
   <div className="flex flex-col h-full overflow-hidden font-app">
     <div className="p-3.5 sm:p-4 border-b border-line/60 bg-surface/50 backdrop-blur-md flex flex-wrap items-center justify-between gap-3">

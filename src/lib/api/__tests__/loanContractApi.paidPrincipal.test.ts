@@ -57,9 +57,13 @@ describe('fetchPaidPrincipalForContractsAPI', () => {
 });
 
 describe('fetchOverdueSchedulesAPI', () => {
-  it('lọc đúng: chưa trả và đã quá ngày hôm nay', async () => {
+  it('lọc đúng: chưa trả hoặc có thu thực tế và đã quá ngày hôm nay', async () => {
     const orMock = vi.fn();
-    ltMock.mockResolvedValue({ data: [{ ContractId: 1135, DueDate: '2026-07-01' }], error: null });
+    const orderMock = vi.fn();
+    const rangeMock = vi.fn();
+    rangeMock.mockResolvedValue({ data: [{ ContractId: 1135, DueDate: '2026-07-01' }], error: null });
+    orderMock.mockReturnValue({ range: rangeMock });
+    ltMock.mockReturnValue({ order: orderMock });
     orMock.mockReturnValue({ lt: ltMock });
     inMock.mockReturnValue({ or: orMock });
     selectMock.mockReturnValue({ in: inMock });
@@ -72,8 +76,10 @@ describe('fetchOverdueSchedulesAPI', () => {
     for (const column of REQUIRED_OVERDUE_COLUMNS) {
       expect(OVERDUE_COLUMNS.split(', ')).toContain(column);
     }
-    expect(orMock).toHaveBeenCalledWith('IsPaid.is.null,IsPaid.eq.false');
+    expect(orMock).toHaveBeenCalledWith('IsPaid.is.null,IsPaid.eq.false,ActualPaidPrincipal.gt.0,ActualPaidInterest.gt.0');
     expect(ltMock).toHaveBeenCalledWith('DueDate', '2026-08-20');
+    expect(orderMock).toHaveBeenCalledWith('Id', { ascending: true });
+    expect(rangeMock).toHaveBeenCalledWith(0, 999);
     expect(rows).toHaveLength(1);
   });
 

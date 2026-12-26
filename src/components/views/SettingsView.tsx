@@ -1,3 +1,5 @@
+import { DocsSpacingSetting } from '../documents/DocsSpacingSetting';
+import { setSpacing } from '../../lib/docsSpacingStore';
 import { DocsFontSetting } from '../documents/DocsFontSetting';
 import React from 'react';
 import { useTheme } from '../../context/ThemeContext';
@@ -40,8 +42,13 @@ export const SettingsView: React.FC = () => {
   const { formatSettings, updateFormatSettings } = useFormatSettings();
   const { fontSettings, updateFontSettings, resetFontSettings } = useFontSettings();
 
-  const handleResetAll = () => {
+  const resetTypography = () => {
     resetFontSettings();
+    setSpacing({});
+  };
+
+  const handleResetAll = () => {
+    resetTypography();
     setTheme('light');
     setDateFormat('dd/mm/yyyy');
     updateFormatSettings({
@@ -167,7 +174,7 @@ export const SettingsView: React.FC = () => {
               </h3>
               <button
                 type="button"
-                onClick={resetFontSettings}
+                onClick={resetTypography}
                 className="text-[11px] font-semibold text-ink-faint hover:text-accent flex items-center gap-1 transition-colors"
               >
                 <RotateCcw className="w-3 h-3" />
@@ -175,7 +182,7 @@ export const SettingsView: React.FC = () => {
               </button>
             </div>
 
-            {import.meta.env.MODE === 'docs' && <DocsFontSetting />}
+            {import.meta.env.MODE === 'docs' && <><DocsFontSetting /><DocsSpacingSetting /></>}
 
             {/* Font Family Selection Chips */}
             <div className="space-y-1.5">

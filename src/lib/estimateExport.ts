@@ -5,6 +5,7 @@ import {
   type XlsxStyle,
   sanitizeSheetName,
 } from './xlsxWriter';
+import { escapeHtml } from './escapeHtml';
 
 export interface EstimateItem {
   id: string;
@@ -175,12 +176,12 @@ export function buildEstimateDocHtml(data: EstimateData): string {
   const rowsHtml = items.map((it, idx) => `
     <tr style="page-break-inside: avoid;">
       <td style="border: 1px solid #000; padding: 2.5pt 4pt; text-align: center; white-space: nowrap;">${idx + 1}</td>
-      <td style="border: 1px solid #000; padding: 2.5pt 4pt; text-align: left;">${it.name}</td>
-      <td style="border: 1px solid #000; padding: 2.5pt 4pt; text-align: center; white-space: nowrap;">${it.unit}</td>
-      <td style="border: 1px solid #000; padding: 2.5pt 4pt; text-align: right; white-space: nowrap;">${it.quantity}</td>
+      <td style="border: 1px solid #000; padding: 2.5pt 4pt; text-align: left;">${escapeHtml(it.name)}</td>
+      <td style="border: 1px solid #000; padding: 2.5pt 4pt; text-align: center; white-space: nowrap;">${escapeHtml(it.unit)}</td>
+      <td style="border: 1px solid #000; padding: 2.5pt 4pt; text-align: right; white-space: nowrap;">${escapeHtml(it.quantity)}</td>
       <td style="border: 1px solid #000; padding: 2.5pt 4pt; text-align: right; white-space: nowrap;">${it.price.toLocaleString('vi-VN')}</td>
       <td style="border: 1px solid #000; padding: 2.5pt 4pt; text-align: right; white-space: nowrap; font-weight: 500;">${(it.quantity * it.price).toLocaleString('vi-VN')}</td>
-      <td style="border: 1px solid #000; padding: 2.5pt 4pt; text-align: left;">${it.note || ''}</td>
+      <td style="border: 1px solid #000; padding: 2.5pt 4pt; text-align: left;">${escapeHtml(it.note)}</td>
     </tr>
   `).join('');
 
@@ -231,7 +232,13 @@ export function buildEstimateDocHtml(data: EstimateData): string {
     text-align: center !important;
   }
   @media print {
-    body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
+    html, body {
+      background: #ffffff !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
     .vhtt-doc {
       width: 100% !important;
       max-width: none !important;
@@ -242,7 +249,7 @@ export function buildEstimateDocHtml(data: EstimateData): string {
 <div class="vhtt-doc font-serif" style="color: #000; line-height: 1.25;">
   <div style="text-align: center; margin-bottom: 10pt;">
     <h1 style="font-size: 13pt; font-weight: bold; margin: 2pt 0; text-transform: uppercase;">
-      ${title}
+      ${escapeHtml(title)}
     </h1>
   </div>
 
@@ -286,9 +293,9 @@ export function buildEstimateDocHtml(data: EstimateData): string {
 
   <div style="margin-top: 10pt; display: flex; justify-content: flex-end; page-break-inside: avoid;">
     <div style="width: 240px; text-align: center;">
-      <p style="font-weight: bold; margin: 2pt 0; font-size: 10pt;">${creatorTitle}</p>
+      <p style="font-weight: bold; margin: 2pt 0; font-size: 10pt;">${escapeHtml(creatorTitle)}</p>
       <div style="height: 55px;"></div>
-      ${creatorName ? `<p style="font-weight: bold; margin: 2pt 0;">${creatorName}</p>` : ''}
+      ${creatorName ? `<p style="font-weight: bold; margin: 2pt 0;">${escapeHtml(creatorName)}</p>` : ''}
     </div>
   </div>
 </div>
@@ -301,7 +308,7 @@ export function buildEstimateXlsx(data: EstimateData): Uint8Array {
   const rows: XlsxCell[][] = [];
   const merges: string[] = [];
 
-  const titleStyle: XlsxStyle = { bold: true, align: 'center', vAlign: 'center' };
+  const titleStyle: XlsxStyle = { bold: true, align: 'center', vAlign: 'center', border: false };
   const thStyle: XlsxStyle = { bold: true, align: 'center', vAlign: 'center', border: true, fill: 'F2F2F2' };
   const cCenter: XlsxStyle = { align: 'center', vAlign: 'center', border: true };
   const cLeft: XlsxStyle = { align: 'left', vAlign: 'center', border: true };
@@ -396,7 +403,7 @@ export function buildEstimateXlsx(data: EstimateData): Uint8Array {
     {
       value: loanPctVal,
       numeric: true,
-      formula: `F${loanRow}/F${totalRow}`,
+      formula: `IF(F${totalRow}=0,0,F${loanRow}/F${totalRow})`,
       style: cBoldPct,
     },
   ]);
@@ -416,13 +423,13 @@ export function buildEstimateXlsx(data: EstimateData): Uint8Array {
     {
       value: ownVal,
       numeric: true,
-      formula: `F${totalRow}-F${loanRow}`,
+      formula: `MAX(0,F${totalRow}-F${loanRow})`,
       style: cBoldNum,
     },
     {
       value: ownPctVal,
       numeric: true,
-      formula: `F${ownRow}/F${totalRow}`,
+      formula: `IF(F${totalRow}=0,0,F${ownRow}/F${totalRow})`,
       style: cBoldPct,
     },
   ]);
@@ -455,7 +462,7 @@ export function buildEstimateXlsx(data: EstimateData): Uint8Array {
     { value: '' },
     { value: '' },
     { value: '' },
-    { value: data.creatorTitle || 'Người lập', style: { bold: true, align: 'center' } },
+    { value: data.creatorTitle || 'Người lập', style: { bold: true, align: 'center', border: false } },
     { value: '' },
     { value: '' },
   ]);
@@ -469,7 +476,7 @@ export function buildEstimateXlsx(data: EstimateData): Uint8Array {
       { value: '' },
       { value: '' },
       { value: '' },
-      { value: data.creatorName, style: { bold: true, align: 'center' } },
+      { value: data.creatorName, style: { bold: true, align: 'center', border: false } },
       { value: '' },
       { value: '' },
     ]);

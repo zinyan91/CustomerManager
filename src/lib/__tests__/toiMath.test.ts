@@ -3,6 +3,7 @@ import {
   computeToiLoanMonth, computeToiLoanSummary, defaultToiLoanInputs,
   type ToiLoanMonthInput,
 } from '../toiMath';
+import { formatDecimalMoneyInput, parseMoneyDecimalInput } from '../utils';
 
 describe('TOI Loan VND Math Calculations', () => {
   it('tính margin và thu nhập tín dụng tháng T1 chính xác', () => {
@@ -38,5 +39,32 @@ describe('TOI Loan VND Math Calculations', () => {
 
     // TOI / DNBQ = 12.67361111 / 1250 = 0.010138888 (1.01388%)
     expect(summary.toiOverAvgBalance).toBeCloseTo(0.010138888, 5);
+  });
+
+  it('giữ nguyên dư nợ thập phân Triệu VNĐ (1250.5 và 12.55) qua hiển thị/nhập liệu, không phóng đại 10x–100x (H13)', () => {
+    const shortFormatted = formatDecimalMoneyInput(1250.5);
+    const longFormatted = formatDecimalMoneyInput(12.55);
+    expect(shortFormatted).toBe('1.250,5');
+    expect(longFormatted).toBe('12,55');
+
+    const shortParsed = parseMoneyDecimalInput(shortFormatted);
+    const longParsed = parseMoneyDecimalInput(longFormatted);
+    expect(shortParsed).toBe(1250.5);
+    expect(longParsed).toBe(12.55);
+
+    const monthRes = computeToiLoanMonth({
+      month: 1,
+      days: 30,
+      shortTermBal: shortParsed,
+      shortTermRate: 9.0,
+      shortTermFtp: 8.0,
+      longTermBal: longParsed,
+      longTermRate: 10.5,
+      longTermFtp: 8.5,
+    });
+
+    expect(monthRes.totalBal).toBeCloseTo(1263.05, 6);
+    expect(monthRes.shortTermIncome).toBeCloseTo((1250.5 * 0.01 * 30) / 360, 6);
+    expect(monthRes.longTermIncome).toBeCloseTo((12.55 * 0.02 * 30) / 360, 6);
   });
 });

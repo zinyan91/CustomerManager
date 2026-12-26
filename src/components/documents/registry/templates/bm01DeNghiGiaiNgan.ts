@@ -2,6 +2,7 @@ import { Banknote } from 'lucide-react';
 import type { DocTemplate, DossierCommon } from '../types';
 import { VHTT_STYLES } from './vhttStyles';
 import { vhttBranchUnit, type VhttBranchType } from './vhttBranch';
+import { escapeHtml } from '../../../../lib/escapeHtml';
 import { moneyTextToWords } from '../../../../lib/numberToWords';
 
 export type Bm01CustomerType = 'single' | 'married' | 'org';
@@ -143,9 +144,11 @@ export function buildBm01Html(common?: DossierCommon, specific?: Bm01Specific): 
   // Kính gửi & Ngày tháng
   const donVi = vhttBranchUnit(s.branchType);
   const branchName = s.branchName ?? (donVi === 'PGD' ? 'Nguyễn Ảnh Thủ' : '');
-  const branchText = branchName ? `VIETBANK – ${donVi} ${branchName}` : `VIETBANK – ${donVi} ………………`;
+  const branchText = branchName
+    ? `VIETBANK – ${escapeHtml(donVi)} ${escapeHtml(branchName)}`
+    : `VIETBANK – ${escapeHtml(donVi)} ………………`;
   const docDateVal = s.docDate || common?.contractDate || '';
-  const placeVal = s.docPlace || '……………..';
+  const placeVal = escapeHtml(s.docPlace || '……………..');
   let dateLine = '<em>……………..,</em><em> </em><em>ngày</em><em>……</em><em>tháng</em><em> ……..</em><em>năm</em><em>…….</em>';
   if (docDateVal) {
     const parts = docDateVal.split(/[-/]/);
@@ -153,9 +156,9 @@ export function buildBm01Html(common?: DossierCommon, specific?: Bm01Specific): 
       const day = parts[2].length === 2 ? parts[2] : parts[0];
       const month = parts[1];
       const year = parts[0].length === 4 ? parts[0] : parts[2];
-      dateLine = `<em>${placeVal}, ngày ${day} tháng ${month} năm ${year}</em>`;
+      dateLine = `<em>${placeVal}, ngày ${escapeHtml(day)} tháng ${escapeHtml(month)} năm ${escapeHtml(year)}</em>`;
     } else {
-      dateLine = `<em>${placeVal}, ngày ${docDateVal}</em>`;
+      dateLine = `<em>${placeVal}, ngày ${escapeHtml(docDateVal)}</em>`;
     }
   }
 
@@ -169,13 +172,13 @@ export function buildBm01Html(common?: DossierCommon, specific?: Bm01Specific): 
   <tr>
     <td style="width: 30%;"><p class="p-left" style="margin-left:12pt; text-indent:-12pt;"><span class="li-num" style="width:12pt">-</span>Ông/Bà</p></td>
     <td colspan="2" style="width: 4%;"><p class="p-center">:</p></td>
-    <td style="width: 40%;"><p class="p-left">${name1 ? `<strong>${name1}</strong>` : '________'}</p></td>
-    <td style="width: 26%;"><p class="p-left">CIF: ${cif1 ? `<strong>${cif1}</strong>` : '________'}</p></td>
+    <td style="width: 40%;"><p class="p-left">${name1 ? `<strong>${escapeHtml(name1)}</strong>` : '________'}</p></td>
+    <td style="width: 26%;"><p class="p-left">CIF: ${cif1 ? `<strong>${escapeHtml(cif1)}</strong>` : '________'}</p></td>
   </tr>
   <tr>
     <td><p class="p-left" style="margin-left:12pt; text-indent:-12pt;"><span class="li-num" style="width:12pt">-</span>CCCD/CC/Hộ chiếu số</p></td>
     <td colspan="2"><p class="p-center">:</p></td>
-    <td><p class="p-left">${cccd1 || '________'}</p></td>
+    <td><p class="p-left">${escapeHtml(cccd1) || '________'}</p></td>
     <td><p class="p-left empty-p">&nbsp;</p></td>
   </tr>
 </tbody>
@@ -188,54 +191,54 @@ export function buildBm01Html(common?: DossierCommon, specific?: Bm01Specific): 
   <tr>
     <td style="width: 30%;"><p class="p-left" style="margin-left:12pt; text-indent:-12pt;"><span class="li-num" style="width:12pt">-</span>Ông/Bà</p></td>
     <td colspan="2" style="width: 4%;"><p class="p-center">:</p></td>
-    <td style="width: 40%;"><p class="p-left">${name1 ? `<strong>${name1}</strong>` : '________'}</p></td>
-    <td style="width: 26%;"><p class="p-left">CIF: ${cif1 ? `<strong>${cif1}</strong>` : '________'}</p></td>
+    <td style="width: 40%;"><p class="p-left">${name1 ? `<strong>${escapeHtml(name1)}</strong>` : '________'}</p></td>
+    <td style="width: 26%;"><p class="p-left">CIF: ${cif1 ? `<strong>${escapeHtml(cif1)}</strong>` : '________'}</p></td>
   </tr>
   <tr>
     <td><p class="p-left" style="margin-left:12pt; text-indent:-12pt;"><span class="li-num" style="width:12pt">-</span>CCCD/CC/Hộ chiếu số</p></td>
     <td colspan="2"><p class="p-center">:</p></td>
-    <td><p class="p-left">${cccd1 || '________'}</p></td>
+    <td><p class="p-left">${escapeHtml(cccd1) || '________'}</p></td>
     <td><p class="p-left empty-p">&nbsp;</p></td>
   </tr>
   <tr>
     <td><p class="p-left" style="margin-left:12pt; text-indent:-12pt;"><span class="li-num" style="width:12pt">-</span>Ông/Bà</p></td>
     <td colspan="2"><p class="p-center">:</p></td>
-    <td><p class="p-left">${name2 ? `<strong>${name2}</strong>` : '________'}</p></td>
-    <td><p class="p-left">CIF: ${cif2 ? `<strong>${cif2}</strong>` : '________'}</p></td>
+    <td><p class="p-left">${name2 ? `<strong>${escapeHtml(name2)}</strong>` : '________'}</p></td>
+    <td><p class="p-left">CIF: ${cif2 ? `<strong>${escapeHtml(cif2)}</strong>` : '________'}</p></td>
   </tr>
   <tr>
     <td><p class="p-left" style="margin-left:12pt; text-indent:-12pt;"><span class="li-num" style="width:12pt">-</span>CCCD/CC/Hộ chiếu số</p></td>
     <td colspan="2"><p class="p-center">:</p></td>
-    <td><p class="p-left">${cccd2 || '________'}</p></td>
+    <td><p class="p-left">${escapeHtml(cccd2) || '________'}</p></td>
     <td><p class="p-left empty-p">&nbsp;</p></td>
   </tr>
 </tbody>
 </table>`;
   } else {
     // Doanh nghiệp / Tổ chức
-    const authText = authDocNo ? `${authDocNo} ngày ${authDocDate || '________'}` : '________ ngày ________';
+    const authText = authDocNo ? `${escapeHtml(authDocNo)} ngày ${escapeHtml(authDocDate) || '________'}` : '________ ngày ________';
     customerTableHtml = `
 <table class="table-borderless">
 <tbody>
   <tr>
     <td style="width: 30%;"><p class="p-left" style="margin-left:12pt; text-indent:-12pt;"><span class="li-num" style="width:12pt">-</span>Tên tổ chức</p></td>
     <td style="width: 3%;"><p class="p-center">:</p></td>
-    <td colspan="4" style="width: 67%;"><p class="p-left">${orgName ? `<strong>${orgName}</strong>` : '________'}</p></td>
+    <td colspan="4" style="width: 67%;"><p class="p-left">${orgName ? `<strong>${escapeHtml(orgName)}</strong>` : '________'}</p></td>
   </tr>
   <tr>
     <td><p class="p-left" style="margin-left:12pt; text-indent:-12pt;"><span class="li-num" style="width:12pt">-</span>MSDN/số ĐKKD/GPHĐ số</p></td>
     <td><p class="p-center">:</p></td>
-    <td colspan="4"><p class="p-left">${orgRegNo || '________'}</p></td>
+    <td colspan="4"><p class="p-left">${escapeHtml(orgRegNo) || '________'}</p></td>
   </tr>
   <tr>
     <td><p class="p-left" style="margin-left:12pt; text-indent:-12pt;"><span class="li-num" style="width:12pt">-</span>Người đại diện</p></td>
     <td><p class="p-center">:</p></td>
-    <td colspan="4"><p class="p-left">${repName || '________'}</p></td>
+    <td colspan="4"><p class="p-left">${escapeHtml(repName) || '________'}</p></td>
   </tr>
   <tr>
     <td><p class="p-left" style="margin-left:12pt; text-indent:-12pt;"><span class="li-num" style="width:12pt">-</span>Chức vụ</p></td>
     <td><p class="p-center">:</p></td>
-    <td colspan="4"><p class="p-left">${repPosition || '________'}</p></td>
+    <td colspan="4"><p class="p-left">${escapeHtml(repPosition) || '________'}</p></td>
   </tr>
   <tr>
     <td><p class="p-left" style="margin-left:12pt; text-indent:-12pt;"><span class="li-num" style="width:12pt">-</span>Theo Văn bản uỷ quyền số (nếu có)</p></td>
@@ -250,26 +253,28 @@ export function buildBm01Html(common?: DossierCommon, specific?: Bm01Specific): 
   let disbursementTableHtml = '';
   if (method === 'transfer') {
     const rawAmount = s.transferAmount || common?.totalAmount || '';
-    const transferAmountDisplay = formatAmount(rawAmount);
-    const transferWordsDisplay = resolveAmountWords(rawAmount, s.transferAmountWords);
-    const accNo = s.transferAccNo || '____________';
-    const accOwner = s.transferAccOwner || '____________';
+    const transferAmountDisplay = escapeHtml(formatAmount(rawAmount));
+    const transferWordsDisplay = escapeHtml(resolveAmountWords(rawAmount, s.transferAmountWords));
+    const accNo = escapeHtml(s.transferAccNo) || '____________';
+    const accOwner = escapeHtml(s.transferAccOwner) || '____________';
 
     const bankNameRaw = s.transferBankName || '';
     const bankBranchRaw = s.transferBankBranch || '';
     let bankDisplay = '____________';
     if (bankNameRaw && bankBranchRaw) {
-      bankDisplay = `${bankNameRaw} - CN ${bankBranchRaw}`;
+      bankDisplay = escapeHtml(`${bankNameRaw} - CN ${bankBranchRaw}`);
     } else if (bankNameRaw) {
-      bankDisplay = bankNameRaw;
+      bankDisplay = escapeHtml(bankNameRaw);
     } else if (bankBranchRaw) {
-      bankDisplay = `CN ${bankBranchRaw}`;
+      bankDisplay = escapeHtml(`CN ${bankBranchRaw}`);
     }
 
-    const purpose = s.transferPurpose || '____________';
+    const purpose = escapeHtml(s.transferPurpose) || '____________';
 
     let headerTitle = '<strong>Chuyển khoản</strong>';
-    const agreementSuffix = s.agreementNo ? ` theo Biên bản thỏa thuận số ${s.agreementNo} ngày ${s.agreementDate || '…/…/….'}` : '';
+    const agreementSuffix = s.agreementNo
+      ? ` theo Biên bản thỏa thuận số ${escapeHtml(s.agreementNo)} ngày ${escapeHtml(s.agreementDate) || '…/…/….'}`
+      : '';
     if (s.transferSubType === 'freeze') {
       headerTitle = `<strong>Chuyển khoản và phong tỏa</strong>${agreementSuffix || ' theo Biên bản thỏa thuận số … ngày …/…/….'}`;
     } else if (s.transferSubType === 'saving_freeze') {
@@ -316,11 +321,11 @@ export function buildBm01Html(common?: DossierCommon, specific?: Bm01Specific): 
   } else {
     // Nhận tiền mặt (Mặc định lấy thông tin khách hàng, có thể sửa)
     const rawAmount = s.cashAmount || common?.totalAmount || '';
-    const cashAmountDisplay = formatAmount(rawAmount);
-    const cashWordsDisplay = resolveAmountWords(rawAmount, s.cashAmountWords);
-    const receiverName = s.cashReceiverName || '____________';
-    const receiverCccd = s.cashReceiverCccd || '____________';
-    const cashPurpose = s.cashPurpose || '____________';
+    const cashAmountDisplay = escapeHtml(formatAmount(rawAmount));
+    const cashWordsDisplay = escapeHtml(resolveAmountWords(rawAmount, s.cashAmountWords));
+    const receiverName = escapeHtml(s.cashReceiverName) || '____________';
+    const receiverCccd = escapeHtml(s.cashReceiverCccd) || '____________';
+    const cashPurpose = escapeHtml(s.cashPurpose) || '____________';
 
     disbursementTableHtml = `
 <table class="table-borderless">
@@ -353,7 +358,9 @@ export function buildBm01Html(common?: DossierCommon, specific?: Bm01Specific): 
   }
 
   // Tài khoản trích thu phí
-  const feeAcc = s.feeAccNo || common?.bank?.accNo || '…………………….';
+  const feeAcc = escapeHtml(s.feeAccNo || common?.bank?.accNo) || '…………………….';
+  const loanContractNo = escapeHtml(s.loanContractNo) || '………………';
+  const loanContractDate = escapeHtml(s.loanContractDate?.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1')) || '……./……/…………';
 
   return `
 ${VHTT_STYLES}
@@ -366,7 +373,7 @@ ${VHTT_STYLES}
 <p class="p-left">Tôi/Chúng tôi là:</p>
 ${customerTableHtml}
 
-<p class="p-left">Tôi/Chúng tôi đề nghị Vietbank giải ngân theo Hợp đồng tín dụng số ${s.loanContractNo || '………………'} ngày ${s.loanContractDate?.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1') || '……./……/…………'}; thông tin cụ thể như sau:</p>
+<p class="p-left">Tôi/Chúng tôi đề nghị Vietbank giải ngân theo Hợp đồng tín dụng số ${loanContractNo} ngày ${loanContractDate}; thông tin cụ thể như sau:</p>
 ${disbursementTableHtml}
 
 <p class="p-left">Tôi/chúng tôi đề nghị Vietbank trích tiền từ tài khoản thanh toán số ${feeAcc} của tôi/chúng tôi để thu các khoản phí phát sinh liên quan đến việc giải ngân tiền cho bên thụ hưởng nêu trên.</p>

@@ -9,16 +9,17 @@ export function useApplicationTabs(app: AppId) {
   const pages = applicationPages(app, allowed, disabledFeatures);
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const settings = pathname === ROUTE_OF.settings;
-  const active = pathname === '/' ? pages[0]?.id : pages.find(page => '/' + page.id === pathname)?.id;
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+  const settings = normalizedPath === ROUTE_OF.settings;
+  const active = normalizedPath === '/' ? pages[0]?.id : pages.find(page => '/' + page.id === normalizedPath)?.id;
   const [lastPage, setLastPage] = useState('/');
   const [visited, setVisited] = useState<PageId[]>([]);
   useEffect(() => {
     if (active) {
-      setLastPage(pathname);
+      setLastPage(normalizedPath);
       setVisited(ids => ids.includes(active) ? ids : [...ids, active]);
     }
-  }, [active, pathname]);
+  }, [active, normalizedPath]);
   return {
     pages, active, settings,
     opened: pages.filter(page => page.id === active || visited.includes(page.id)),

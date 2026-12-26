@@ -11,6 +11,7 @@ vi.mock('../../lib/drive/driveToken', () => ({ driveContext: { getAccess: m.acce
 vi.mock('../../lib/drive/driveClient', () => ({ listDriveFolder: m.listFolder, listDriveTree: m.listTree }));
 
 import { DRIVE_FOLDER_MIME } from '../../lib/drive/driveTypes';
+import { writeCachedRepos } from '../../lib/drive/driveEntriesCache';
 import { useArchive } from '../useArchive';
 
 const root = 'shared';
@@ -106,5 +107,18 @@ describe('useArchive', () => {
     const { result } = renderHook(() => useArchive());
     await waitFor(() => expect(result.current.status.kind).toBe('no_repo'));
     expect(m.listFolder).not.toHaveBeenCalled();
+  });
+
+  it('khi có cache cũ mà listStorageRepos lỗi vẫn báo lỗi thật lên UI thay vì giữ ready im lặng', async () => {
+    writeCachedRepos('u1', [repo({})]);
+    m.listRepos.mockRejectedValueOnce(new Error('Mất quyền truy cập kho'));
+    const { result } = renderHook(() => useArchive());
+    await waitFor(() => expect(result.current.status).toMatchObject({
+      kind: 'error',
+      message: expect.stringContaining('Mất quyền truy cập kho'),
+    }));
+    act(() => { void result.current.reload(); });
+    await waitFor(() => expect(result.current.status.kind).toBe('ready'));
+    expect(m.listRepos).toHaveBeenCalledTimes(2);
   });
 });

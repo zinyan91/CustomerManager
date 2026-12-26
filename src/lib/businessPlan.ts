@@ -1,4 +1,17 @@
 import { pvAnnuityFactor, dtiMaxMonthlyPayment } from './calcMath';
+import { fmtDecimals } from './utils';
+
+export type BusinessPlanMoneyUnit = 'vnd' | 'million';
+
+export const UNIT_FACTOR: Record<BusinessPlanMoneyUnit, number> = {
+  vnd: 1,
+  million: 1_000_000,
+};
+
+export const UNIT_LABEL: Record<BusinessPlanMoneyUnit, string> = {
+  vnd: 'đồng',
+  million: 'trđ',
+};
 
 export const DEFAULT_MAX_DTI_PERCENT = 60;
 export const DEFAULT_GROWTH_FACTOR = 1.5;
@@ -389,4 +402,67 @@ export function computeBusinessPlan(input: BusinessPlanInput): BusinessPlanResul
   }
 
   return result;
+}
+
+export function decimalsForUnitAmount(scaled: number): number {
+  const frac = Math.abs(scaled % 1);
+  return frac < 0.05 || frac > 0.95 ? 0 : 1;
+}
+
+export function formatBusinessPlanMoney(
+  value: number,
+  unit: BusinessPlanMoneyUnit,
+  fallback = '0'
+): string {
+  const scaled = num(value) / UNIT_FACTOR[unit];
+  return fmtDecimals(scaled, decimalsForUnitAmount(scaled), fallback);
+}
+
+export function formatBusinessPlanMoneyInput(
+  value: number,
+  unit: BusinessPlanMoneyUnit
+): string {
+  if (!value) return '';
+  return formatBusinessPlanMoney(value, unit, '');
+}
+
+export interface BusinessPlanKpiValues {
+  revenueAnnual: number;
+  profitAfterTax: number;
+  recommendedLimit: number;
+}
+
+export function businessPlanKpiValues(
+  result: BusinessPlanResult,
+  unit: BusinessPlanMoneyUnit
+): BusinessPlanKpiValues {
+  const factor = UNIT_FACTOR[unit];
+  const recommendedRaw = result.limit
+    ? result.limit.plan.avgWorkingCapitalNeed
+    : result.eachTime
+      ? result.eachTime.recommended
+      : 0;
+  return {
+    revenueAnnual: num(result.plan.revenueAnnual) / factor,
+    profitAfterTax: num(result.plan.profitAfterTax) / factor,
+    recommendedLimit: num(recommendedRaw) / factor,
+  };
+}
+
+export function limitExceedsNeedWarning(
+  limit: BusinessPlanResult['limit'],
+  actualYear: number,
+  planYear: number
+): string | null {
+  if (!limit) return null;
+  const actualExceeds = limit.actual.exceedsNeed;
+  const planExceeds = limit.plan.exceedsNeed;
+  if (!actualExceeds && !planExceeds) return null;
+  if (actualExceeds && planExceeds) {
+    return `Hạn mức đề nghị kỳ thực hiện ${actualYear} và năm kế hoạch ${planYear} vượt nhu cầu vốn lưu động một vòng.`;
+  }
+  if (actualExceeds) {
+    return `Hạn mức đề nghị kỳ thực hiện ${actualYear} vượt nhu cầu vốn lưu động một vòng.`;
+  }
+  return `Hạn mức đề nghị năm kế hoạch ${planYear} vượt nhu cầu vốn lưu động một vòng.`;
 }

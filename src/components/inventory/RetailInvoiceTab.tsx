@@ -51,13 +51,8 @@ export const RetailInvoiceTab: React.FC<RetailInvoiceTabProps> = ({ showNotify }
     fetchInventoryItemsDb().then(setInventoryItems);
   }, []);
 
-  // Fetch saved invoices from Database on mount
   useEffect(() => {
-    fetchRetailInvoicesDb().then(dbInvs => {
-      if (dbInvs && dbInvs.length > 0) {
-        setSavedInvoices(dbInvs);
-      }
-    });
+    fetchRetailInvoicesDb().then(setSavedInvoices);
   }, []);
 
   const handleSaveToDb = async () => {
@@ -72,9 +67,13 @@ export const RetailInvoiceTab: React.FC<RetailInvoiceTabProps> = ({ showNotify }
       headerInfo,
       items,
     };
-    await saveRetailInvoiceDb(invToSave);
+    const res = await saveRetailInvoiceDb(invToSave);
     const updatedList = await fetchRetailInvoicesDb();
     setSavedInvoices(updatedList);
+    if (res && !res.syncedToServer) {
+      showNotify('error', `Đã lưu tạm trên máy nhưng chưa đồng bộ được lên CSDL: ${res.error || 'lỗi kết nối'}`);
+      return;
+    }
     showNotify('success', `Đã lưu Hóa đơn bán lẻ của "${headerInfo.buyerName}" vào CSDL thành công!`);
   };
 
@@ -95,9 +94,13 @@ export const RetailInvoiceTab: React.FC<RetailInvoiceTabProps> = ({ showNotify }
       tone: 'danger',
     });
     if (ok) {
-      await deleteRetailInvoiceDb(id);
+      const res = await deleteRetailInvoiceDb(id);
       const updatedList = await fetchRetailInvoicesDb();
       setSavedInvoices(updatedList);
+      if (res && !res.syncedToServer) {
+        showNotify('error', res.error || 'Chưa xóa được Hóa đơn trên CSDL.');
+        return;
+      }
       showNotify('success', 'Đã xóa Hóa đơn khỏi CSDL.');
     }
   };
@@ -165,7 +168,9 @@ export const RetailInvoiceTab: React.FC<RetailInvoiceTabProps> = ({ showNotify }
       return;
     }
     const html = buildRetailInvoiceDocHtml(items, headerInfo);
-    printHtmlDoc(html, `Hoa_Don_${headerInfo.shopName}`);
+    if (!printHtmlDoc(html, `Hoa_Don_${headerInfo.shopName}`)) {
+      showNotify('error', 'Không mở được bản in. Kiểm tra cài đặt trình duyệt rồi thử lại.');
+    }
   };
 
   return (

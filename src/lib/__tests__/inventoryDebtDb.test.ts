@@ -23,7 +23,7 @@ vi.mock('../supabase', () => {
       from: () => ({
         ...query,
         upsert: h.upsert,
-        delete: () => ({ eq: h.deleteEq }),
+        delete: () => ({ eq: (col: string, val: unknown) => ({ select: () => h.deleteEq(col, val) }) }),
       }),
     },
   };
@@ -71,8 +71,12 @@ describe('lưu công nợ Hàng tồn kho', () => {
     expect(debtToRow(item, 'payable', 'HTK')).toMatchObject({ Id: 'x', Kind: 'payable', CategoryName: 'HTK', BeginningCredit: 5, OccurredCredit: 2 });
     h.upsert.mockResolvedValue({ error: { message: 'permission denied for table InventoryDebtItems' } });
     await expect(saveInventoryDebtDb(item, 'payable', 'HTK')).rejects.toThrow('permission denied');
-    h.deleteEq.mockResolvedValue({ error: { message: 'mất kết nối' } });
+    h.deleteEq.mockResolvedValue({ data: null, error: { message: 'mất kết nối' } });
     await expect(deleteInventoryDebtDb('x')).rejects.toThrow('mất kết nối');
+    h.deleteEq.mockResolvedValue({ data: [], error: null });
+    await expect(deleteInventoryDebtDb('x')).rejects.toThrow('Không xóa được công nợ');
+    h.deleteEq.mockResolvedValue({ data: [{ Id: 'x' }], error: null });
+    await expect(deleteInventoryDebtDb('x')).resolves.toBeUndefined();
   });
 });
 

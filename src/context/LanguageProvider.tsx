@@ -6,7 +6,9 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [lang, setLangState] = useState<Lang>(() => loadLang());
 
   useEffect(() => {
-    localStorage.setItem(LANG_STORAGE_KEY, lang);
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {}
     document.documentElement.lang = lang;
   }, [lang]);
 

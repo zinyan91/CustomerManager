@@ -452,6 +452,16 @@ export function loanMethodOfKunn(
     || (kunn.ContractType === 0 ? 'Hạn mức tín dụng' : 'Cho vay từng lần');
 }
 
+export function creditContractUtilizationPercent(
+  summary: Pick<CreditContractSummary, 'contract' | 'revolving' | 'outstanding' | 'disbursedCumulative' | 'available'>
+): number {
+  const granted = summary.contract.ContractAmount || 0;
+  if (granted <= 0) return 0;
+  if (summary.revolving) return Math.min(100, (summary.outstanding / granted) * 100);
+  if (summary.available <= 0 || summary.disbursedCumulative >= granted) return 100;
+  return Math.min(100, (summary.disbursedCumulative / granted) * 100);
+}
+
 export function resolveMasterHdtdNumber(
   kunn: LoanContract | null | undefined,
   creditContracts: CreditContract[]

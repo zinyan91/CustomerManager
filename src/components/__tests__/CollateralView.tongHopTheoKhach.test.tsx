@@ -9,11 +9,9 @@ import type { ArchiveAppraisalDraft } from '../../lib/appraisalArchive';
 const saveCollateral = vi.hoisted(() => vi.fn().mockResolvedValue({}));
 vi.mock('../../lib/api/customerClassificationApi', () => ({ fetchCustomerClassificationAPI: async () => new Map() }));
 
-vi.mock('../../lib/api', () => ({
-  fetchMortgageContractsAPI: async () => [],
-  fetchContractsAPI: async () => [],
-  fetchAllCreditContractsAPI: async () => [],
-  fetchCollateralsAPI: async () => ([
+vi.mock('../../lib/api', () => {
+  const fetchContracts = async () => [];
+  const fetchCollaterals = async () => ([
     {
       Id: 1, CustomerId: 55, AssetCode: 'TS-55', AssetType: 'BĐS - Loại 1',
       AppraisedValue: 1_000_000_000, LtvPercent: 80, AppraisalDate: '2026-01-01', AppraisalTenorMonths: 120,
@@ -22,15 +20,25 @@ vi.mock('../../lib/api', () => ({
       Id: 2, CustomerId: 77, AssetCode: 'TS-77', AssetType: 'BĐS - Loại 2',
       AppraisedValue: 2_000_000_000, LtvPercent: 70, AppraisalDate: '2026-01-01', AppraisalTenorMonths: 120,
     },
-  ]),
-  fetchCustomersAPI: async () => ([
+  ]);
+  const fetchCustomers = async () => ([
     { Id: 55, FullName: 'Trần Thị B', CifKh: '900055' },
     { Id: 77, FullName: 'Lê Văn C', CifKh: '900077' },
     { Id: 99, FullName: 'Trần Văn D', CifKh: '900099' },
-  ]),
-  saveCollateralAPI: saveCollateral,
-  deleteCollateralAPI: async () => {},
-}));
+  ]);
+  return {
+    fetchMortgageContractsAPI: async () => [],
+    fetchContractsAPI: fetchContracts,
+    fetchContractsStrictAPI: fetchContracts,
+    fetchAllCreditContractsAPI: async () => [],
+    fetchCollateralsAPI: fetchCollaterals,
+    fetchCollateralsStrictAPI: fetchCollaterals,
+    fetchCustomersAPI: fetchCustomers,
+    fetchCustomersStrictAPI: fetchCustomers,
+    saveCollateralAPI: saveCollateral,
+    deleteCollateralAPI: async () => {},
+  };
+});
 
 function dungLenO(duongDan: string, draft?: ArchiveAppraisalDraft) {
   return render(

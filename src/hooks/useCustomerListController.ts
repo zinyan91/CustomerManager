@@ -280,6 +280,7 @@ export function useCustomerListController(initialTab: CustomerPortfolioTab = 'lo
 
     const payload: Partial<Customer> = {
       Id: selectedCustomer?.Id,
+      ProfileVersion: selectedCustomer?.ProfileVersion,
       CifKh: inputCif.trim(),
       FullName: inputFullName.trim().toUpperCase(),
       NationalId: inputNationalId.trim() || null,

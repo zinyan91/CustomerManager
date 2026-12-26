@@ -2,7 +2,8 @@ import React from 'react';
 import { ShieldCheck, Loader2, Save } from 'lucide-react';
 import { CONTROL_TYPE_LABEL, CONTROL_RESULT_LABEL, overdueDaysOf, type ControlItemWithRecord } from '../../lib/postLoanControl';
 import { fmtDate, fmtMoney, formatMoneyInput, parseMoneyInput } from '../../lib/utils';
-import { assetClassLabel, defaultLtvForAssetType } from '../../lib/collateralMath';
+import { defaultLtvForAssetType, maxLoanFromCollateral } from '../../lib/collateralMath';
+import { CollateralAssetTypeOptions } from '../collateral/CollateralAssetTypeOptions';
 import { UI } from '../../lib/uiClasses';
 import { DateInput } from '../DateInput';
 import { Toast } from '../Toast';
@@ -20,6 +21,7 @@ export const PostLoanControlView: React.FC = () => {
   const {
     selectedCustomerId,
     setSelectedCustomerId,
+    loadError,
     loading,
     notification,
     setNotification,
@@ -135,6 +137,12 @@ export const PostLoanControlView: React.FC = () => {
         </p>
       </div>
 
+      {loadError ? (
+        <div role="alert" className={`${cardBg} rounded-xl p-4 border border-neg/40 bg-neg-soft/20 text-neg font-semibold`}>
+          {loadError}
+        </div>
+      ) : (
+      <>
       {/* Customer Selector */}
       <div className={`${cardBg} rounded-xl p-4 border border-line shadow-sm space-y-2`}>
         <label className={`block text-xs ${UI.labelStyle}`}>
@@ -291,6 +299,8 @@ export const PostLoanControlView: React.FC = () => {
           </div>
         )}
       </div>
+      </>
+      )}
 
       {/* Record Modal */}
       {editing && (
@@ -343,23 +353,21 @@ export const PostLoanControlView: React.FC = () => {
                   {modalReappraise && (
                     <div className="grid grid-cols-3 gap-2">
                       <div className="col-span-3 md:col-span-1">
-                        <label className="block text-[10px] font-bold text-ink-faint mb-1">Giá trị định giá mới *</label>
-                        <input type="text" value={modalValue}
+                        <label htmlFor="plc-appraised-value" className="block text-[10px] font-bold text-ink-faint mb-1">Giá trị định giá mới *</label>
+                        <input id="plc-appraised-value" type="text" value={modalValue}
                           onChange={e => setModalValue(formatMoneyInput(e.target.value))}
                           className={`w-full rounded-md p-2.5 text-xs border font-mono font-bold text-pos ${inputStyle}`} />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-ink-faint mb-1">Xếp loại</label>
-                        <select value={modalAssetType} onChange={e => setModalAssetType(e.target.value)}
+                        <label htmlFor="plc-asset-type" className="block text-[10px] font-bold text-ink-faint mb-1">Xếp loại</label>
+                        <select id="plc-asset-type" value={modalAssetType} onChange={e => setModalAssetType(e.target.value)}
                           className={`w-full rounded-md p-2.5 text-xs border ${inputStyle}`}>
-                          {['Loại 1', 'Loại 2', 'Loại 3', 'Loại 4', 'Hạn chế nhận TS'].map(t => (
-                            <option key={t} value={t}>{assetClassLabel(t)}</option>
-                          ))}
+                          <CollateralAssetTypeOptions currentValue={modalAssetType} />
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-ink-faint mb-1">Hiệu lực</label>
-                        <select value={modalTenor} onChange={e => setModalTenor(parseInt(e.target.value, 10) as 6 | 12 | 24)}
+                        <label htmlFor="plc-appraisal-tenor" className="block text-[10px] font-bold text-ink-faint mb-1">Hiệu lực</label>
+                        <select id="plc-appraisal-tenor" value={modalTenor} onChange={e => setModalTenor(parseInt(e.target.value, 10) as 6 | 12 | 24)}
                           className={`w-full rounded-md p-2.5 text-xs border ${inputStyle}`}>
                           <option value={6}>6 tháng</option>
                           <option value={12}>12 tháng</option>
@@ -370,7 +378,7 @@ export const PostLoanControlView: React.FC = () => {
                         LTV áp dụng theo xếp loại: <strong>{defaultLtvForAssetType(modalAssetType)}%</strong> —
                         hạn mức cho vay tối đa{' '}
                         <strong className="text-accent">
-                          {fmtMoney((parseMoneyInput(modalValue)) * defaultLtvForAssetType(modalAssetType) / 100)}
+                          {fmtMoney(maxLoanFromCollateral({ AppraisedValue: parseMoneyInput(modalValue), AssetType: modalAssetType }))}
                         </strong>.
                         Giá trị này sẽ trở thành định giá hiện hành của tài sản.
                       </div>

@@ -47,6 +47,10 @@ it('ghép năm chứng từ, giữ chữ tiếng Việt và tải năm tệp Wor
     const pages = [];
     for (let i = 1; i <= pdf.numPages; i++) {
       const items = await (await pdf.getPage(i)).getTextContent();
+      if (i===pdf.numPages) {
+        const footer=items.items.find(item=>'str' in item && item.str.includes('BM08_'));
+        expect(footer && 'transform' in footer && footer.transform[5]).toBeLessThan(60);
+      }
       pages.push(
         items.items
           .map((x) => ('str' in x ? x.str : ''))
@@ -54,9 +58,14 @@ it('ghép năm chứng từ, giữ chữ tiếng Việt và tải năm tệp Wor
           .replace(/\s/g, ''),
       );
     }
+    expect(pages.every(page => page.length > 0)).toBe(true);
     const full = pages.join('');
-    for (const text of ['Ximăng', 'NguyễnVănAn', 'Đợtgiaohàng', '18/12/2026', 'GIẤYCAMKẾT', 'BẢNGKÊ', 'HỢPĐỒNG'])
+    for (const text of ['Ximăng', 'NguyễnVănAn', 'GIẤYCAMKẾT', 'BẢNGKÊ', 'HỢPĐỒNG'])
       expect(full.includes(text), text).toBe(true);
+    expect(pages.at(-1)).toContain('GIẤYCAMKẾT');
+    expect(pages.at(-1)).toContain('Trang1/1');
+    expect(full).not.toContain('Đợtgiaohàng');
+    expect(full).not.toContain('18/12/2026');
     expect(full.match(/GIẤYĐỀNGHỊTHANHTOÁN/g)).toHaveLength(2);
   } finally {
     await task.destroy();
@@ -70,3 +79,15 @@ it('ghép năm chứng từ, giữ chữ tiếng Việt và tải năm tệp Wor
     expect(xml.includes('Hoa'), f.name).toBe(true);
   }
 }, 25000);
+
+it('để trống ngày tháng và đổi năm theo giờ Việt Nam khi sang năm mới', async()=>{
+  const {buildGiayCamKetHtml}=await import('../documentHtml');
+  const render=()=>buildGiayCamKetHtml({ngayLap:'2025-01-01',hoTen:'',cccd:'',ngayCap:'',noiCap:''});
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date('2026-12-31T16:59:59Z'));
+    expect(render()).toContain('ngày ..... tháng ..... năm 2026');
+    vi.setSystemTime(new Date('2026-12-31T17:00:00Z'));
+    expect(render()).toContain('ngày ..... tháng ..... năm 2027');
+  } finally {vi.useRealTimers();}
+});

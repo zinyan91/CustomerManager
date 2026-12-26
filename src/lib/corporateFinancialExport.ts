@@ -1,5 +1,6 @@
 import { buildMultiSheetXlsx, type XlsxCell, type XlsxSheet } from './xlsxWriter';
 import { downloadBytes } from './xlsExport';
+import { escapeHtml } from './escapeHtml';
 import { printHtmlDoc } from './printHtmlDoc';
 import type {
   B01aStatement,
@@ -30,24 +31,24 @@ function buildSheetRows(
 
   // 1. Góc trên bên trái: Thông tin doanh nghiệp | Góc trên bên phải: Cơ sở ban hành
   rows.push([
-    { value: `Doanh nghiệp: ${statement.companyName || '................................'}`, style: { bold: true } },
+    { value: `Doanh nghiệp: ${statement.companyName || '................................'}`, style: { bold: true, border: false } },
     { value: '' },
     { value: '' },
-    { value: `Mẫu số ${formCode}`, style: { bold: true, align: 'right' } },
+    { value: `Mẫu số ${formCode}`, style: { bold: true, align: 'right', border: false } },
     { value: '' },
   ]);
   rows.push([
     { value: `Địa chỉ: ${statement.address || '................................'}` },
     { value: '' },
     { value: '' },
-    { value: '(Ban hành theo Thông tư số 133/2016/TT-BTC', style: { italic: true, align: 'right' } },
+    { value: '(Ban hành theo Thông tư số 133/2016/TT-BTC', style: { italic: true, align: 'right', border: false } },
     { value: '' },
   ]);
   rows.push([
     { value: `Mã số thuế: ${statement.taxCode || '................................'}` },
     { value: '' },
     { value: '' },
-    { value: 'ngày 26/8/2016 của Bộ Tài chính)', style: { italic: true, align: 'right' } },
+    { value: 'ngày 26/8/2016 của Bộ Tài chính)', style: { italic: true, align: 'right', border: false } },
     { value: '' },
   ]);
   rows.push([]);
@@ -56,7 +57,7 @@ function buildSheetRows(
   rows.push([
     { value: '' },
     { value: '' },
-    { value: title.toUpperCase(), style: { bold: true, align: 'center' } },
+    { value: title.toUpperCase(), style: { bold: true, align: 'center', border: false } },
     { value: '' },
     { value: '' },
   ]);
@@ -65,7 +66,7 @@ function buildSheetRows(
     rows.push([
       { value: '' },
       { value: '' },
-      { value: subTitle, style: { italic: true, align: 'center' } },
+      { value: subTitle, style: { italic: true, align: 'center', border: false } },
       { value: '' },
       { value: '' },
     ]);
@@ -76,7 +77,7 @@ function buildSheetRows(
     { value: '' },
     { value: '' },
     { value: '' },
-    { value: 'Đơn vị tính: Đồng Việt Nam (VND)', style: { italic: true, align: 'right' } },
+    { value: 'Đơn vị tính: Đồng Việt Nam (VND)', style: { italic: true, align: 'right', border: false } },
     { value: '' },
   ]);
 
@@ -156,43 +157,43 @@ function buildSheetRows(
     { value: '' },
     { value: '' },
     { value: '' },
-    { value: 'Lập, ngày ..... tháng ..... năm .....', style: { italic: true, align: 'center' } },
+    { value: 'Lập, ngày ..... tháng ..... năm .....', style: { italic: true, align: 'center', border: false } },
     { value: '' },
   ]);
   rows.push([
-    { value: 'NGƯỜI LẬP BIỂU', style: { bold: true, align: 'center' } },
+    { value: 'NGƯỜI LẬP BIỂU', style: { bold: true, align: 'center', border: false } },
     { value: '' },
-    { value: 'KẾ TOÁN TRƯỞNG', style: { bold: true, align: 'center' } },
+    { value: 'KẾ TOÁN TRƯỞNG', style: { bold: true, align: 'center', border: false } },
     { value: '' },
-    { value: 'GIÁM ĐỐC', style: { bold: true, align: 'center' } },
+    { value: 'GIÁM ĐỐC', style: { bold: true, align: 'center', border: false } },
   ]);
   rows.push([
-    { value: '(Ký, họ tên)', style: { italic: true, align: 'center' } },
+    { value: '(Ký, họ tên)', style: { italic: true, align: 'center', border: false } },
     { value: '' },
-    { value: '(Ký, họ tên)', style: { italic: true, align: 'center' } },
+    { value: '(Ký, họ tên)', style: { italic: true, align: 'center', border: false } },
     { value: '' },
-    { value: '(Ký, họ tên, đóng dấu)', style: { italic: true, align: 'center' } },
+    { value: '(Ký, họ tên, đóng dấu)', style: { italic: true, align: 'center', border: false } },
   ]);
   rows.push([]);
   rows.push([]);
   rows.push([
-    { value: 'Ghi chú:', style: { italic: true, bold: true } },
+    { value: 'Ghi chú:', style: { italic: true, bold: true, border: false } },
   ]);
   rows.push([
-    { value: '(*) Những chỉ tiêu không có số liệu được miễn trình bày nhưng không được thay đổi thứ tự các chỉ tiêu.', style: { italic: true } },
+    { value: '(*) Những chỉ tiêu không có số liệu được miễn trình bày nhưng không được thay đổi thứ tự các chỉ tiêu.', style: { italic: true, border: false } },
   ]);
   rows.push([
-    { value: 'Đối với người nộp thuế lập BCTC bằng máy vi tính có thể thiết kế mẫu biểu nhưng phải đảm bảo đủ các nội dung theo quy định.', style: { italic: true } },
+    { value: 'Đối với người nộp thuế lập BCTC bằng máy vi tính có thể thiết kế mẫu biểu nhưng phải đảm bảo đủ các nội dung theo quy định.', style: { italic: true, border: false } },
   ]);
 
   return rows;
 }
 
-export function exportCorporateFinancialToExcel(
+export function buildCorporateFinancialXlsx(
   b01a: B01aStatement,
   b02: B02Statement,
   b01b: B01bStatement
-): void {
+): Uint8Array {
   const colWidths = [45, 10, 14, 22, 22];
 
   const sheet1: XlsxSheet = {
@@ -237,13 +238,20 @@ export function exportCorporateFinancialToExcel(
     ),
   };
 
-  const bytes = buildMultiSheetXlsx([sheet1, sheet2, sheet3]);
+  return buildMultiSheetXlsx([sheet1, sheet2, sheet3]);
+}
+
+export function exportCorporateFinancialToExcel(
+  b01a: B01aStatement,
+  b02: B02Statement,
+  b01b: B01bStatement
+): void {
+  const bytes = buildCorporateFinancialXlsx(b01a, b02, b01b);
   const safeName = (b01a.companyName || 'Doanh_Nghiep').replace(/[^a-zA-Z0-9\u00C0-\u1EF9]/g, '_');
   downloadBytes(bytes, `BCTC_TT133_${safeName}_${b01a.periodYear}.xlsx`, MIME_XLSX);
 }
 
-// Print and PDF generation according to Circular 133/2016/TT-BTC
-export function printStatementHtml(
+export function buildStatementPrintHtml(
   title: string,
   formCode: string,
   subPeriod: string,
@@ -251,7 +259,7 @@ export function printStatementHtml(
   col5Name: string,
   statement: { companyName: string; taxCode: string; address: string; periodYear: number },
   items: FinancialLineItem[]
-): boolean {
+): string {
   const rowsHtml = items
     .map(it => {
       const isBold = it.isHeader || it.isFormula;
@@ -261,13 +269,13 @@ export function printStatementHtml(
         : isBold
         ? 'font-weight: bold; background: #f8fafc;'
         : '';
-      const indentPadding = (it.indent || 0) * 16;
+      const indentPadding = Math.max(0, Number(it.indent) || 0) * 16;
 
       return `
         <tr style="${rowStyle}">
-          <td style="padding-left: ${indentPadding + 6}px; text-align: left;">${it.name}</td>
-          <td style="text-align: center; font-family: monospace;">${it.code}</td>
-          <td style="text-align: center;">${it.note || ''}</td>
+          <td style="padding-left: ${indentPadding + 6}px; text-align: left;">${escapeHtml(it.name)}</td>
+          <td style="text-align: center; font-family: monospace;">${escapeHtml(it.code)}</td>
+          <td style="text-align: center;">${escapeHtml(it.note)}</td>
           <td style="text-align: right; padding-right: 6px; font-variant-numeric: tabular-nums;">${fmtVnd(it.currentPeriod)}</td>
           <td style="text-align: right; padding-right: 6px; font-variant-numeric: tabular-nums;">${fmtVnd(it.previousPeriod)}</td>
         </tr>
@@ -275,7 +283,7 @@ export function printStatementHtml(
     })
     .join('');
 
-  const html = `
+  return `
     <!DOCTYPE html>
     <html lang="vi">
     <head>
@@ -412,23 +420,21 @@ export function printStatementHtml(
       </style>
     </head>
     <body>
-      <!-- 1. Header -->
       <div class="header-grid">
         <div class="company-info">
-          <strong>Doanh nghiệp:</strong> ${statement.companyName || '................................................'}<br>
-          <strong>Địa chỉ:</strong> ${statement.address || '................................................'}<br>
-          <strong>Mã số thuế:</strong> ${statement.taxCode || '................................................'}
+          <strong>Doanh nghiệp:</strong> ${escapeHtml(statement.companyName) || '................................................'}<br>
+          <strong>Địa chỉ:</strong> ${escapeHtml(statement.address) || '................................................'}<br>
+          <strong>Mã số thuế:</strong> ${escapeHtml(statement.taxCode) || '................................................'}
         </div>
         <div class="form-info">
-          <strong>Mẫu số ${formCode}</strong><br>
+          <strong>Mẫu số ${escapeHtml(formCode)}</strong><br>
           <em>(Ban hành theo Thông tư số 133/2016/TT-BTC<br>ngày 26/8/2016 của Bộ Tài chính)</em>
         </div>
       </div>
 
-      <!-- 2. Tiêu đề chuẩn Bộ Tài chính -->
       <div class="doc-title">
-        <h1>${title}</h1>
-        <div class="sub-date">${subPeriod}</div>
+        <h1>${escapeHtml(title)}</h1>
+        <div class="sub-date">${escapeHtml(subPeriod)}</div>
         ${formCode.includes('B 01') ? '<div class="sub-condition">(Áp dụng cho doanh nghiệp đáp ứng giả định hoạt động liên tục)</div>' : ''}
       </div>
 
@@ -436,7 +442,6 @@ export function printStatementHtml(
         Đơn vị tính: Đồng Việt Nam (VND)
       </div>
 
-      <!-- 3. Bảng số liệu -->
       <table class="fin-table">
         <colgroup>
           <col style="width: 48%;" />
@@ -450,8 +455,8 @@ export function printStatementHtml(
             <th>CHỈ TIÊU</th>
             <th>Mã số</th>
             <th>Thuyết minh</th>
-            <th>${col4Name}</th>
-            <th>${col5Name}</th>
+            <th>${escapeHtml(col4Name)}</th>
+            <th>${escapeHtml(col5Name)}</th>
           </tr>
           <tr style="font-size: 7.5pt; font-style: italic;">
             <th>1</th>
@@ -466,7 +471,6 @@ export function printStatementHtml(
         </tbody>
       </table>
 
-      <!-- 4. Khối chữ ký chuẩn Bộ Tài chính -->
       <div class="sig-block">
         <div class="sig-date">
           Lập, ngày ..... tháng ..... năm .....
@@ -489,7 +493,6 @@ export function printStatementHtml(
           </div>
         </div>
 
-        <!-- Ghi chú chuẩn Thông tư 133 -->
         <div class="footer-note">
           <strong>Ghi chú:</strong><br>
           (*) Những chỉ tiêu không có số liệu được miễn trình bày nhưng không được thay đổi thứ tự các chỉ tiêu.<br>
@@ -499,6 +502,17 @@ export function printStatementHtml(
     </body>
     </html>
   `;
+}
 
+export function printStatementHtml(
+  title: string,
+  formCode: string,
+  subPeriod: string,
+  col4Name: string,
+  col5Name: string,
+  statement: { companyName: string; taxCode: string; address: string; periodYear: number },
+  items: FinancialLineItem[]
+): boolean {
+  const html = buildStatementPrintHtml(title, formCode, subPeriod, col4Name, col5Name, statement, items);
   return printHtmlDoc(html, `${formCode.replace(/\s+/g, '_')}_${(statement.companyName || 'BCTC').replace(/\s+/g, '_')}`);
 }

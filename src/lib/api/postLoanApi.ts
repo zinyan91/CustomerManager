@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import { allPages } from './paging';
 import type { PostLoanControlRecord } from '../../types';
 import { fetchCustomerIdsInScopeAPI } from './customerApi';
 import { fetchByCustomerScope, type OwnerScope } from '../ownerScope';
@@ -8,17 +9,15 @@ export async function fetchPostLoanControlRecordsAPI(scope: OwnerScope = getActi
   const ids = await fetchCustomerIdsInScopeAPI(scope);
   return fetchByCustomerScope<PostLoanControlRecord>(
     ids,
-    async (part) => {
+    async (part) => allPages<PostLoanControlRecord>((from, to) => {
       let query = supabase
         .from('PostLoanControlRecords')
         .select('*')
         .order('PerformedDate', { ascending: false })
-        .limit(5000);
+        .order('Id', { ascending: false });
       if (part) query = query.in('CustomerId', part);
-      const { data, error } = await query;
-      if (error) throw error;
-      return data || [];
-    },
+      return query.range(from, to);
+    }),
     (a, b) => (b.PerformedDate || '').localeCompare(a.PerformedDate || '')
   );
 }
@@ -51,8 +50,10 @@ export async function savePostLoanControlRecordAPI(
   const { data, error } = await supabase
     .from('PostLoanControlRecords')
     .upsert([payload], { onConflict: 'ControlKey' })
-    .select()
-    .single();
+    .select();
   if (error) throw error;
-  return data;
+  if (!data || data.length === 0) {
+    throw new Error('Lưu kết quả kiểm soát sau vay thất bại: bạn không có quyền cập nhật bản ghi này.');
+  }
+  return data[0];
 }

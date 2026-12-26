@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   computeInventorySummary, nextItemId, toTemplateItems,
   type InventoryItem,
@@ -13,7 +13,7 @@ import { INVENTORY_SORT_ACCESSORS, DEBT_SORT_ACCESSORS } from '../lib/inventoryL
 import { useInventoryDebts } from './useInventoryDebts';
 import { useInventoryLedgerSorts } from './useInventoryLedgerSorts';
 import {
-  fetchInventoryCategoryCounts, fetchInventoryItemsDb, saveInventoryItemDb, saveAllInventoryItemsDb, deleteInventoryItemDb,
+  fetchInventoryCategoryCounts, fetchInventoryItemsDb, saveInventoryItemDb, saveAllInventoryItemsDb, deleteInventoryItemDb, deleteInventoryItemsDb,
 } from '../lib/inventoryDb';
 import { type InventoryCategoryTemplate, type TemplateItem } from '../data/inventoryTemplates';
 import {
@@ -42,7 +42,7 @@ export function useInventoryController() {
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [counts, setCounts] = useState(new Map<string, number>());
   const [templatesReady, setTemplatesReady] = useState(false);
-  const [applyTemplate, setApplyTemplate] = useState(false);
+  const applyTemplateRef = useRef(false);
   const [loadedCategory, setLoadedCategory] = useState<string | null>(null);
   const [inventoryError, setInventoryError] = useState('');
   const inventoryReady = loadedCategory === categoryName;
@@ -109,6 +109,8 @@ export function useInventoryController() {
   useEffect(() => {
     if (!templatesReady) return;
     let active = true;
+    const shouldApplyTemplate = applyTemplateRef.current;
+    applyTemplateRef.current = false;
     setLoadedCategory(null);
     setInventoryError('');
     setItems([]);
@@ -117,9 +119,9 @@ export function useInventoryController() {
       const saved = await fetchInventoryItemsDb(categoryName);
       if (!active) return;
       let rows = saved;
-      if (!saved.length && selectedTemplate?.name === categoryName) {
+      if (!saved.length && shouldApplyTemplate && selectedTemplate?.name === categoryName) {
         rows = selectedTemplate.items.map(item => ({ ...item, id: nextItemId() }));
-        if (rows.length && applyTemplate) {
+        if (rows.length) {
           try {
             await saveAllInventoryItemsDb(rows, categoryName);
           } catch (error) {
@@ -136,12 +138,12 @@ export function useInventoryController() {
       if (active) setInventoryError(error.message);
     });
     return () => { active = false; };
-  }, [templatesReady, categoryName, selectedTemplate, applyTemplate, showNotify, revision]);
+  }, [templatesReady, categoryName, selectedTemplate, showNotify, revision]);
 
   const handleSelectTemplate = useCallback((templateId: string) => {
     const template = options.find(t => t.id === templateId);
     if (!template) return;
-    setApplyTemplate(true);
+    applyTemplateRef.current = true;
     setSelectedTemplateId(template.id);
     setCategoryName(template.name);
   }, [options]);
@@ -156,7 +158,7 @@ export function useInventoryController() {
     } else {
       const res = addInventoryTemplate(name, tplItems);
       updated = res.templates;
-      setApplyTemplate(true);
+      applyTemplateRef.current = true;
       setSelectedTemplateId(res.newTemplate.id);
       setCategoryName(res.newTemplate.name);
       showNotify('success', `Đã tạo mới Mẫu ngành hàng: ${name}`);
@@ -190,7 +192,7 @@ export function useInventoryController() {
     showNotify('success', 'Đã khôi phục về danh mục 8 ngành hàng mặc định.');
   }, [showNotify]);
 
-  const handleAddItem = useCallback((e: React.FormEvent) => {
+  const handleAddItem = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) {
       showNotify('error', 'Vui lòng nhập tên sản phẩm.');
@@ -207,34 +209,42 @@ export function useInventoryController() {
       exportQty: parseMoneyDecimalInput(newExpQtyStr),
     };
     setItems(prev => [item, ...prev]);
-    saveInventoryItemDb(item, categoryName);
     setNewCode('');
     setNewName('');
     setNewPriceStr('');
     setNewBegQtyStr('');
     setNewImpQtyStr('');
     setNewExpQtyStr('');
+    const res = await saveInventoryItemDb(item, categoryName);
+    if (res && !res.syncedToServer) {
+      showNotify('error', `Chưa lưu được "${item.name}" lên CSDL: ${res.error || 'lỗi kết nối'}`);
+      return;
+    }
     showNotify('success', `Đã thêm mặt hàng (đã lưu CSDL): ${item.name}`);
   }, [newName, newCode, items.length, newUnit, newPriceStr, newBegQtyStr, newImpQtyStr, newExpQtyStr, categoryName, showNotify]);
 
   const updateItem = useCallback((id: string, patch: Partial<InventoryItem>) => {
-    setItems(prev => {
-      const next = prev.map(it => {
-        if (it.id === id) {
-          const updated = { ...it, ...patch };
-          saveInventoryItemDb(updated, categoryName);
-          return updated;
-        }
-        return it;
-      });
-      return next;
+    const current = items.find(it => it.id === id);
+    if (!current) return;
+    const updated = { ...current, ...patch };
+    setItems(prev => prev.map(it => (it.id === id ? updated : it)));
+    void Promise.resolve(saveInventoryItemDb(updated, categoryName)).then(res => {
+      if (res && !res.syncedToServer) {
+        showNotify('error', `Chưa lưu được "${updated.name}" lên CSDL: ${res.error || 'lỗi kết nối'}`);
+      }
     });
-  }, [categoryName]);
+  }, [items, categoryName, showNotify]);
 
-  const removeItem = useCallback((id: string) => {
+  const removeItem = useCallback(async (id: string) => {
+    applyTemplateRef.current = false;
+    const removed = items.find(it => it.id === id);
     setItems(prev => prev.filter(it => it.id !== id));
-    deleteInventoryItemDb(id);
-  }, []);
+    const res = await deleteInventoryItemDb(id);
+    if (res && !res.syncedToServer) {
+      if (removed) setItems(prev => [removed, ...prev]);
+      showNotify('error', res.error || 'Chưa xóa được mặt hàng trên CSDL.');
+    }
+  }, [items, showNotify]);
 
   const confirm = useConfirm();
 
@@ -245,11 +255,17 @@ export function useInventoryController() {
       confirmText: 'Xóa toàn bộ',
       tone: 'danger',
     });
-    if (ok) {
-      items.forEach(it => deleteInventoryItemDb(it.id));
-      setItems([]);
-      showNotify('success', 'Đã xóa toàn bộ bảng dữ liệu trong CSDL.');
+    if (!ok) return;
+    applyTemplateRef.current = false;
+    const ids = items.map(it => it.id);
+    const res = await deleteInventoryItemsDb(ids);
+    if (res && !res.syncedToServer) {
+      showNotify('error', res.error || 'Chưa xóa được toàn bộ mặt hàng trên CSDL.');
+      setRevision(v => v + 1);
+      return;
     }
+    setItems([]);
+    showNotify('success', 'Đã xóa toàn bộ bảng dữ liệu trong CSDL.');
   }, [confirm, items, showNotify]);
 
   const {
@@ -338,7 +354,7 @@ export function useInventoryController() {
     selectedTemplateId: options.find(t => t.name === categoryName)?.id ?? '',
     categoryName,
     setCategoryName: (name: string) => {
-      setApplyTemplate(false);
+      applyTemplateRef.current = false;
       setSelectedTemplateId(options.find(t => t.name === name)?.id ?? '');
       setCategoryName(name);
     },

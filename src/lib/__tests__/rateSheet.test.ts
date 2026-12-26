@@ -659,3 +659,37 @@ describe('trình bày tờ chào', () => {
     expect(ngang).toContain('min-height: 183mm');
   });
 });
+
+describe('chương trình ngắn hạn có phương án phong tỏa CASA khi nhân bản sang thông báo mới', () => {
+  const clonedShortTerm: RateProgram = {
+    ...tdh,
+    Id: 99,
+    Kind: 'cho_vay_ngan_han',
+    Name: 'Lãi suất cho vay ngắn hạn kỳ mới',
+    DocumentNumber: '4200/2026/TB-TGĐ (ngắn hạn)',
+  };
+  const tiers: RateProgramTier[] = [
+    { Id: 1, ProgramId: 99, PackageCode: 'G1', Label: 'Đến 3 tháng', RateAnnual: 0.068, MinFeeRatio: 0.002, SortOrder: 1 },
+  ];
+  const conditions = [
+    { Id: 1, ProgramId: 99, Heading: 'Doanh số phí', Content: 'Thu đủ doanh số phí trước khi giải ngân.', SortOrder: 1 },
+    { Id: 2, ProgramId: 99, Heading: 'Phong tỏa CASA', Content: 'Duy trì số dư phong tỏa suốt thời gian nhận nợ.', SortOrder: 2 },
+  ];
+
+  it('xuất đúng bảng hai phương án Thu phí / Phong tỏa CASA dù đổi số văn bản', () => {
+    expect(findRateSheetBlockers({ program: clonedShortTerm, tiers, conditions })).toEqual([]);
+    const out = buildRateSheetHtml({ program: clonedShortTerm, tiers, conditions });
+    expect(out).toContain('Chọn một trong hai điều kiện');
+    expect(out).toContain('Phong tỏa CASA');
+    expect(out).toContain('6,8%');
+  });
+
+  it('chặn xuất khi chương trình nhân bản thiếu nội dung điều kiện hoặc thiếu MinFeeRatio', () => {
+    const missingFee = findRateSheetBlockers({
+      program: clonedShortTerm,
+      tiers: [{ ...tiers[0], MinFeeRatio: null }],
+      conditions,
+    });
+    expect(missingFee.some(b => b.message.includes('Thiếu điều kiện thu phí hoặc phong tỏa CASA'))).toBe(true);
+  });
+});

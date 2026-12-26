@@ -1,0 +1,14 @@
+[Unit]
+After=docker.service network-online.target
+ConditionPathExists=/etc/felix-backup/token
+[Service]
+Type=oneshot
+UMask=0077
+Environment=HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_PROGRESS_BARS=1
+Environment=HF_XET_NUM_CONCURRENT_RANGE_GETS=4 HF_XET_CHUNK_CACHE_SIZE_BYTES=0
+ExecStart=/opt/felix-backup/venv/bin/python /opt/felix-backup/upload.py
+ExecStart=/opt/felix-backup/venv/bin/python /opt/felix-backup/offline_sync.py bootstrap
+ExecStart=/usr/bin/flock -w 3600 /run/fcc-offline-upload.lock /opt/felix-backup/venv/bin/python /opt/felix-backup/offline_sync.py
+MemoryHigh=780M
+MemoryMax=1150M
+TimeoutStartSec=2h

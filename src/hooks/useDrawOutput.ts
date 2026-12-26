@@ -1,9 +1,13 @@
+import {useSpacingSnapshot} from './useSpacingSnapshot';
+import {useDocsFont} from './useDocsFont';
 import { useEffect, useRef, useState, useEffectEvent } from 'react';
 import type { Data } from '../lib/disbursement/draft';
 import type { DrawTemplates, Output } from '../lib/disbursement/output';
 import { errorText } from './useDisbursement';
 
 export function useDrawOutput(data: Data, initial: boolean, loadTemplates: () => Promise<DrawTemplates>) {
+  const font=useDocsFont();
+  const spacing=useSpacingSnapshot();
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -40,15 +44,15 @@ export function useDrawOutput(data: Data, initial: boolean, loadTemplates: () =>
     }
   }
   const viewInitial = useEffectEvent(() => {
-    void run('preview');
+    if(initial || url) void run('preview',ids);
   });
   useEffect(() => {
     const token = current.current;
-    if (initial) viewInitial();
+    viewInitial();
     return () => {
       token.ticket++;
     };
-  }, [initial]);
+  }, [initial,spacing,font]);
   function close() {
     setUrl('');
     setIds(undefined);

@@ -10,7 +10,7 @@ import { collateralValue } from '../../lib/collateralMath';
 import { getEffectiveActiveRate } from '../../lib/rateResolution';
 import { kunnPrincipal } from '../../lib/loanMath';
 import {
-  hdtdLifecycle, hdtdStatusLabel, canCloseCreditContract,
+  hdtdLifecycle, hdtdStatusLabel, canCloseCreditContract, creditContractUtilizationPercent,
   type HdtdLifecycle, type CreditContractSummary,
 } from '../../lib/creditContract';
 import type { Collateral, CreditContract, LoanContract } from '../../types';
@@ -92,11 +92,7 @@ export const KunnAccordionItem: React.FC<KunnAccordionItemProps> = ({
   const canDelete = kunnCount === 0;
   const canCloseCheck = canCloseCreditContract(cc, contractKunns);
 
-  const utilPercent = granted > 0
-    ? isRevolving
-      ? Math.min(100, (outstanding / granted) * 100)
-      : (available <= 0 || totalDisbursed >= granted ? 100 : Math.min(100, (totalDisbursed / granted) * 100))
-    : 0;
+  const utilPercent = creditContractUtilizationPercent(contractSummary);
 
   return (
     <div

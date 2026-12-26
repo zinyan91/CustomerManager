@@ -4,6 +4,7 @@ import {
   buildContractRateTimeline, buildRateTimeline, splitPeriodByRate, getEffectiveActiveRate, type RateTimelinePoint,
 } from './rateResolution';
 import { calcOverduePenalty } from './stkPledge';
+import { hasPaymentRecord } from './scheduleSync';
 
 export function addMonthsToDate(dateStr?: string | null, months?: number | null): string {
   if (!dateStr || !months || isNaN(months) || months <= 0) return '';
@@ -522,7 +523,9 @@ export function recalculateSchedules(
 
     const principalInPeriod = Math.min(planBalance, scheduledPrincipal + prepaid);
 
-    const collectedPrincipal = paidPrincipalOf({ ...s, PrincipalAmount: principalInPeriod });
+    const principalReduction = hasPaymentRecord(s)
+      ? paidPrincipalOf({ ...s, PrincipalAmount: principalInPeriod })
+      : principalInPeriod;
 
     const overduePen = s.OverdueInterestAmount ?? 0;
     const totalObligation =
@@ -538,7 +541,7 @@ export function recalculateSchedules(
     });
 
     planBalance = Math.max(0, planBalance - principalInPeriod);
-    actualBalance = Math.max(0, actualBalance - Math.min(actualBalance, collectedPrincipal));
+    actualBalance = Math.max(0, actualBalance - Math.min(actualBalance, principalReduction));
   }
 
   return result;
@@ -566,7 +569,10 @@ export function repriceUnpaidScheduleInterest(
         (sum, segment) => sum + balance * (segment.ratePercent / 100) * segment.days / 365, 0))
       : Math.round(balance * getEffectiveActiveRate(contract, date) * days / 365);
     previous = date;
-    balance = Math.max(0, balance - paidPrincipalOf(schedule));
+    const principalReduction = hasPaymentRecord(schedule)
+      ? paidPrincipalOf(schedule)
+      : (schedule.PrincipalAmount ?? 0);
+    balance = Math.max(0, balance - principalReduction);
     if (schedule.IsPaid || schedule.InterestAmount === interest) return schedule;
     return {
       ...schedule,

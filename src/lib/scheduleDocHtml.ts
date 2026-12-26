@@ -24,6 +24,7 @@ export interface ScheduleDocInput {
 
 const DOC_CSS = `
   @page { size: A4 landscape; margin: 10mm 10mm 10mm 10mm; }
+  @media print { html, body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; color: #0f172a; margin: 0; padding: 0; }
   .doc-head { text-align: center; margin-bottom: 10px; }
   .doc-title { font-size: 17px; font-weight: bold; text-transform: uppercase; margin-top: 6px; }

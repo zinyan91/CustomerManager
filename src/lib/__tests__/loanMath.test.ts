@@ -11,6 +11,7 @@ import {
   getAutoDebtGroupInfo,
   debtGroupFromOverdueDays,
   recalculateSchedules,
+  repriceUnpaidScheduleInterest,
   kunnPrincipal,
   computeOutstandingBalance,
   isBulletPrincipal,
@@ -1581,5 +1582,125 @@ describe('ân hạn gốc >= tổng số kỳ vẫn thu đủ gốc ở kỳ cu�
     const rows = recalculateSchedules(base, contract);
     expect(rows.map(r => r.PrincipalAmount)).toEqual([0, 0, 120_000_000]);
     expect(rows.reduce((sum, r) => sum + r.PrincipalAmount, 0)).toBe(120_000_000);
+  });
+});
+
+describe('B1 — lãi kỳ tương lai chưa trả giảm theo dư nợ lịch, không đội lãi phẳng', () => {
+  const baseContract = {
+    Id: 1,
+    CustomerId: 1,
+    ContractNumber: 'HD-B1/GNN-01',
+    ContractType: 1,
+    LoanAmount: 120_000_000,
+    InterestRate: 0.1,
+    PrincipalRepaymentMethod: 'Trả đều hàng tháng',
+    DisbursementDate: '2026-01-15',
+    RepaymentStartDate: '2026-02-15',
+    RateHistory: [{ id: '1', effectiveDate: '2026-03-15', ratePercent: 12 }],
+  } as LoanContract;
+
+  const dueDates = ['2026-02-15', '2026-03-15', '2026-04-15', '2026-05-15', '2026-06-15', '2026-07-15'];
+
+  const makeSchedules = (): RepaymentSchedule[] =>
+    dueDates.map((dueDate, idx) => ({
+      Id: idx + 1,
+      ContractId: 1,
+      PeriodNumber: idx + 1,
+      DueDate: dueDate,
+      PrincipalAmount: 20_000_000,
+      InterestAmount: idx === 0 ? 1_019_178 : 500_000,
+      TotalAmount: 20_000_000 + (idx === 0 ? 1_019_178 : 500_000),
+      IsPaid: idx === 0,
+      ActualPaidPrincipal: idx === 0 ? 20_000_000 : 0,
+      ActualPaidInterest: idx === 0 ? 1_019_178 : 0,
+    } as RepaymentSchedule));
+
+  const expectedDecliningInterests = [
+    1_019_178,
+    Math.round(100_000_000 * 0.10 * 28 / 365),
+    Math.round(80_000_000 * 0.12 * 31 / 365),
+    Math.round(60_000_000 * 0.12 * 30 / 365),
+    Math.round(40_000_000 * 0.12 * 31 / 365),
+    Math.round(20_000_000 * 0.12 * 30 / 365),
+  ];
+
+  it('recalculateSchedules giảm dư nợ theo gốc lịch cho kỳ chưa có bản ghi thu sau khi thu kỳ 1 và đổi lãi suất', () => {
+    const rows = recalculateSchedules(makeSchedules(), baseContract, '2026-02-20');
+
+    expect(rows.map(r => r.InterestAmount)).toEqual(expectedDecliningInterests);
+    expect(rows.reduce((sum, r) => sum + r.PrincipalAmount, 0)).toBe(120_000_000);
+
+    const dailyRateFromPeriod3 = rows.slice(2).map((r, idx) => {
+      const prev = rows[idx + 1].DueDate;
+      return r.InterestAmount / getDaysBetween(prev, r.DueDate);
+    });
+    for (let i = 1; i < dailyRateFromPeriod3.length; i++) {
+      expect(dailyRateFromPeriod3[i]).toBeLessThan(dailyRateFromPeriod3[i - 1]);
+    }
+  });
+
+  it('repriceUnpaidScheduleInterest tính lãi giảm dần đúng Actual/365 cho các kỳ chưa trả khi đổi lãi suất', () => {
+    const original = makeSchedules();
+    const rows = repriceUnpaidScheduleInterest(original, baseContract, '2026-02-20');
+
+    expect(rows[0]).toBe(original[0]);
+    expect(rows.map(r => r.InterestAmount)).toEqual(expectedDecliningInterests);
+    for (let i = 1; i < rows.length; i++) {
+      expect(rows[i].TotalAmount).toBe(rows[i].PrincipalAmount + rows[i].InterestAmount);
+    }
+    expect(rows.reduce((sum, r) => sum + r.PrincipalAmount, 0)).toBe(120_000_000);
+  });
+
+  it('kỳ đã có bản ghi thu một phần vẫn trừ theo gốc thực thu paidPrincipalOf', () => {
+    const partial = makeSchedules();
+    partial[0] = {
+      ...partial[0],
+      IsPaid: false,
+      ActualPaidPrincipal: 5_000_000,
+      ActualPaidInterest: 1_019_178,
+    };
+
+    const recalc = recalculateSchedules(partial, baseContract, '2026-02-20');
+    const repriced = repriceUnpaidScheduleInterest(partial, baseContract, '2026-02-20');
+
+    const expectedAfterPartial = [
+      Math.round(120_000_000 * 0.10 * 31 / 365),
+      Math.round(115_000_000 * 0.10 * 28 / 365),
+      Math.round(95_000_000 * 0.12 * 31 / 365),
+      Math.round(75_000_000 * 0.12 * 30 / 365),
+      Math.round(55_000_000 * 0.12 * 31 / 365),
+      Math.round(35_000_000 * 0.12 * 30 / 365),
+    ];
+
+    expect(recalc.map(r => r.InterestAmount)).toEqual(expectedAfterPartial);
+    expect(repriced.map(r => r.InterestAmount)).toEqual(expectedAfterPartial);
+    expect(recalc.reduce((sum, r) => sum + r.PrincipalAmount, 0)).toBe(120_000_000);
+  });
+
+  it('không làm gãy khoản vay gốc cuối kỳ và ân hạn gốc', () => {
+    const bulletContract = { ...baseContract, PrincipalRepaymentMethod: 'Gốc trả cuối kỳ', RateHistory: undefined };
+    const bulletRows = dueDates.map((dueDate, idx) => ({
+      Id: idx + 1,
+      ContractId: 1,
+      PeriodNumber: idx + 1,
+      DueDate: dueDate,
+      PrincipalAmount: idx === 5 ? 120_000_000 : 0,
+      InterestAmount: 0,
+      TotalAmount: 0,
+      IsPaid: false,
+    } as RepaymentSchedule));
+
+    const bulletRecalc = recalculateSchedules(bulletRows, bulletContract, '2026-02-01');
+    const bulletRepriced = repriceUnpaidScheduleInterest(bulletRows, bulletContract, '2026-02-01');
+    expect(bulletRecalc[5].InterestAmount).toBe(Math.round(120_000_000 * 0.10 * 30 / 365));
+    expect(bulletRepriced[5].InterestAmount).toBe(Math.round(120_000_000 * 0.10 * 30 / 365));
+    expect(bulletRecalc.reduce((sum, r) => sum + r.PrincipalAmount, 0)).toBe(120_000_000);
+
+    const graceContract = { ...baseContract, PrincipalGracePeriodMonths: 2, RateHistory: undefined };
+    const graceRecalc = recalculateSchedules(bulletRows, graceContract, '2026-02-01');
+    expect(graceRecalc.map(r => r.PrincipalAmount)).toEqual([0, 0, 30_000_000, 30_000_000, 30_000_000, 30_000_000]);
+    expect(graceRecalc[2].InterestAmount).toBe(Math.round(120_000_000 * 0.10 * 31 / 365));
+    expect(graceRecalc[3].InterestAmount).toBe(Math.round(90_000_000 * 0.10 * 30 / 365));
+    expect(graceRecalc.reduce((sum, r) => sum + r.PrincipalAmount, 0)).toBe(120_000_000);
   });
 });

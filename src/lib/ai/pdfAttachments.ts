@@ -1,10 +1,12 @@
 import type { AiAttachment } from '../../types/ai';
-import { relevantPages } from './pdfSelection';
+import type { PdfPageIndex } from './pdfLayout';
+import { relevantPages, searchTerms } from './pdfSelection';
 import { foldSearch } from '../textFold';
 
 interface PdfCache {
   heading: Promise<string>;
-  pages: Promise<string[]>;
+  pages: Promise<PdfPageIndex[]>;
+  scanReady?: Promise<void>;
   subset?: { key: string; data: Promise<string> };
 }
 
@@ -34,7 +36,7 @@ export function startPdfIndex(file: AiAttachment): PdfCache | undefined {
     const pages = import('./pdfIndex')
       .then(m => m.indexPdf(decode(file.base64Data), text => headings.push(text)))
       .catch(() => []);
-    const heading = pages.then(items => headings.length ? headings.join(' ') : items.slice(0, 3).join(' '));
+    const heading = pages.then(() => headings.join(' '));
     entry = { pages, heading };
     cache.set(file, entry);
   }
@@ -45,13 +47,30 @@ async function selectPdf(file: AiAttachment, question: string): Promise<AiAttach
   const entry = startPdfIndex(file);
   if (!entry) return [file];
   try {
-    const pages = await entry.pages;
+    let pages = await entry.pages;
     if (!pages.length) return [file];
-    const selected = relevantPages(question, pages);
-    const visual = /chu ky|con dau|hinh anh|so do|bo cuc|dinh dang|bieu do|bang bieu/.test(foldSearch(question));
-    const images = selected.filter(n => visual || !pages[n - 1]);
+    const visual = /chu ky|ky ten|dong dau|con dau|hinh anh|so do|bo cuc|dinh dang|bieu do|bang bieu|logo|ma qr|viet tay|anh scan|ban scan|hinh ve|bieu tuong/.test(foldSearch(question));
+    if (!visual && pages.length > 2 && pages.some(page => page.scan) && searchTerms(question) && typeof document !== 'undefined') {
+      const source = pages;
+      if (!entry.scanReady) {
+        const scanned = import('./pdfOcr').then(m => m.scanForSearch(decode(file.base64Data), source)).catch(() => source);
+        entry.scanReady = new Promise<void>(resolve => {
+          const timer = setTimeout(resolve, 15000);
+          scanned.then(items => {
+            clearTimeout(timer);
+            entry.pages = Promise.resolve(items);
+            resolve();
+          });
+        });
+      }
+      await entry.scanReady;
+      pages = await entry.pages;
+    }
+    const selected = relevantPages(question, pages.map(page => page.text),
+      pages.map(page => visual || (page.needsOriginal && !page.searchable)));
+    const images = selected.filter(n => visual || pages[n - 1].needsOriginal);
     if (images.length === pages.length) return [file];
-    const lines = selected.filter(n => !visual && pages[n - 1]).map(n => `[Trang ${n}]\n${pages[n - 1]}`);
+    const lines = selected.filter(n => !images.includes(n)).map(n => `[Trang ${n}]\n${pages[n - 1].text}`);
     const output: AiAttachment[] = [];
     let size = 0;
     if (images.length) {

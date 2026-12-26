@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HUB_TASKS } from '../hubTasks';
 import {
   HUB_TASK_MODULE, MODULE_IDS, MODULE_LABELS, MODULE_PRESETS, SCREEN_MODULE,
-  canOpenPath, canOpenScreen, canUseHubTask, filterNavGroups, landingPath, normalizeModules,
+  canOpenPath, canOpenScreen, canUseHubTask, featureIdOfPath, filterNavGroups, landingPath, normalizeModules,
   moduleFeatures, resolveModules, sameModules, toggleModule, visibleHubTasks, type ModuleId,
 } from '../modules';
 import { NAV_GROUPS, NAV_ITEMS } from '../navigation';
@@ -161,6 +161,33 @@ describe('chặn màn hình, tác vụ Hub và đường dẫn', () => {
       expect(canOpenPath(['credit'], path), path).toBe(true);
       expect(canOpenPath(['dispatch'], path), path).toBe(false);
     }
+  });
+
+  it('chặn bypass ModuleGate và DisabledFeatures trên mọi tuyến /customers/:id/* và /loans/:id/schedule kể cả id không phải số', () => {
+    const routes: Array<[string, string, ModuleId[]]> = [
+      ['/customers/x/profile', 'customers', ['credit']],
+      ['/customers/x/credit-contracts', 'credit-contracts', ['credit']],
+      ['/customers/x/loans', 'loans', ['credit']],
+      ['/customers/x/loans/y/schedule', 'loans', ['credit']],
+      ['/customers/x/collaterals', 'collaterals', ['credit']],
+      ['/customers/x/mortgage-contracts', 'mortgage-contracts', ['credit']],
+      ['/customers/x/savings-pledge', 'savings-pledge', ['credit', 'deposit']],
+      ['/customers/x/credit-cards', 'credit-cards', ['credit']],
+      ['/customers/x/post-loan-control', 'post-loan', ['credit']],
+      ['/loans/abc/schedule', 'loans', ['credit']],
+    ];
+    for (const [path, expectedFeature, allowedBy] of routes) {
+      expect(featureIdOfPath(path), path).toBe(expectedFeature);
+      expect(canOpenPath(['dispatch'], path), `module block ${path}`).toBe(false);
+      for (const mod of allowedBy) {
+        expect(canOpenPath([mod], path), `allow ${mod} ${path}`).toBe(true);
+        expect(canOpenPath([mod], path, [expectedFeature]), `disabled block ${path}`).toBe(false);
+      }
+    }
+    expect(canOpenPath(['dispatch'], '/customers/x/subscreen-la')).toBe(false);
+    expect(canOpenPath(['credit'], '/customers/x/subscreen-la')).toBe(false);
+    expect(canOpenPath(['credit'], '/loans/x/subscreen-la')).toBe(false);
+    expect(canOpenPath(['dispatch'], '//customers//x//loans')).toBe(false);
   });
 
   it('bỏ dấu gạch cuối và vẫn chặn đúng', () => {

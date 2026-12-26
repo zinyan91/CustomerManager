@@ -3,7 +3,8 @@ import React from 'react';
 import { Printer, TrendingUp } from 'lucide-react';
 import type { B02Statement } from '../../types/corporateFinancial';
 import { printStatementHtml } from '../../lib/corporateFinancialExport';
-import { parseMoneyDecimalInput } from '../../lib/utils';
+import { formatAccountingDisplay } from '../../lib/accountingNumber';
+import { AccountingNumberInput } from './AccountingNumberInput';
 import { UI } from '../../lib/uiClasses';
 
 interface B02IncomeStatementTabProps {
@@ -18,9 +19,9 @@ export const B02IncomeStatementTab: React.FC<B02IncomeStatementTabProps> = ({
   const handleCellChange = (
     id: string,
     field: 'currentPeriod' | 'previousPeriod',
-    rawVal: string
+    val: number
   ) => {
-    const items = updateStatementItem(statement.items, id, field, parseMoneyDecimalInput(rawVal));
+    const items = updateStatementItem(statement.items, id, field, val);
     onChange({ ...statement, items });
   };
 
@@ -124,35 +125,29 @@ export const B02IncomeStatementTab: React.FC<B02IncomeStatementTabProps> = ({
                     {it.note || '-'}
                   </td>
 
-                  {/* Current Period */}
                   <td className="p-1.5 text-right">
                     {it.isFormula ? (
                       <div className="px-2 py-1 font-mono font-bold text-ink">
-                        {it.currentPeriod !== 0 ? it.currentPeriod.toLocaleString('vi-VN') : '-'}
+                        {formatAccountingDisplay(it.currentPeriod)}
                       </div>
                     ) : (
-                      <input
-                        type="text"
-                        value={it.currentPeriod !== 0 ? it.currentPeriod.toLocaleString('vi-VN') : ''}
-                        placeholder="0"
-                        onChange={e => handleCellChange(it.id, 'currentPeriod', e.target.value)}
+                      <AccountingNumberInput
+                        value={it.currentPeriod}
+                        onChange={val => handleCellChange(it.id, 'currentPeriod', val)}
                         className={`w-full text-right p-1 text-xs font-mono rounded border ${UI.inputStyle} transition-all focus:border-accent`}
                       />
                     )}
                   </td>
 
-                  {/* Previous Period */}
                   <td className="p-1.5 text-right">
                     {it.isFormula ? (
                       <div className="px-2 py-1 font-mono font-bold text-ink">
-                        {it.previousPeriod !== 0 ? it.previousPeriod.toLocaleString('vi-VN') : '-'}
+                        {formatAccountingDisplay(it.previousPeriod)}
                       </div>
                     ) : (
-                      <input
-                        type="text"
-                        value={it.previousPeriod !== 0 ? it.previousPeriod.toLocaleString('vi-VN') : ''}
-                        placeholder="0"
-                        onChange={e => handleCellChange(it.id, 'previousPeriod', e.target.value)}
+                      <AccountingNumberInput
+                        value={it.previousPeriod}
+                        onChange={val => handleCellChange(it.id, 'previousPeriod', val)}
                         className={`w-full text-right p-1 text-xs font-mono rounded border ${UI.inputStyle} transition-all focus:border-accent`}
                       />
                     )}

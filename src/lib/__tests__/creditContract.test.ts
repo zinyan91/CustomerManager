@@ -17,6 +17,7 @@ import {
   HDTD_LIFECYCLE_LABEL,
   computeRemainingTenorMonths,
   hdtdStatusLabel,
+  creditContractUtilizationPercent,
 } from '../creditContract';
 import type { CreditContract, LoanContract } from '../../types';
 
@@ -934,5 +935,30 @@ describe('Lỗi #6: kunnsOfCreditContract & canCloseCreditContract khớp cả K
     const closeCheck = canCloseCreditContract(hd1, list, contractIds);
     expect(closeCheck.allowed).toBe(false);
     expect(closeCheck.unsettledKunnNumbers).toEqual(['HDTD-01/GNN-01', 'HDTD-01/GNN-02', 'HDTD-01/GNN-03']);
+  });
+});
+
+describe('creditContractUtilizationPercent', () => {
+  it('tính đúng tỷ lệ sử dụng cho hạn mức quay vòng và vay từng lần', () => {
+    const revolving = {
+      contract: cc({ ContractAmount: 1_000_000_000 }),
+      revolving: true,
+      outstanding: 400_000_000,
+      disbursedCumulative: 800_000_000,
+      available: 600_000_000,
+    };
+    expect(creditContractUtilizationPercent(revolving)).toBe(40);
+    expect(creditContractUtilizationPercent({ ...revolving, outstanding: 1_500_000_000 })).toBe(100);
+
+    const term = {
+      contract: cc({ ContractAmount: 1_000_000_000 }),
+      revolving: false,
+      outstanding: 300_000_000,
+      disbursedCumulative: 600_000_000,
+      available: 400_000_000,
+    };
+    expect(creditContractUtilizationPercent(term)).toBe(60);
+    expect(creditContractUtilizationPercent({ ...term, available: 0 })).toBe(100);
+    expect(creditContractUtilizationPercent({ ...term, contract: cc({ ContractAmount: 0 }) })).toBe(0);
   });
 });

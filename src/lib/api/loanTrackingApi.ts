@@ -2,6 +2,7 @@ import { supabase } from '../supabase';
 import type { LoanTrackingPeriod, LoanTrackingRow } from '../../types/loanTracking';
 import { allPages } from './paging';
 import { attachKunn, type KunnLink } from '../loanTracking/attachKunn';
+import { assertLoanTrackingRows } from '../loanTracking/validate';
 
 const table = () => supabase.from('LoanTrackingReports');
 
@@ -22,7 +23,7 @@ export async function fetchLoanTrackingPeriods(): Promise<LoanTrackingPeriod[]> 
 export async function fetchLoanTrackingRows(period: string): Promise<LoanTrackingRow[]> {
   const { data, error } = await table().select('Rows').eq('Period', period).single();
   if (error) throw new Error(error.message);
-  return data.Rows as LoanTrackingRow[];
+  return assertLoanTrackingRows(data?.Rows, period);
 }
 
 export async function fetchLoanTrackingRowsWithKunn(period: string): Promise<LoanTrackingRow[]> {

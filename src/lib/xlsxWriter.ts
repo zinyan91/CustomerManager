@@ -91,9 +91,36 @@ export function columnLetter(index: number): string {
 }
 
 export function sanitizeSheetName(name: string): string {
-  const cleaned = (name || '').replace(/[[\]:*?/\\]/g, ' ').trim();
+  const cleaned = (name || '')
+    .replace(/[[\]:*?/\\]/g, ' ')
+    .trim()
+    .replace(/^'+|'+$/g, '')
+    .trim();
   if (!cleaned) return 'Sheet1';
-  return cleaned.slice(0, 31);
+  return cleaned.slice(0, 31).replace(/'+$/g, '').trim() || 'Sheet1';
+}
+
+function deduplicateSheetNames(names: string[]): string[] {
+  const used = new Set<string>();
+  return names.map(raw => {
+    const base = sanitizeSheetName(raw);
+    if (!used.has(base.toLowerCase())) {
+      used.add(base.toLowerCase());
+      return base;
+    }
+    for (let n = 2; ; n++) {
+      const suffix = ` (${n})`;
+      const prefix = base
+        .slice(0, Math.max(1, 31 - suffix.length))
+        .replace(/'+$/g, '')
+        .trim() || 'Sheet';
+      const candidate = `${prefix}${suffix}`;
+      if (!used.has(candidate.toLowerCase())) {
+        used.add(candidate.toLowerCase());
+        return candidate;
+      }
+    }
+  });
 }
 
 export function styleKey(style?: XlsxStyle): string {
@@ -217,7 +244,7 @@ function cellXml(cell: XlsxCell, ref: string, styleIndex: number): string {
       return `<c r="${ref}"${s}><f>${fEsc}</f>${v}</c>`;
     }
     const valText = cell.value !== undefined && cell.value !== '' ? `<v>${escapeXml(String(cell.value))}</v>` : '';
-    return `<c r="${ref}"${s}><f>${fEsc}</f>${valText}</c>`;
+    return `<c r="${ref}"${s} t="str"><f>${fEsc}</f>${valText}</c>`;
   }
   if (cell.numeric) {
     const n = typeof cell.value === 'number' ? cell.value : parseFloat(String(cell.value));
@@ -317,11 +344,12 @@ export function buildMultiSheetXlsx(sheets: XlsxSheet[]): Uint8Array {
 
   zipEntries.push({ name: '_rels/.rels', data: utf8(ROOT_RELS) });
 
+  const sheetNames = deduplicateSheetNames(sheets.map(s => s.name));
+
   let wbXml = XML_DECL
     + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
     + '<sheets>';
-  sheets.forEach((s, idx) => {
-    const sName = sanitizeSheetName(s.name);
+  sheetNames.forEach((sName, idx) => {
     wbXml += `<sheet name="${escapeXml(sName)}" sheetId="${idx + 1}" r:id="rId${idx + 1}"/>`;
   });
   wbXml += '</sheets></workbook>';
@@ -339,7 +367,7 @@ export function buildMultiSheetXlsx(sheets: XlsxSheet[]): Uint8Array {
   zipEntries.push({ name: 'xl/styles.xml', data: utf8(styles.xml) });
 
   sheets.forEach((s, idx) => {
-    const sName = sanitizeSheetName(s.name);
+    const sName = sheetNames[idx];
     zipEntries.push({
       name: `xl/worksheets/sheet${idx + 1}.xml`,
       data: utf8(sheetXml({ ...s, name: sName }, styles.indexFor)),

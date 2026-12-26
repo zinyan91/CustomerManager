@@ -1,12 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
   formatMoneyInput,
+  formatDecimalMoneyInput,
   parseMoneyInput,
   fmtRate,
   formatAssetType,
   parseAnyDate,
   toIsoDate,
   fmtPercent,
+  fmtPercentPoints,
   todayIso,
   daysUntil,
   stripLegacyNoteBlobs,
@@ -146,6 +148,21 @@ describe('parseAnyDate', () => {
     expect(parseAnyDate('')).toBeNull();
     expect(parseAnyDate('—')).toBeNull();
   });
+
+  it('từ chối ngày lịch không hợp lệ và kiểm tra đúng năm nhuận', () => {
+    expect(parseAnyDate('31/02/2026')).toBeNull();
+    expect(parseAnyDate('99/00/2026')).toBeNull();
+    expect(parseAnyDate('29/02/2026')).toBeNull();
+    expect(parseAnyDate('2026-02-31')).toBeNull();
+    expect(parseAnyDate('2026-13-01')).toBeNull();
+    expect(parseAnyDate('31/04/2026')).toBeNull();
+    expect(parseAnyDate('00/05/2026')).toBeNull();
+    expect(parseAnyDate('15/15/2026')).toBeNull();
+    expect(parseAnyDate('29/02/1900')).toBeNull();
+    expect(parseAnyDate('29/02/2024')).toEqual({ year: 2024, month: 2, day: 29 });
+    expect(parseAnyDate('2024-02-29')).toEqual({ year: 2024, month: 2, day: 29 });
+    expect(parseAnyDate('29/02/2000')).toEqual({ year: 2000, month: 2, day: 29 });
+  });
 });
 
 describe('fmtDate', () => {
@@ -264,6 +281,33 @@ describe('fmtPercent', () => {
     expect(fmtPercent(undefined)).toBe('—');
     expect(fmtPercent(NaN)).toBe('—');
     expect(fmtPercent(null, '')).toBe('');
+  });
+});
+
+describe('fmtPercentPoints (H11)', () => {
+  it('nhận điểm phần trăm và hiển thị chính xác kể cả trong khoảng (0, 1]', () => {
+    expect(fmtPercentPoints(0.5)).toBe('0,50%');
+    expect(fmtPercentPoints(1)).toBe('1,00%');
+    expect(fmtPercentPoints(0.25)).toBe('0,25%');
+    expect(fmtPercentPoints(8.5)).toBe('8,50%');
+    expect(fmtPercentPoints(0)).toBe('0,00%');
+  });
+
+  it('trả fallback khi thiếu dữ liệu', () => {
+    expect(fmtPercentPoints(null)).toBe('—');
+    expect(fmtPercentPoints(undefined)).toBe('—');
+    expect(fmtPercentPoints(NaN)).toBe('—');
+  });
+});
+
+describe('formatDecimalMoneyInput (H13)', () => {
+  it('giữ nguyên số thập phân Triệu VNĐ, không xóa dấu thập phân gây phóng đại 10x–100x', () => {
+    expect(formatDecimalMoneyInput(1250.5)).toBe('1.250,5');
+    expect(formatDecimalMoneyInput(12.55)).toBe('12,55');
+    expect(formatDecimalMoneyInput(1250)).toBe('1.250');
+    expect(formatDecimalMoneyInput(0)).toBe('');
+    expect(parseMoneyDecimalInput(formatDecimalMoneyInput(1250.5))).toBe(1250.5);
+    expect(parseMoneyDecimalInput(formatDecimalMoneyInput(12.55))).toBe(12.55);
   });
 });
 

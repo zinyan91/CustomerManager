@@ -1,3 +1,5 @@
+import { allPages } from './api/paging';
+import { safeLocalStorage, scopedCacheKey } from './localCacheScope';
 import { supabase } from './supabase';
 import type { StatementSellerInfo, StatementItem, RetailInvoiceHeader, RetailInvoiceItem } from './statement';
 import { todayIso } from './utils';
@@ -5,10 +7,9 @@ import { todayIso } from './utils';
 const STATEMENT_STORAGE_KEY = 'customer_manager_statements_db';
 const RETAIL_INVOICE_STORAGE_KEY = 'customer_manager_retail_invoices_db';
 
-function safeLocalStorage() {
-  if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
-  if (typeof globalThis !== 'undefined' && (globalThis as any).localStorage) return (globalThis as any).localStorage;
-  return null;
+export interface StoreSyncResult {
+  syncedToServer: boolean;
+  error?: string;
 }
 
 export interface SavedPurchaseStatement {
@@ -31,64 +32,97 @@ export interface SavedRetailInvoice {
   createdAt?: string;
 }
 
-// --- 1. BẢNG KÊ MUA BÁN (PurchaseStatements) ---
+function getLocalStatements(): SavedPurchaseStatement[] {
+  const storage = safeLocalStorage();
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(scopedCacheKey(STATEMENT_STORAGE_KEY));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalStatements(list: SavedPurchaseStatement[]): void {
+  const storage = safeLocalStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(scopedCacheKey(STATEMENT_STORAGE_KEY), JSON.stringify(list));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function getLocalRetailInvoices(): SavedRetailInvoice[] {
+  const storage = safeLocalStorage();
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(scopedCacheKey(RETAIL_INVOICE_STORAGE_KEY));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalRetailInvoices(list: SavedRetailInvoice[]): void {
+  const storage = safeLocalStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(scopedCacheKey(RETAIL_INVOICE_STORAGE_KEY), JSON.stringify(list));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export async function fetchPurchaseStatementsDb(): Promise<SavedPurchaseStatement[]> {
   try {
-    const { data, error } = await supabase
-      .from('PurchaseStatements')
-      .select('*')
-      .order('CreatedAt', { ascending: false });
+    const data = await allPages<Record<string, any>>((from, to) =>
+      supabase
+        .from('PurchaseStatements')
+        .select('*')
+        .order('CreatedAt', { ascending: false })
+        .order('Id', { ascending: true })
+        .range(from, to),
+    );
 
-    if (error) throw error;
-    if (data && data.length > 0) {
-      const statements: SavedPurchaseStatement[] = data.map((d: any) => ({
-        id: d.Id,
-        sellerInfo: {
-          sellerName: d.SellerName || '',
-          sellerAddress: d.SellerAddress || '',
-          sellerIdCard: d.SellerIdCard || '',
-          sellerBankAcc: d.SellerBankAcc || '',
-          paymentMethod: (d.PaymentMethod as any) || 'transfer',
-          buyerName: d.BuyerName || '',
-          buyerIdCard: d.BuyerIdCard || '',
-          statementDateStr: d.StatementDate || todayIso(),
-        },
-        items: Array.isArray(d.Items) ? d.Items : [],
-        statementDate: d.StatementDate || todayIso(),
-        createdAt: d.CreatedAt,
-      }));
+    const statements: SavedPurchaseStatement[] = data.map((d) => ({
+      id: d.Id,
+      sellerInfo: {
+        sellerName: d.SellerName || '',
+        sellerAddress: d.SellerAddress || '',
+        sellerIdCard: d.SellerIdCard || '',
+        sellerBankAcc: d.SellerBankAcc || '',
+        paymentMethod: (d.PaymentMethod as 'transfer' | 'cash') || 'transfer',
+        buyerName: d.BuyerName || '',
+        buyerIdCard: d.BuyerIdCard || '',
+        buyerAddress: d.BuyerAddress || '',
+        bankAccNo: d.BankAccNo || '',
+        bankName: d.BankName || '',
+        bankBranch: d.BankBranch || '',
+        bankOwner: d.BankOwner || '',
+        customStkText: d.CustomStkText || '',
+        statementDateStr: d.StatementDate || todayIso(),
+      },
+      items: Array.isArray(d.Items) ? d.Items : [],
+      statementDate: d.StatementDate || todayIso(),
+      createdAt: d.CreatedAt,
+    }));
 
-      const storage = safeLocalStorage();
-      if (storage) storage.setItem(STATEMENT_STORAGE_KEY, JSON.stringify(statements));
-      return statements;
-    }
+    saveLocalStatements(statements);
+    return statements;
   } catch (err) {
-    console.warn('Supabase fetchPurchaseStatementsDb warning (using local fallback):', err);
+    console.error('fetchPurchaseStatementsDb error (using local fallback):', err);
+    return getLocalStatements();
   }
-
-  const storage = safeLocalStorage();
-  const cached = storage ? storage.getItem(STATEMENT_STORAGE_KEY) : null;
-  if (cached) {
-    try {
-      return JSON.parse(cached);
-    } catch {
-      // ignore
-    }
-  }
-  return [];
 }
 
-export async function savePurchaseStatementDb(stmt: SavedPurchaseStatement): Promise<void> {
-  const current = await fetchPurchaseStatementsDb();
-  const idx = current.findIndex(s => s.id === stmt.id);
-  if (idx >= 0) {
-    current[idx] = stmt;
-  } else {
-    current.unshift(stmt);
-  }
-  const storage = safeLocalStorage();
-  if (storage) storage.setItem(STATEMENT_STORAGE_KEY, JSON.stringify(current));
+export async function savePurchaseStatementDb(stmt: SavedPurchaseStatement): Promise<StoreSyncResult> {
+  let syncedToServer = true;
+  let errorMessage: string | undefined;
 
   try {
     const payload = {
@@ -100,96 +134,121 @@ export async function savePurchaseStatementDb(stmt: SavedPurchaseStatement): Pro
       PaymentMethod: stmt.sellerInfo.paymentMethod || 'transfer',
       BuyerName: stmt.sellerInfo.buyerName || '',
       BuyerIdCard: stmt.sellerInfo.buyerIdCard || '',
+      BuyerAddress: stmt.sellerInfo.buyerAddress || '',
+      BankAccNo: stmt.sellerInfo.bankAccNo || '',
+      BankName: stmt.sellerInfo.bankName || '',
+      BankBranch: stmt.sellerInfo.bankBranch || '',
+      BankOwner: stmt.sellerInfo.bankOwner || '',
+      CustomStkText: stmt.sellerInfo.customStkText || '',
       StatementDate: stmt.statementDate || stmt.sellerInfo.statementDateStr || todayIso(),
       Items: stmt.items,
       UpdatedAt: new Date().toISOString(),
     };
 
     const { error } = await supabase.from('PurchaseStatements').upsert(payload);
-    if (error) console.warn('Supabase upsert PurchaseStatements warning:', error);
+    if (error) {
+      syncedToServer = false;
+      errorMessage = error.message;
+      console.error('savePurchaseStatementDb error:', error);
+    }
   } catch (err) {
-    console.warn('Supabase savePurchaseStatementDb error:', err);
+    syncedToServer = false;
+    errorMessage = err instanceof Error ? err.message : String(err);
+    console.error('savePurchaseStatementDb error:', err);
   }
+
+  const current = getLocalStatements();
+  const idx = current.findIndex(s => s.id === stmt.id);
+  const updated = idx >= 0
+    ? current.map((s, i) => (i === idx ? stmt : s))
+    : [stmt, ...current];
+  saveLocalStatements(updated);
+
+  return errorMessage ? { syncedToServer, error: errorMessage } : { syncedToServer };
 }
 
-export async function deletePurchaseStatementDb(id: string): Promise<void> {
-  const current = await fetchPurchaseStatementsDb();
-  const updated = current.filter(s => s.id !== id);
-  const storage = safeLocalStorage();
-  if (storage) storage.setItem(STATEMENT_STORAGE_KEY, JSON.stringify(updated));
+export async function deletePurchaseStatementDb(id: string): Promise<StoreSyncResult> {
+  let syncedToServer = true;
+  let errorMessage: string | undefined;
+  let removeLocal = true;
 
   try {
-    const { error } = await supabase.from('PurchaseStatements').delete().eq('Id', id);
-    if (error) console.warn('Supabase delete PurchaseStatements warning:', error);
-  } catch (err) {
-    console.warn('Supabase deletePurchaseStatementDb error:', err);
-  }
-}
+    const { data, error } = await supabase
+      .from('PurchaseStatements')
+      .delete()
+      .eq('Id', id)
+      .select('Id');
 
-// --- 2. HÓA ĐƠN BÁN LẺ (RetailInvoices) ---
+    if (error) {
+      syncedToServer = false;
+      errorMessage = error.message;
+      console.error('deletePurchaseStatementDb error:', error);
+    } else if (!data || data.length === 0) {
+      syncedToServer = false;
+      removeLocal = false;
+      errorMessage = 'Không xóa được bảng kê trên máy chủ (không có quyền hoặc bản ghi không tồn tại).';
+      console.error('deletePurchaseStatementDb:', errorMessage);
+    }
+  } catch (err) {
+    syncedToServer = false;
+    errorMessage = err instanceof Error ? err.message : String(err);
+    console.error('deletePurchaseStatementDb error:', err);
+  }
+
+  if (removeLocal) {
+    const current = getLocalStatements();
+    saveLocalStatements(current.filter(s => s.id !== id));
+  }
+
+  return errorMessage ? { syncedToServer, error: errorMessage } : { syncedToServer };
+}
 
 export async function fetchRetailInvoicesDb(): Promise<SavedRetailInvoice[]> {
   try {
-    const { data, error } = await supabase
-      .from('RetailInvoices')
-      .select('*')
-      .order('CreatedAt', { ascending: false });
+    const data = await allPages<Record<string, any>>((from, to) =>
+      supabase
+        .from('RetailInvoices')
+        .select('*')
+        .order('CreatedAt', { ascending: false })
+        .order('Id', { ascending: true })
+        .range(from, to),
+    );
 
-    if (error) throw error;
-    if (data && data.length > 0) {
-      const invoices: SavedRetailInvoice[] = data.map((d: any) => ({
-        id: d.Id,
-        invoiceNo: d.InvoiceNo || d.Id,
-        invoiceDate: d.InvoiceDate || todayIso(),
-        headerInfo: {
-          buyerName: d.CustomerName || '',
-          buyerAddress: d.CustomerAddress || '',
-          shopName: 'SALON & SPA MINH THƯ',
-          invoiceDateStr: d.InvoiceDate || todayIso(),
-        },
-        items: Array.isArray(d.Items) ? d.Items : [],
-        discount: Number(d.Discount || 0),
-        note: d.Note || '',
-        paymentMethod: d.PaymentMethod || 'cash',
-        createdAt: d.CreatedAt,
-      }));
+    const invoices: SavedRetailInvoice[] = data.map((d) => ({
+      id: d.Id,
+      invoiceNo: d.InvoiceNo || d.Id,
+      invoiceDate: d.InvoiceDate || todayIso(),
+      headerInfo: {
+        buyerName: d.CustomerName || '',
+        buyerAddress: d.CustomerAddress || '',
+        shopName: d.ShopName || '',
+        invoiceDateStr: d.InvoiceDate || todayIso(),
+      },
+      items: Array.isArray(d.Items) ? d.Items : [],
+      discount: Number(d.Discount || 0),
+      note: d.Note || '',
+      paymentMethod: d.PaymentMethod || 'cash',
+      createdAt: d.CreatedAt,
+    }));
 
-      const storage = safeLocalStorage();
-      if (storage) storage.setItem(RETAIL_INVOICE_STORAGE_KEY, JSON.stringify(invoices));
-      return invoices;
-    }
+    saveLocalRetailInvoices(invoices);
+    return invoices;
   } catch (err) {
-    console.warn('Supabase fetchRetailInvoicesDb warning (using local fallback):', err);
+    console.error('fetchRetailInvoicesDb error (using local fallback):', err);
+    return getLocalRetailInvoices();
   }
-
-  const storage = safeLocalStorage();
-  const cached = storage ? storage.getItem(RETAIL_INVOICE_STORAGE_KEY) : null;
-  if (cached) {
-    try {
-      return JSON.parse(cached);
-    } catch {
-      // ignore
-    }
-  }
-  return [];
 }
 
-export async function saveRetailInvoiceDb(inv: SavedRetailInvoice): Promise<void> {
-  const current = await fetchRetailInvoicesDb();
-  const idx = current.findIndex(i => i.id === inv.id);
-  if (idx >= 0) {
-    current[idx] = inv;
-  } else {
-    current.unshift(inv);
-  }
-  const storage = safeLocalStorage();
-  if (storage) storage.setItem(RETAIL_INVOICE_STORAGE_KEY, JSON.stringify(current));
+export async function saveRetailInvoiceDb(inv: SavedRetailInvoice): Promise<StoreSyncResult> {
+  let syncedToServer = true;
+  let errorMessage: string | undefined;
 
   try {
     const payload = {
       Id: inv.id,
       InvoiceNo: inv.invoiceNo,
       InvoiceDate: inv.invoiceDate || todayIso(),
+      ShopName: inv.headerInfo.shopName || '',
       CustomerName: inv.headerInfo.buyerName || '',
       CustomerAddress: inv.headerInfo.buyerAddress || '',
       PaymentMethod: inv.paymentMethod || 'cash',
@@ -200,22 +259,59 @@ export async function saveRetailInvoiceDb(inv: SavedRetailInvoice): Promise<void
     };
 
     const { error } = await supabase.from('RetailInvoices').upsert(payload);
-    if (error) console.warn('Supabase upsert RetailInvoices warning:', error);
+    if (error) {
+      syncedToServer = false;
+      errorMessage = error.message;
+      console.error('saveRetailInvoiceDb error:', error);
+    }
   } catch (err) {
-    console.warn('Supabase saveRetailInvoiceDb error:', err);
+    syncedToServer = false;
+    errorMessage = err instanceof Error ? err.message : String(err);
+    console.error('saveRetailInvoiceDb error:', err);
   }
+
+  const current = getLocalRetailInvoices();
+  const idx = current.findIndex(i => i.id === inv.id);
+  const updated = idx >= 0
+    ? current.map((i, k) => (k === idx ? inv : i))
+    : [inv, ...current];
+  saveLocalRetailInvoices(updated);
+
+  return errorMessage ? { syncedToServer, error: errorMessage } : { syncedToServer };
 }
 
-export async function deleteRetailInvoiceDb(id: string): Promise<void> {
-  const current = await fetchRetailInvoicesDb();
-  const updated = current.filter(i => i.id !== id);
-  const storage = safeLocalStorage();
-  if (storage) storage.setItem(RETAIL_INVOICE_STORAGE_KEY, JSON.stringify(updated));
+export async function deleteRetailInvoiceDb(id: string): Promise<StoreSyncResult> {
+  let syncedToServer = true;
+  let errorMessage: string | undefined;
+  let removeLocal = true;
 
   try {
-    const { error } = await supabase.from('RetailInvoices').delete().eq('Id', id);
-    if (error) console.warn('Supabase delete RetailInvoices warning:', error);
+    const { data, error } = await supabase
+      .from('RetailInvoices')
+      .delete()
+      .eq('Id', id)
+      .select('Id');
+
+    if (error) {
+      syncedToServer = false;
+      errorMessage = error.message;
+      console.error('deleteRetailInvoiceDb error:', error);
+    } else if (!data || data.length === 0) {
+      syncedToServer = false;
+      removeLocal = false;
+      errorMessage = 'Không xóa được hóa đơn trên máy chủ (không có quyền hoặc bản ghi không tồn tại).';
+      console.error('deleteRetailInvoiceDb:', errorMessage);
+    }
   } catch (err) {
-    console.warn('Supabase deleteRetailInvoiceDb error:', err);
+    syncedToServer = false;
+    errorMessage = err instanceof Error ? err.message : String(err);
+    console.error('deleteRetailInvoiceDb error:', err);
   }
+
+  if (removeLocal) {
+    const current = getLocalRetailInvoices();
+    saveLocalRetailInvoices(current.filter(i => i.id !== id));
+  }
+
+  return errorMessage ? { syncedToServer, error: errorMessage } : { syncedToServer };
 }

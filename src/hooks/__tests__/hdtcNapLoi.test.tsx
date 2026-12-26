@@ -5,23 +5,31 @@ import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 vi.mock('../../lib/api/customerClassificationApi', () => ({ fetchCustomerClassificationAPI: async () => new Map() }));
 
-vi.mock('../../lib/api', () => ({
-  fetchMortgageContractsAPI: async () => { throw new Error('mất mạng'); },
-  fetchCollateralsAPI: async () => ([{ Id: 1, CustomerId: 55, AssetCode: 'TS-55', AssetType: 'BĐS - Loại 1', AppraisedValue: 1_000_000_000 }]),
-  fetchCustomersAPI: async () => ([{ Id: 55, FullName: 'Trần Thị B', CifKh: '900055' }]),
-  fetchCreditContractsByCustomerAPI: async () => ([{ Id: 2, CustomerId: 55, HdtdNumber: 'HDTD-55', IsClosed: false }]),
-  fetchPledgeLoanBundleByCustomerAPI: async () => ({ loans: [], links: [], repayments: [] }),
-  fetchContractsByCustomerAPI: async () => [],
-  fetchContractsAPI: async () => [],
-  fetchAllCreditContractsAPI: async () => [],
-  fetchCollateralsByCustomerAPI: async () => [],
-  fetchRepaymentSchedulesAPI: async () => [],
-  saveCollateralAPI: async () => ({}),
-  deleteCollateralAPI: async () => {},
-  saveCreditContractAPI: async () => ({}),
-  deleteCreditContractAPI: async () => {},
-  countKunnOfCreditContractAPI: async () => 0,
-}));
+vi.mock('../../lib/api', () => {
+  const fetchCollaterals = async () => ([{ Id: 1, CustomerId: 55, AssetCode: 'TS-55', AssetType: 'BĐS - Loại 1', AppraisedValue: 1_000_000_000 }]);
+  const fetchCustomers = async () => ([{ Id: 55, FullName: 'Trần Thị B', CifKh: '900055' }]);
+  const fetchContracts = async () => [];
+  return {
+    fetchMortgageContractsAPI: async () => { throw new Error('mất mạng'); },
+    fetchCollateralsAPI: fetchCollaterals,
+    fetchCollateralsStrictAPI: fetchCollaterals,
+    fetchCustomersAPI: fetchCustomers,
+    fetchCustomersStrictAPI: fetchCustomers,
+    fetchCreditContractsByCustomerAPI: async () => ([{ Id: 2, CustomerId: 55, HdtdNumber: 'HDTD-55', IsClosed: false }]),
+    fetchPledgeLoanBundleByCustomerAPI: async () => ({ loans: [], links: [], repayments: [] }),
+    fetchContractsByCustomerAPI: async () => [],
+    fetchContractsAPI: fetchContracts,
+    fetchContractsStrictAPI: fetchContracts,
+    fetchAllCreditContractsAPI: async () => [],
+    fetchCollateralsByCustomerAPI: async () => [],
+    fetchRepaymentSchedulesAPI: async () => [],
+    saveCollateralAPI: async () => ({}),
+    deleteCollateralAPI: async () => {},
+    saveCreditContractAPI: async () => ({}),
+    deleteCreditContractAPI: async () => {},
+    countKunnOfCreditContractAPI: async () => 0,
+  };
+});
 
 import { useCollateralController } from '../useCollateralController';
 import { useCreditContractController } from '../useCreditContractController';

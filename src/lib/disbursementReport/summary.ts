@@ -54,7 +54,7 @@ export function filterDisbursementRows<R extends DisbursementRow>(rows: R[], { f
     if (filter === 'collected' && r.collected <= 0) return false;
     if (filter === 'settled' && !isSettled(r)) return false;
     if (officer !== null && (r.officerCode || NO_OFFICER) !== officer) return false;
-    return !q || r.customerCode.includes(q) || fold(r.customerName).includes(q) || fold(officerName(r.officerCode, names)).includes(q);
+    return !q || fold(r.customerCode).includes(q) || fold(r.customerName).includes(q) || fold(r.officerCode).includes(q) || fold(officerName(r.officerCode, names)).includes(q);
   });
 }
 

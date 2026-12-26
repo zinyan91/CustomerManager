@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { safeLocalStorage, scopedCacheKey } from '../lib/localCacheScope';
 import {
   type ShoppingPreset,
   type ShoppingFloor,
@@ -17,7 +18,7 @@ const STORAGE_CATALOG = 'cm_shopping_catalog_v1';
 export function useShoppingChecklist() {
   const [preset, setPreset] = useState<ShoppingPreset>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_ACTIVE_PRESET);
+      const saved = safeLocalStorage()?.getItem(scopedCacheKey(STORAGE_ACTIVE_PRESET));
       if (saved) return sanitizePreset(JSON.parse(saved));
     } catch {
       // fallback
@@ -27,7 +28,7 @@ export function useShoppingChecklist() {
 
   const [savedPresets, setSavedPresets] = useState<ShoppingPreset[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_PRESETS_LIST);
+      const saved = safeLocalStorage()?.getItem(scopedCacheKey(STORAGE_PRESETS_LIST));
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) return parsed.map(sanitizePreset);
@@ -40,7 +41,7 @@ export function useShoppingChecklist() {
 
   const [catalog, setCatalog] = useState<CatalogItem[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_CATALOG);
+      const saved = safeLocalStorage()?.getItem(scopedCacheKey(STORAGE_CATALOG));
       if (saved) return JSON.parse(saved);
     } catch {
       // fallback
@@ -48,11 +49,10 @@ export function useShoppingChecklist() {
     return DEFAULT_CATALOG_ITEMS;
   });
 
-  // Debounced auto-save active preset to prevent main thread blocking during fast typing
   useEffect(() => {
     const timer = setTimeout(() => {
       try {
-        localStorage.setItem(STORAGE_ACTIVE_PRESET, JSON.stringify(preset));
+        safeLocalStorage()?.setItem(scopedCacheKey(STORAGE_ACTIVE_PRESET), JSON.stringify(preset));
       } catch {
         // ignore
       }
@@ -60,11 +60,10 @@ export function useShoppingChecklist() {
     return () => clearTimeout(timer);
   }, [preset]);
 
-  // Debounced auto-save presets list
   useEffect(() => {
     const timer = setTimeout(() => {
       try {
-        localStorage.setItem(STORAGE_PRESETS_LIST, JSON.stringify(savedPresets));
+        safeLocalStorage()?.setItem(scopedCacheKey(STORAGE_PRESETS_LIST), JSON.stringify(savedPresets));
       } catch {
         // ignore
       }
@@ -72,10 +71,9 @@ export function useShoppingChecklist() {
     return () => clearTimeout(timer);
   }, [savedPresets]);
 
-  // Auto-save catalog
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_CATALOG, JSON.stringify(catalog));
+      safeLocalStorage()?.setItem(scopedCacheKey(STORAGE_CATALOG), JSON.stringify(catalog));
     } catch {
       // ignore
     }

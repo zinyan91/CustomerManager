@@ -4,7 +4,7 @@ if (location.origin === crmOrigin && parent !== window && parent === top) {
   window.addEventListener('message', event => {
     if (event.source !== parent || !sessionClients.has(event.origin)) return;
     const [port] = event.ports;
-    if (!port || event.data !== sessionKey) return;
+    if (!port || (event.data !== 'felix-auth-v1' && event.data !== 'felix-auth-v2')) return;
     port.onmessage = ({ data }) => {
       const { id, action, value } = data;
       try {

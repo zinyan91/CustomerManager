@@ -95,6 +95,13 @@ export async function addKqkdEditorAPI(userId: string, grantedBy: string): Promi
 }
 
 export async function removeKqkdEditorAPI(userId: string): Promise<void> {
-  const { error } = await supabase.from('BusinessResultEditors').delete().eq('UserId', userId);
+  const { data, error } = await supabase
+    .from('BusinessResultEditors')
+    .delete()
+    .eq('UserId', userId)
+    .select('UserId');
   if (error) throw new Error(error.message);
+  if (!data || data.length === 0) {
+    throw new Error('Không thu hồi được quyền sửa KQKD: bạn không có quyền thực hiện hoặc người dùng không có trong danh sách.');
+  }
 }

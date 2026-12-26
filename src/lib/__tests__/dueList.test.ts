@@ -81,6 +81,12 @@ describe('buildDueListHtml', () => {
     expect(buildDueListHtml({ ...base, preparedBy: 'Nguyễn A' })).toContain('Người lập: Nguyễn A');
     expect(buildDueListHtml(base)).not.toContain('Người lập');
   });
+
+  it('có print-color-adjust: exact khi in', () => {
+    const html = buildDueListHtml(base);
+    expect(html).toContain('print-color-adjust: exact');
+    expect(html).toContain('-webkit-print-color-adjust: exact');
+  });
 });
 
 describe('monthlyDueInfo', () => {

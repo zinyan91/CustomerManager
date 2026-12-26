@@ -1,12 +1,8 @@
+import { allPages } from './api/paging';
+import { safeLocalStorage, scopedCacheKey } from './localCacheScope';
 import { supabase } from './supabase';
 
 const DISBURSEMENT_STORAGE_KEY = 'customer_manager_disbursement_payees_db';
-
-function safeLocalStorage() {
-  if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
-  if (typeof globalThis !== 'undefined' && (globalThis as any).localStorage) return (globalThis as any).localStorage;
-  return null;
-}
 
 export interface PayeeBankAccount {
   id?: string;
@@ -33,7 +29,7 @@ function getLocalPayees(): DisbursementPayee[] {
   const store = safeLocalStorage();
   if (!store) return [];
   try {
-    const raw = store.getItem(DISBURSEMENT_STORAGE_KEY);
+    const raw = store.getItem(scopedCacheKey(DISBURSEMENT_STORAGE_KEY));
     const parsed: DisbursementPayee[] = raw ? JSON.parse(raw) : [];
     return parsed.map((p) => {
       let bankAccounts: PayeeBankAccount[] = [];
@@ -63,48 +59,51 @@ function saveLocalPayees(list: DisbursementPayee[]): void {
   const store = safeLocalStorage();
   if (!store) return;
   try {
-    store.setItem(DISBURSEMENT_STORAGE_KEY, JSON.stringify(list));
-  } catch {}
+    store.setItem(scopedCacheKey(DISBURSEMENT_STORAGE_KEY), JSON.stringify(list));
+  } catch {
+    // ignore storage quota errors
+  }
 }
 
 export async function fetchDisbursementPayeesDb(): Promise<DisbursementPayee[]> {
   try {
-    const { data, error } = await supabase
-      .from('DisbursementPayees')
-      .select('*')
-      .order('FullName', { ascending: true });
+    const data = await allPages<Record<string, any>>((from, to) =>
+      supabase
+        .from('DisbursementPayees')
+        .select('*')
+        .order('FullName', { ascending: true })
+        .order('Id', { ascending: true })
+        .range(from, to),
+    );
 
-    if (error) throw error;
-    if (data && data.length > 0) {
-      const payees: DisbursementPayee[] = data.map((d: any) => {
-        let bankAccounts: PayeeBankAccount[] = [];
-        if (Array.isArray(d.BankAccounts) && d.BankAccounts.length > 0) {
-          bankAccounts = d.BankAccounts;
-        } else if (d.AccountNumber) {
-          bankAccounts = [{
-            accountNumber: d.AccountNumber,
-            bankName: d.BankName || '',
-            bankBranch: d.BankBranch || '',
-          }];
-        }
-        return {
-          Id: d.Id,
-          FullName: d.FullName || '',
-          NationalId: d.NationalId || '',
-          IdCardIssueDate: d.IdCardIssueDate || '',
-          IdCardIssuePlace: d.IdCardIssuePlace || '',
-          AccountNumber: bankAccounts[0]?.accountNumber || d.AccountNumber || '',
-          BankName: bankAccounts[0]?.bankName || d.BankName || '',
-          BankBranch: bankAccounts[0]?.bankBranch || d.BankBranch || '',
-          BankAccounts: bankAccounts,
-          CreatedAt: d.CreatedAt,
-          UpdatedAt: d.UpdatedAt,
-        };
-      });
-      payees.sort((a, b) => (a.FullName || '').localeCompare(b.FullName || '', 'vi'));
-      saveLocalPayees(payees);
-      return payees;
-    }
+    const payees: DisbursementPayee[] = data.map((d) => {
+      let bankAccounts: PayeeBankAccount[] = [];
+      if (Array.isArray(d.BankAccounts) && d.BankAccounts.length > 0) {
+        bankAccounts = d.BankAccounts;
+      } else if (d.AccountNumber) {
+        bankAccounts = [{
+          accountNumber: d.AccountNumber,
+          bankName: d.BankName || '',
+          bankBranch: d.BankBranch || '',
+        }];
+      }
+      return {
+        Id: d.Id,
+        FullName: d.FullName || '',
+        NationalId: d.NationalId || '',
+        IdCardIssueDate: d.IdCardIssueDate || '',
+        IdCardIssuePlace: d.IdCardIssuePlace || '',
+        AccountNumber: bankAccounts[0]?.accountNumber || d.AccountNumber || '',
+        BankName: bankAccounts[0]?.bankName || d.BankName || '',
+        BankBranch: bankAccounts[0]?.bankBranch || d.BankBranch || '',
+        BankAccounts: bankAccounts,
+        CreatedAt: d.CreatedAt,
+        UpdatedAt: d.UpdatedAt,
+      };
+    });
+    payees.sort((a, b) => (a.FullName || '').localeCompare(b.FullName || '', 'vi'));
+    saveLocalPayees(payees);
+    return payees;
   } catch (err) {
     console.error('fetchDisbursementPayeesDb error:', err);
   }
@@ -114,8 +113,9 @@ export async function fetchDisbursementPayeesDb(): Promise<DisbursementPayee[]> 
   return locals;
 }
 
-export async function upsertDisbursementPayeeDb(payee: DisbursementPayee): Promise<{ payee: DisbursementPayee; syncedToServer: boolean }> {
+export async function upsertDisbursementPayeeDb(payee: DisbursementPayee): Promise<{ payee: DisbursementPayee; syncedToServer: boolean; error?: string }> {
   let syncedToServer = true;
+  let errorMessage: string | undefined;
   const accounts: PayeeBankAccount[] = Array.isArray(payee.BankAccounts)
     ? payee.BankAccounts
     : payee.AccountNumber
@@ -158,10 +158,10 @@ export async function upsertDisbursementPayeeDb(payee: DisbursementPayee): Promi
     if (error) throw error;
   } catch (err) {
     syncedToServer = false;
+    errorMessage = err instanceof Error ? err.message : String(err);
     console.error('upsertDisbursementPayeeDb error:', err);
   }
 
-  // Luôn lưu local
   const current = getLocalPayees();
   const existingIndex = current.findIndex(p => p.Id === itemToSave.Id);
   let updatedList: DisbursementPayee[];
@@ -173,25 +173,44 @@ export async function upsertDisbursementPayeeDb(payee: DisbursementPayee): Promi
   }
   saveLocalPayees(updatedList);
 
-  return { payee: itemToSave, syncedToServer };
+  return errorMessage
+    ? { payee: itemToSave, syncedToServer, error: errorMessage }
+    : { payee: itemToSave, syncedToServer };
 }
 
-export async function deleteDisbursementPayeeDb(id: string): Promise<{ syncedToServer: boolean }> {
+export async function deleteDisbursementPayeeDb(id: string): Promise<{ syncedToServer: boolean; error?: string }> {
   let syncedToServer = true;
+  let errorMessage: string | undefined;
+  let removeLocal = true;
+
   try {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('DisbursementPayees')
       .delete()
-      .eq('Id', id);
+      .eq('Id', id)
+      .select('Id');
 
-    if (error) throw error;
+    if (error) {
+      syncedToServer = false;
+      errorMessage = error.message;
+      console.error('deleteDisbursementPayeeDb error:', error);
+    } else if (!data || data.length === 0) {
+      syncedToServer = false;
+      removeLocal = false;
+      errorMessage = 'Không xóa được thông tin giải ngân trên máy chủ (không có quyền hoặc bản ghi không tồn tại).';
+      console.error('deleteDisbursementPayeeDb:', errorMessage);
+    }
   } catch (err) {
     syncedToServer = false;
+    errorMessage = err instanceof Error ? err.message : String(err);
     console.error('deleteDisbursementPayeeDb error:', err);
   }
 
-  const current = getLocalPayees();
-  const updatedList = current.filter(p => p.Id !== id);
-  saveLocalPayees(updatedList);
-  return { syncedToServer };
+  if (removeLocal) {
+    const current = getLocalPayees();
+    const updatedList = current.filter(p => p.Id !== id);
+    saveLocalPayees(updatedList);
+  }
+
+  return errorMessage ? { syncedToServer, error: errorMessage } : { syncedToServer };
 }

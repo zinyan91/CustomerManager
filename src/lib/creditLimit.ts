@@ -281,8 +281,9 @@ export function clusterExposure(
   getOutstanding?: (c: LoanContract) => number,
   cards: CardContract[] = []
 ): number {
-  const revolving = contracts.filter(c => isRevolvingCredit(c.LoanMethod));
-  const term = contracts.filter(c => !isRevolvingCredit(c.LoanMethod));
+  const active = contracts.filter(c => !c.IsSettled);
+  const revolving = active.filter(c => isRevolvingCredit(c.LoanMethod));
+  const term = active.filter(c => !isRevolvingCredit(c.LoanMethod));
 
   const revolvingExposure = revolving.length > 0 ? computeCreditLimit(revolving).total : 0;
 
@@ -321,6 +322,7 @@ export function checkCollateralCapacity(
   const linkedContracts: { key: string; contract: LoanContract; colIds: number[] }[] = [];
 
   contracts.forEach((c, i) => {
+    if (c.IsSettled) return;
     const colIds = parseCollateralIds(c).filter(id => collateralById.has(id));
     if (colIds.length === 0) return;
     const key = `c${i}`;

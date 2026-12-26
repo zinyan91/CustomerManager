@@ -1,3 +1,5 @@
+import {spacePdfParagraphs} from '../docsPdfSpacing';
+import {readSpacing} from '../docsSpacingStore';
 import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
 import { pdfEngine } from '../appraisal/bm11PdfFonts';
 import { readDocsFont } from '../docsFontStore';
@@ -17,25 +19,15 @@ function inline(el: Element): Content[] {
 }
 function block(el: Element): Content {
   const title = el.matches('h1,.doc-title,.bm04-title');
-  const center = title || el.closest('.text-center,.nation-header') !== null;
+  const center = title || el.closest('.text-center,.nation-header,.p-center,.bm04-sig td') !== null;
   if (el.matches('table')) return grid(el as HTMLTableElement);
   if (el.matches('.bm04-header'))
     return { image: el.querySelector('img')!.getAttribute('src')!, width: 115, marginBottom: 12 };
-  if (el.matches('.bm04-footer'))
-    return {
-      columns: Array.from(el.children).map((s, i) => ({
-        text: s.textContent,
-        width: i ? 58 : '*',
-        italics: i === 0,
-      })),
-      fontSize: 9,
-      marginTop: 18,
-    };
   if (el.querySelector(':scope > div,:scope > h1,:scope > p,:scope > table'))
-    return { stack: Array.from(el.children).map(block) };
+    return { stack: Array.from(el.childNodes).filter(node=>node instanceof Element || node.textContent?.trim()).map(node=>node instanceof Element ? block(node) : node.textContent?.trim() ?? '') };
   return {
     text: [el.matches('.bm04-bullet') ? '•  ' : '', ...inline(el)],
-    alignment: center ? 'center' : el.matches('.text-right') ? 'right' : 'left',
+    alignment: center ? 'center' : el.matches('.text-right,.p-right') ? 'right' : 'left',
     bold: title || el.matches('h2,.font-bold,.nation-header') || undefined,
     italics: el.matches('.font-italic') || undefined,
     fontSize: title ? 15 : el.matches('h2') ? 11.5 : 11,
@@ -45,12 +37,14 @@ function block(el: Element): Content {
 
 function grid(t: HTMLTableElement): Content {
   const sign = t.matches('.sig-table,.bm04-sig');
-  const statement = t.matches('.doc-table');
+  if (!t.rows.length) return '';
+  const columns = Math.max(...Array.from(t.rows,row=>Array.from(row.cells).reduce((n,cell)=>n+cell.colSpan,0)));
+  const statement = t.matches('.doc-table') && columns===10;
   const widths = sign
-    ? Array.from(t.rows[0].cells, () => '*')
+    ? Array.from({length:columns}, () => '*')
     : statement
       ? [49, 72, 101, 92, 108, 29, 43, 62, 72, 38]
-      : [27, 159, 45, 54, 77, 94];
+      : columns===6 && !t.closest('.vhtt-doc') ? [27, 159, 45, 54, 77, 94] : Array.from({length:columns},()=>'*');
   const spans: number[] = [];
   const body = Array.from(t.rows).map((tr, r) => {
     const line: TableCell[] = [];
@@ -67,7 +61,7 @@ function grid(t: HTMLTableElement): Content {
         continue;
       }
       const text = sign
-        ? Array.from(td.childNodes).map((n): Content => {
+        ? Array.from(td.childNodes).filter(n=>n instanceof Element || n.textContent?.trim()).map((n): Content => {
             if (!(n instanceof HTMLElement)) return n.textContent?.trim() ?? '';
             if (n.style.height || n.matches('.sig-space')) return { text: ' ', marginBottom: 50 };
             return block(n);
@@ -89,7 +83,7 @@ function grid(t: HTMLTableElement): Content {
   });
   return {
     table: { widths, body, headerRows: t.tHead?.rows.length ?? 0, dontBreakRows: true },
-    layout: sign
+    layout: sign || t.matches('.table-borderless')
       ? 'noBorders'
       : {
           hLineWidth: () => 0.5,
@@ -111,16 +105,31 @@ export async function drawPdf(docs: { id: string; html: string; name: string }[]
   const merged = await PDFDocument.create();
   for (const doc of docs) {
     const body = new DOMParser().parseFromString(doc.html, 'text/html').body;
+    const footer = body.querySelector('.bm04-footer');
+    footer?.remove();
+    body.querySelectorAll('style,script,link').forEach(node => node.remove());
     const statement = doc.id === 'bang_ke';
     const definition: TDocumentDefinitions = {
       pageSize: 'A4',
-      pageOrientation: statement ? 'landscape' : 'portrait',
       pageMargins: statement ? [34, 30, 34, 30] : [43, 36, 43, 36],
+      ...(footer ? {
+        pageMargins: [71, 57, 57, 65] as [number,number,number,number],
+        footer: (page:number, total:number):Content => ({
+          margin:[71,12,57,0],
+          stack:[
+            {canvas:[{type:'line',x1:0,y1:0,x2:467,y2:0,lineWidth:0.5}]},
+            {columns:[{text:footer.firstElementChild?.textContent ?? '',italics:true,width:'*'},
+              {text:'Trang '+page+'/'+total,width:65,alignment:'right'}],fontSize:9,marginTop:4}
+          ]
+        })
+      } : {}),
+      pageOrientation: statement ? 'landscape' : 'portrait',
+
       defaultStyle: { font: family, fontSize: 11, lineHeight: 1.18 },
       content: Array.from(body.children).map(block),
       info: { title: doc.name },
     };
-    const bytes = await engine.createPdf(definition).getBuffer();
+    const bytes = await engine.createPdf(spacePdfParagraphs(definition,readSpacing())).getBuffer();
     if (docs.length === 1) return new Uint8Array(bytes);
     const part = await PDFDocument.load(bytes);
     for (const page of await merged.copyPages(part, part.getPageIndices())) merged.addPage(page);

@@ -8,13 +8,15 @@ import { lazy, Suspense, useState } from 'react';
 import { PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
 import { useLocation } from 'react-router';
 import { useAuth } from '../../context/AuthContext';
+import { useModules } from '../../context/ModulesContext';
 import { useUserScope } from '../../context/UserScopeContext';
 import { useIsMobile } from '../../hooks/useMediaQuery';
 import { useNewRoomMessages } from '../../hooks/useNewRoomMessages';
+import { canOpenPath } from '../../lib/modules';
 import { reportPages } from '../../lib/reportPages';
 import { Header } from '../Header';
 import { LoginView } from '../LoginView';
-import { ModulesReady } from '../ModuleGate';
+import { ModuleGate } from '../ModuleGate';
 import { Dialog, DialogContent, DialogTitle } from '../ui/Dialog';
 import { ErrorState, LoadingState } from '../ui/FeedbackStates';
 import { ReportsNavigation } from './ReportsNavigation';
@@ -25,6 +27,7 @@ const Felix = lazy(() => import('../ai/AiChatDialog').then(module => ({ default:
 
 export function ReportsApp() {
   const { session, loading, role, roleLoading } = useAuth();
+  const { allowed, disabledFeatures, ready: modulesReady } = useModules();
   const { ready, scopeKey, error, refreshUsers } = useUserScope();
   const { pathname } = useLocation();
   const [registry] = useState(() => new Map<string, CurrentExport>());
@@ -34,14 +37,17 @@ export function ReportsApp() {
   const felixOpen = !!assistant && assistant.path === pathname && assistant.user === session?.user.id;
   const { date, time } = useFelixGreeting();
   const mobile = useIsMobile();
-  const pages = reportPages(role);
+  const rolePages = reportPages(role);
+  const pages = modulesReady
+    ? rolePages.filter(page => canOpenPath(allowed, page.path, disabledFeatures))
+    : rolePages;
   const inStudio = pathname.toLowerCase().replace(/\/+$/, '') === studioPath;
   const inChat = pathname.replace(/\/+$/, '') === '/chat';
   const unread = useNewRoomMessages(!roleLoading && pages.length && !inChat ? session?.user.id : undefined);
   if (loading || roleLoading) return <LoadingState />;
   if (!session) return <LoginView appName="Trung tâm điều hành" />;
 
-  if (!pages.length) return (
+  if (!rolePages.length) return (
     <div className="operations-shell min-h-screen bg-surface text-ink pt-[56px]">
       <Header appName="Trung tâm điều hành" showUserScope={false} />
       <p role="alert" className="p-6">Chỉ Admin và SRBO được truy cập Trung tâm điều hành.</p>
@@ -64,7 +70,7 @@ export function ReportsApp() {
           <span className="lg:hidden">{date.split(', ').at(-1)}</span>
         </time>}
         notifications={<>
-          {ready && !error && <ReportExportDialog key={scopeKey + pathname} common tracking={pages.some(p => p.id === 'business')} />}
+          {ready && !error && pages.some(p => p.id === 'center') && <ReportExportDialog key={scopeKey + pathname} common tracking={pages.some(p => p.id === 'business')} />}
           {!inStudio && <button type="button" aria-label="Trợ lý Felix" aria-expanded={felixOpen} onClick={toggleFelix}
             className="inline-flex h-9 min-w-9 items-center justify-center gap-2 rounded-xl text-ink-muted cursor-pointer hover:bg-surface hover:text-accent aria-expanded:bg-accent-soft aria-expanded:text-accent focus-visible:outline-accent">
             <Sparkles size={18} aria-hidden="true" />
@@ -93,7 +99,7 @@ export function ReportsApp() {
         </aside>
       )}
       <main key={scopeKey} className={collapsed ? 'md:ml-12 min-w-0' : 'md:ml-[var(--sidebar-width)] min-w-0'}>
-        <ModulesReady>
+        <ModuleGate>
           {error ? <ErrorState message={error} onRetry={refreshUsers} /> :
             ready ? <>
               {pages.some(page => page.id === 'department' &&
@@ -101,7 +107,7 @@ export function ReportsApp() {
                 <DashboardGreeting />}
               <ReportsRoutes pages={pages} />
             </> : <LoadingState />}
-        </ModulesReady>
+        </ModuleGate>
       </main>
       {!inStudio && felixOpen && <aside aria-label="Trợ lý Felix" className="operations-felix" onPaste={event => event.stopPropagation()}>
         <Suspense fallback={<LoadingState />}>

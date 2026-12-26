@@ -55,7 +55,7 @@ export const FinancialRatiosCard: React.FC<FinancialRatiosCardProps> = ({ ratios
             <div className="flex justify-between items-center py-1 border-b border-line/40">
               <span className="text-ink-muted">Hệ số Nợ / Vốn chủ sở hữu:</span>
               <span className="font-bold font-mono text-ink">
-                {ratios.debtToEquity}%
+                {ratios.debtToEquity === null ? '—' : `${ratios.debtToEquity}%`}
               </span>
             </div>
             <div className="flex justify-between items-center py-1">
@@ -89,7 +89,7 @@ export const FinancialRatiosCard: React.FC<FinancialRatiosCardProps> = ({ ratios
             <div className="flex justify-between items-center py-1">
               <span className="text-ink-muted">Tỷ suất sinh lời ROA / ROE:</span>
               <span className="font-bold font-mono text-ink">
-                {ratios.roa}% / {ratios.roe}%
+                {ratios.roa}% / {ratios.roe === null ? '—' : `${ratios.roe}%`}
               </span>
             </div>
           </div>

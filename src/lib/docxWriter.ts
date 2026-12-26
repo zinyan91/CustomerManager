@@ -560,11 +560,6 @@ export function paragraphXml(p: DocxParagraph): string {
   const props: string[] = [];
 
   if (p.keepNext) props.push('<w:keepNext/>');
-  const spacingParts: string[] = [];
-  if (p.before !== undefined) spacingParts.push(`w:before="${p.before}"`);
-  if (p.after !== undefined) spacingParts.push(`w:after="${p.after}"`);
-  if (p.line !== undefined) spacingParts.push(`w:line="${p.line}" w:lineRule="auto"`);
-  if (spacingParts.length > 0) props.push(`<w:spacing ${spacingParts.join(' ')}/>`);
 
   if (p.numId !== undefined) {
     props.push(`<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${p.numId}"/></w:numPr>`);
@@ -576,6 +571,12 @@ export function paragraphXml(p: DocxParagraph): string {
       .join('');
     props.push(`<w:tabs>${tabs}</w:tabs>`);
   }
+
+  const spacingParts: string[] = [];
+  if (p.before !== undefined) spacingParts.push(`w:before="${p.before}"`);
+  if (p.after !== undefined) spacingParts.push(`w:after="${p.after}"`);
+  if (p.line !== undefined) spacingParts.push(`w:line="${p.line}" w:lineRule="auto"`);
+  if (spacingParts.length > 0) props.push(`<w:spacing ${spacingParts.join(' ')}/>`);
 
   const indParts: string[] = [];
   if (p.left) indParts.push(`w:left="${p.left}"`);
@@ -694,8 +695,8 @@ function stylesXml(font = DOCX_FONT, size = DOCX_BASE_SIZE): string {
     + '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
     + '<w:docDefaults><w:rPrDefault><w:rPr>'
     + `<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}"/>`
-    + `<w:sz w:val="${size}"/><w:szCs w:val="${size}"/>`
     + '<w:color w:val="000000"/>'
+    + `<w:sz w:val="${size}"/><w:szCs w:val="${size}"/>`
     + '</w:rPr></w:rPrDefault>'
     + '<w:pPrDefault><w:pPr>'
     + `<w:spacing w:before="60" w:after="120" w:line="${DOCX_LINE}" w:lineRule="auto"/>`
@@ -844,30 +845,31 @@ export function vhttSectPr(footerRelId: string, m: VhttDocxMargins = VHTT_DEFAUL
 }
 
 export function vhttFooterXml(footerText: string, font = DOCX_FONT, tabPos = 9922): string {
-  const rFonts = `<w:rFonts w:ascii="${font}" w:eastAsia="${font}" w:hAnsi="${font}" w:cs="${font}"/>`;
+  const safeFont = escapeXml(font);
+  const rFonts = `<w:rFonts w:ascii="${safeFont}" w:eastAsia="${safeFont}" w:hAnsi="${safeFont}" w:cs="${safeFont}"/>`;
+  const rPr = `<w:rPr>${rFonts}<w:i/><w:iCs/><w:sz w:val="17"/><w:szCs w:val="17"/></w:rPr>`;
   const pPr = '<w:pPr>'
     + '<w:pBdr><w:top w:val="single" w:sz="4" w:space="1" w:color="auto"/></w:pBdr>'
-    + '<w:tabs><w:tab w:val="right" w:pos="' + tabPos + '"/></w:tabs>'
-    + '<w:rPr>' + rFonts
-    + '<w:sz w:val="17"/><w:szCs w:val="17"/><w:i/><w:iCs/></w:rPr>'
+    + `<w:tabs><w:tab w:val="right" w:pos="${tabPos}"/></w:tabs>`
+    + rPr
     + '</w:pPr>';
 
   return XML_DECL
     + `<w:ftr xmlns:w="${WML}" xmlns:r="${REL_NS}">`
     + '<w:p>' + pPr
-    + `<w:r><w:rPr>' + rFonts + '<w:sz w:val="17"/><w:szCs w:val="17"/><w:i/><w:iCs/></w:rPr><w:t xml:space="preserve">${escapeXml(footerText)}</w:t></w:r>`
+    + `<w:r>${rPr}<w:t xml:space="preserve">${escapeXml(footerText)}</w:t></w:r>`
     + '<w:r><w:tab/></w:r>'
-    + '<w:r><w:rPr>' + rFonts + '<w:sz w:val="17"/><w:szCs w:val="17"/><w:i/><w:iCs/></w:rPr><w:t xml:space="preserve">Trang </w:t></w:r>'
+    + `<w:r>${rPr}<w:t xml:space="preserve">Trang </w:t></w:r>`
     + '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
     + '<w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>'
     + '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
-    + '<w:r><w:rPr>' + rFonts + '<w:sz w:val="17"/><w:szCs w:val="17"/><w:i/><w:iCs/></w:rPr><w:t>1</w:t></w:r>'
+    + `<w:r>${rPr}<w:t>1</w:t></w:r>`
     + '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
-    + '<w:r><w:rPr>' + rFonts + '<w:sz w:val="17"/><w:szCs w:val="17"/><w:i/><w:iCs/></w:rPr><w:t>/</w:t></w:r>'
+    + `<w:r>${rPr}<w:t>/</w:t></w:r>`
     + '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
     + '<w:r><w:instrText xml:space="preserve"> NUMPAGES </w:instrText></w:r>'
     + '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
-    + '<w:r><w:rPr>' + rFonts + '<w:sz w:val="17"/><w:szCs w:val="17"/><w:i/><w:iCs/></w:rPr><w:t>1</w:t></w:r>'
+    + `<w:r>${rPr}<w:t>1</w:t></w:r>`
     + '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
     + '</w:p>'
     + '</w:ftr>';

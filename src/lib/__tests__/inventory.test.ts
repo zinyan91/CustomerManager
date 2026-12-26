@@ -70,5 +70,32 @@ describe('Inventory Calculation & Logic', () => {
     expect(parsed[0].name).toBe('Bánh quy OREO');
     expect(parsed[0].unitPrice).toBe(10000);
     expect(parsed[0].beginningQty).toBe(100);
+    expect(parsed[0].importQty).toBe(20);
+    expect(parsed[0].exportQty).toBe(10);
+  });
+
+  it('không đọc trùng cột 5 cho cả Nhập và Xuất khi dán bảng rút gọn 6–7 cột', () => {
+    const raw7 = `Mã\tTên\tĐVT\tĐầu kỳ\tNhập\tXuất\tĐơn giá\nSP01\tGạo ST25\tKg\t100\t40\t15\t32000`;
+    const p7 = parseInventoryText(raw7);
+    expect(p7).toHaveLength(1);
+    expect(p7[0]).toMatchObject({
+      code: 'SP01',
+      name: 'Gạo ST25',
+      unit: 'Kg',
+      beginningQty: 100,
+      importQty: 40,
+      exportQty: 15,
+      unitPrice: 32000,
+    });
+
+    const raw6 = `SP02\tĐường trắng\tKg\t50\t25\t10`;
+    const p6 = parseInventoryText(raw6);
+    expect(p6).toHaveLength(1);
+    expect(p6[0]).toMatchObject({
+      beginningQty: 50,
+      importQty: 25,
+      exportQty: 10,
+      unitPrice: 0,
+    });
   });
 });

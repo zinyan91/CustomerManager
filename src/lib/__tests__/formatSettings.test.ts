@@ -3,7 +3,8 @@ import {
   DEFAULT_FORMAT_SETTINGS, STORAGE_KEYS, NUMBER_SEPARATORS,
   loadFormatSettings, saveFormatSettings, resetFormatSettingsCache,
   groupInteger, formatNumberWith, formatMoneyWith, formatDecimalWith,
-  formatPercentWith, formatTimeWith, parseNumberWith, parseMoneyWith,
+  formatPercentWith, formatPercentPointsWith, formatDecimalMoneyWith,
+  formatTimeWith, parseNumberWith, parseMoneyWith,
   formatMoneyTextWith, formatQuantityWith,
 } from '../formatSettings';
 import type { FormatSettings } from '../formatSettings';
@@ -149,6 +150,53 @@ describe('formatPercentWith', () => {
   });
 });
 
+describe('formatPercentPointsWith (H11)', () => {
+  it('định dạng đúng điểm phần trăm trong khoảng (0, 1] mà không phóng đại 100 lần', () => {
+    expect(formatPercentPointsWith(0.05, vi)).toBe('0,05%');
+    expect(formatPercentPointsWith(0.25, vi)).toBe('0,25%');
+    expect(formatPercentPointsWith(0.5, vi)).toBe('0,50%');
+    expect(formatPercentPointsWith(0.75, vi)).toBe('0,75%');
+    expect(formatPercentPointsWith(1, vi)).toBe('1,00%');
+  });
+
+  it('định dạng nhất quán cho mọi lãi suất/biên độ: 0, >1 và số âm', () => {
+    expect(formatPercentPointsWith(0, vi)).toBe('0,00%');
+    expect(formatPercentPointsWith(1.01, vi)).toBe('1,01%');
+    expect(formatPercentPointsWith(8.5, vi)).toBe('8,50%');
+    expect(formatPercentPointsWith(12.6, en)).toBe('12.60%');
+    expect(formatPercentPointsWith(-0.5, vi)).toBe('-0,50%');
+  });
+
+  it('trả chuỗi rỗng khi thiếu dữ liệu', () => {
+    expect(formatPercentPointsWith(null, vi)).toBe('');
+    expect(formatPercentPointsWith(undefined, vi)).toBe('');
+    expect(formatPercentPointsWith(NaN, vi)).toBe('');
+  });
+});
+
+describe('formatDecimalMoneyWith (H13)', () => {
+  it('giữ nguyên phần thập phân và nhóm hàng nghìn đúng theo kiểu số, không phóng đại 10x–100x', () => {
+    expect(formatDecimalMoneyWith(1250.5, vi)).toBe('1.250,5');
+    expect(formatDecimalMoneyWith(12.55, vi)).toBe('12,55');
+    expect(formatDecimalMoneyWith(1250, vi)).toBe('1.250');
+    expect(formatDecimalMoneyWith(0.125, vi)).toBe('0,125');
+    expect(formatDecimalMoneyWith(1250.5, en)).toBe('1,250.5');
+    expect(formatDecimalMoneyWith(12.55, en)).toBe('12.55');
+    expect(formatDecimalMoneyWith(1250.5, space)).toBe('1 250,5');
+    expect(formatDecimalMoneyWith(1250.5, { ...vi, autoGroupMoneyInput: false })).toBe('1250,5');
+  });
+
+  it('khứ hồi chính xác qua parseNumberWith trên cả 3 kiểu định dạng', () => {
+    for (const style of ['vi', 'en', 'space'] as const) {
+      const cfg: FormatSettings = { ...DEFAULT_FORMAT_SETTINGS, numberStyle: style };
+      for (const value of [1250.5, 12.55, 0.5, 0.125, 1250, 1000000.25]) {
+        const formatted = formatDecimalMoneyWith(value, cfg);
+        expect(parseNumberWith(formatted, style)).toBe(value);
+      }
+    }
+  });
+});
+
 describe('formatTimeWith', () => {
   it('formats 24-hour time with a leading zero', () => {
     expect(formatTimeWith('9:05', vi)).toBe('09:05');
@@ -239,6 +287,17 @@ describe('loadFormatSettings / saveFormatSettings', () => {
     saveFormatSettings({ decimalDigits: 99 });
     expect(loadFormatSettings().decimalDigits).toBe(6);
   });
+
+  it('không ném lỗi khi localStorage bị chặn truy cập', () => {
+    (globalThis as any).localStorage = {
+      getItem: () => { throw new Error('SecurityError'); },
+      setItem: () => { throw new Error('QuotaExceededError'); },
+    };
+    resetFormatSettingsCache();
+    expect(loadFormatSettings()).toEqual(DEFAULT_FORMAT_SETTINGS);
+    expect(() => saveFormatSettings({ numberStyle: 'en' })).not.toThrow();
+    expect(loadFormatSettings().numberStyle).toBe('en');
+  });
 });
 
 describe('NUMBER_SEPARATORS', () => {
@@ -258,6 +317,7 @@ describe('parseNumberWith', () => {
     expect(parseNumberWith('74.484.800', 'vi')).toBe(74484800);
     expect(parseNumberWith('1,25', 'vi')).toBe(1.25);
     expect(parseNumberWith('1.25', 'vi')).toBe(1.25); // fallback dot on numpad
+    expect(parseNumberWith('0.125', 'vi')).toBe(0.125);
   });
 
   it('đọc đúng định dạng kiểu Quốc tế (en: phẩy ngăn nghìn, chấm thập phân)', () => {

@@ -1,3 +1,5 @@
+import { Bm14LoanTable } from './Bm14LoanTable';
+import { bm14Loans } from '../../../lib/bm14Loans';
 import { DocumentContractInput } from './DocumentContractInput';
 import React, { useEffect } from 'react';
 import type { DossierCommon } from '../registry/types';
@@ -42,14 +44,16 @@ export const Bm11SpecificForm: React.FC<{
     if (Object.keys(updates).length > 0) patch(updates);
   }, [common, specific, patch]);
 
+  const resetLoan = { contractNo: '', gnnNo: '', loanAccNo: '', ...(isBm14 ? { loans: [{}], principalAmount: '', interestAmount: '' } : {}) };
+
   const handleSelectCustomer = (id: number | null) => {
     setSelectedCustomerId(id);
-    if (id === null) patch({ contractNo: '', gnnNo: '', loanAccNo: '' });
+    if (id === null) patch(resetLoan);
     if (id !== null) {
       const c = customers.find(item => item.Id === id);
       if (c) {
         patch({
-          ...(id !== contractCustomerId ? { contractNo: '', gnnNo: '', loanAccNo: '' } : {}),
+          ...(id !== contractCustomerId ? resetLoan : {}),
           customerName: c.FullName,
           cccd: c.NationalId || '',
           address: c.Address || '',
@@ -93,7 +97,7 @@ export const Bm11SpecificForm: React.FC<{
                 className={`${INPUT} font-mono`}
                 placeholder="VD: 000001"
                 value={specific?.cif || common?.partyA?.cif || ''}
-                onChange={e => { setSelectedCustomerId(null); patch({ cif: e.target.value, contractNo: '', gnnNo: '', loanAccNo: '' }); }}
+                onChange={e => { setSelectedCustomerId(null); patch({ cif: e.target.value, ...resetLoan }); }}
               />
             </div>
           </div>
@@ -208,6 +212,10 @@ export const Bm11SpecificForm: React.FC<{
 
       {/* 4. Khoản vay trả trước hạn */}
       <Group title="4. Khoản vay đề nghị trả nợ trước hạn" accent="border-accent/50 text-accent">
+        {isBm14 ? (
+          <Bm14LoanTable customerId={contractCustomerId} rows={bm14Loans(specific)}
+            onChange={loans => patch({ ...resetLoan, ...loans[0], loans })} />
+        ) : <>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div>
             <label className={LABEL}>Hợp đồng tín dụng số</label>
@@ -258,6 +266,7 @@ export const Bm11SpecificForm: React.FC<{
             />
           </div>
         </div>
+        </>}
       </Group>
     </div>
   );

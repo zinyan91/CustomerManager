@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Percent, TrendingDown, Download, FileSpreadsheet, Calculator, Calendar, Plus, Trash2 } from 'lucide-react';
-import { fmtMoney, fmtNumber, fmtDate, fmtPercent, formatMoneyInput, parseMoneyInput, todayIso } from '../../lib/utils';
+import { fmtMoney, fmtDate, fmtPercent, formatMoneyInput, parseMoneyInput, todayIso } from '../../lib/utils';
 import { DateInput } from '../DateInput';
 import {
   calcRateReductionForLoan,
@@ -8,10 +8,14 @@ import {
   buildRateReductionSchedule,
   summarizeRateReduction,
 } from '../../lib/rateReduction';
+import {
+  buildRateReductionQuickSheet,
+  buildRateReductionTdhSheet,
+} from '../../lib/rateReductionExport';
 import type { UiClasses } from '../../lib/uiClasses';
 import { UI } from '../../lib/uiClasses';
 import { downloadBytes } from '../../lib/xlsExport';
-import { buildXlsx, MIME_XLSX, type XlsxCell, type XlsxSheet } from '../../lib/xlsxWriter';
+import { buildXlsx, MIME_XLSX } from '../../lib/xlsxWriter';
 
 interface Tool4Props {
   styles: UiClasses;
@@ -67,15 +71,22 @@ export const Tool4RateReductionCalc: React.FC<Tool4Props> = () => {
   const quickResults = useMemo(() => quickRows.map(row => {
     const cofRaw = row.cofStr.trim();
     const cofParsed = cofRaw === '' ? null : parseFloat(cofRaw);
+    const balance = parseMoneyInput(row.balanceStr);
+    const standardRateAnnual = (parseFloat(row.standardRateStr) || 0) / 100;
+    const proposedRateAnnual = (parseFloat(row.proposedRateStr) || 0) / 100;
+    const cofAnnual = cofParsed === null || isNaN(cofParsed) ? null : cofParsed / 100;
     return {
       row,
-      balance: parseMoneyInput(row.balanceStr),
+      balance,
+      standardRateAnnual,
+      proposedRateAnnual,
+      cofAnnual,
       result: calcRateReductionForLoan({
-        balance: parseMoneyInput(row.balanceStr),
-        standardRateAnnual: (parseFloat(row.standardRateStr) || 0) / 100,
-        proposedRateAnnual: (parseFloat(row.proposedRateStr) || 0) / 100,
+        balance,
+        standardRateAnnual,
+        proposedRateAnnual,
         days: parseInt(row.daysStr, 10) || 0,
-        cofAnnual: cofParsed === null || isNaN(cofParsed) ? null : cofParsed / 100,
+        cofAnnual,
       }),
     };
   }), [quickRows]);
@@ -135,176 +146,39 @@ export const Tool4RateReductionCalc: React.FC<Tool4Props> = () => {
   }, [tdhScheduleRows]);
 
   const handleExportTdh = () => {
-    const HEADER_FILL = 'DCE6F1';
-    const HIGHLIGHT_FILL = 'F0FDF4';
-    const FOOTER_FILL = 'E0F2FE';
-
-    const xlsxRows: XlsxCell[][] = [];
-
-    // Title Row
-    xlsxRows.push([
-      {
-        value: 'BẢNG TÍNH GIẢM LÃI SUẤT VAY TRUNG DÀI HẠN (GỐC ĐỀU, ACTUAL/365)',
-        style: { bold: true, align: 'center', vAlign: 'center', fill: HEADER_FILL }
-      }
-    ]);
-
-    // Subtitle
-    const subtitleText = [
-      `Số tiền vay: ${fmtMoney(tdhLoanAmt)}`,
-      `Thời hạn: ${tdhTenorMonths} tháng`,
-      `LS ưu đãi: ${fmtPercent(tdhPrefRate)} (${tdhPrefMonths} tháng)`,
-      `LS sau ưu đãi: ${fmtPercent(tdhPostPrefRate)}`,
-      `Áp dụng giảm: tháng ${tdhStartMonth} → ${tdhStartMonth + tdhNumMonthsReduce - 1}`,
-    ].join(' | ');
-
-    xlsxRows.push([{ value: subtitleText, style: { italic: true, align: 'center' } }]);
-    xlsxRows.push([]);
-
-    // Headers
-    const headers = [
-      'Kỳ (Tháng)', 'Ngày thanh toán', 'Số ngày thực tế', 'Dư nợ đầu kỳ (VND)',
-      'Gốc trả kỳ (VND)', 'LS quy định (%/năm)', 'LS giảm chốt (%/năm)',
-      'Chênh lệch ΔLS (%)', 'Tiền giảm lãi kỳ (VND)', 'Lãi chưa giảm (VND)',
-      'Lãi sau giảm (VND)', 'Dư nợ cuối kỳ (VND)'
-    ];
-
-    xlsxRows.push(
-      headers.map(h => ({
-        value: h,
-        style: { bold: true, align: 'center' as const, vAlign: 'center' as const, wrap: true, fill: HEADER_FILL }
-      }))
-    );
-
-    // Data rows
-    tdhScheduleRows.forEach(r => {
-      const fill = r.isReduced ? HIGHLIGHT_FILL : undefined;
-      xlsxRows.push([
-        { value: r.month, numeric: true, style: { bold: true, align: 'center', fill } },
-        { value: fmtDate(r.paymentDate), style: { align: 'center', fill } },
-        { value: r.daysInPeriod, numeric: true, style: { align: 'right', numFmt: '#,##0', fill } },
-        { value: r.beginningBalance, numeric: true, style: { align: 'right', numFmt: '#,##0', fill } },
-        { value: r.principalPayment, numeric: true, style: { align: 'right', numFmt: '#,##0', fill } },
-        { value: r.standardRateAnnual / 100, numeric: true, style: { align: 'right', numFmt: '0.00"%"', fill } },
-        { value: r.reducedRateAnnual / 100, numeric: true, style: { bold: true, align: 'right', numFmt: '0.00"%"', fill } },
-        { value: r.deltaRateAnnual / 100, numeric: true, style: { align: 'right', numFmt: '0.00"%"', fill } },
-        { value: r.interestReduced, numeric: true, style: { bold: true, align: 'right', numFmt: '#,##0', fill } },
-        { value: r.interestOriginal, numeric: true, style: { align: 'right', numFmt: '#,##0', fill } },
-        { value: r.interestFinal, numeric: true, style: { bold: true, align: 'right', numFmt: '#,##0', fill } },
-        { value: r.endingBalance, numeric: true, style: { align: 'right', numFmt: '#,##0', fill } },
-      ]);
+    const sheet = buildRateReductionTdhSheet({
+      loanAmount: tdhLoanAmt,
+      tenorMonths: tdhTenorMonths,
+      prefRateAnnual: tdhPrefRate,
+      prefMonths: tdhPrefMonths,
+      postPrefRateAnnual: tdhPostPrefRate,
+      startMonth: tdhStartMonth,
+      numMonthsReduce: tdhNumMonthsReduce,
+      rows: tdhScheduleRows,
+      summary: tdhSummary,
     });
-
-    // Footer
-    xlsxRows.push([
-      { value: 'TỔNG', style: { bold: true, align: 'center', fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-      { value: tdhSummary.totalPrincipal, numeric: true, style: { bold: true, align: 'right', numFmt: '#,##0', fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-      { value: 'TỔNG GIẢM LÃI:', style: { bold: true, align: 'right', fill: FOOTER_FILL } },
-      { value: tdhSummary.totalInterestReduced, numeric: true, style: { bold: true, align: 'right', numFmt: '#,##0', fill: FOOTER_FILL } },
-      { value: tdhSummary.totalInterestOriginal, numeric: true, style: { bold: true, align: 'right', numFmt: '#,##0', fill: FOOTER_FILL } },
-      { value: tdhSummary.totalInterestFinal, numeric: true, style: { bold: true, align: 'right', numFmt: '#,##0', fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-    ]);
-
-    const sheet: XlsxSheet = {
-      name: 'Giảm lãi trung dài hạn',
-      rows: xlsxRows,
-      colWidths: [10, 14, 12, 18, 18, 16, 16, 14, 18, 18, 18, 18],
-    };
-
     const bytes = buildXlsx(sheet);
     downloadBytes(bytes, `BANG_TINH_GIAM_LAI_TDH_${todayIso()}.xlsx`, MIME_XLSX);
   };
 
   const handleExportQuick = () => {
-    const HEADER_FILL = 'DCE6F1';
-    const FOOTER_FILL = 'E0F2FE';
-
-    const xlsxRows: XlsxCell[][] = [];
-
-    // Title
-    xlsxRows.push([
-      {
-        value: 'BẢNG TÍNH GIẢM LÃI SUẤT VAY (NGẮN HẠN / HẠN MỨC)',
-        style: { bold: true, align: 'center', vAlign: 'center', fill: HEADER_FILL }
-      }
-    ]);
-
-    // Subtitle
-    xlsxRows.push([
-      {
-        value: `Số khoản vay: ${fmtNumber(quickResults.length)} | Tổng số dư: ${fmtMoney(quickTotalBalance)}`,
-        style: { italic: true, align: 'center' }
-      }
-    ]);
-    xlsxRows.push([]);
-
-    // Headers
-    const headers = [
-      'STT', 'Khoản vay', 'Tài khoản vay', 'Thời hạn khoản vay', 'Số dư (VND)',
-      'HSRR', 'LSCV theo quy định (%/năm)', 'LS đề xuất (%/năm)', 'Chênh lệch LS (%/năm)',
-      'Thời hạn áp dụng', 'Số ngày áp dụng (Actual/365)', 'Tiền giảm lãi dự kiến (VND)',
-      'COF (%/năm)', 'Margin (%/năm)', 'Margin đề xuất (%/năm)'
-    ];
-
-    xlsxRows.push(
-      headers.map(h => ({
-        value: h,
-        style: { bold: true, align: 'center' as const, vAlign: 'center' as const, wrap: true, fill: HEADER_FILL }
-      }))
-    );
-
-    // Data rows
-    quickResults.forEach((q, idx) => {
-      xlsxRows.push([
-        { value: idx + 1, numeric: true, style: { align: 'center' } },
-        { value: q.row.name, style: { align: 'left' } },
-        { value: q.row.account, style: { align: 'center' } },
-        { value: q.row.tenorLabel, style: { align: 'center' } },
-        { value: q.balance, numeric: true, style: { align: 'right', numFmt: '#,##0' } },
-        { value: q.row.riskCoefficientStr, style: { align: 'center' } },
-        { value: q.row.standardRateStr, style: { align: 'center' } },
-        { value: q.row.proposedRateStr, style: { align: 'center' } },
-        { value: q.result.deltaRateAnnual / 100, numeric: true, style: { align: 'right', numFmt: '0.00"%"' } },
-        { value: q.row.applyLabel, style: { align: 'left' } },
-        { value: q.row.daysStr, style: { align: 'center' } },
-        { value: q.result.interestReduced, numeric: true, style: { bold: true, align: 'right', numFmt: '#,##0' } },
-        { value: q.row.cofStr, style: { align: 'center' } },
-        { value: q.result.marginCurrentAnnual === null ? '—' : q.result.marginCurrentAnnual / 100, numeric: q.result.marginCurrentAnnual !== null, style: { align: 'right', numFmt: q.result.marginCurrentAnnual !== null ? '0.00"%"' : undefined } },
-        { value: q.result.marginProposedAnnual === null ? '—' : q.result.marginProposedAnnual / 100, numeric: q.result.marginProposedAnnual !== null, style: { align: 'right', numFmt: q.result.marginProposedAnnual !== null ? '0.00"%"' : undefined } },
-      ]);
+    const sheet = buildRateReductionQuickSheet({
+      items: quickResults.map(q => ({
+        name: q.row.name,
+        account: q.row.account,
+        tenorLabel: q.row.tenorLabel,
+        balance: q.balance,
+        riskCoefficientStr: q.row.riskCoefficientStr,
+        standardRateAnnual: q.standardRateAnnual,
+        proposedRateAnnual: q.proposedRateAnnual,
+        applyLabel: q.row.applyLabel,
+        daysStr: q.row.daysStr,
+        cofAnnual: q.cofAnnual,
+        result: q.result,
+      })),
+      totalBalance: quickTotalBalance,
+      totalReduced: quickTotalReduced,
     });
-
-    // Footer
-    xlsxRows.push([
-      { value: 'TỔNG', style: { bold: true, align: 'center', fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-      { value: quickTotalBalance, numeric: true, style: { bold: true, align: 'right', numFmt: '#,##0', fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-      { value: 'TỔNG GIẢM LÃI:', style: { bold: true, align: 'right', fill: FOOTER_FILL } },
-      { value: quickTotalReduced, numeric: true, style: { bold: true, align: 'right', numFmt: '#,##0', fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-      { value: '', style: { fill: FOOTER_FILL } },
-    ]);
-
-    const sheet: XlsxSheet = {
-      name: 'Giảm lãi ngắn hạn',
-      rows: xlsxRows,
-      colWidths: [6, 22, 16, 14, 18, 8, 16, 16, 14, 16, 12, 20, 12, 14, 14],
-    };
-
     const bytes = buildXlsx(sheet);
     downloadBytes(bytes, `BANG_TINH_GIAM_LAI_NGAN_HAN_${todayIso()}.xlsx`, MIME_XLSX);
   };

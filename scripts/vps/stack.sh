@@ -13,7 +13,12 @@ run() {
 }
 case "${3:-}" in
   check) run --profile admin config -q ;;
-  up) run up -d --wait ;;
+  up)
+    run up -d --wait --wait-timeout 180 db
+    run exec -T db sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" psql -X -h 127.0.0.1 -U supabase_auth_admin -d "$POSTGRES_DB" -Atqc "select 1"' | grep -qx 1
+    run up -d --wait --wait-timeout 120 auth
+    run up -d --wait --wait-timeout 240
+    ;;
   status) run --profile admin ps -a ;;
   admin-on) run --profile admin up -d --wait meta studio ;;
   admin-off) run --profile admin stop studio meta ;;

@@ -65,8 +65,16 @@ async function syncLinks(
 ): Promise<void> {
   const { add, remove } = linkDiff(before, after);
   if (remove.length > 0) {
-    const { error } = await supabase.from(table).delete().eq('MortgageContractId', mortgageId).in(column, remove);
+    const { data, error } = await supabase
+      .from(table)
+      .delete()
+      .eq('MortgageContractId', mortgageId)
+      .in(column, remove)
+      .select(column);
     if (error) throw new Error(error.message);
+    if (!data || data.length === 0) {
+      throw new Error('Không gỡ được liên kết HĐTC: bạn không có quyền xoá hoặc liên kết không còn tồn tại.');
+    }
   }
   if (add.length > 0) {
     const { error } = await supabase.from(table).insert(add.map(id => ({ MortgageContractId: mortgageId, [column]: id })));
@@ -96,6 +104,9 @@ export async function saveMortgageContractAPI(
   if (error) {
     if (error.code === '23505') throw new Error(`Số HĐTC "${number}" đã có ở khách hàng này!`);
     throw new Error(error.message);
+  }
+  if (!data) {
+    throw new Error('Không lưu được HĐTC: bạn không có quyền sửa hoặc hợp đồng không còn tồn tại.');
   }
 
   const mortgageId = Number((data as { Id: number }).Id);

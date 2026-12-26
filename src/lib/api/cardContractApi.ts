@@ -17,12 +17,7 @@ export async function fetchCardContractsStrictAPI(scope: OwnerScope = getActiveO
 }
 
 export async function fetchCardContractsAPI(scope: OwnerScope = getActiveOwnerScope()): Promise<CardContract[]> {
-  try {
-    return await fetchCardContractsStrictAPI(scope);
-  } catch (err) {
-    console.error('fetchCardContractsAPI error:', err);
-    return [];
-  }
+  return fetchCardContractsStrictAPI(scope);
 }
 
 export async function fetchCardContractsByCustomerAPI(customerId: number): Promise<CardContract[]> {
@@ -97,13 +92,26 @@ export async function saveCardContractAPI(
     Note: raw.Note || null,
   };
 
-  const q = isUpdate
-    ? supabase.from('CardContracts').update(payload).eq('Id', raw.Id).select('*, customer:Customers(*)').single()
-    : supabase.from('CardContracts').insert([payload]).select('*, customer:Customers(*)').single();
+  if (isUpdate) {
+    const { data, error } = await supabase
+      .from('CardContracts')
+      .update(payload)
+      .eq('Id', raw.Id)
+      .select('*, customer:Customers(*)');
+    if (error) throw cardContractDbError(error, contractNumber);
+    if (!data || data.length === 0) {
+      throw new Error('Cập nhật hợp đồng thẻ thất bại: bạn không có quyền sửa hoặc hợp đồng thẻ không còn tồn tại.');
+    }
+    return data[0];
+  }
 
-  const { data, error } = await q;
+  const { data, error } = await supabase
+    .from('CardContracts')
+    .insert([payload])
+    .select('*, customer:Customers(*)')
+    .single();
   if (error) throw cardContractDbError(error, contractNumber);
-  if (!isUpdate && !data.IsClosed) await unarchiveCustomer(data.CustomerId);
+  if (!data.IsClosed) await unarchiveCustomer(data.CustomerId);
   return data;
 }
 
@@ -111,11 +119,25 @@ export async function replaceCardSupplementaryHoldersAPI(
   cardContractId: number,
   holders: Pick<CardSupplementaryHolder, 'FullName' | 'Relation' | 'RelationNote' | 'NationalId'>[]
 ): Promise<CardSupplementaryHolder[]> {
-  const { error: delErr } = await supabase
+  const { data: deleted, error: delErr } = await supabase
     .from('CardSupplementaryHolders')
     .delete()
-    .eq('CardContractId', cardContractId);
+    .eq('CardContractId', cardContractId)
+    .select('*');
   if (delErr) throw delErr;
+
+  const previous = (deleted || []) as CardSupplementaryHolder[];
+  if (previous.length === 0) {
+    const { data: remaining, error: checkErr } = await supabase
+      .from('CardSupplementaryHolders')
+      .select('Id')
+      .eq('CardContractId', cardContractId)
+      .limit(1);
+    if (checkErr) throw checkErr;
+    if (remaining && remaining.length > 0) {
+      throw new Error('Không xoá được thẻ phụ cũ: bạn không có quyền cập nhật hợp đồng thẻ này.');
+    }
+  }
 
   if (holders.length === 0) return [];
 
@@ -123,7 +145,7 @@ export async function replaceCardSupplementaryHoldersAPI(
     CardContractId: cardContractId,
     FullName: (h.FullName || '').trim(),
     Relation: (h.Relation || '').trim(),
-    RelationNote: h.RelationNote || null,
+    RelationNote: (h.RelationNote || '').trim() || null,
     NationalId: h.NationalId || null,
   }));
 
@@ -132,8 +154,32 @@ export async function replaceCardSupplementaryHoldersAPI(
     .insert(rows)
     .select();
   if (error) {
-    if (/chi co toi da 2 the phu|tối đa 2 thẻ phụ/i.test(String(error.message))) {
-      throw new Error('Một thẻ chính chỉ có tối đa 2 thẻ phụ.');
+    let rollbackFailed = false;
+    if (previous.length > 0) {
+      const restoreRows = previous.map(h => ({
+        CardContractId: h.CardContractId ?? cardContractId,
+        FullName: h.FullName,
+        Relation: h.Relation,
+        RelationNote: h.RelationNote ?? null,
+        NationalId: h.NationalId ?? null,
+      }));
+      const { data: restored, error: restoreErr } = await supabase
+        .from('CardSupplementaryHolders')
+        .insert(restoreRows)
+        .select('Id');
+      if (restoreErr || !restored || restored.length !== restoreRows.length) {
+        rollbackFailed = true;
+      }
+    }
+    const isMaxErr = /chi co toi da 2 the phu|tối đa 2 thẻ phụ/i.test(String(error.message));
+    const baseMsg = isMaxErr
+      ? 'Một thẻ chính chỉ có tối đa 2 thẻ phụ.'
+      : (error.message || 'Không lưu được danh sách thẻ phụ.');
+    if (rollbackFailed) {
+      throw new Error(`${baseMsg} Không thể tự khôi phục thẻ phụ cũ, vui lòng kiểm tra lại.`);
+    }
+    if (isMaxErr) {
+      throw new Error(baseMsg);
     }
     throw error;
   }
@@ -141,7 +187,7 @@ export async function replaceCardSupplementaryHoldersAPI(
 }
 
 export async function deleteCardContractAPI(id: number): Promise<void> {
-  const { data, error } = await supabase.from('CardContracts').delete().eq('Id', id).select();
+  const { data, error } = await supabase.from('CardContracts').delete().eq('Id', id).select('Id');
   if (error) throw error;
   if (!data || data.length === 0) {
     throw new Error('Xoá thất bại: bạn không có quyền xoá hợp đồng thẻ này, hoặc bản ghi đã bị xoá trước đó.');

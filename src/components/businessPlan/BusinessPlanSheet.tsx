@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import type {
   BusinessPlanInput, BusinessPlanResult, PeriodDrivers, BalanceSheetInput, DebtItem,
 } from '../../lib/businessPlan';
-import { planDriversOf } from '../../lib/businessPlan';
+import { limitExceedsNeedWarning, planDriversOf } from '../../lib/businessPlan';
 import { fmtDecimals } from '../../lib/utils';
 import { UNIT_LABEL, type MoneyUnit } from './units';
 import {
@@ -23,6 +23,7 @@ const MONTHS = 12;
 export const BusinessPlanSheet: React.FC<Props> = ({ input, result, unit, onChange }) => {
   const plan = planDriversOf(input);
   const u = UNIT_LABEL[unit];
+  const exceedsNeedWarning = limitExceedsNeedWarning(result.limit, input.actualYear, input.planYear);
 
   const setActual = (key: keyof PeriodDrivers, value: number) =>
     onChange({ actual: { ...input.actual, [key]: value } });
@@ -148,9 +149,9 @@ export const BusinessPlanSheet: React.FC<Props> = ({ input, result, unit, onChan
               )}
             </tbody>
           </table>
-          {result.limit?.actual.exceedsNeed && (
+          {exceedsNeedWarning && (
             <div className="px-3 py-2 text-[11px] text-neg font-semibold border-t border-line">
-              Hạn mức đề nghị vượt nhu cầu vốn lưu động một vòng.
+              {exceedsNeedWarning}
             </div>
           )}
         </Panel>

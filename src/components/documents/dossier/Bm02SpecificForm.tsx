@@ -6,21 +6,12 @@ import { DateInput } from '../../DateInput';
 import { useCustomerOptions } from '../../../hooks/useCustomerOptions';
 import { formatMoneyInput } from '../../../lib/utils';
 import { moneyTextToWords } from '../../../lib/numberToWords';
-import { BANK_LIST } from '../../../lib/documentOptions';
+import { bm02Spouse } from '../../../lib/bm02Customer';
+import { Bm02Tabs } from './Bm02Tabs';
+import { Bm02Review } from './Bm02Sections';
 
 const INPUT = 'w-full rounded-xl p-2.5 border border-line/70 bg-surface/80 focus:border-accent text-xs';
-const LABEL = 'block mb-1 text-[11px] font-semibold text-ink-muted';
-
-const Group: React.FC<{ title: string; accent?: string; children: React.ReactNode }> = ({
-  title, accent = 'border-accent/40 text-accent', children,
-}) => (
-  <div className={`pl-3.5 border-l-2 ${accent.split(' ')[0]} space-y-2.5`}>
-    <div className={`text-[11px] font-bold uppercase tracking-wider mb-2 ${accent.split(' ')[1] ?? 'text-accent'}`}>
-      {title}
-    </div>
-    {children}
-  </div>
-);
+const LABEL = 'block mb-1 text-sm font-semibold text-ink-muted';
 
 export const Bm02SpecificForm: React.FC<{
   common: DossierCommon;
@@ -49,18 +40,21 @@ export const Bm02SpecificForm: React.FC<{
 
   const handleSelectCustomer = (id: number | null) => {
     setSelectedCustomerId(id);
-    if (id !== null) {
-      const c = customers.find(item => item.Id === id);
-      if (c) {
-        patch({
-          customerName: c.FullName,
-          cif: c.CifKh || '',
-          regNo: c.NationalId || '',
-          benAccNo: c.AccountNumber || specific?.benAccNo || '',
-          benAccOwner: c.FullName || specific?.benAccOwner || '',
-          benBank: 'Vietbank',
-        });
-      }
+    if (id === null) {
+      patch({ ...bm02Spouse(), customerName: '', cif: '', regNo: '' });
+      return;
+    }
+    const c = customers.find(item => item.Id === id);
+    if (c) {
+      patch({
+        ...bm02Spouse(c),
+        customerName: c.FullName,
+        cif: c.CifKh || '',
+        regNo: c.NationalId || '',
+        benAccNo: c.AccountNumber || specific?.benAccNo || '',
+        benAccOwner: c.FullName || specific?.benAccOwner || '',
+        benBank: 'Vietbank',
+      });
     }
   };
 
@@ -73,9 +67,8 @@ export const Bm02SpecificForm: React.FC<{
   };
 
   return (
-    <div className="space-y-4">
-      {/* 1. Thông tin Khách hàng */}
-      <Group title="1. Thông tin Khách hàng" accent="border-accent/50 text-accent">
+    <Bm02Tabs s={specific} patch={patch}
+      customer={<div className="space-y-3">
         <div className="space-y-2.5">
           <div>
             <label className={LABEL}>Chọn nhanh từ Danh sách Khách hàng</label>
@@ -101,7 +94,7 @@ export const Bm02SpecificForm: React.FC<{
             <div>
               <label className={LABEL}>Mã CIF</label>
               <input
-                className={`${INPUT} font-mono`}
+                className={INPUT}
                 placeholder="VD: 000001"
                 value={specific?.cif || common?.partyA?.cif || ''}
                 onChange={e => patch({ cif: e.target.value })}
@@ -110,18 +103,30 @@ export const Bm02SpecificForm: React.FC<{
             <div>
               <label className={LABEL}>CNĐKKD / CCCD</label>
               <input
-                className={`${INPUT} font-mono`}
+                className={INPUT}
                 placeholder="VD: 0312345678"
                 value={specific?.regNo || common?.partyA?.cccd || ''}
                 onChange={e => patch({ regNo: e.target.value })}
               />
             </div>
           </div>
+          <div className="grid grid-cols-1 gap-2.5 border-t border-line pt-3 sm:grid-cols-3">
+            <label className="text-sm font-semibold text-ink-muted">Họ tên hôn phối
+              <input className={INPUT} value={specific.spouseName ?? ''}
+                onChange={e => patch({ spouseName: e.target.value })} />
+            </label>
+            <label className="text-sm font-semibold text-ink-muted">CIF hôn phối
+              <input className={INPUT} value={specific.spouseCif ?? ''}
+                onChange={e => patch({ spouseCif: e.target.value })} />
+            </label>
+            <label className="text-sm font-semibold text-ink-muted">CCCD hôn phối
+              <input className={INPUT} value={specific.spouseNationalId ?? ''}
+                onChange={e => patch({ spouseNationalId: e.target.value })} />
+            </label>
+          </div>
         </div>
-      </Group>
-
-      {/* 2. Đơn vị kinh doanh & Ngày trình */}
-      <Group title="2. Đơn vị kinh doanh & Ngày trình" accent="border-pos/50 text-pos">
+      </div>}
+      branch={<div className="space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label className={LABEL}>Tên TTKD</label>
@@ -135,7 +140,7 @@ export const Bm02SpecificForm: React.FC<{
           <div>
             <label className={LABEL}>Mã TTKD</label>
             <input
-              className={`${INPUT} font-mono`}
+              className={INPUT}
               placeholder="VD: 001"
               value={specific?.centerCode || ''}
               onChange={e => patch({ centerCode: e.target.value })}
@@ -171,10 +176,8 @@ export const Bm02SpecificForm: React.FC<{
             />
           </div>
         </div>
-      </Group>
-
-      {/* 3. Đề xuất giải ngân */}
-      <Group title="3. Đề xuất giải ngân" accent="border-warn/50 text-warn">
+      </div>}
+      proposal={<div className="space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label className={LABEL}>Số tiền giải ngân (VNĐ)</label>
@@ -195,76 +198,10 @@ export const Bm02SpecificForm: React.FC<{
             />
           </div>
         </div>
-      </Group>
-
-      {/* 4. Thông tin thanh toán & Bên thụ hưởng */}
-      <Group title="4. Thông tin thanh toán & Bên thụ hưởng" accent="border-accent/50 text-accent">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <div>
-            <label className={LABEL}>Khoản mục thanh toán</label>
-            <input
-              className={INPUT}
-              placeholder="VD: Mua thép cuộn"
-              value={specific?.paymentItem || ''}
-              onChange={e => patch({ paymentItem: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className={LABEL}>Số - ngày Hóa đơn/HĐ</label>
-            <input
-              className={INPUT}
-              placeholder="VD: HĐ 01/2026 ngày 10/02/2026"
-              value={specific?.invoiceDoc || ''}
-              onChange={e => patch({ invoiceDoc: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className={LABEL}>Trị giá Hóa đơn/HĐ</label>
-            <input
-              className={`${INPUT} font-mono`}
-              placeholder="VD: 1,200,000,000"
-              value={specific?.invoiceValue || ''}
-              onChange={e => patch({ invoiceValue: formatMoneyInput(e.target.value) })}
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <div>
-            <label className={LABEL}>Số tài khoản thụ hưởng</label>
-            <input
-              className={`${INPUT} font-mono`}
-              placeholder="VD: 001100223344"
-              value={specific?.benAccNo || ''}
-              onChange={e => patch({ benAccNo: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className={LABEL}>Chủ tài khoản thụ hưởng</label>
-            <input
-              className={INPUT}
-              placeholder="VD: CÔNG TY CP THÉP VIỆT"
-              value={specific?.benAccOwner || ''}
-              onChange={e => patch({ benAccOwner: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className={LABEL}>Ngân hàng thụ hưởng</label>
-            <input
-              list="bm02-bank-options"
-              className={INPUT}
-              placeholder="VD: Vietcombank - CN Kỳ Đồng"
-              value={specific?.benBank || ''}
-              onChange={e => patch({ benBank: e.target.value })}
-            />
-            <datalist id="bm02-bank-options">
-              {BANK_LIST.map(b => (
-                <option key={b} value={b} />
-              ))}
-            </datalist>
-          </div>
-        </div>
-
+        <p className="text-xs">{moneyTextToWords(specific?.amount || common?.totalAmount)}</p>
+      </div>}
+      review={<div className="space-y-3">
+        <Bm02Review s={specific} patch={patch}/>
         <div>
           <label className={LABEL}>Mã CIF quản lý TKV</label>
           <input
@@ -274,7 +211,7 @@ export const Bm02SpecificForm: React.FC<{
             onChange={e => patch({ tkvCif: e.target.value })}
           />
         </div>
-      </Group>
-    </div>
+      </div>}
+    />
   );
 };

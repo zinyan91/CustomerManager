@@ -13,7 +13,7 @@ vi.mock('../../hooks/useStaffAccounts', () => ({
 }));
 vi.mock('../../hooks/useLoanOfficerAdmin', () => ({
   useLoanOfficerAdmin: () => ({ officers: [
-    { userId: 'a', position: 'pfc', level: 2 }, { userId: 'b', position: 'rbo_specialist', level: 5 },
+    { userId: 'a', position: 'pfc', level: 2 }, { userId: 'b', position: 'rbo_specialist', level: 5, rboKpiEnd: '2027-01-01' },
     { userId: 'c', position: 'pfc', level: null }, { userId: 'e', position: 'rbo_staff', level: null },
   ] }),
 }));
@@ -45,7 +45,7 @@ it('chỉ có thẻ RBO, đơn vị riêng, số phòng gồm cả PFC và team 
   };
   const teams = ['t1', 't2'].map(Id => ({ Id, Name: Id, CreatedAt: '2026-01-01', IsActive: true }));
   render(<>
-    <KpiMembersProvider members={members}>
+    <KpiMembersProvider members={members} month={targets.periods[0].Month}>
       <MemberTargetsPanel targets={targets} observations={report.observations} />
     </KpiMembersProvider>
     <DepartmentKpiTable targets={targets} teams={teams} report={report} month="2026-11" />
@@ -66,4 +66,23 @@ it('chỉ có thẻ RBO, đơn vị riêng, số phòng gồm cả PFC và team 
   const table = await screen.findByRole('table', { name: 'Tổng KPI phòng' });
   expect(within(table).getByText('60%')).toBeTruthy();
   expect(within(table).getByText('400.000.000')).toBeTruthy();
+});
+
+it('đổi kỳ qua mốc chuyển chức danh và quay lại kỳ cũ', () => {
+  const members: TeamMember[] = ['b', 'e'].map(UserId => ({
+    UserId, FullName: UserId, MembershipId: UserId, TeamId: 't1', TeamRole: 'member', EffectiveFrom: '2026-01-01', EffectiveTo: null,
+  }));
+  const view = (month: string) => <KpiMembersProvider members={members} month={month}>
+    <MemberTargetsPanel observations={[]} targets={{
+      periods: [{ Id: 'one', TeamId: 't1', Month: month, Status: 'open' }], periodId: 'one',
+      definitions: [], teamTargets: [], memberTargets: [],
+    }} />
+  </KpiMembersProvider>;
+  const { rerender } = render(view('2026-12-01'));
+  expect(screen.getAllByRole('article')).toHaveLength(2);
+  rerender(view('2027-01-01'));
+  expect(screen.queryByRole('article', { name: 'b' })).toBeNull();
+  expect(screen.getByRole('article', { name: 'e' })).toBeTruthy();
+  rerender(view('2026-12-01'));
+  expect(screen.getByRole('article', { name: 'b' })).toBeTruthy();
 });

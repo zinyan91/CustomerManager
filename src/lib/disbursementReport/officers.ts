@@ -39,6 +39,7 @@ export interface StaffDetails {
 }
 
 export interface LoanOfficer extends StaffDetails {
+  rboKpiEnd?: string | null;
   code: string;
   name: string;
   updatedAt: string;

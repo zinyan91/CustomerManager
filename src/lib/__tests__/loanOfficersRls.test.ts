@@ -41,6 +41,7 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/migrations/20261207181000_loan_officer_rbo_titles.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/20261217094702_staff_work_role.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/20261226143500_staff_level.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261226165000_rbo_kpi_end.sql', 'utf8'));
   // Chạy lại không lỗi và không ghi đè tên đã sửa.
   await db.exec(`UPDATE public."LoanOfficers" SET "Name"='TEN DA SUA' WHERE "Code"='005331002'`);
   await db.exec(M89);
@@ -76,6 +77,14 @@ describe.sequential('migration 89 — LoanOfficers', () => {
     expect(r.rows[0]).toMatchObject({ Code: '009', UpdatedBy: admin });
     expect((await asUser(admin, `DELETE FROM public."LoanOfficers" WHERE "Code"='009' RETURNING *`)).rows).toHaveLength(1);
     await setFlag('test.admin', 'no');
+  });
+
+  it('ngày ngừng KPI RBO để trống mặc định và phải là đầu tháng', async () => {
+    expect((await db.query('SELECT * FROM "LoanOfficers" WHERE "RboKpiEnd" IS NOT NULL')).rows).toHaveLength(0);
+    const set = (date: string | null) => db.query('UPDATE "LoanOfficers" SET "RboKpiEnd"=$1 WHERE "Code"=$2 RETURNING "Code"', [date, '005331002']);
+    await expect(set('2027-01-02')).rejects.toThrow(/check constraint/);
+    expect((await set('2027-01-01')).rows).toHaveLength(1);
+    await set(null);
   });
 
   it('cấp để trống mặc định, giới hạn theo vai trò', async () => {

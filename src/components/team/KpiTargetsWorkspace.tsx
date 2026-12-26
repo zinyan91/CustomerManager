@@ -47,5 +47,5 @@ export function KpiTargetsWorkspace({ teamId, members, manage, viewTeam, reportT
     {manage && data && period?.Status === 'open' && <KpiImportPanel key={`import:${period.Id}`} periodId={period.Id} month={period.Month}
       definitions={data.definitions} members={members} onPublished={() => setRevision(value => value + 1)} />}
   </div>;
-  return reportTeams && viewTeam ? <KpiMembersProvider members={members}>{content}</KpiMembersProvider> : content;
+  return reportTeams && viewTeam ? <KpiMembersProvider members={members} month={period?.Month}>{content}</KpiMembersProvider> : content;
 }

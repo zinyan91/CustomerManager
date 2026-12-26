@@ -56,3 +56,14 @@ describe('RBO_KPI_REFERENCE', () => {
     expect(activeRow?.targets[4]).toBe(34);
   });
 });
+
+it('ngừng KPI RBO đúng kỳ cho một tài khoản, kể cả khi trùng tên và còn cấp trên tài khoản', () => {
+  const people = ['a', 'b'].map(UserId => ({ UserId, FullName: 'Trùng tên' }));
+  const users = people.map(m => ({ id: m.UserId, role: 'user' as const, rboLevel: 6 }));
+  const staff = [{ userId: 'a', name: 'Trùng tên', code: '01', updatedAt: '', rboKpiEnd: '2027-01-01' }];
+  const ids = (month: string) => memberTargets(people, users, staff, month).map(r => r.userId);
+  expect(ids('2026-12-01')).toEqual(['a', 'b']);
+  expect(ids('2027-01-01')).toEqual(['b']);
+  expect(ids('2027-02')).toEqual(['b']);
+  expect(ids('2026-10')).toEqual(['a', 'b']);
+});

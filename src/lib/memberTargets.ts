@@ -8,11 +8,14 @@ export function memberTargets(
   members: readonly Pick<TeamMember, 'UserId' | 'FullName'>[],
   accounts: readonly Pick<AdminUser, 'id' | 'role' | 'rboLevel'>[],
   officers: readonly LoanOfficer[],
+  month?: string,
 ) {
   const byId = new Map(accounts.map(account => [account.id, account]));
   const linked = new Map(officers.map(officer => [officer.userId, officer]));
   return members.flatMap(({ UserId, FullName }) => {
-    const { role, level } = staffGrade(linked.get(UserId) ?? {}, byId.get(UserId));
+    const officer = linked.get(UserId);
+    if (officer?.rboKpiEnd && (!month || month.slice(0, 7) >= officer.rboKpiEnd.slice(0, 7))) return [];
+    const { role, level } = staffGrade(officer ?? {}, byId.get(UserId));
     if (role !== 'RBO') return [];
     const column = level === null ? -1 : level - 1;
     const rank = RBO_KPI_RANKS[column] ?? null;

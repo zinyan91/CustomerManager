@@ -5,11 +5,11 @@ import { memberTargets } from '../lib/memberTargets';
 import type { TeamMember } from '../types/team';
 import { KpiMembersContext } from './KpiMembersContext';
 
-export function KpiMembersProvider({ members, children }: { members: TeamMember[]; children: ReactNode }) {
+export function KpiMembersProvider({ members, month, children }: { members: TeamMember[]; month?: string; children: ReactNode }) {
   const accounts = useStaffAccounts(true);
   const staff = useLoanOfficerAdmin();
   const value = {
-    rows: memberTargets(members, accounts.users, staff.officers),
+    rows: memberTargets(members, accounts.users, staff.officers, month),
     loading: staff.loading || accounts.loading,
     error: staff.error || accounts.error,
     reload: staff.error ? staff.reload : accounts.reload,

@@ -11,13 +11,16 @@ import { KpiImportPanel } from './KpiImportPanel';
 import { KpiResultsPanel } from './KpiResultsPanel';
 import { KpiPeriodStatusForm } from './KpiPeriodStatusForm';
 
-export function KpiTargetsWorkspace({ teamId, members, manage, viewTeam, reportTeams }: {
+export function KpiTargetsWorkspace({ teamId, members: currentMembers, manage, viewTeam, reportTeams }: {
   teamId: string; members: TeamMember[]; manage: boolean; viewTeam: boolean; reportTeams?: Team[];
 }) {
   const { user } = useAuth();
-  const controller = useKpiTargets(teamId);
+  const controller = useKpiTargets(teamId, Boolean(reportTeams && viewTeam));
   const [revision, setRevision] = useState(0);
   const { data } = controller;
+  const members = data?.periodMembers ?? currentMembers;
+  const eligible = new Set(members.map(member => member.UserId));
+  const assignable = currentMembers.filter(member => eligible.has(member.UserId));
   const period = data?.periods.find(item => item.Id === data.periodId);
   const content = <div className="space-y-5"><section className="rounded-lg border border-line bg-panel overflow-hidden">
     <div className="flex flex-wrap items-center justify-between gap-3 p-5 border-b border-line">
@@ -37,7 +40,7 @@ export function KpiTargetsWorkspace({ teamId, members, manage, viewTeam, reportT
         {manage && <div className="p-5 border-b border-line"><KpiPeriodForm onCreate={controller.create} /></div>}
         {period ? <>
           <KpiTargetsTable rows={kpiTargetRows(data, user?.id ?? '', viewTeam)} viewTeam={viewTeam} />
-          {viewTeam && period.Status === 'open' && <KpiTargetForm key={period.Id} data={data} members={members} manageBudget={manage} onSave={controller.save} />}
+          {viewTeam && period.Status === 'open' && <KpiTargetForm key={period.Id} data={data} members={assignable} manageBudget={manage} onSave={controller.save} />}
           {manage && <KpiPeriodStatusForm key={`${period.Id}:${period.Status}`} period={period} onChange={controller.changeStatus} />}
         </> : <p className="p-8 text-center text-sm text-ink-muted">Chưa có kỳ KPI.</p>}
       </>}

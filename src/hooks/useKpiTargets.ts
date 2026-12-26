@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { createKpiPeriod, fetchKpiDefinitions, fetchKpiPeriods, fetchKpiTargets, saveKpiTarget, setKpiPeriodStatus } from '../lib/api/kpiTargetsApi';
 import type { KpiTargetInput, KpiTargetsData } from '../types/kpi';
+import { fetchKpiPeriodMembers } from '../lib/api/teamApi';
+import type { TeamMember } from '../types/team';
 
-export function useKpiTargets(teamId: string) {
+export function useKpiTargets(teamId: string, loadMembers = false) {
   const { user, role } = useAuth();
   const userId = user?.id ?? '';
   const identity = `${userId}:${role ?? ''}:${teamId}`;
-  const [data, setData] = useState<(KpiTargetsData & { identity: string }) | null>(null);
+  const [data, setData] = useState<(KpiTargetsData & { identity: string; periodMembers?: TeamMember[] }) | null>(null);
   const [selectedPeriod, selectPeriod] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -25,10 +27,14 @@ export function useKpiTargets(teamId: string) {
     }
     const load = async () => {
       const [definitions, periods] = await Promise.all([fetchKpiDefinitions(), fetchKpiPeriods(teamId)]);
-      const periodId = periods.find(period => period.Id === selectedPeriod)?.Id ?? periods[0]?.Id ?? '';
-      const targets = periodId ? await fetchKpiTargets(periodId) : { teamTargets: [], memberTargets: [] };
+      const period = periods.find(item => item.Id === selectedPeriod) ?? periods[0];
+      const periodId = period?.Id ?? '';
+      const [targets, periodMembers] = await Promise.all([
+        periodId ? fetchKpiTargets(periodId) : { teamTargets: [], memberTargets: [] },
+        loadMembers && period ? fetchKpiPeriodMembers(teamId, period.Month) : undefined,
+      ]);
       if (cancelled) return;
-      setData({ identity, definitions, periods, periodId, ...targets });
+      setData({ identity, definitions, periods, periodId, periodMembers, ...targets });
       setLoading(false);
     };
     void load().catch(cause => {
@@ -37,7 +43,7 @@ export function useKpiTargets(teamId: string) {
       setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [teamId, identity, selectedPeriod, refresh, userId, role]);
+  }, [teamId, identity, selectedPeriod, refresh, userId, role, loadMembers]);
 
   const create = useCallback(async (month: string) => {
     const id = await createKpiPeriod(teamId, month);

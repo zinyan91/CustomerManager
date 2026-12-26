@@ -1,7 +1,20 @@
 import { supabase } from '../supabase';
 import type { Team, TeamAssignment, TeamMember } from '../../types/team';
+import { allPages } from './paging';
+import { listStaffAccounts } from './staffAccounts';
+import { kpiPeriodMembers } from '../kpiPeriodMembers';
 
 const PAGE_SIZE = 500;
+
+export async function fetchKpiPeriodMembers(teamId: string, month: string) {
+  const [history, accounts] = await Promise.all([
+    allPages<Omit<TeamMember, 'FullName'>>((from, to) => supabase.from('TeamMemberships')
+      .select('MembershipId:Id, TeamId, UserId, TeamRole, EffectiveFrom, EffectiveTo')
+      .eq('TeamId', teamId).order('Id').range(from, to)),
+    listStaffAccounts(),
+  ]);
+  return kpiPeriodMembers(history, accounts, month);
+}
 
 export async function fetchTeams(): Promise<Team[]> {
   const result: Team[] = [];

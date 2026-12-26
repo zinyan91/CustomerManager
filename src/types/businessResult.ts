@@ -17,6 +17,7 @@ export interface KqkdDiffColumn {
   label: string;
   minuend: string;
   subtrahend: string;
+  comparisonPeriod?: string;
 }
 
 /**

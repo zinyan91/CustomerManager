@@ -23,9 +23,19 @@ export function savedComparison(sheet: KqkdSheet, label: string) {
 
 export function setComparison(sheet: KqkdSheet, label: string, minuend: string, subtrahend: string) {
   const existing = savedComparison(sheet, label);
-  return existing
+  const next = existing
     ? updateColumn(sheet, existing.id, { label, minuend, subtrahend })
     : addDiffColumn(sheet, label, minuend, subtrahend);
+  return markComparison(next, savedComparison(next, label)!.id);
+}
+
+function markComparison(sheet: KqkdSheet, id: string) {
+  const comparisonPeriod = dated(sheet).at(-1)?.column.id;
+  return { ...sheet, columns: sheet.columns.map(c => c.kind === 'diff' && c.id === id ? { ...c, comparisonPeriod } : c) };
+}
+
+export function changeComparisonDate(sheet: KqkdSheet, col: KqkdDiffColumn, patch: Partial<Pick<KqkdDiffColumn, 'minuend' | 'subtrahend'>>) {
+  return markComparison(updateColumn(sheet, col.id, { minuend: col.minuend, subtrahend: col.subtrahend, ...patch }), col.id);
 }
 
 export function comparisonDefaults(sheet: KqkdSheet, label: string) {
@@ -41,7 +51,9 @@ export function comparisonDefaults(sheet: KqkdSheet, label: string) {
   const saved = savedComparison(sheet, label);
   const isSeed = saved?.id === defaultWeekColumn.id && saved.minuend === defaultWeekColumn.minuend &&
     saved.subtrahend === defaultWeekColumn.subtrahend && label === defaultWeekColumn.label;
-  if (saved && !isSeed) return saved;
+  if (saved?.comparisonPeriod === end.column.id) return saved;
+  if (saved && !saved.comparisonPeriod && !isSeed && saved.minuend === end.column.id &&
+      days.some(day => day.column.id === saved.subtrahend && day.date < end.date)) return saved;
   const column: KqkdDiffColumn = {
     kind: 'diff', id: saved?.id ?? (label === '+/- tuần' ? 'autoWeek' : 'autoMonth'),
     label, minuend: end.column.id, subtrahend: previous?.column.id ?? '',
@@ -49,11 +61,29 @@ export function comparisonDefaults(sheet: KqkdSheet, label: string) {
   return column;
 }
 
+export function currentComparisons(sheet: KqkdSheet): KqkdSheet {
+  const days = dated(sheet);
+  const end = days.at(-1);
+  if (!end) return sheet;
+  const columns = sheet.columns.map(c => {
+    if (c.kind !== 'diff') return c;
+    const label = comparisonLabels.find(name => c.label.trim().toLowerCase() === name);
+    if (label) return comparisonDefaults(sheet, label) ?? c;
+    const base = days.find(d => d.column.id === c.subtrahend);
+    if (c.comparisonPeriod !== end.column.id && base?.date.endsWith('-12-31') &&
+        c.label.trim() === '+/- ' + base.column.label && base.date < end.date) {
+      return { ...c, minuend: end.column.id };
+    }
+    return c;
+  });
+  return { ...sheet, columns };
+}
+
 export function detailColumns(sheet: KqkdSheet, editing = false) {
   const days = dated(sheet);
   const latest = monthly(days);
   const older = new Set(days.filter(day => latest.get(day.date.slice(0, 7)) !== day).map(day => day.column.id));
-  const columns = sheet.columns.filter(c => !older.has(c.id));
+  const columns = currentComparisons(sheet).columns.filter(c => !older.has(c.id));
   if (editing || !days.length) return columns;
   const details = columns.filter(c => c.kind !== 'diff' || (
     !['diff0831', 'diff0930'].includes(c.id) && !comparisonLabels.some(label => c.label.trim().toLowerCase() === label)

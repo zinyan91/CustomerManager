@@ -174,7 +174,9 @@ describe('BusinessResultWorkspace', () => {
     expect(dateField.value).toBe('05/12/2026');
 
     fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
-    expect(screen.getByRole('columnheader', { name: /05\/12\/2026/ })).toBeTruthy();
+    expect(screen.getByLabelText('Tên cột 05/12/2026').closest('th')).toBeTruthy();
+    expect((screen.getByLabelText('Đến mốc') as HTMLSelectElement).selectedOptions[0].text).toBe('05/12/2026');
+    expect((screen.getByLabelText('Từ mốc') as HTMLSelectElement).selectedOptions[0].text).toBe('25/11/2026');
   });
 
   it('bấm nút Làm mới nạp lại số liệu mới từ người dùng khác mà không cần tải lại trang', async () => {

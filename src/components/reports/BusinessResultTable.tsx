@@ -1,4 +1,4 @@
-import { comparisonLabels, savedComparison } from '../../lib/businessResult/comparison';
+import { changeComparisonDate, comparisonLabels, savedComparison } from '../../lib/businessResult/comparison';
 import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import type { KqkdColumn, KqkdRow, KqkdSheet } from '../../types/businessResult';
@@ -153,11 +153,12 @@ function ColumnHeader({ sheet, col, leftStep, rightStep, editing, onEdit }: {
         )}
         {col.kind === 'diff' && (
           <div className="flex items-center gap-1 font-normal">
-            <select aria-label="Từ mốc" value={col.subtrahend} onChange={e => onEdit(s => updateColumn(s, col.id, { subtrahend: e.target.value }))} className="w-full min-w-[6rem] px-1 py-0.5 text-[11px] bg-surface border border-line/60 rounded">
+            <select aria-label="Từ mốc" value={col.subtrahend} onChange={e => onEdit(s => changeComparisonDate(s, col, { subtrahend: e.target.value }))} className="w-full min-w-[6rem] px-1 py-0.5 text-[11px] bg-surface border border-line/60 rounded">
+              {!col.subtrahend && <option value="" disabled>—</option>}
               {periods.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
             <span aria-hidden="true">→</span>
-            <select aria-label="Đến mốc" value={col.minuend} onChange={e => onEdit(s => updateColumn(s, col.id, { minuend: e.target.value }))} className="w-full min-w-[6rem] px-1 py-0.5 text-[11px] bg-surface border border-line/60 rounded">
+            <select aria-label="Đến mốc" value={col.minuend} onChange={e => onEdit(s => changeComparisonDate(s, col, { minuend: e.target.value }))} className="w-full min-w-[6rem] px-1 py-0.5 text-[11px] bg-surface border border-line/60 rounded">
               {periods.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
           </div>

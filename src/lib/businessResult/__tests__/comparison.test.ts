@@ -2,7 +2,27 @@ import { cellValue } from '../sheet';
 import { expect, it } from 'vitest';
 import { defaultKqkdSheet } from '../seed';
 import { applyKqkdImport } from '../importPeriods';
-import { detailColumns, changes, weekChart } from '../comparison';
+import { detailColumns, changes, weekChart, setComparison } from '../comparison';
+
+it('chuyển các cột chênh lệch sang kỳ mới mà không sửa bảng đã lưu', () => {
+  let s = defaultKqkdSheet();
+  for (const [day, duNo] of [['2026-11-30', 105], ['2026-12-09', 96], ['2026-12-15', 93]] as const) {
+    s = applyKqkdImport(s, day, { duNo });
+  }
+  s = setComparison(s, '+/- tuần', 'c20261215', 'c20261209');
+  s = setComparison(s, '+/- tháng', 'c20261215', 'c20261130');
+  s = applyKqkdImport(s, '2026-12-18', { duNo: 90 });
+  s = applyKqkdImport(s, '2026-12-24', { duNo: 80 });
+  const before = structuredClone(s);
+  const cols = detailColumns(s);
+  const row = s.rows.find(r => r.id === 'duNo')!;
+  expect(cellValue(s, row, cols.find(c => c.label === '+/- tuần')!)).toBe(-10);
+  expect(cellValue(s, row, cols.find(c => c.label === '+/- tháng')!)).toBe(-25);
+  expect(cols.find(c => c.id === 'diffYear')).toMatchObject({ minuend: 'c20261224', subtrahend: 'c20251231' });
+  expect(s).toEqual(before);
+  const custom = setComparison(s, '+/- tuần', 'c20261224', 'c20261215');
+  expect(detailColumns(custom).find(c => c.label === '+/- tuần')).toMatchObject({ subtrahend: 'c20261215' });
+});
 
 it('thay mốc tháng, giữ ngày trong tuần và sửa đúng ngày nhập lại', () => {
   let sheet = defaultKqkdSheet();

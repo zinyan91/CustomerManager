@@ -6,9 +6,9 @@ import { applyOwnerScope, customerEmbed, type OwnerScope } from '../ownerScope';
 import { getActiveOwnerScope } from '../ownerScopeStore';
 import { allPages } from './paging';
 
-export async function fetchCardContractsStrictAPI(scope: OwnerScope = getActiveOwnerScope()): Promise<CardContract[]> {
+export async function fetchCardContractsStrictAPI(scope: OwnerScope = getActiveOwnerScope(), view?: 'dashboard'): Promise<CardContract[]> {
   const data = await allPages<CardContract>((from, to) => applyOwnerScope(
-    supabase.from('CardContracts').select(`*, ${customerEmbed(scope)}` as '*'),
+    supabase.from('CardContracts').select(`*, ${customerEmbed(scope, view)}` as '*'),
     scope,
     'customer.OwnerId'
   ).order('Id').range(from, to));

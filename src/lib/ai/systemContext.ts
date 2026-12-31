@@ -60,9 +60,14 @@ export function describeDocFiles(files: OfficialDoc['files'] | undefined): strin
   return parts.join(', ');
 }
 
-/** Câu hỏi liên quan văn bản Văn thư (công văn, thông báo, quyết định, lãi suất, chương trình...). */
-export function mentionsDispatch(question: string): boolean {
-  return /văn thư|công văn|văn bản|thông báo|quyết định|quy định|quy chế|hướng dẫn|tờ trình|chỉ thị|hợp đồng|biểu mẫu|số hiệu|chương trình|lãi suất|hiệu lực|ban hành|(^|[^\p{L}])(vb|ls|tb|qđ)($|[^\p{L}])|\d{3,}\s*[/-]/iu.test(question);
+export function mentionsDispatch(question: string, hasFocus = false): boolean {
+  const q = foldSearch(question);
+  if (/\b(van thu|cong van|van ban|thong bao|quyet dinh|quy dinh|quy che|to trinh|chi thi|bieu mau|so hieu|ban hanh|vb|qd)\b/.test(q) ||
+      /(?:^|\s)\d{3,}\s*[-/]\s*(?:\d|[a-z])|\btb\s*\d/i.test(question)) return true;
+  if (/\b(goc lai|tinh lai|tinh tien|tra no|tra gop|lai suat binh quan|lai suat trung binh|hang thang|moi thang|danh muc cua toi)\b/.test(q) || /\d\s*%/.test(question)) return false;
+  if (hasFocus && /\b(dieu khoan|dieu \d+|khoan \d+|phu luc|ap dung|hieu luc|tom tat|noi dung|trich dan|trang \d+|dieu kien|muc \d+)\b/.test(q)) return true;
+  return /\b(bang lai suat|bieu lai suat|tra cuu lai suat|chuong trinh (cho vay|tin dung|uu dai)|hop dong mau|tra cuu hop dong|huong dan nghiep vu)\b/.test(q) ||
+    /^(lai suat|ls) cho vay (ngan|trung|dai) han( hien nay| hien hanh)?[?.!]*$/.test(q);
 }
 
 /** Câu hỏi có nhắc tới khách hàng, để quyết định có tải danh sách khách hàng cho AI hay không. */

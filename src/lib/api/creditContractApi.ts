@@ -16,8 +16,8 @@ export async function fetchCreditContractsByCustomerAPI(customerId: number): Pro
   }
 }
 
-export async function fetchAllCreditContractsAPI(scope: OwnerScope = getActiveOwnerScope()): Promise<CreditContract[]> {
-  const ids = await fetchCustomerIdsInScopeAPI(scope);
+export async function fetchAllCreditContractsAPI(scope: OwnerScope = getActiveOwnerScope(), scopedIds?: number[] | null): Promise<CreditContract[]> {
+  const ids = scope.kind !== 'all' && scopedIds ? scopedIds : await fetchCustomerIdsInScopeAPI(scope);
   return fetchByCustomerScope<CreditContract>(
     ids,
     async (part) => {

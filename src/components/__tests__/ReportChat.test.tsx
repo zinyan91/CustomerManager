@@ -4,7 +4,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { RoomMessage } from '../../lib/reportChat';
 import { ReportChat } from '../reports/ReportChat';
 
-const api = vi.hoisted(() => ({ fetchRoomPage: vi.fn(), watchRoom: vi.fn(), sendRoomMessage: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchRoomPage: vi.fn(), watchRoom: vi.fn(), sendRoomMessage: vi.fn(), reactRoomMessage: vi.fn() }));
+vi.mock('idb-keyval', () => ({ get: async () => [], set: async () => undefined }));
+const upload = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/api/roomFiles', () => ({ uploadRoomFile: upload }));
 vi.mock('../../lib/api/reportChat', () => api);
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'me' } }) }));
 const row = (id: number): RoomMessage => ({
@@ -18,6 +21,60 @@ beforeEach(() => {
   api.watchRoom.mockReturnValue(stop);
 });
 afterEach(cleanup);
+
+it('đổi bộ, gửi GIF riêng và giữ nháp cùng tệp đang chờ', async () => {
+  class PreviewURL extends URL {
+    static createObjectURL() { return 'blob:preview'; }
+    static revokeObjectURL() {}
+  }
+  vi.stubGlobal('URL', PreviewURL);
+  try {
+    upload.mockResolvedValue(row(2));
+    render(<ReportChat />);
+    await screen.findByText('Tin 1');
+    const field = screen.getByRole('textbox') as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: 'nháp' } });
+    fireEvent.paste(field, { clipboardData: { files: [new File(['abc'], 'a.txt')] } });
+    fireEvent.click(screen.getByLabelText('Emoji và sticker'));
+    fireEvent.click(screen.getByText('Sticker'));
+    for (const name of ['a.gif', 'b.gif']) {
+      fireEvent.change(screen.getByLabelText('Chọn ảnh sticker'), { target: { files: [new File(['GIF89a'], name, { type: 'image/gif' })] } });
+      await screen.findByAltText(name);
+    }
+    fireEvent.click(screen.getByText('Bộ 1'));
+    fireEvent.click(await screen.findByAltText('a.gif'));
+    await screen.findByText('Tin 2');
+    expect(upload).toHaveBeenCalledWith(expect.objectContaining({ name: 'Sticker-a.gif', type: 'image/gif', size: 6 }), '', null);
+    expect(field.value).toBe('nháp');
+    expect(screen.getByText('a.txt')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Emoji và sticker'));
+    fireEvent.click(screen.getByText('Gần đây'));
+    expect(await screen.findByAltText('a.gif')).toBeTruthy();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('chèn emoji ở vùng chọn và lưu gần đây', async () => {
+  render(<ReportChat />);
+  await screen.findByText('Tin 1');
+  const input = screen.getByLabelText('Tin nhắn') as HTMLTextAreaElement;
+  fireEvent.change(input, { target: { value: 'axb' } });
+  input.setSelectionRange(1, 2);
+  fireEvent.click(screen.getByLabelText('Emoji và sticker'));
+  fireEvent.click(await screen.findByText('😊'));
+  expect(input.value).toBe('a😊b');
+  fireEvent.click(screen.getByLabelText('Emoji và sticker'));
+  fireEvent.click(screen.getByText('Gần đây'));
+  expect(screen.getByText('😊')).toBeTruthy();
+});
+
+it('hiển thị cảm xúc của mình sau khi lưu', async () => {
+  api.reactRoomMessage.mockResolvedValue({ me: '👍' });
+  render(<ReportChat />);
+  fireEvent.click(await screen.findByLabelText('Thả cảm xúc'));
+  fireEvent.click(screen.getByLabelText('Thích'));
+  await waitFor(() => expect(screen.getByLabelText('Thích 1').getAttribute('aria-pressed')).toBe('true'));
+  expect(api.reactRoomMessage).toHaveBeenCalledWith(1, '👍');
+});
 
 it('nhận tin trực tiếp, phản hồi một lần và dừng theo dõi khi đóng', async () => {
   const { unmount } = render(<ReportChat />);

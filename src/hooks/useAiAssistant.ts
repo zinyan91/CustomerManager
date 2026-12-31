@@ -431,7 +431,9 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
 
       const key = questionKey(cleanText);
       const hasMemories = (userMemoriesRef.current?.length ?? 0) > 0;
+      const includeDocs = !targetDoc && !hasAttachments && mentionsDispatch(cleanText, focusDocIdsRef.current.length > 0);
       const shareable =
+        includeDocs &&
         !assistantOptions.freshAnswers &&
         history.length === 0 &&
         !hasAttachments &&
@@ -445,7 +447,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
         key !== '';
 
       const startedAt = performance.now();
-      const shouldMentionDocs = Boolean(targetDoc) || focusDocIdsRef.current.length > 0 || mentionsDispatch(cleanText);
+      const shouldMentionDocs = Boolean(targetDoc) || includeDocs;
       setStatusText(shouldMentionDocs ? 'Đang tra cứu văn bản...' : 'Đang chuẩn bị phản hồi...');
       let lookup: SharedLookup | null = null;
       if (shareable && !options.skipCache) {
@@ -488,7 +490,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
       try {
         const [sys, prepared] = await Promise.all([
           fetchSystemContextData({
-            includeDocs: !selectedFile && !hasAttachments && (focusDocIdsRef.current.length > 0 || mentionsDispatch(cleanText)),
+            includeDocs,
             includeCustomers: !assistantOptions.studioFormat && mentionsCustomers(cleanText),
             includeFinancials: hasLiveFinancials || (mentionsFinancials(cleanText) && (!isReportsContext || explicitEnterpriseFinancials)),
             ...(currentLiveProfile ? { liveFinancialProfile: currentLiveProfile } : {}),
@@ -496,7 +498,7 @@ export function useAiAssistant(userId: string | null = null, assistantOptions: U
             console.warn('Lỗi thu thập dữ liệu hệ thống cho AI:', err);
             return undefined;
           }),
-          selectedFile || hasAttachments || (assistantOptions.studioFormat && !shouldMentionDocs)
+          !includeDocs
             ? EMPTY_DOC_CONTEXT
             : prepareDocContext(cleanText, focusDocIdsRef.current, { onStatus: setStatusText, index: lookup?.index ?? undefined }),
         ]);

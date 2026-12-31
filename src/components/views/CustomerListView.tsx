@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 import { Toast } from '../Toast';
 import { DataTable, type ColumnDef } from '../ui/DataTable';
-import { DepositTransferDialog } from '../customers/DepositTransferDialog';
 import { CustomerRowActions } from '../customers/CustomerRowActions';
 import { CustomerProgressCell } from '../customers/CustomerProgressCell';
 import { useCustomerProgress } from '../../hooks/useCustomerProgress';
@@ -53,7 +52,6 @@ export const CustomerListView: React.FC<{ deposits?: boolean }> = ({ deposits = 
     portfolioTab,
     setPortfolioTab,
     depositStaff,
-    onDepositTransferred,
     depositOnly,
     classification,
     managerCode,
@@ -87,17 +85,17 @@ export const CustomerListView: React.FC<{ deposits?: boolean }> = ({ deposits = 
     handleDeleteCustomer,
     parseAndApplySnippet,
   } = useCustomerListController(deposits ? 'deposit' : 'loan', deposits && !credit);
-  const [transferTarget, setTransferTarget] = useState<Customer | null>(null);
-  const canTransfer = portfolioTab === 'deposit' && credit && can('customer.assign');
   const productPath = (id: number) => portfolioTab === 'pledge' ? pledgePath(id) : customerPath('savings-pledge', id);
 
   const customerIds = useMemo(() => deposits ? [] : visibleCustomers.map(c => c.Id), [deposits, visibleCustomers]);
   const { progress: progressMap, error: progressError } = useCustomerProgress(customerIds);
 
   const navigate = useNavigate();
+  const showProfileFirst = (c: Customer) => !deposits || (portfolioTab === 'deposit' && credit && !depositOnly.has(c.Id));
+  const profilePath = (id: number) => deposits ? `${depositCustomersPath}?profile=${id}&tab=${portfolioTab}` : customerProfilePath(id);
   const openCustomer = (customer: Customer) => {
-    if (deposits) navigate(productPath(customer.Id));
-    else openDrawerForEdit(customer);
+    if (showProfileFirst(customer)) openDrawerForEdit(customer);
+    else navigate(productPath(customer.Id));
   };
   const [params] = useSearchParams();
   const scopedId = useSelectedCustomerId();
@@ -306,11 +304,10 @@ export const CustomerListView: React.FC<{ deposits?: boolean }> = ({ deposits = 
               actions={c => (
                 <CustomerRowActions
                   name={c.FullName}
-                  mainLabel={deposits ? (portfolioTab === 'pledge' ? 'Xem cầm cố' : 'Xem tiền gửi') : canEdit ? 'Sửa' : 'Xem hồ sơ'}
-                  onMain={() => navigate(deposits ? productPath(c.Id) : customerProfilePath(c.Id))}
-                  onTransfer={canTransfer && !isCustomerArchived(c) ? () => setTransferTarget(c) : undefined}
-                  onProfile={deposits && !depositOnly.has(c.Id) && credit
-                    ? () => navigate(`${depositCustomersPath}?profile=${c.Id}&tab=${portfolioTab}`) : undefined}
+                  mainLabel={showProfileFirst(c) ? (canEdit ? 'Sửa' : 'Xem hồ sơ') : portfolioTab === 'pledge' ? 'Xem cầm cố' : 'Xem tiền gửi'}
+                  onMain={() => navigate(showProfileFirst(c) ? profilePath(c.Id) : productPath(c.Id))}
+                  onViewDeposit={deposits && showProfileFirst(c) ? () => navigate(productPath(c.Id)) : undefined}
+                  onProfile={portfolioTab === 'pledge' && !depositOnly.has(c.Id) && credit ? () => navigate(profilePath(c.Id)) : undefined}
                   onArchive={canEdit && !depositOnly.has(c.Id) ? () => toggleArchived(c) : undefined}
                   archived={isCustomerArchived(c)}
                   archiving={archiving === c.Id}
@@ -411,16 +408,6 @@ export const CustomerListView: React.FC<{ deposits?: boolean }> = ({ deposits = 
       </div>
       </div>
 
-      {canTransfer && transferTarget && <DepositTransferDialog
-        customer={transferTarget}
-        previous={depositStaff.assignments.get(transferTarget.Id) ?? null}
-        currentName={depositStaff.byCustomer.get(transferTarget.Id)?.name}
-        onClose={() => setTransferTarget(null)}
-        onTransferred={recipient => {
-          onDepositTransferred(transferTarget, recipient.Code, recipient.Name);
-          setTransferTarget(null);
-        }}
-      />}
       <CustomerDrawerForm
         isOpen={isDrawerOpen}
         primaryLabel={deposits ? 'Khách hàng' : 'KH vay'}

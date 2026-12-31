@@ -5,19 +5,21 @@ import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { CustomerRowActions } from '../customers/CustomerRowActions';
 
-it('giữ Chuyển giao trên dòng và gom các thao tác còn lại vào menu', async () => {
+it('giữ nút Sửa trên dòng và mở tiền gửi từ menu không có Chuyển giao', async () => {
   const user = userEvent.setup();
-  const transfer = vi.fn();
+  const viewDeposit = vi.fn();
   const profile = vi.fn();
-  render(<CustomerRowActions name="Khách A" mainLabel="Xem tiền gửi" onMain={vi.fn()}
-    onTransfer={transfer} onProfile={profile} onArchive={vi.fn()} archived={false} archiving={false} canEdit />);
+  render(<CustomerRowActions name="Khách A" mainLabel="Sửa" onMain={profile}
+    onViewDeposit={viewDeposit} onArchive={vi.fn()} archived={false} archiving={false} canEdit />);
   expect(screen.getAllByRole('button')).toHaveLength(2);
-  await user.click(screen.getByRole('button', { name: 'Chuyển giao' }));
-  expect(transfer).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('button', { name: 'Chuyển giao' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Sửa' }));
+  expect(viewDeposit).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Thao tác khác với Khách A' }));
   expect(await screen.findByRole('button', { name: 'Xem tiền gửi' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Lưu trữ hồ sơ' })).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: 'Sửa hồ sơ' }));
+  expect(screen.queryByRole('button', { name: 'Chuyển giao' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Xem tiền gửi' }));
   expect(profile).toHaveBeenCalledTimes(1);
-  expect(transfer).toHaveBeenCalledTimes(1);
+  expect(viewDeposit).toHaveBeenCalledTimes(1);
 });

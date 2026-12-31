@@ -6,7 +6,9 @@ import { copyRoomImage } from '../../lib/roomClipboard';
 import { imageType, swipeToReply } from '../../lib/roomFiles';
 import { roomDate, roomTime, type RoomMessage } from '../../lib/reportChat';
 
+import { RoomReactions } from './RoomReactions';
 interface Props {
+  react: (id: number, icon: string) => Promise<void>;
   rows: RoomMessage[];
   userId: string;
   more: boolean;
@@ -16,7 +18,7 @@ interface Props {
   reply: (row: RoomMessage) => void;
 }
 
-export function RoomMessageList({ rows, userId, more, paging, older, reply, remove }: Props) {
+export function RoomMessageList({ rows, userId, more, paging, older, reply, remove, react }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ x: number; y: number; id: number } | null>(null);
   const pinned = useRef(true);
@@ -107,6 +109,7 @@ export function RoomMessageList({ rows, userId, more, paging, older, reply, remo
                   {row.file_name && !row.recalled_at && <RoomFile row={row} />}
                   {row.body !== row.file_name && <p className={row.recalled_at ? 'italic' : 'whitespace-pre-wrap'}>{row.body}</p>}
                 </div>
+                {!row.recalled_at && <RoomReactions own={own} reactions={row.reactions} userId={userId} choose={icon => react(row.id, icon)} />}
               </div>
               {!row.recalled_at && <button className="grid size-10 shrink-0 place-items-center rounded-full text-ink-muted hover:bg-panel hover:text-accent cursor-pointer"
                 aria-label={`Trả lời ${row.sender_name}`} onClick={() => reply(row)}><Reply size={17} /></button>}

@@ -33,6 +33,32 @@ beforeAll(async () => {
 }, 30000);
 afterAll(async () => { await db.close(); });
 
+it('giới hạn cảm xúc theo người dùng và tin còn xem được', async () => {
+  await db.exec('RESET ROLE');
+  await db.exec(readFileSync('supabase/migrations/20261231130000_chat_reactions.sql', 'utf8'));
+  await actor(1);
+  const { rows: [row] } = await db.query<{ id: number }>("INSERT INTO public.report_messages(body) VALUES ('Emoji') RETURNING id");
+  const react = (icon: string) => db.query('SELECT public.react_report_message($1,$2)', [row.id, icon]);
+  await react('👍');
+  await actor(2);
+  await react('❤️');
+  await react('😮');
+  const values = async () => (await db.query('SELECT (SELECT count(*)::int FROM jsonb_each(reactions)) AS n FROM public.report_messages WHERE id=$1', [row.id])).rows;
+  expect(await values()).toEqual([{ n: 2 }]);
+  await react('😮');
+  expect(await values()).toEqual([{ n: 1 }]);
+  await expect(react('x')).rejects.toThrow(/hợp lệ/);
+  await db.query('INSERT INTO public.report_hidden_messages(message_id) VALUES ($1)', [row.id]);
+  await expect(react('👍')).rejects.toThrow(/khả dụng/);
+  for (const id of [3, 4]) {
+    await actor(id);
+    await expect(react('👍')).rejects.toThrow(/quyền/);
+  }
+  await actor(1);
+  await db.query('SELECT public.recall_report_message($1)', [row.id]);
+  await expect(react('👍')).rejects.toThrow(/khả dụng/);
+});
+
 it('SRBO đọc và trả lời Admin, máy chủ gắn tên thật và trích dẫn', async () => {
   await actor(2);
   await db.exec("INSERT INTO public.report_messages(body,reply_to) VALUES ('Đã nhận',1)");

@@ -375,10 +375,6 @@ export function useCustomerListController(initialTab: CustomerPortfolioTab = 'lo
     loading: loading || depositStaff.loading || deposit.loading,
     loadError: loadError || depositStaff.error || deposit.error,
     depositStaff,
-    onDepositTransferred: (customer: Customer, code: string, name: string) => {
-      depositStaff.transferred(customer.Id, code);
-      showNotify('success', `Đã chuyển giao tiền gửi của ${customer.FullName} cho ${name}.`);
-    },
     depositOnly: deposit.assignedOnly,
     managerCode,
     managerCodes,

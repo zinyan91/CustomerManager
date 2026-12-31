@@ -1,6 +1,12 @@
 import { supabase } from '../supabase';
 import { roomPageSize, type RoomMessage } from '../reportChat';
 
+export async function reactRoomMessage(target_id: number, icon: string) {
+  const { data, error } = await supabase.rpc('react_report_message', { target_id, icon });
+  if (error) throw new Error(error.code === 'P0001' ? error.message : 'Không lưu được cảm xúc.');
+  return data as Record<string, string>;
+}
+
 export async function fetchRoomPage(before?: number) {
   let query = supabase.from('report_messages').select('*').order('id', { ascending: false }).limit(roomPageSize);
   if (before !== undefined) query = query.lt('id', before);

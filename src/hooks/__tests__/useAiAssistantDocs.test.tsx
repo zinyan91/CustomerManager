@@ -9,10 +9,10 @@ vi.mock('../../lib/ai/geminiClient', () => ({
   DEFAULT_AI_MODEL: 'gemini-test',
   streamGeminiContent: m.stream,
 }));
-vi.mock('../../lib/ai/systemContext', () => ({
+vi.mock('../../lib/ai/systemContext', async (original) => ({
+  ...(await original<typeof import('../../lib/ai/systemContext')>()),
   fetchSystemContextData: m.system,
   mentionsCustomers: (q: string) => /khách hàng/i.test(q),
-  mentionsDispatch: (q: string) => /lãi suất|văn bản|thông báo|\d{3,}/i.test(q),
   mentionsReports: (q: string) => /\/reports|trung tâm báo cáo|kết quả kinh doanh|kqkd/i.test(q),
   mentionsAccountData: (q: string) => /tệp khách|khoản vay|kpi|tsđb/i.test(q),
 }));
@@ -141,6 +141,24 @@ describe('useAiAssistant - đọc văn bản Văn thư', () => {
     await ask(hook, 'Danh sách khách hàng');
     expect(m.system.mock.calls[0][0]).toMatchObject({ includeCustomers: false, includeFinancials: false });
     expect(m.system.mock.calls[1][0]).toMatchObject({ includeCustomers: true, includeFinancials: false });
+  });
+
+  it.each(['313,750,000 lãi suất 14.7% gốc lãi hàng tháng sẽ là bao nhiêu', 'Hướng dẫn viết Python', 'Xin chào', 'Lãi suất bình quân danh mục của tôi', 'Lãi suất kép là gì?', 'Giải thích lệnh ls trên Linux'])('bỏ qua Văn thư khi hỏi %s', async (q) => {
+    const hook = setup();
+    await ask(hook, q);
+    expect(m.lookup).not.toHaveBeenCalled();
+    expect(m.prepare).not.toHaveBeenCalled();
+    expect(m.system).toHaveBeenCalledWith(expect.objectContaining({ includeDocs: false }));
+    expect(m.stream).toHaveBeenCalled();
+  });
+
+  it('giữ câu nối tiếp nhưng bỏ văn bản khi chuyển sang tính gốc lãi', async () => {
+    const hook = setup();
+    await ask(hook, 'Theo thông báo 2848-8 lãi suất 14% áp dụng khi nào?');
+    await ask(hook, 'Đối tượng áp dụng là ai?');
+    await ask(hook, 'Vay 300 triệu lãi suất 9% mỗi tháng trả bao nhiêu?');
+    expect(m.prepare).toHaveBeenCalledTimes(2);
+    expect(m.system.mock.calls[2][0].includeDocs).toBe(false);
   });
 
   it('chỉ tải danh mục Văn thư khi câu hỏi liên quan văn bản', async () => {
@@ -347,7 +365,7 @@ describe('useAiAssistant - bộ nhớ trả lời dùng chung', () => {
       yield 'ok';
     });
     m.prepare.mockResolvedValue({ attachments: [], contextText: '', focusIds: [], refs: [], complete: false });
-    await ask(setup(), 'lãi suất bất kỳ khác');
+    await ask(setup(), 'tra cứu lãi suất bất kỳ khác');
     expect(m.save).not.toHaveBeenCalled();
   });
 

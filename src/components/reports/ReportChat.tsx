@@ -3,6 +3,7 @@ import { MessagesSquare, Paperclip, RefreshCw, Send, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useReportChat } from '../../hooks/useReportChat';
 import { messageLimit } from '../../lib/reportChat';
+import { ChatPicker } from './ChatPicker';
 import { PendingFile } from './RoomFile';
 import { RoomMessageList } from './RoomMessageList';
 import { Button } from '../ui/Button';
@@ -47,7 +48,7 @@ function Room({ userId }: { userId: string }) {
     </div>
     {chat.error && <p role="alert" className="text-sm text-neg p-3">{chat.error}</p>}
     {chat.loading ? <div className="flex-1"><LoadingState /></div> : chat.messages.length ?
-      <RoomMessageList rows={chat.messages} remove={chat.remove} userId={userId} older={chat.older} more={chat.more} paging={chat.paging}
+      <RoomMessageList react={chat.react} rows={chat.messages} remove={chat.remove} userId={userId} older={chat.older} more={chat.more} paging={chat.paging}
         reply={row => { chat.setReply(row); input.current?.focus(); }} />
       : <div className="flex-1 grid place-items-center text-ink-muted text-sm">{!chat.error && 'Chưa có tin nhắn'}</div>}
     <form className="bg-panel border-t border-line p-3 sm:p-4" onSubmit={e => { e.preventDefault(); void chat.send(); }}>
@@ -73,6 +74,18 @@ function Room({ userId }: { userId: string }) {
             }} />
           <Button type="button" className="size-11 shrink-0" variant="ghost" disabled={chat.sending}
             onClick={() => picker.current?.click()} aria-label="Đính kèm tệp hoặc ảnh"><Paperclip size={20} /></Button>
+          <ChatPicker userId={userId} disabled={sending || chat.loading} send={chat.send} insert={icon => {
+            const field = input.current!;
+            const start = field.selectionStart;
+            const next = field.value.slice(0, start) + icon + field.value.slice(field.selectionEnd);
+            if (next.length > messageLimit) return false;
+            setDraft(next);
+            requestAnimationFrame(() => {
+              field.focus();
+              field.setSelectionRange(start + icon.length, start + icon.length);
+            });
+            return true;
+          }} />
           <textarea ref={input} aria-label="Tin nhắn" placeholder="Nhập tin nhắn" rows={1} maxLength={messageLimit}
             className="min-w-0 flex-1 resize-none field-sizing-content max-h-36 min-h-11 rounded-xl border border-line bg-surface px-4 py-2.5 text-base focus:outline-accent"
             value={chat.draft} readOnly={chat.sending} onChange={e => chat.setDraft(e.target.value)}

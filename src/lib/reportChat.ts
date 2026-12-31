@@ -1,4 +1,5 @@
 export interface RoomMessage {
+  reactions?: Record<string, string>;
   id: number;
   sender_id: string;
   sender_name: string;

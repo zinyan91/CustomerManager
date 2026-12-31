@@ -7,8 +7,8 @@ import { fetchCustomerIdsInScopeAPI } from './customerApi';
 import { fetchByCustomerScope, type OwnerScope } from '../ownerScope';
 import { getActiveOwnerScope } from '../ownerScopeStore';
 
-export async function fetchCollateralsStrictAPI(scope: OwnerScope = getActiveOwnerScope()): Promise<Collateral[]> {
-  const ids = await fetchCustomerIdsInScopeAPI(scope);
+export async function fetchCollateralsStrictAPI(scope: OwnerScope = getActiveOwnerScope(), scopedIds?: number[] | null): Promise<Collateral[]> {
+  const ids = scope.kind !== 'all' && scopedIds ? scopedIds : await fetchCustomerIdsInScopeAPI(scope);
   return fetchByCustomerScope<Collateral>(
     ids,
     async (part) => {

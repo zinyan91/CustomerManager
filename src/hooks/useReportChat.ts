@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchRoomPage, sendRoomMessage, watchRoom } from '../lib/api/reportChat';
+import { fetchRoomPage, reactRoomMessage, sendRoomMessage, watchRoom } from '../lib/api/reportChat';
 import { hideRoomMessage, recallRoomMessage, uploadRoomFile } from '../lib/api/roomFiles';
 import { validateFile } from '../lib/roomFiles';
 import { mergeMessages, roomPageSize, type RoomMessage } from '../lib/reportChat';
@@ -100,12 +100,28 @@ export function useReportChat() {
     }
   };
 
-  const send = async () => {
-    if (loading || (!draft.trim() && !files.length) || sending) return;
+  const react = async (id: number, icon: string) => {
+    setSendError('');
+    try {
+      const reactions = await reactRoomMessage(id, icon);
+      setMessages(rows => rows.map(row => row.id === id && !row.recalled_at ? { ...row, reactions } : row));
+    } catch (e) {
+      setSendError(messageOf(e));
+    }
+  };
+
+  const send = async (sticker?: File) => {
+    if (loading || (!sticker && !draft.trim() && !files.length) || sending) return false;
     setSending(true);
     setSendError('');
     try {
       const replyId = reply?.id ?? null;
+      if (sticker) {
+        const row = await uploadRoomFile(sticker, '', replyId);
+        setMessages(rows => mergeMessages(rows, [row]));
+        setReply(null);
+        return true;
+      }
       if (!files.length) {
         const row = await sendRoomMessage(draft.trim(), replyId);
         setMessages(rows => mergeMessages(rows, [row]));
@@ -118,13 +134,15 @@ export function useReportChat() {
       }
       setDraft('');
       setReply(null);
+      return true;
     } catch (e) {
       setSendError(messageOf(e));
+      return false;
     } finally {
       setSending(false);
     }
   };
 
-  return { messages, loading, more, paging, error, refresh, older, draft, setDraft, reply, setReply, sending, send, sendError,
+  return { react, messages, loading, more, paging, error, refresh, older, draft, setDraft, reply, setReply, sending, send, sendError,
     attach, files, remove, removeFile: (index: number) => setFiles(current => current.filter((_, i) => i !== index)) };
 }

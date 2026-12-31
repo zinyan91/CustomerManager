@@ -10,9 +10,9 @@ import { allPages } from './paging';
 import { isScheduleFullySettled } from '../loanMath';
 import type { KunnSavePlan } from '../kunnSavePlan';
 
-export async function fetchContractsStrictAPI(scope: OwnerScope = getActiveOwnerScope()): Promise<LoanContract[]> {
+export async function fetchContractsStrictAPI(scope: OwnerScope = getActiveOwnerScope(), view?: 'dashboard'): Promise<LoanContract[]> {
   const rows = await allPages<LoanContract>((from, to) => applyOwnerScope(
-    supabase.from('LoanContracts').select(`*, ${customerEmbed(scope)}` as '*').is('MovedToPledgeLoanId', null),
+    supabase.from('LoanContracts').select(`*, ${customerEmbed(scope, view)}` as '*').is('MovedToPledgeLoanId', null),
     scope,
     'customer.OwnerId'
   ).order('Id').range(from, to));

@@ -59,8 +59,9 @@ export function applyOwnerScope<Q>(query: Q, scope: OwnerScope, column = 'OwnerI
 }
 
 /** Cú pháp nhúng khách hàng: !inner chỉ khi có lọc, để scope all vẫn thấy mọi dòng. */
-export function customerEmbed(scope: OwnerScope): string {
-  return scope.kind === 'all' ? 'customer:Customers(*)' : 'customer:Customers!inner(*)';
+export function customerEmbed(scope: OwnerScope, view?: 'dashboard'): string {
+  const columns = view === 'dashboard' ? 'Id,FullName,CifKh,ArchivedAt' : '*';
+  return `customer:Customers${scope.kind === 'all' ? '' : '!inner'}(${columns})`;
 }
 
 interface RoleRow {

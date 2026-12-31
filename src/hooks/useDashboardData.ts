@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { getActiveOwnerScope } from '../lib/ownerScopeStore';
 import { fetchCustomersStrictAPI, fetchCollateralsStrictAPI, fetchContractsStrictAPI, fetchCardContractsStrictAPI, fetchOutstandingSchedulesAPI, fetchAllCreditContractsAPI, fetchPaidPrincipalMapAPI, fetchAllPledgeLoanBundlesAPI } from '../lib/api';
 import { archivedCustomerIdSet, filterActiveCustomers, isCustomerArchived } from '../lib/customerStatus';
 import { dueCutoffIso, type DuePeriodRow } from '../lib/duePeriod';
@@ -20,12 +21,17 @@ export function useDashboardData(show: (type: 'error', message: string) => void)
   const fetchDashboardData = useCallback(async () => {
     setLoading(true);
     try {
+      const scope = getActiveOwnerScope();
+      const customerRows = fetchCustomersStrictAPI(undefined, scope);
+      const scopedIds = scope.kind === 'all' ? Promise.resolve(null)
+        : customerRows.then(rows => rows.map(row => row.Id).sort((a, b) => a - b));
+      const pledgeResult = Promise.allSettled([fetchAllPledgeLoanBundlesAPI(scope)]);
       const [resCus, resCol, resCon, resCard, resCc, resPaid] = await Promise.all([
-        fetchCustomersStrictAPI(),
-        fetchCollateralsStrictAPI(),
-        fetchContractsStrictAPI(),
-        fetchCardContractsStrictAPI(),
-        fetchAllCreditContractsAPI(),
+        customerRows,
+        scopedIds.then(ids => fetchCollateralsStrictAPI(scope, ids)),
+        fetchContractsStrictAPI(scope, 'dashboard'),
+        fetchCardContractsStrictAPI(scope, 'dashboard'),
+        scopedIds.then(ids => fetchAllCreditContractsAPI(scope, ids)),
         fetchPaidPrincipalMapAPI().catch((err) => {
           show('error', `Không nạp được gốc đã thu: ${err instanceof Error ? err.message : String(err)}. Dư nợ tạm tính theo số dư ghi nhận.`);
           return {} as Record<number, number>;
@@ -50,7 +56,9 @@ export function useDashboardData(show: (type: 'error', message: string) => void)
       setPaidPrincipalMap(resPaid);
       setLoadError(null);
       try {
-        const rawPledge = await fetchAllPledgeLoanBundlesAPI();
+        const [result] = await pledgeResult;
+        if (result.status === 'rejected') throw result.reason;
+        const rawPledge = result.value;
         setPledge({
           ...rawPledge,
           loans: rawPledge.loans.filter(l => !archivedIds.has(l.CustomerId)),

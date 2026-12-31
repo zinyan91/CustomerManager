@@ -19,6 +19,7 @@ vi.mock('../../context/ConfirmContext', () => ({ useConfirm: () => vi.fn() }));
 vi.mock('../../hooks/useLeaderReports', () => ({ useLeaderReports: () => ({ isLeader: false, reports: null, loading: false, reload: vi.fn() }) }));
 
 import { DashboardView } from '../views/DashboardView';
+import { setActiveOwnerScope } from '../../lib/ownerScopeStore';
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -33,6 +34,24 @@ beforeEach(() => {
 });
 
 const renderDashboard = () => render(<MemoryRouter><DashboardView /></MemoryRouter>);
+
+it.each([
+  [{ kind: 'all' }, null],
+  [{ kind: 'user', userId: 'a' }, [7]],
+  [{ kind: 'unassigned' }, [7]],
+] as const)('dùng chung mã khách hàng trong phạm vi %j', async (scope, ids) => {
+  setActiveOwnerScope(scope);
+  try {
+    renderDashboard();
+    await screen.findByText('0 khoản nợ');
+    expect(api.fetchCustomersStrictAPI).toHaveBeenCalledTimes(1);
+    for (const fetchRows of [api.fetchCollateralsStrictAPI, api.fetchAllCreditContractsAPI]) {
+      expect(fetchRows).toHaveBeenCalledWith(scope, ids);
+    }
+  } finally {
+    setActiveOwnerScope({ kind: 'all' });
+  }
+});
 
 describe('Dashboard: lỗi nạp dữ liệu', () => {
   it('lỗi server thì hiện nguyên thông điệp, không hiện KPI số 0', async () => {

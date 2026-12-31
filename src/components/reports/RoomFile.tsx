@@ -19,16 +19,17 @@ export function RoomFile({ row }: { row: RoomMessage }) {
   const { url, error, busy, download } = useRoomFile(row);
   const [open, setOpen] = useState(false);
   const name = row.file_name!;
+  const sticker = url && name.startsWith('Sticker-');
   return <>
     {url && <button className="block cursor-zoom-in" aria-label={'Xem ảnh ' + name} onClick={() => setOpen(true)}>
-      <img src={url} alt={name} className="max-h-64 rounded-lg object-contain" />
+      <img src={url} alt={name} className={sticker ? 'size-32 object-contain' : 'max-h-64 rounded-lg object-contain'} />
     </button>}
-    <button type="button" className="flex gap-2 items-center min-h-11 text-left w-full cursor-pointer"
+    {!sticker && <button type="button" className="flex gap-2 items-center min-h-11 text-left w-full cursor-pointer"
       onClick={download} disabled={busy} aria-label={'Tải xuống ' + name}>
       {!url && <FileText size={20} className="shrink-0" />}
       <span className="min-w-0 flex-1"><strong>{name}</strong><span className="block text-xs">{fileSize(row.file_size!)}</span></span>
       <Download size={18} className="shrink-0" />
-    </button>
+    </button>}
     {error && <p role="alert">{error}</p>}
     {url && open && <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent size="xl" aria-describedby={undefined}>
